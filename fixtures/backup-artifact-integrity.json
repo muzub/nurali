@@ -1,0 +1,172 @@
+{
+  "domain": "backup-artifact-integrity",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "BACKUP-ARTIFACT-INTEGRITY-001",
+      "rule_citation": "internal/backup/manifest.go -> ValidateAt",
+      "zone": "LOCK",
+      "description": "First instant of retention",
+      "preconditions": {
+        "manifest": "valid",
+        "created_at": "2030-01-01T00:00:00Z",
+        "retain_days": 1
+      },
+      "input": {
+        "now": "2030-01-01T00:00:00Z"
+      },
+      "expected": {
+        "status_or_outcome": "valid",
+        "payload_or_result": {
+          "accepted": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "BACKUP-ARTIFACT-INTEGRITY-002",
+      "rule_citation": "internal/backup/manifest.go -> ValidateAt",
+      "zone": "LOCK",
+      "description": "Expiry is exclusive",
+      "preconditions": {
+        "manifest": "valid",
+        "created_at": "2030-01-01T00:00:00Z",
+        "retain_days": 1
+      },
+      "input": {
+        "now": "2030-01-02T00:00:00Z"
+      },
+      "expected": {
+        "status_or_outcome": "ErrInvalidManifest",
+        "payload_or_result": {
+          "accepted": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "BACKUP-ARTIFACT-INTEGRITY-003",
+      "rule_citation": "internal/backup/manifest.go -> Validate",
+      "zone": "LOCK",
+      "description": "Repeated identity after trimming",
+      "preconditions": {
+        "manifest": "otherwise-valid"
+      },
+      "input": {
+        "objects": [
+          {
+            "key": "A",
+            "version_id": "1"
+          },
+          {
+            "key": " A ",
+            "version_id": "1"
+          }
+        ]
+      },
+      "expected": {
+        "status_or_outcome": "ErrInvalidManifest",
+        "payload_or_result": {
+          "duplicate": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "BACKUP-ARTIFACT-INTEGRITY-004",
+      "rule_citation": "internal/backup/manifest.go -> ValidateProduction",
+      "zone": "LOCK",
+      "description": "Reject nonproduction source",
+      "preconditions": {
+        "manifest": "valid"
+      },
+      "input": {
+        "environment": " Test "
+      },
+      "expected": {
+        "status_or_outcome": "ErrInvalidManifest",
+        "payload_or_result": {
+          "accepted": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "BACKUP-ARTIFACT-INTEGRITY-005",
+      "rule_citation": "internal/backup/manifest.go -> Sign",
+      "zone": "LOCK",
+      "description": "Insufficient key length",
+      "preconditions": {
+        "manifest": "valid"
+      },
+      "input": {
+        "keyBytes": 31
+      },
+      "expected": {
+        "status_or_outcome": "ErrInvalidManifest",
+        "payload_or_result": {
+          "signature": ""
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "BACKUP-ARTIFACT-INTEGRITY-006",
+      "rule_citation": "cmd/backup-verify/main.go -> verifyManifestSignature",
+      "zone": "LOCK",
+      "description": "Retained key during rotation",
+      "preconditions": {
+        "loadedKeys": 2
+      },
+      "input": {
+        "signedBy": "previous"
+      },
+      "expected": {
+        "status_or_outcome": "verified",
+        "payload_or_result": {
+          "accepted": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "BACKUP-ARTIFACT-INTEGRITY-007",
+      "rule_citation": "internal/backup/signing_key_config.go -> LoadSigningKeysFromEnvAt",
+      "zone": "LOCK",
+      "description": "Rotation deadline reached",
+      "preconditions": {
+        "previousCount": 1,
+        "deadline": "2030-01-01T00:00:00Z"
+      },
+      "input": {
+        "now": "2030-01-01T00:00:00Z"
+      },
+      "expected": {
+        "status_or_outcome": "ErrSigningKeyConfig",
+        "payload_or_result": {
+          "loaded": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "BACKUP-ARTIFACT-INTEGRITY-008",
+      "rule_citation": "cmd/backup-manifest/main.go -> writeNew",
+      "zone": "LOCK",
+      "description": "Deny replacement of immutable output",
+      "preconditions": {
+        "pathExists": true
+      },
+      "input": {
+        "operation": "writeNew"
+      },
+      "expected": {
+        "status_or_outcome": "errOutputExists",
+        "payload_or_result": {
+          "unchanged": true
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

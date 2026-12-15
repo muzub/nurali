@@ -1,0 +1,209 @@
+{
+  "domain": "file-usage",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "FILE-USAGE-001",
+      "rule_citation": "internal/asset/library_usage.go -> PageLibraryRefs",
+      "zone": "LOCK",
+      "description": "Repeated attachment in one slot",
+      "preconditions": {},
+      "input": {
+        "bannerType": "library",
+        "banner": "00000000-0000-4000-8000-000000000001",
+        "fields": [
+          {
+            "type": "heading",
+            "attachments": [
+              {
+                "libraryAssetId": "00000000-0000-4000-8000-000000000001"
+              }
+            ],
+            "referenceAttachments": [
+              {
+                "libraryAssetId": "00000000-0000-4000-8000-000000000001"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status_or_outcome": "refs",
+        "payload_or_result": {
+          "slots": [
+            "page_banner",
+            "page_attachment"
+          ]
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "FILE-USAGE-002",
+      "rule_citation": "internal/asset/library_usage.go -> MicroLibraryRefs",
+      "zone": "LOCK",
+      "description": "Skip malformed avatar ID",
+      "preconditions": {},
+      "input": {
+        "avatarLibraryAssetId": "bad"
+      },
+      "expected": {
+        "status_or_outcome": "refs",
+        "payload_or_result": {
+          "count": 0
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "FILE-USAGE-003",
+      "rule_citation": "internal/fileasset/usage.go -> SyncUsages",
+      "zone": "LOCK",
+      "description": "Slot exceeds 48 bytes",
+      "preconditions": {
+        "sql": true,
+        "priorDraftCount": 1
+      },
+      "input": {
+        "kind": "page",
+        "state": "draft",
+        "refCount": 1,
+        "slotBytes": 49
+      },
+      "expected": {
+        "status_or_outcome": "commit",
+        "payload_or_result": {
+          "draftCount": 0
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "FILE-USAGE-004",
+      "rule_citation": "internal/fileasset/usage.go -> SyncUsages",
+      "zone": "LOCK",
+      "description": "Unsupported state preserves snapshot",
+      "preconditions": {
+        "sql": true,
+        "priorPublishedCount": 2
+      },
+      "input": {
+        "kind": "microsite",
+        "state": "retired"
+      },
+      "expected": {
+        "status_or_outcome": "ErrInvalidInput",
+        "payload_or_result": {
+          "publishedCount": 2
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "FILE-USAGE-005",
+      "rule_citation": "internal/fileasset/usage.go -> PublishedUsageExists",
+      "zone": "LOCK",
+      "description": "Draft alone cannot authorize publication",
+      "preconditions": {
+        "workspace": "W",
+        "target": "A",
+        "file": "F",
+        "states": [
+          "draft"
+        ]
+      },
+      "input": {
+        "workspace": "W",
+        "target": "A",
+        "file": "F"
+      },
+      "expected": {
+        "status_or_outcome": "deny",
+        "payload_or_result": {
+          "exists": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "FILE-USAGE-006",
+      "rule_citation": "internal/platform/http/file_asset_handler.go -> HandleDeleteFileAsset",
+      "zone": "LOCK",
+      "description": "Stale revision",
+      "preconditions": {
+        "manager": true,
+        "revision": 4
+      },
+      "input": {
+        "expectedRevision": 3
+      },
+      "expected": {
+        "status_or_outcome": 409,
+        "payload_or_result": {
+          "code": "REVISION_CONFLICT"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "FILE-USAGE-007",
+      "rule_citation": "internal/platform/http/file_asset_handler.go -> HandleDeleteFileAsset",
+      "zone": "LOCK",
+      "description": "Session absent",
+      "preconditions": {
+        "session": false
+      },
+      "input": {
+        "expectedRevision": 0
+      },
+      "expected": {
+        "status_or_outcome": 401,
+        "payload_or_result": {
+          "code": "UNAUTHORIZED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "FILE-USAGE-008",
+      "rule_citation": "internal/platform/http/file_asset_handler.go -> HandleDeleteFileAsset",
+      "zone": "LOCK",
+      "description": "Soft delete succeeds",
+      "preconditions": {
+        "manager": true,
+        "revision": 2,
+        "feature": true
+      },
+      "input": {
+        "expectedRevision": 2
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "deleted": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "FILE-USAGE-009",
+      "rule_citation": "internal/platform/http/file_asset_handler.go -> HandleDeleteFileAsset",
+      "zone": "LOCK",
+      "description": "Malformed identifier at DELETE /api/v1/file-assets/{id}",
+      "preconditions": {
+        "access": "authorized"
+      },
+      "input": {
+        "operation": "DELETE /api/v1/file-assets/{id}",
+        "id": "not-a-uuid"
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_ID"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

@@ -1,0 +1,231 @@
+{
+  "domain": "master-data-editing",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "MASTER-DATA-EDITING-001",
+      "rule_citation": "web/src/lib/column-ops.ts -> renameColumn",
+      "zone": "LOCK",
+      "description": "Rename key and row property",
+      "preconditions": {
+        "columns": [
+          "ID",
+          "A"
+        ],
+        "rows": [
+          {
+            "ID": "7",
+            "A": "X"
+          }
+        ],
+        "keyColumn": "ID"
+      },
+      "input": {
+        "oldName": "ID",
+        "newName": "Code"
+      },
+      "expected": {
+        "status_or_outcome": "ok",
+        "payload_or_result": {
+          "keyColumn": "Code",
+          "rows": [
+            {
+              "Code": "7",
+              "A": "X"
+            }
+          ]
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MASTER-DATA-EDITING-002",
+      "rule_citation": "web/src/lib/column-ops.ts -> deleteColumn",
+      "zone": "LOCK",
+      "description": "Last column is protected",
+      "preconditions": {
+        "columns": [
+          "ID"
+        ],
+        "keyColumn": "ID"
+      },
+      "input": {
+        "targetColumn": "ID"
+      },
+      "expected": {
+        "status_or_outcome": "error",
+        "payload_or_result": {
+          "columns": [
+            "ID"
+          ],
+          "keyColumn": "ID"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MASTER-DATA-EDITING-003",
+      "rule_citation": "web/src/lib/column-ops.ts -> insertColumnAt",
+      "zone": "LOCK",
+      "description": "Clamp beyond end",
+      "preconditions": {
+        "columns": [
+          "ID"
+        ],
+        "rows": [
+          {
+            "ID": "7"
+          }
+        ],
+        "keyColumn": "ID"
+      },
+      "input": {
+        "newColName": "Tag",
+        "targetIndex": 5
+      },
+      "expected": {
+        "status_or_outcome": "ok",
+        "payload_or_result": {
+          "columns": [
+            "ID",
+            "Tag"
+          ],
+          "rows": [
+            {
+              "ID": "7",
+              "Tag": ""
+            }
+          ]
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MASTER-DATA-EDITING-004",
+      "rule_citation": "web/src/lib/column-ops.ts -> renameColumn",
+      "zone": "LOCK",
+      "description": "Name collides ignoring case",
+      "preconditions": {
+        "columns": [
+          "Code",
+          "Name"
+        ]
+      },
+      "input": {
+        "oldName": "Code",
+        "newName": "name"
+      },
+      "expected": {
+        "status_or_outcome": "Error",
+        "payload_or_result": {
+          "changed": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MASTER-DATA-EDITING-005",
+      "rule_citation": "web/src/lib/spreadsheet-nav.ts -> getNextSpreadsheetCell",
+      "zone": "LOCK",
+      "description": "Tab after final cell",
+      "preconditions": {
+        "totalRows": 2,
+        "totalCols": 2
+      },
+      "input": {
+        "row": 1,
+        "col": 1,
+        "key": "Tab"
+      },
+      "expected": {
+        "status_or_outcome": "navigate",
+        "payload_or_result": {
+          "target": {
+            "row": 2,
+            "col": 0
+          },
+          "shouldCreateRow": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MASTER-DATA-EDITING-006",
+      "rule_citation": "web/src/lib/spreadsheet-nav.ts -> getNextSpreadsheetCell",
+      "zone": "LOCK",
+      "description": "Do not append on ArrowDown",
+      "preconditions": {
+        "totalRows": 2,
+        "totalCols": 2
+      },
+      "input": {
+        "row": 1,
+        "col": 1,
+        "key": "ArrowDown"
+      },
+      "expected": {
+        "status_or_outcome": "null",
+        "payload_or_result": {
+          "append": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MASTER-DATA-EDITING-007",
+      "rule_citation": "web/src/lib/column-ops.ts -> calculateColumnStats",
+      "zone": "LOCK",
+      "description": "Ignore blanks and fold case",
+      "preconditions": {
+        "columns": [
+          "ID"
+        ],
+        "keyColumn": "ID"
+      },
+      "input": {
+        "rows": [
+          {
+            "ID": " A"
+          },
+          {
+            "ID": "a"
+          },
+          {
+            "ID": ""
+          }
+        ]
+      },
+      "expected": {
+        "status_or_outcome": "stats",
+        "payload_or_result": {
+          "filledRows": 2,
+          "uniqueValues": 1,
+          "fillRatePercent": 67,
+          "hasDuplicates": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MASTER-DATA-EDITING-008",
+      "rule_citation": "internal/platform/http/server.go -> RequirePermission",
+      "zone": "LOCK",
+      "description": "Read-only user cannot submit edits",
+      "preconditions": {
+        "session": true,
+        "PermEdit": false
+      },
+      "input": {
+        "method": "PUT",
+        "resource": "datasets/id"
+      },
+      "expected": {
+        "status_or_outcome": "deny",
+        "payload_or_result": {
+          "saved": false
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

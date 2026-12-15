@@ -1,0 +1,165 @@
+{
+  "domain": "operations-suite-install",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "OPERATIONS-SUITE-INSTALL-001",
+      "rule_citation": "internal/operations/service.go -> Start",
+      "zone": "LOCK",
+      "description": "Replay lost response",
+      "preconditions": {
+        "sameKey": true,
+        "sameFingerprint": true
+      },
+      "input": {
+        "action": "start"
+      },
+      "expected": {
+        "status_or_outcome": 202,
+        "payload_or_result": {
+          "sameOperation": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OPERATIONS-SUITE-INSTALL-002",
+      "rule_citation": "internal/operations/service.go -> Start",
+      "zone": "LOCK",
+      "description": "Reused key different template",
+      "preconditions": {
+        "sameKey": true,
+        "sameFingerprint": false
+      },
+      "input": {
+        "action": "start"
+      },
+      "expected": {
+        "status_or_outcome": 409,
+        "payload_or_result": {
+          "code": "OPERATION_CONFLICT"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OPERATIONS-SUITE-INSTALL-003",
+      "rule_citation": "internal/operations/service.go -> authorize",
+      "zone": "LOCK",
+      "description": "Insufficient grants",
+      "preconditions": {
+        "role": "admin",
+        "master": false
+      },
+      "input": {
+        "mutation": true
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "FORBIDDEN"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OPERATIONS-SUITE-INSTALL-004",
+      "rule_citation": "internal/operations/service.go -> Change",
+      "zone": "LOCK",
+      "description": "No retry after success",
+      "preconditions": {
+        "status": "succeeded"
+      },
+      "input": {
+        "action": "resume"
+      },
+      "expected": {
+        "status_or_outcome": 409,
+        "payload_or_result": {
+          "code": "OPERATION_CONFLICT"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OPERATIONS-SUITE-INSTALL-005",
+      "rule_citation": "internal/operations/service.go -> Change",
+      "zone": "LOCK",
+      "description": "Resume inspected failure",
+      "preconditions": {
+        "status": "needs_attention",
+        "authorized": true
+      },
+      "input": {
+        "action": "resume"
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "status": "queued",
+          "error_code": ""
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OPERATIONS-SUITE-INSTALL-006",
+      "rule_citation": "internal/operations/worker.go -> markFailure",
+      "zone": "LOCK",
+      "description": "Fourth transient failure",
+      "preconditions": {
+        "attempts": 4
+      },
+      "input": {
+        "cause": "transient"
+      },
+      "expected": {
+        "status_or_outcome": "retry_wait",
+        "payload_or_result": {
+          "delaySeconds": 20,
+          "error_code": "INSTALLATION_FAILED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OPERATIONS-SUITE-INSTALL-007",
+      "rule_citation": "internal/operations/worker.go -> markFailure",
+      "zone": "LOCK",
+      "description": "Fifth transient failure",
+      "preconditions": {
+        "attempts": 5
+      },
+      "input": {
+        "cause": "transient"
+      },
+      "expected": {
+        "status_or_outcome": "needs_attention",
+        "payload_or_result": {
+          "error_code": "INSTALLATION_FAILED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OPERATIONS-SUITE-INSTALL-008",
+      "rule_citation": "internal/operations/worker.go -> markFailure",
+      "zone": "LOCK",
+      "description": "Changed page blocks publication",
+      "preconditions": {
+        "draftRevision": 3
+      },
+      "input": {
+        "plannedRevision": 2,
+        "cause": "ErrResourceChanged"
+      },
+      "expected": {
+        "status_or_outcome": "needs_attention",
+        "payload_or_result": {
+          "error_code": "RESOURCE_CHANGED"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

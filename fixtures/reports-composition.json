@@ -1,0 +1,163 @@
+{
+  "domain": "reports-composition",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "REPORTS-COMPOSITION-001",
+      "rule_citation": "web/src/components/report-composer-dialog.tsx -> ReportComposerDialog",
+      "zone": "LOCK",
+      "description": "Initial chart fallback",
+      "preconditions": {
+        "chartable": [
+          "a",
+          "b",
+          "c"
+        ]
+      },
+      "input": {
+        "pinnedKeys": [
+          "obsolete"
+        ]
+      },
+      "expected": {
+        "status_or_outcome": "preview",
+        "payload_or_result": {
+          "selectedChartKeys": [
+            "a",
+            "b"
+          ]
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "REPORTS-COMPOSITION-002",
+      "rule_citation": "web/src/components/report-composer-dialog.tsx -> ReportComposerDialog",
+      "zone": "LOCK",
+      "description": "Detailed preset",
+      "preconditions": {
+        "chartable": [
+          "a",
+          "b",
+          "c"
+        ]
+      },
+      "input": {
+        "preset": "detailed"
+      },
+      "expected": {
+        "status_or_outcome": "preview",
+        "payload_or_result": {
+          "tableRowCount": 5,
+          "summaryStyle": "both",
+          "selectedChartKeys": [
+            "a",
+            "b"
+          ]
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "REPORTS-COMPOSITION-003",
+      "rule_citation": "web/src/components/report-composer-dialog.tsx -> ReportComposerDialog",
+      "zone": "LOCK",
+      "description": "Rounded fit margin",
+      "preconditions": {
+        "orientation": "portrait"
+      },
+      "input": {
+        "sheetHeight": 1102
+      },
+      "expected": {
+        "status_or_outcome": "preview",
+        "payload_or_result": {
+          "fitPercentage": 104,
+          "fitsOnePage": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "REPORTS-COMPOSITION-004",
+      "rule_citation": "web/src/components/report-composer-dialog.tsx -> ReportComposerDialog",
+      "zone": "LOCK",
+      "description": "Sheet too long",
+      "preconditions": {
+        "orientation": "landscape"
+      },
+      "input": {
+        "sheetHeight": 767
+      },
+      "expected": {
+        "status_or_outcome": "preview",
+        "payload_or_result": {
+          "fitPercentage": 105,
+          "fitsOnePage": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "REPORTS-COMPOSITION-005",
+      "rule_citation": "web/src/components/report-composer-dialog.tsx -> ReportComposerDialog",
+      "zone": "LOCK",
+      "description": "Empty report fallback",
+      "preconditions": {
+        "total": 0
+      },
+      "input": {
+        "field_summaries": []
+      },
+      "expected": {
+        "status_or_outcome": "preview",
+        "payload_or_result": {
+          "completionPct": 100
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "REPORTS-COMPOSITION-006",
+      "rule_citation": "web/tests/report-composer.test.ts -> REPORT-03",
+      "zone": "LOCK",
+      "description": "Unassigned viewer cannot edit notes",
+      "preconditions": {
+        "role": "custom",
+        "permissions": [],
+        "owner": false,
+        "officer": false
+      },
+      "input": {
+        "request": "edit"
+      },
+      "expected": {
+        "status_or_outcome": "deny",
+        "payload_or_result": {
+          "canAnalystNote": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "REPORTS-COMPOSITION-007",
+      "rule_citation": "web/src/components/report-composer-dialog.tsx -> ReportComposerDialog",
+      "zone": "LOCK",
+      "description": "Spreadsheet failure",
+      "preconditions": {
+        "exporting": true
+      },
+      "input": {
+        "downloadFailed": true
+      },
+      "expected": {
+        "status_or_outcome": "error",
+        "payload_or_result": {
+          "exporting": false,
+          "toast": "Failed to export Excel report."
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

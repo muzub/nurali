@@ -1,0 +1,163 @@
+{
+  "domain": "checkin-and-receipts",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "CHECKIN-AND-RECEIPTS-001",
+      "rule_citation": "internal/platform/http/submission_handler_review.go -> checkInEligible",
+      "zone": "LOCK",
+      "description": "Optional approval accepts pending",
+      "preconditions": {
+        "approval": false
+      },
+      "input": {
+        "status": "pending"
+      },
+      "expected": {
+        "status_or_outcome": "eligible",
+        "payload_or_result": {
+          "allowed": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "CHECKIN-AND-RECEIPTS-002",
+      "rule_citation": "internal/platform/http/submission_handler_review.go -> checkInEligible",
+      "zone": "LOCK",
+      "description": "Required approval blocks pending",
+      "preconditions": {
+        "approval": true
+      },
+      "input": {
+        "status": "pending"
+      },
+      "expected": {
+        "status_or_outcome": "ineligible",
+        "payload_or_result": {
+          "allowed": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "CHECKIN-AND-RECEIPTS-003",
+      "rule_citation": "internal/platform/http/submission_handler_review.go -> isCheckinPINValid",
+      "zone": "LOCK",
+      "description": "Expiry second is excluded",
+      "preconditions": {
+        "expiresAtNow": true
+      },
+      "input": {
+        "pinDigits": 4
+      },
+      "expected": {
+        "status_or_outcome": "invalid",
+        "payload_or_result": {
+          "valid": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "CHECKIN-AND-RECEIPTS-004",
+      "rule_citation": "internal/platform/http/submission_handler_review.go -> allowCheckInRate",
+      "zone": "LOCK",
+      "description": "Minute quota reached",
+      "preconditions": {
+        "attemptsThisMinute": 30
+      },
+      "input": {
+        "attempt": 31
+      },
+      "expected": {
+        "status_or_outcome": 429,
+        "payload_or_result": {
+          "code": "RATE_LIMITED",
+          "retryAfter": 60
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "CHECKIN-AND-RECEIPTS-005",
+      "rule_citation": "internal/platform/http/submission_handler_review.go -> resolveCheckInTicket",
+      "zone": "LOCK",
+      "description": "Different event hidden title",
+      "preconditions": {
+        "otherProjectAccessible": false
+      },
+      "input": {
+        "tokenEvent": "other"
+      },
+      "expected": {
+        "status_or_outcome": 409,
+        "payload_or_result": {
+          "code": "TICKET_EVENT_MISMATCH",
+          "titleVisible": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "CHECKIN-AND-RECEIPTS-006",
+      "rule_citation": "internal/platform/http/submission_handler_review.go -> respondCheckInError",
+      "zone": "LOCK",
+      "description": "Duplicate attendance",
+      "preconditions": {
+        "checkedIn": true
+      },
+      "input": {
+        "retry": true
+      },
+      "expected": {
+        "status_or_outcome": 409,
+        "payload_or_result": {
+          "code": "ALREADY_CHECKED_IN"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "CHECKIN-AND-RECEIPTS-007",
+      "rule_citation": "internal/platform/http/submission_handler_review.go -> HandleRevokeTicket",
+      "zone": "LOCK",
+      "description": "Revoke active ticket",
+      "preconditions": {
+        "canApprove": true,
+        "canRead": true,
+        "activeTicket": true
+      },
+      "input": {
+        "revoke": true
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "success": true,
+          "revoked": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "CHECKIN-AND-RECEIPTS-008",
+      "rule_citation": "internal/platform/http/submission_handler_review.go -> HandleRevokeTicket",
+      "zone": "LOCK",
+      "description": "Missing authenticated principal at POST /api/v1/assets/{id}/submissions/{sub_id}/ticket/revoke",
+      "preconditions": {
+        "session": false
+      },
+      "input": {
+        "operation": "POST /api/v1/assets/{id}/submissions/{sub_id}/ticket/revoke"
+      },
+      "expected": {
+        "status_or_outcome": 401,
+        "payload_or_result": {
+          "code": "UNAUTHORIZED"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

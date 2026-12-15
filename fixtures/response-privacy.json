@@ -1,0 +1,163 @@
+{
+  "domain": "response-privacy",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "RESPONSE-PRIVACY-001",
+      "rule_citation": "internal/platform/http/submission_handler_review.go -> HandleAnonymizeSubmission",
+      "zone": "LOCK",
+      "description": "Outside project",
+      "preconditions": {
+        "canApprove": true,
+        "projectAccess": false
+      },
+      "input": {
+        "anonymize": true
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "FORBIDDEN"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "RESPONSE-PRIVACY-002",
+      "rule_citation": "internal/platform/http/submission_handler_review.go -> HandleAnonymizeSubmission",
+      "zone": "LOCK",
+      "description": "Submission belongs to a different asset",
+      "preconditions": {
+        "asset": "A"
+      },
+      "input": {
+        "submissionAsset": "B"
+      },
+      "expected": {
+        "status_or_outcome": 404,
+        "payload_or_result": {
+          "code": "SUBMISSION_NOT_FOUND"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "RESPONSE-PRIVACY-003",
+      "rule_citation": "internal/submission/store_submissions.go -> AnonymizeSubmission",
+      "zone": "LOCK",
+      "description": "File answer replaced",
+      "preconditions": {
+        "scoped": true
+      },
+      "input": {
+        "answerType": "file"
+      },
+      "expected": {
+        "status_or_outcome": "commit",
+        "payload_or_result": {
+          "file_id": "",
+          "file_name": "[DELETED_FILE]"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "RESPONSE-PRIVACY-004",
+      "rule_citation": "internal/submission/store_submissions.go -> AnonymizeSubmission",
+      "zone": "LOCK",
+      "description": "Retain staff notes",
+      "preconditions": {
+        "scoped": true
+      },
+      "input": {
+        "audience": "internal",
+        "hasAuthor": true,
+        "respondentPrefix": false
+      },
+      "expected": {
+        "status_or_outcome": "commit",
+        "payload_or_result": {
+          "retained": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "RESPONSE-PRIVACY-005",
+      "rule_citation": "internal/submission/store_submissions.go -> AnonymizeSubmission",
+      "zone": "LOCK",
+      "description": "Delete applicant note",
+      "preconditions": {
+        "scoped": true
+      },
+      "input": {
+        "audience": "applicant",
+        "hasAuthor": true
+      },
+      "expected": {
+        "status_or_outcome": "commit",
+        "payload_or_result": {
+          "retained": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "RESPONSE-PRIVACY-006",
+      "rule_citation": "web/src/components/response-summary-settings.tsx -> ResponseSummarySettings",
+      "zone": "LOCK",
+      "description": "Selection cap",
+      "preconditions": {
+        "selectedCount": 200
+      },
+      "input": {
+        "newSelection": true
+      },
+      "expected": {
+        "status_or_outcome": "disabled",
+        "payload_or_result": {
+          "allowed": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "RESPONSE-PRIVACY-007",
+      "rule_citation": "internal/submission/service.go -> AnonymizeSubmission",
+      "zone": "LOCK",
+      "description": "Storage unavailable after commit",
+      "preconditions": {
+        "committed": true
+      },
+      "input": {
+        "storageDeleteFailed": true
+      },
+      "expected": {
+        "status_or_outcome": "success",
+        "payload_or_result": {
+          "rolledBack": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "RESPONSE-PRIVACY-008",
+      "rule_citation": "internal/platform/http/submission_handler_review.go -> HandleAnonymizeSubmission",
+      "zone": "LOCK",
+      "description": "Missing authenticated principal at POST /api/v1/assets/{id}/submissions/{sub_id}/anonymize",
+      "preconditions": {
+        "session": false
+      },
+      "input": {
+        "operation": "POST /api/v1/assets/{id}/submissions/{sub_id}/anonymize"
+      },
+      "expected": {
+        "status_or_outcome": 401,
+        "payload_or_result": {
+          "code": "UNAUTHORIZED"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

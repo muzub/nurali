@@ -1,0 +1,142 @@
+{
+  "domain": "document-rendering",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "DOCUMENT-RENDERING-001",
+      "rule_citation": "internal/docx/render.go -> mmToTwips",
+      "zone": "LOCK",
+      "description": "Convert margin",
+      "preconditions": {
+        "fallback": 25
+      },
+      "input": {
+        "mm": 20
+      },
+      "expected": {
+        "status_or_outcome": "convert",
+        "payload_or_result": {
+          "twips": 1134
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "DOCUMENT-RENDERING-002",
+      "rule_citation": "internal/docx/render.go -> SubstitutePlaceholders",
+      "zone": "LOCK",
+      "description": "Recognize field alias",
+      "preconditions": {
+        "variables": {
+          "x": "Alpha"
+        }
+      },
+      "input": {
+        "text": "{{field:x}}"
+      },
+      "expected": {
+        "status_or_outcome": "render",
+        "payload_or_result": {
+          "text": "Alpha"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "DOCUMENT-RENDERING-003",
+      "rule_citation": "internal/docx/render.go -> SubstitutePlaceholders",
+      "zone": "LOCK",
+      "description": "Leave missing key intact",
+      "preconditions": {
+        "variables": {}
+      },
+      "input": {
+        "text": "{{missing}}"
+      },
+      "expected": {
+        "status_or_outcome": "render",
+        "payload_or_result": {
+          "text": "{{missing}}"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "DOCUMENT-RENDERING-004",
+      "rule_citation": "internal/docx/render.go -> loadAndValidateImage",
+      "zone": "LOCK",
+      "description": "Reject oversized input",
+      "preconditions": {
+        "resolved": true
+      },
+      "input": {
+        "bytes": 2097153
+      },
+      "expected": {
+        "status_or_outcome": "ErrImageTooLarge",
+        "payload_or_result": {
+          "accepted": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "DOCUMENT-RENDERING-005",
+      "rule_citation": "internal/documentstudio/service.go -> PreviewDOCX",
+      "zone": "LOCK",
+      "description": "Require one template source",
+      "preconditions": {
+        "allowDocxExport": true
+      },
+      "input": {
+        "variables": {}
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_INPUT"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "DOCUMENT-RENDERING-006",
+      "rule_citation": "internal/documentstudio/service.go -> BlankSupportingDOCX",
+      "zone": "LOCK",
+      "description": "Preview exception cannot grant public export",
+      "preconditions": {
+        "allowDocxExport": false,
+        "allowDocxPreviewWhenDisabled": true
+      },
+      "input": {
+        "purpose": "supporting"
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "FORMAT_DISABLED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "DOCUMENT-RENDERING-007",
+      "rule_citation": "internal/platform/http/document_studio_handler.go -> HandleBlankSupportingDOCX",
+      "zone": "LOCK",
+      "description": "Hide unsupported public flow",
+      "preconditions": {
+        "requireUISignIn": false
+      },
+      "input": {
+        "slug": "sample"
+      },
+      "expected": {
+        "status_or_outcome": 404,
+        "payload_or_result": {
+          "code": "NOT_FOUND"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

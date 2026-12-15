@@ -1,0 +1,158 @@
+{
+  "domain": "page-working-copies",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "PAGE-WORKING-COPIES-001",
+      "rule_citation": "internal/asset/store.go -> SaveDraft",
+      "zone": "LOCK",
+      "description": "Advance shared draft",
+      "preconditions": {
+        "revision": 5
+      },
+      "input": {
+        "expectedRevision": 5
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "revision": 6
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PAGE-WORKING-COPIES-002",
+      "rule_citation": "internal/platform/http/asset_handler.go -> HandleSaveDraft",
+      "zone": "LOCK",
+      "description": "Retain concurrent change",
+      "preconditions": {
+        "revision": 6
+      },
+      "input": {
+        "expectedRevision": 5
+      },
+      "expected": {
+        "status_or_outcome": 409,
+        "payload_or_result": {
+          "code": "REVISION_CONFLICT"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PAGE-WORKING-COPIES-003",
+      "rule_citation": "internal/platform/http/working_copy_handler.go -> HandleWorkingCopy",
+      "zone": "LOCK",
+      "description": "No private copy access",
+      "preconditions": {
+        "session": false
+      },
+      "input": {
+        "method": "GET"
+      },
+      "expected": {
+        "status_or_outcome": 401,
+        "payload_or_result": {
+          "code": "UNAUTHORIZED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PAGE-WORKING-COPIES-004",
+      "rule_citation": "internal/platform/http/working_copy_handler.go -> HandleWorkingCopy",
+      "zone": "LOCK",
+      "description": "Reject negative revision",
+      "preconditions": {},
+      "input": {
+        "copy_revision": -1
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_INPUT"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PAGE-WORKING-COPIES-005",
+      "rule_citation": "internal/platform/http/working_copy_handler.go -> workingCopyError",
+      "zone": "LOCK",
+      "description": "Encoded draft over limit",
+      "preconditions": {
+        "copy_revision": 0
+      },
+      "input": {
+        "draftBytes": 262145
+      },
+      "expected": {
+        "status_or_outcome": 413,
+        "payload_or_result": {
+          "code": "WORKING_COPY_TOO_LARGE"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PAGE-WORKING-COPIES-006",
+      "rule_citation": "internal/platform/http/working_copy_handler.go -> workingCopyError",
+      "zone": "LOCK",
+      "description": "Consumed copy",
+      "preconditions": {
+        "ciphertext": null
+      },
+      "input": {
+        "action": "apply",
+        "expected_revision": 2
+      },
+      "expected": {
+        "status_or_outcome": 410,
+        "payload_or_result": {
+          "code": "WORKING_COPY_EXPIRED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PAGE-WORKING-COPIES-007",
+      "rule_citation": "internal/asset/working_copy.go -> Discard",
+      "zone": "LOCK",
+      "description": "Discard once",
+      "preconditions": {
+        "copy_revision": 2
+      },
+      "input": {
+        "copy_revision": 2
+      },
+      "expected": {
+        "status_or_outcome": "success",
+        "payload_or_result": {
+          "copy_revision": 3,
+          "ciphertext": null
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PAGE-WORKING-COPIES-008",
+      "rule_citation": "internal/platform/http/working_copy_handler.go -> workingCopyError",
+      "zone": "LOCK",
+      "description": "Stale second discard",
+      "preconditions": {
+        "copy_revision": 3
+      },
+      "input": {
+        "copy_revision": 2
+      },
+      "expected": {
+        "status_or_outcome": 409,
+        "payload_or_result": {
+          "code": "WORKING_COPY_CONFLICT"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

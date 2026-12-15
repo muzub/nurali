@@ -1,0 +1,189 @@
+{
+  "domain": "governance-snapshots",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "GOVERNANCE-SNAPSHOTS-001",
+      "rule_citation": "internal/governance/service.go -> GetSnapshotStatus",
+      "zone": "LOCK",
+      "description": "No scheduled snapshots",
+      "preconditions": {
+        "role": "admin",
+        "records": 0
+      },
+      "input": {
+        "action": "status"
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "health": "manual_only",
+          "scheduled_enabled": false,
+          "backup_retention_days": 0
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "GOVERNANCE-SNAPSHOTS-002",
+      "rule_citation": "internal/governance/service.go -> TriggerSnapshot",
+      "zone": "LOCK",
+      "description": "Case-insensitive format",
+      "preconditions": {
+        "role": "super_admin",
+        "generator": true,
+        "storageReady": true
+      },
+      "input": {
+        "kind": "JSON"
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "kind": "json",
+          "format": "json",
+          "status": "completed"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "GOVERNANCE-SNAPSHOTS-003",
+      "rule_citation": "internal/governance/service.go -> TriggerSnapshot",
+      "zone": "LOCK",
+      "description": "Manual default uses SQL",
+      "preconditions": {
+        "role": "super_admin",
+        "generator": true,
+        "storageReady": true
+      },
+      "input": {
+        "kind": ""
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "kind": "manual",
+          "format": "sql"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "GOVERNANCE-SNAPSHOTS-004",
+      "rule_citation": "internal/platform/http/governance_handler.go -> HandleDownloadSnapshot",
+      "zone": "LOCK",
+      "description": "Malformed snapshot identifier",
+      "preconditions": {
+        "role": "super_admin"
+      },
+      "input": {
+        "id": "bad"
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_ID"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "GOVERNANCE-SNAPSHOTS-005",
+      "rule_citation": "internal/platform/http/governance_handler.go -> HandleDownloadSnapshot",
+      "zone": "LOCK",
+      "description": "Wrong workspace is hidden",
+      "preconditions": {
+        "role": "super_admin",
+        "targetWorkspace": "other"
+      },
+      "input": {
+        "id": "01112233-4455-4677-8899-aabbccddeeff"
+      },
+      "expected": {
+        "status_or_outcome": 404,
+        "payload_or_result": {
+          "code": "SNAPSHOT_UNAVAILABLE"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "GOVERNANCE-SNAPSHOTS-006",
+      "rule_citation": "internal/platform/http/governance_handler.go -> HandleDownloadSnapshot",
+      "zone": "LOCK",
+      "description": "Administrator cannot download history",
+      "preconditions": {
+        "role": "admin"
+      },
+      "input": {
+        "id": "01112233-4455-4677-8899-aabbccddeeff"
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "SNAPSHOT_UNAVAILABLE"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "GOVERNANCE-SNAPSHOTS-007",
+      "rule_citation": "internal/governance/data_export.go -> readWorkspaceData",
+      "zone": "LOCK",
+      "description": "Row ceiling exceeded",
+      "preconditions": {
+        "workspaceRows": 1,
+        "rowCount": 50001
+      },
+      "input": {
+        "action": "export-json"
+      },
+      "expected": {
+        "status_or_outcome": 500,
+        "payload_or_result": {
+          "code": "EXPORT_FAILED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "GOVERNANCE-SNAPSHOTS-008",
+      "rule_citation": "web/src/lib/portability.ts -> parseSnapshot",
+      "zone": "LOCK",
+      "description": "Reject overly long local input",
+      "preconditions": {
+        "length": 8000001
+      },
+      "input": {
+        "action": "parse"
+      },
+      "expected": {
+        "status_or_outcome": "reject",
+        "payload_or_result": {
+          "error": "Keep snapshots below 8 MB."
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "GOVERNANCE-SNAPSHOTS-009",
+      "rule_citation": "internal/platform/http/governance_handler.go -> HandleGetSnapshotStatus",
+      "zone": "LOCK",
+      "description": "Missing authenticated principal at GET /api/v1/governance/snapshots/status",
+      "preconditions": {
+        "session": false
+      },
+      "input": {
+        "operation": "GET /api/v1/governance/snapshots/status"
+      },
+      "expected": {
+        "status_or_outcome": 401,
+        "payload_or_result": {
+          "code": "UNAUTHORIZED"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

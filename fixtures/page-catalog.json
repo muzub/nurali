@@ -1,0 +1,228 @@
+{
+  "domain": "page-catalog",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "PAGE-CATALOG-001",
+      "rule_citation": "internal/platform/http/asset_handler.go -> HandleListAssets",
+      "zone": "LOCK",
+      "description": "Unassigned operator short-circuits before limit validation",
+      "preconditions": {
+        "role": "ContentEditor",
+        "assigned": []
+      },
+      "input": {
+        "limit": "0"
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "assets": []
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PAGE-CATALOG-002",
+      "rule_citation": "internal/platform/http/asset_handler.go -> HandleListAssets",
+      "zone": "LOCK",
+      "description": "Apply maximum after project scope",
+      "preconditions": {
+        "role": "Admin",
+        "matchingCount": 1001
+      },
+      "input": {
+        "limit": "1000"
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "count": 1000
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PAGE-CATALOG-003",
+      "rule_citation": "internal/platform/http/asset_handler.go -> HandleListAssets",
+      "zone": "LOCK",
+      "description": "Reject oversized limit",
+      "preconditions": {
+        "role": "Admin"
+      },
+      "input": {
+        "limit": "1001"
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_INPUT"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PAGE-CATALOG-004",
+      "rule_citation": "internal/platform/http/asset_handler.go -> HandleListAssets",
+      "zone": "LOCK",
+      "description": "Deny explicit foreign assignment",
+      "preconditions": {
+        "assigned": [
+          "00000000-0000-4000-8000-000000000001"
+        ],
+        "role": "ContentEditor"
+      },
+      "input": {
+        "project_id": "00000000-0000-4000-8000-000000000002"
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "FORBIDDEN"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PAGE-CATALOG-005",
+      "rule_citation": "internal/asset/service.go -> Service.CreateAsset",
+      "zone": "LOCK",
+      "description": "Blank page initializes both required inputs",
+      "preconditions": {
+        "assigned": [
+          "00000000-0000-4000-8000-000000000001"
+        ],
+        "pages": true,
+        "create": true
+      },
+      "input": {
+        "type": "page",
+        "title": "  ",
+        "slug": "abc"
+      },
+      "expected": {
+        "status_or_outcome": 201,
+        "payload_or_result": {
+          "asset": {
+            "title": "Untitled page",
+            "projectId": "00000000-0000-4000-8000-000000000001",
+            "slug": "abc",
+            "revision": 1,
+            "status": "Draft"
+          },
+          "draft": {
+            "revision": 1,
+            "fieldIds": [
+              "f_name",
+              "f_email"
+            ]
+          }
+        },
+        "side_effects": [
+          "One asset and one draft committed"
+        ]
+      }
+    },
+    {
+      "case_id": "PAGE-CATALOG-006",
+      "rule_citation": "internal/asset/validator.go -> ValidateSlug",
+      "zone": "LOCK",
+      "description": "Repeated hyphens fail before insert",
+      "preconditions": {
+        "assigned": [
+          "00000000-0000-4000-8000-000000000001"
+        ],
+        "pages": true,
+        "create": true
+      },
+      "input": {
+        "title": "Synthetic",
+        "slug": "a--b"
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_INPUT"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PAGE-CATALOG-007",
+      "rule_citation": "internal/platform/http/asset_handler.go -> HandleDeleteAsset",
+      "zone": "LOCK",
+      "description": "Ownership selects deleteOwn even with deleteOthers",
+      "preconditions": {
+        "owner": true,
+        "deleteOwn": false,
+        "deleteOthers": true,
+        "accessible": true
+      },
+      "input": {
+        "id": "00000000-0000-4000-8000-000000000003",
+        "expectedRevision": 1
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "FORBIDDEN"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PAGE-CATALOG-008",
+      "rule_citation": "internal/platform/http/asset_handler.go -> HandleDeleteAsset",
+      "zone": "LOCK",
+      "description": "Concurrent revision change prevents direct deletion",
+      "preconditions": {
+        "mode": "direct",
+        "owner": true,
+        "deleteOwn": true,
+        "accessible": true,
+        "module": true,
+        "revision": 3
+      },
+      "input": {
+        "id": "00000000-0000-4000-8000-000000000003",
+        "expectedRevision": 2
+      },
+      "expected": {
+        "status_or_outcome": 409,
+        "payload_or_result": {
+          "code": "REVISION_CONFLICT"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PAGE-CATALOG-009",
+      "rule_citation": "internal/asset/store.go -> SQLStore.DeleteAsset",
+      "zone": "LOCK",
+      "description": "Direct deletion preserves uncertain mail outcome",
+      "preconditions": {
+        "mode": "direct SQL",
+        "authorized": true,
+        "revision": 2,
+        "draftRevision": 2,
+        "email": "processing",
+        "export": "queued",
+        "auto_purge": false
+      },
+      "input": {
+        "id": "00000000-0000-4000-8000-000000000003",
+        "expectedRevision": 2
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "deleted": true
+        },
+        "side_effects": [
+          "Asset Inactive and hidden, both revisions 3, purge_after null",
+          "Email delivery_unknown and export cancelled, leases cleared"
+        ]
+      }
+    }
+  ]
+}

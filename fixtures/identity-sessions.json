@@ -1,0 +1,248 @@
+{
+  "domain": "identity-sessions",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "IDENTITY-SESSIONS-001",
+      "rule_citation": "internal/identity/store.go -> SQLStore.IsBootstrapNeeded",
+      "zone": "LOCK",
+      "description": "An empty installation offers setup",
+      "preconditions": {
+        "user_count": 0
+      },
+      "input": {
+        "method": "GET",
+        "path": "/api/v1/auth/bootstrap"
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "bootstrap_needed": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "IDENTITY-SESSIONS-002",
+      "rule_citation": "internal/platform/http/auth_handler.go -> AuthHandler.HandleBootstrap",
+      "zone": "LOCK",
+      "description": "Seven bytes fail before setup",
+      "preconditions": {
+        "users": 0,
+        "limiter": "allow"
+      },
+      "input": {
+        "workspace_name": "Demo",
+        "workspace_slug": "demo",
+        "admin_name": "Operator",
+        "admin_email": "test@example.invalid",
+        "admin_password": "1234567"
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "VALIDATION_ERROR"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "IDENTITY-SESSIONS-003",
+      "rule_citation": "internal/identity/store.go -> SQLStore.bootstrap",
+      "zone": "LOCK",
+      "description": "Losing concurrent setup detects the winner inside the lock",
+      "preconditions": {
+        "initial_count": 0,
+        "count_after_lock": 1
+      },
+      "input": {
+        "operation": "BootstrapInitial"
+      },
+      "expected": {
+        "status_or_outcome": "ErrAlreadySeeded",
+        "payload_or_result": {
+          "new_workspaces": 0
+        },
+        "side_effects": [
+          "rollback"
+        ]
+      }
+    },
+    {
+      "case_id": "IDENTITY-SESSIONS-004",
+      "rule_citation": "internal/platform/http/auth_handler.go -> AuthHandler.HandleLogin",
+      "zone": "LOCK",
+      "description": "Sixth pair attempt is refused before authentication",
+      "preconditions": {
+        "limiter": true,
+        "ip_count": 5,
+        "pair_count": 5,
+        "window_elapsed_seconds": 25
+      },
+      "input": {
+        "email": " DEMO@example.invalid ",
+        "password": "synthetic"
+      },
+      "expected": {
+        "status_or_outcome": 429,
+        "payload_or_result": {
+          "code": "RATE_LIMITED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "IDENTITY-SESSIONS-005",
+      "rule_citation": "internal/identity/store.go -> SQLStore.GetMembershipDetails",
+      "zone": "LOCK",
+      "description": "An older sample loses to an active regular workspace",
+      "preconditions": {
+        "active_memberships": [
+          {
+            "sample": true,
+            "joined_order": 1
+          },
+          {
+            "sample": false,
+            "joined_order": 2
+          }
+        ]
+      },
+      "input": {
+        "workspace_id": null
+      },
+      "expected": {
+        "status_or_outcome": "selected",
+        "payload_or_result": {
+          "sample": false,
+          "joined_order": 2
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "IDENTITY-SESSIONS-006",
+      "rule_citation": "internal/identity/service.go -> Service.Authenticate",
+      "zone": "LOCK",
+      "description": "Concurrent password replacement invalidates a just-issued session",
+      "preconditions": {
+        "valid_login": true,
+        "membership_active": true,
+        "hash_changed_after_insert": true
+      },
+      "input": {
+        "operation": "Authenticate"
+      },
+      "expected": {
+        "status_or_outcome": "ErrInvalidPassword",
+        "payload_or_result": {
+          "session_returned": false
+        },
+        "side_effects": [
+          "attempt revocation"
+        ]
+      }
+    },
+    {
+      "case_id": "IDENTITY-SESSIONS-007",
+      "rule_citation": "internal/platform/http/auth_handler.go -> AuthHandler.HandleBootstrap",
+      "zone": "LOCK",
+      "description": "Setup rejects a sixth request from the same IP before decoding malformed JSON",
+      "preconditions": {
+        "limiter": true,
+        "bootstrap_ip_count": 5,
+        "window_elapsed_seconds": 25
+      },
+      "input": {
+        "method": "POST",
+        "path": "/api/v1/auth/bootstrap",
+        "raw_body": "{"
+      },
+      "expected": {
+        "status_or_outcome": 429,
+        "payload_or_result": {
+          "code": "RATE_LIMITED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "IDENTITY-SESSIONS-008",
+      "rule_citation": "internal/platform/http/auth_handler.go -> AuthHandler.HandleMe",
+      "zone": "LOCK",
+      "description": "Empty cookie has no identity",
+      "preconditions": {},
+      "input": {
+        "cookie": ""
+      },
+      "expected": {
+        "status_or_outcome": 401,
+        "payload_or_result": {
+          "code": "UNAUTHORIZED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "IDENTITY-SESSIONS-009",
+      "rule_citation": "internal/platform/http/auth_handler.go -> AuthHandler.HandleLogout",
+      "zone": "LOCK",
+      "description": "Anonymous sign-out is idempotent",
+      "preconditions": {
+        "session": null
+      },
+      "input": {
+        "method": "POST",
+        "path": "/api/v1/auth/logout"
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "status": "ok"
+        },
+        "side_effects": [
+          "expire tautan_session"
+        ]
+      }
+    },
+    {
+      "case_id": "IDENTITY-SESSIONS-010",
+      "rule_citation": "internal/platform/http/auth_handler.go -> AuthHandler.HandleLogin",
+      "zone": "LOCK",
+      "description": "Malformed workspace selector fails before rate checks",
+      "preconditions": {},
+      "input": {
+        "email": "demo@example.invalid",
+        "password": "synthetic",
+        "workspace_id": "bad"
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_REQUEST"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "IDENTITY-SESSIONS-011",
+      "rule_citation": "internal/identity/user.go -> Session.IsValid",
+      "zone": "LOCK",
+      "description": "Absolute expiry is exclusive",
+      "preconditions": {
+        "revoked": false,
+        "idle_seconds": 3
+      },
+      "input": {
+        "now_equals_expiry": true
+      },
+      "expected": {
+        "status_or_outcome": "invalid",
+        "payload_or_result": {
+          "valid": false
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

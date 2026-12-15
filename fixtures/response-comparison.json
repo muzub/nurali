@@ -1,0 +1,172 @@
+{
+  "domain": "response-comparison",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "RESPONSE-COMPARISON-001",
+      "rule_citation": "web/src/lib/analytics-access.ts -> canReachAnalyticsPage",
+      "zone": "LOCK",
+      "description": "Page picker denied",
+      "preconditions": {
+        "canResponses": false,
+        "pagesEnabled": true
+      },
+      "input": {
+        "type": "page"
+      },
+      "expected": {
+        "status_or_outcome": "deny",
+        "payload_or_result": {
+          "visible": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "RESPONSE-COMPARISON-002",
+      "rule_citation": "web/src/lib/analytics-access.ts -> canReachAnalyticsPage",
+      "zone": "LOCK",
+      "description": "Active assignment",
+      "preconditions": {
+        "canResponses": true,
+        "pagesEnabled": true,
+        "projectIds": [
+          "P"
+        ],
+        "activeProject": "P"
+      },
+      "input": {
+        "type": "page",
+        "projectId": "P"
+      },
+      "expected": {
+        "status_or_outcome": "allow",
+        "payload_or_result": {
+          "visible": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "RESPONSE-COMPARISON-003",
+      "rule_citation": "internal/platform/http/response_query_handler.go -> HandleResponseQuery",
+      "zone": "LOCK",
+      "description": "Malformed page ID",
+      "preconditions": {
+        "authenticated": true
+      },
+      "input": {
+        "id": "bad"
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_ID"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "RESPONSE-COMPARISON-004",
+      "rule_citation": "web/src/components/page-response-insights.tsx -> ComparisonSummary",
+      "zone": "LOCK",
+      "description": "Unknown comparison base",
+      "preconditions": {
+        "current": 7
+      },
+      "input": {
+        "comparison": {
+          "state": "available",
+          "total": 0
+        }
+      },
+      "expected": {
+        "status_or_outcome": "available",
+        "payload_or_result": {
+          "difference": 7,
+          "percentageAvailable": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "RESPONSE-COMPARISON-005",
+      "rule_citation": "internal/responsequery/compare.go -> comparisonWindowOverlap",
+      "zone": "LOCK",
+      "description": "Touching endpoints share a day",
+      "preconditions": {
+        "versions": [
+          1
+        ]
+      },
+      "input": {
+        "primary": {
+          "to": "2026-11-01"
+        },
+        "secondary": {
+          "from": "2026-11-01"
+        }
+      },
+      "expected": {
+        "status_or_outcome": "overlap",
+        "payload_or_result": {
+          "effectsVisible": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "RESPONSE-COMPARISON-006",
+      "rule_citation": "internal/responsequery/compare.go -> categoryComparisonEffect",
+      "zone": "LOCK",
+      "description": "Complement privacy",
+      "preconditions": {
+        "answered": [
+          20,
+          25
+        ]
+      },
+      "input": {
+        "counts": [
+          16,
+          10
+        ]
+      },
+      "expected": {
+        "status_or_outcome": "suppressed",
+        "payload_or_result": {
+          "ratesVisible": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "RESPONSE-COMPARISON-007",
+      "rule_citation": "internal/responsequery/compare.go -> categoryComparisonEffect",
+      "zone": "LOCK",
+      "description": "Share difference",
+      "preconditions": {
+        "answered": [
+          30,
+          25
+        ]
+      },
+      "input": {
+        "counts": [
+          20,
+          10
+        ]
+      },
+      "expected": {
+        "status_or_outcome": "available",
+        "payload_or_result": {
+          "current_rate": "66.7",
+          "comparison_rate": "40.0",
+          "difference_points": "+26.7",
+          "relative_risk": "1.67"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

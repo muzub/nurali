@@ -1,0 +1,129 @@
+{
+  "domain": "workspace-permissions",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "WORKSPACE-PERMISSIONS-001",
+      "rule_citation": "internal/workspace/policy.go -> CanAccessProject",
+      "zone": "LOCK",
+      "description": "Administrator project access",
+      "preconditions": {
+        "role": "admin",
+        "assigned": []
+      },
+      "input": {
+        "project": "P"
+      },
+      "expected": {
+        "status_or_outcome": "allow",
+        "payload_or_result": {
+          "allowed": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "WORKSPACE-PERMISSIONS-002",
+      "rule_citation": "internal/workspace/policy.go -> CanAccessProject",
+      "zone": "LOCK",
+      "description": "Scoped project membership",
+      "preconditions": {
+        "role": "custom",
+        "assigned": [
+          "P"
+        ]
+      },
+      "input": {
+        "project": "P"
+      },
+      "expected": {
+        "status_or_outcome": "allow",
+        "payload_or_result": {
+          "allowed": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "WORKSPACE-PERMISSIONS-003",
+      "rule_citation": "internal/workspace/policy.go -> CanAccessProject",
+      "zone": "LOCK",
+      "description": "Scope does not follow role privileges",
+      "preconditions": {
+        "role": "custom",
+        "assigned": [
+          "Q"
+        ]
+      },
+      "input": {
+        "project": "P"
+      },
+      "expected": {
+        "status_or_outcome": "deny",
+        "payload_or_result": {
+          "allowed": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "WORKSPACE-PERMISSIONS-004",
+      "rule_citation": "internal/workspace/policy.go -> HasPermission",
+      "zone": "LOCK",
+      "description": "Case-folded permission",
+      "preconditions": {
+        "permissions": [
+          "edit"
+        ]
+      },
+      "input": {
+        "permission": "EDIT"
+      },
+      "expected": {
+        "status_or_outcome": "allow",
+        "payload_or_result": {
+          "allowed": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "WORKSPACE-PERMISSIONS-005",
+      "rule_citation": "internal/workspace/policy.go -> ValidateAdminDemotion",
+      "zone": "LOCK",
+      "description": "Protect last administrator",
+      "preconditions": {
+        "totalSuperAdmins": 1
+      },
+      "input": {
+        "action": "demote"
+      },
+      "expected": {
+        "status_or_outcome": "ErrLastAdminRemove",
+        "payload_or_result": {
+          "permitted": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "WORKSPACE-PERMISSIONS-006",
+      "rule_citation": "internal/workspace/policy.go -> ValidateAdminDemotion",
+      "zone": "LOCK",
+      "description": "Second administrator remains",
+      "preconditions": {
+        "totalSuperAdmins": 2
+      },
+      "input": {
+        "action": "demote"
+      },
+      "expected": {
+        "status_or_outcome": "allow",
+        "payload_or_result": {
+          "permitted": true
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

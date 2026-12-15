@@ -1,0 +1,153 @@
+{
+  "domain": "microsite-layout-gallery",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "MICROSITE-LAYOUT-GALLERY-001",
+      "rule_citation": "web/src/components/micro/micro-layout-presets.ts -> getPresetDefinition",
+      "zone": "LOCK",
+      "description": "Known preset",
+      "preconditions": {},
+      "input": {
+        "preset": "list"
+      },
+      "expected": {
+        "status_or_outcome": "select",
+        "payload_or_result": {
+          "name": "Classic list"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-LAYOUT-GALLERY-002",
+      "rule_citation": "web/src/components/micro/micro-layout-presets.ts -> getPresetDefinition",
+      "zone": "LOCK",
+      "description": "Unknown identifier falls back",
+      "preconditions": {},
+      "input": {
+        "preset": "synthetic"
+      },
+      "expected": {
+        "status_or_outcome": "fallback",
+        "payload_or_result": {
+          "id": "list"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-LAYOUT-GALLERY-003",
+      "rule_citation": "web/src/components/micro/micro-layout-presets.ts -> clonePresetLayout",
+      "zone": "LOCK",
+      "description": "List omits structured data",
+      "preconditions": {},
+      "input": {
+        "preset": "list"
+      },
+      "expected": {
+        "status_or_outcome": "resolve",
+        "payload_or_result": {
+          "layoutPresent": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-LAYOUT-GALLERY-004",
+      "rule_citation": "web/src/components/micro/micro-layout-presets.ts -> clonePresetLayout",
+      "zone": "LOCK",
+      "description": "Copy structured preset",
+      "preconditions": {},
+      "input": {
+        "preset": "startup"
+      },
+      "expected": {
+        "status_or_outcome": "resolve",
+        "payload_or_result": {
+          "version": 1,
+          "preset": "startup",
+          "sharedSectionObjects": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-LAYOUT-GALLERY-005",
+      "rule_citation": "web/tests/micro-layout-catalog.test.ts -> MICRO_LAYOUT_CATALOG",
+      "zone": "LOCK",
+      "description": "Starter cap",
+      "preconditions": {
+        "knownPreset": true
+      },
+      "input": {
+        "blocks": 20,
+        "sections": 20
+      },
+      "expected": {
+        "status_or_outcome": "pass-bound",
+        "payload_or_result": {
+          "withinCaps": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-LAYOUT-GALLERY-006",
+      "rule_citation": "web/tests/micro-layout-catalog.test.ts -> MICRO_LAYOUT_CATALOG",
+      "zone": "LOCK",
+      "description": "Starter over cap",
+      "preconditions": {
+        "knownPreset": true
+      },
+      "input": {
+        "blocks": 21,
+        "sections": 20
+      },
+      "expected": {
+        "status_or_outcome": "reject-catalog",
+        "payload_or_result": {
+          "withinCaps": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-LAYOUT-GALLERY-007",
+      "rule_citation": "web/tests/micro-layout-catalog.test.ts -> CREATABLE_MICRO_LAYOUT_DEFINITIONS",
+      "zone": "LOCK",
+      "description": "Non-creatable entry",
+      "preconditions": {},
+      "input": {
+        "availability": "not-recommended"
+      },
+      "expected": {
+        "status_or_outcome": "deny-create",
+        "payload_or_result": {
+          "offered": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-LAYOUT-GALLERY-008",
+      "rule_citation": "web/tests/backend/microsite-layout.spec.ts -> applyFromLibrary",
+      "zone": "LOCK",
+      "description": "Saved draft isolation",
+      "preconditions": {
+        "published": "startup"
+      },
+      "input": {
+        "draft": "event",
+        "republish": false
+      },
+      "expected": {
+        "status_or_outcome": "public-read",
+        "payload_or_result": {
+          "preset": "startup"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

@@ -1,0 +1,181 @@
+{
+  "domain": "identity-google",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "IDENTITY-GOOGLE-001",
+      "rule_citation": "internal/googleauth/service.go -> ValidateReturnTo",
+      "zone": "LOCK",
+      "description": "Default destination",
+      "preconditions": {},
+      "input": {
+        "raw": ""
+      },
+      "expected": {
+        "status_or_outcome": "success",
+        "payload_or_result": {
+          "returnTo": "/#/dashboard"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "IDENTITY-GOOGLE-002",
+      "rule_citation": "internal/googleauth/service.go -> ValidateReturnTo",
+      "zone": "LOCK",
+      "description": "External return denied",
+      "preconditions": {},
+      "input": {
+        "raw": "//example.invalid"
+      },
+      "expected": {
+        "status_or_outcome": "ErrInvalidReturnTo",
+        "payload_or_result": {
+          "accepted": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "IDENTITY-GOOGLE-003",
+      "rule_citation": "internal/platform/http/google_auth_handler.go -> HandleStart",
+      "zone": "LOCK",
+      "description": "Attempt limit reached",
+      "preconditions": {
+        "limiter": true,
+        "startsThisMinute": 20
+      },
+      "input": {
+        "purpose": "dashboard_login"
+      },
+      "expected": {
+        "status_or_outcome": 429,
+        "payload_or_result": {
+          "code": "RATE_LIMITED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "IDENTITY-GOOGLE-004",
+      "rule_citation": "internal/platform/http/google_auth_handler.go -> HandleStart",
+      "zone": "LOCK",
+      "description": "No linking principal",
+      "preconditions": {
+        "configured": true,
+        "session": false
+      },
+      "input": {
+        "purpose": "link_account"
+      },
+      "expected": {
+        "status_or_outcome": 401,
+        "payload_or_result": {
+          "code": "UNAUTHORIZED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "IDENTITY-GOOGLE-005",
+      "rule_citation": "internal/googleauth/oidc.go -> ValidateEmailAndHostedDomain",
+      "zone": "LOCK",
+      "description": "Consumer domain exemption",
+      "preconditions": {
+        "allowed": "gmail.com"
+      },
+      "input": {
+        "email": "demo@gmail.com",
+        "hd": ""
+      },
+      "expected": {
+        "status_or_outcome": "success",
+        "payload_or_result": {
+          "accepted": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "IDENTITY-GOOGLE-006",
+      "rule_citation": "internal/googleauth/oidc.go -> ValidateEmailAndHostedDomain",
+      "zone": "LOCK",
+      "description": "Hosted claim required",
+      "preconditions": {
+        "allowed": "example.invalid"
+      },
+      "input": {
+        "email": "demo@example.invalid",
+        "hd": ""
+      },
+      "expected": {
+        "status_or_outcome": "ErrDomainRejected",
+        "payload_or_result": {
+          "accepted": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "IDENTITY-GOOGLE-007",
+      "rule_citation": "internal/googleauth/service.go -> completeLinkAccount",
+      "zone": "LOCK",
+      "description": "Account mismatch",
+      "preconditions": {
+        "sameActor": true,
+        "flagValid": true
+      },
+      "input": {
+        "emailMatches": false
+      },
+      "expected": {
+        "status_or_outcome": 302,
+        "payload_or_result": {
+          "google_auth_error": "identity_mismatch"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "IDENTITY-GOOGLE-008",
+      "rule_citation": "internal/googleauth/store.go -> ConsumeOAuthState",
+      "zone": "LOCK",
+      "description": "Expiry boundary",
+      "preconditions": {
+        "expiresAt": "2030-01-01T00:00:00Z",
+        "consumed": false
+      },
+      "input": {
+        "now": "2030-01-01T00:00:00Z"
+      },
+      "expected": {
+        "status_or_outcome": "error",
+        "payload_or_result": {
+          "consumed": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "IDENTITY-GOOGLE-009",
+      "rule_citation": "internal/platform/http/google_auth_handler.go -> HandleStart",
+      "zone": "LOCK",
+      "description": "Malformed JSON at POST /api/v1/auth/google/start",
+      "preconditions": {
+        "access": "authorized",
+        "pathParameters": "valid"
+      },
+      "input": {
+        "operation": "POST /api/v1/auth/google/start",
+        "rawBody": "{"
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_REQUEST"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

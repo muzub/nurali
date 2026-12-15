@@ -1,0 +1,167 @@
+{
+  "domain": "microsite-publication",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "MICROSITE-PUBLICATION-001",
+      "rule_citation": "internal/asset/service.go -> micrositeAvailableAt",
+      "zone": "LOCK",
+      "description": "Opening instant",
+      "preconditions": {
+        "now": "2026-01-01T00:00:00Z"
+      },
+      "input": {
+        "startAt": "2026-01-01T00:00:00Z"
+      },
+      "expected": {
+        "status_or_outcome": "available",
+        "payload_or_result": {
+          "visible": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-PUBLICATION-002",
+      "rule_citation": "internal/asset/service.go -> micrositeAvailableAt",
+      "zone": "LOCK",
+      "description": "Closing instant",
+      "preconditions": {
+        "now": "2026-01-01T00:00:00Z"
+      },
+      "input": {
+        "endAt": "2026-01-01T00:00:00Z"
+      },
+      "expected": {
+        "status_or_outcome": "closed",
+        "payload_or_result": {
+          "visible": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-PUBLICATION-003",
+      "rule_citation": "internal/platform/http/microsite_handler.go -> HandleGetPublicMicrosite",
+      "zone": "LOCK",
+      "description": "Locked landing",
+      "preconditions": {
+        "protected": true,
+        "grant": false
+      },
+      "input": {
+        "method": "GET"
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "locked": true,
+          "protected": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-PUBLICATION-004",
+      "rule_citation": "internal/platform/http/microsite_handler.go -> HandleVisitorCount",
+      "zone": "LOCK",
+      "description": "Locked counter",
+      "preconditions": {
+        "protected": true,
+        "grant": false
+      },
+      "input": {
+        "operation": "visitor-count"
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "MICROSITE_LOCKED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-PUBLICATION-005",
+      "rule_citation": "internal/platform/http/microsite_handler.go -> HandleUnlockBlock",
+      "zone": "LOCK",
+      "description": "Wrong block passcode",
+      "preconditions": {
+        "siteAccess": true,
+        "type": "text",
+        "active": true
+      },
+      "input": {
+        "matches": false
+      },
+      "expected": {
+        "status_or_outcome": 401,
+        "payload_or_result": {
+          "code": "INVALID_PASSCODE"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-PUBLICATION-006",
+      "rule_citation": "internal/platform/http/microsite_handler.go -> HandlePublicMicrositeClick",
+      "zone": "LOCK",
+      "description": "Inactive block",
+      "preconditions": {
+        "grant": true,
+        "active": false
+      },
+      "input": {
+        "blockId": "sample"
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_BLOCK_ID"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-PUBLICATION-007",
+      "rule_citation": "internal/platform/http/microsite_handler.go -> validMicrositeGrant",
+      "zone": "LOCK",
+      "description": "Old grant after republish",
+      "preconditions": {
+        "version": 6,
+        "protected": true
+      },
+      "input": {
+        "signedVersion": 5
+      },
+      "expected": {
+        "status_or_outcome": "deny",
+        "payload_or_result": {
+          "granted": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-PUBLICATION-008",
+      "rule_citation": "internal/platform/http/microsite_handler.go -> HandleVisitorCount",
+      "zone": "LOCK",
+      "description": "Active counter",
+      "preconditions": {
+        "enabled": true,
+        "protected": false,
+        "realViews": 8
+      },
+      "input": {
+        "operation": "visitor-count"
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "views": 8
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

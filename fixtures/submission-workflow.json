@@ -1,0 +1,200 @@
+{
+  "domain": "submission-workflow",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "SUBMISSION-WORKFLOW-001",
+      "rule_citation": "internal/asset/validator.go -> ValidateWorkflowStatuses",
+      "zone": "LOCK",
+      "description": "Empty resets built-ins",
+      "preconditions": {},
+      "input": {
+        "statuses": []
+      },
+      "expected": {
+        "status_or_outcome": "valid",
+        "payload_or_result": {
+          "count": 5,
+          "default": "pending"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SUBMISSION-WORKFLOW-002",
+      "rule_citation": "internal/asset/validator.go -> ValidateWorkflowStatuses",
+      "zone": "LOCK",
+      "description": "First pending promoted",
+      "preconditions": {},
+      "input": {
+        "statuses": [
+          {
+            "key": "new",
+            "label": "New",
+            "category": "pending",
+            "color": "unknown"
+          }
+        ]
+      },
+      "expected": {
+        "status_or_outcome": "valid",
+        "payload_or_result": {
+          "default": "new",
+          "color": "amber"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SUBMISSION-WORKFLOW-003",
+      "rule_citation": "internal/responsequery/workflow_catalog.go -> UpdateWorkflowStatuses",
+      "zone": "LOCK",
+      "description": "Too many statuses",
+      "preconditions": {
+        "authorized": true
+      },
+      "input": {
+        "count": 17
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_STATUSES"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SUBMISSION-WORKFLOW-004",
+      "rule_citation": "internal/platform/http/submission_handler_review.go -> HandleUpdateWorkflowStatuses",
+      "zone": "LOCK",
+      "description": "Stale editor",
+      "preconditions": {
+        "revision": 5,
+        "authorized": true
+      },
+      "input": {
+        "expected_revision": 4,
+        "reason": "edit"
+      },
+      "expected": {
+        "status_or_outcome": 409,
+        "payload_or_result": {
+          "code": "WORKFLOW_CONFLICT"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SUBMISSION-WORKFLOW-005",
+      "rule_citation": "internal/responsequery/workflow_catalog.go -> UpdateWorkflowStatuses",
+      "zone": "LOCK",
+      "description": "Missing project scope",
+      "preconditions": {
+        "role": "custom",
+        "memberOfProject": false,
+        "grants": [
+          "approve",
+          "responses",
+          "settings"
+        ]
+      },
+      "input": {
+        "expected_revision": 1,
+        "reason": "edit"
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "FORBIDDEN"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SUBMISSION-WORKFLOW-006",
+      "rule_citation": "internal/responsequery/workflow_catalog.go -> validateWorkflowMappings",
+      "zone": "LOCK",
+      "description": "Missing replacement",
+      "preconditions": {
+        "removed": "old",
+        "count": 3
+      },
+      "input": {
+        "migrations": {}
+      },
+      "expected": {
+        "status_or_outcome": 409,
+        "payload_or_result": {
+          "code": "STATUS_IN_USE",
+          "in_use_count": "3"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SUBMISSION-WORKFLOW-007",
+      "rule_citation": "internal/responsequery/workflow_catalog.go -> validateWorkflowMappings",
+      "zone": "LOCK",
+      "description": "No outcome changes by migration",
+      "preconditions": {
+        "removed": "old",
+        "oldCategory": "pending",
+        "count": 1
+      },
+      "input": {
+        "migrations": {
+          "old": "approved"
+        }
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "CROSS_CATEGORY_MIGRATION"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SUBMISSION-WORKFLOW-008",
+      "rule_citation": "internal/responsequery/workflow_catalog.go -> UpdateWorkflowStatuses",
+      "zone": "LOCK",
+      "description": "Historical category binding",
+      "preconditions": {
+        "history": {
+          "old": "approved"
+        }
+      },
+      "input": {
+        "key": "old",
+        "category": "pending"
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "STATUS_CATEGORY_IMMUTABLE"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SUBMISSION-WORKFLOW-009",
+      "rule_citation": "internal/platform/http/submission_handler_review.go -> HandleUpdateWorkflowStatuses",
+      "zone": "LOCK",
+      "description": "Missing authenticated principal at PUT /api/v1/assets/{id}/workflow-statuses",
+      "preconditions": {
+        "session": false
+      },
+      "input": {
+        "operation": "PUT /api/v1/assets/{id}/workflow-statuses"
+      },
+      "expected": {
+        "status_or_outcome": 401,
+        "payload_or_result": {
+          "code": "UNAUTHORIZED"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

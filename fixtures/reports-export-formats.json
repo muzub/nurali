@@ -1,0 +1,165 @@
+{
+  "domain": "reports-export-formats",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "REPORTS-EXPORT-FORMATS-001",
+      "rule_citation": "internal/platform/http/response_query_export.go -> HandleResponseQueryExport",
+      "zone": "LOCK",
+      "description": "Stale revision",
+      "preconditions": {
+        "revision": "current"
+      },
+      "input": {
+        "expectedRevision": "prior"
+      },
+      "expected": {
+        "status_or_outcome": 409,
+        "payload_or_result": {
+          "code": "REPORT_CHANGED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "REPORTS-EXPORT-FORMATS-002",
+      "rule_citation": "internal/platform/http/response_query_export.go -> HandleResponseQueryExport",
+      "zone": "LOCK",
+      "description": "PDF row ceiling crossed",
+      "preconditions": {
+        "revisionMatches": true,
+        "rows": 501
+      },
+      "input": {
+        "format": "pdf"
+      },
+      "expected": {
+        "status_or_outcome": 422,
+        "payload_or_result": {
+          "code": "EXPORT_TOO_LARGE"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "REPORTS-EXPORT-FORMATS-003",
+      "rule_citation": "internal/platform/http/response_query_export.go -> HandleResponseQueryExport",
+      "zone": "LOCK",
+      "description": "Unsupported format",
+      "preconditions": {},
+      "input": {
+        "format": "zip"
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_FORMAT"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "REPORTS-EXPORT-FORMATS-004",
+      "rule_citation": "internal/platform/http/response_query_export.go -> responseExportTable",
+      "zone": "LOCK",
+      "description": "Duplicate labels and reserved heading",
+      "preconditions": {
+        "reviewScope": 0
+      },
+      "input": {
+        "labels": [
+          "A",
+          "A",
+          "Submitted"
+        ]
+      },
+      "expected": {
+        "status_or_outcome": "ok",
+        "payload_or_result": {
+          "headers": [
+            "A",
+            "A [2]",
+            "Submitted",
+            "Submitted [2]",
+            "Receipt",
+            "Form version"
+          ]
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "REPORTS-EXPORT-FORMATS-005",
+      "rule_citation": "internal/submission/service.go -> SanitizeCSVCell",
+      "zone": "LOCK",
+      "description": "Leading space formula prefix",
+      "preconditions": {},
+      "input": {
+        "value": " =2"
+      },
+      "expected": {
+        "status_or_outcome": "ok",
+        "payload_or_result": {
+          "value": "' =2"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "REPORTS-EXPORT-FORMATS-006",
+      "rule_citation": "internal/report/file_zip.go -> archiveName",
+      "zone": "LOCK",
+      "description": "Directory removal",
+      "preconditions": {},
+      "input": {
+        "raw": "dir/a_b.pdf"
+      },
+      "expected": {
+        "status_or_outcome": "ok",
+        "payload_or_result": {
+          "name": "a_b.pdf"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "REPORTS-EXPORT-FORMATS-007",
+      "rule_citation": "internal/report/file_zip.go -> OpenZipExport",
+      "zone": "LOCK",
+      "description": "Wrong user denied",
+      "preconditions": {
+        "requester": "A",
+        "status": "completed"
+      },
+      "input": {
+        "user": "B"
+      },
+      "expected": {
+        "status_or_outcome": "ErrDownloadUnauthorized",
+        "payload_or_result": {
+          "allowed": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "REPORTS-EXPORT-FORMATS-008",
+      "rule_citation": "internal/platform/http/response_query_export.go -> HandleResponseQueryExport",
+      "zone": "LOCK",
+      "description": "Missing authenticated principal at POST /api/v1/assets/{id}/response-analytics/export",
+      "preconditions": {
+        "session": false
+      },
+      "input": {
+        "operation": "POST /api/v1/assets/{id}/response-analytics/export"
+      },
+      "expected": {
+        "status_or_outcome": 401,
+        "payload_or_result": {
+          "code": "UNAUTHORIZED"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

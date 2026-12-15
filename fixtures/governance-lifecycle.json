@@ -1,0 +1,189 @@
+{
+  "domain": "governance-lifecycle",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "GOVERNANCE-LIFECYCLE-001",
+      "rule_citation": "internal/governance/remediation_parser_test.go -> TestReview2110StagingMixedCaseHeadersAndFullRows",
+      "zone": "LOCK",
+      "description": "Mixed-case import exceeds visible preview",
+      "preconditions": {
+        "role": "admin"
+      },
+      "input": {
+        "entity": "masters",
+        "headers": [
+          "Key",
+          "Title"
+        ],
+        "uniqueRows": 101
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "previewLength": 100,
+          "valid_rows": 101,
+          "headers": [
+            "key",
+            "title"
+          ]
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "GOVERNANCE-LIFECYCLE-002",
+      "rule_citation": "internal/governance/bulk.go -> CommitBulk",
+      "zone": "LOCK",
+      "description": "Master dataset created from all rows",
+      "preconditions": {
+        "role": "admin",
+        "master": true,
+        "projectActive": true
+      },
+      "input": {
+        "entity": "masters",
+        "rowCount": 101,
+        "title": "Catalog",
+        "project_id": "01112233-4455-4677-8899-aabbccddeeff"
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "created": 1,
+          "imported": 101,
+          "updated": 0,
+          "skipped": 0
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "GOVERNANCE-LIFECYCLE-003",
+      "rule_citation": "internal/governance/bulk.go -> CommitBulk",
+      "zone": "LOCK",
+      "description": "Too many records",
+      "preconditions": {
+        "role": "admin"
+      },
+      "input": {
+        "entity": "users",
+        "rowCount": 5001
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "COMMIT_FAILED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "GOVERNANCE-LIFECYCLE-004",
+      "rule_citation": "internal/governance/bulk.go -> CommitBulk",
+      "zone": "LOCK",
+      "description": "Reject privileged role",
+      "preconditions": {
+        "role": "super_admin"
+      },
+      "input": {
+        "entity": "users",
+        "rows": [
+          {
+            "name": "Example",
+            "email": "tester@example.invalid",
+            "role_id": "super_admin"
+          }
+        ]
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "FORBIDDEN"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "GOVERNANCE-LIFECYCLE-005",
+      "rule_citation": "internal/governance/bulk.go -> CommitBulk",
+      "zone": "LOCK",
+      "description": "Conflicting existing account rolls back",
+      "preconditions": {
+        "role": "admin",
+        "existingAtRow": 3
+      },
+      "input": {
+        "entity": "users",
+        "rowCount": 2
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "COMMIT_FAILED",
+          "committed": 0
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "GOVERNANCE-LIFECYCLE-006",
+      "rule_citation": "internal/governance/service.go -> PurgeRecycleItem",
+      "zone": "LOCK",
+      "description": "Wrong phrase for governance",
+      "preconditions": {
+        "role": "super_admin"
+      },
+      "input": {
+        "confirmation_phrase": "DELETE PERMANENTLY"
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "PHRASE_MISMATCH"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "GOVERNANCE-LIFECYCLE-007",
+      "rule_citation": "internal/governance/service.go -> FactoryReset",
+      "zone": "LOCK",
+      "description": "Unverified password blocks reset",
+      "preconditions": {
+        "role": "super_admin",
+        "identity": false
+      },
+      "input": {
+        "phrase": "FACTORY RESET"
+      },
+      "expected": {
+        "status_or_outcome": 401,
+        "payload_or_result": {
+          "code": "INVALID_PASSWORD",
+          "committed": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "GOVERNANCE-LIFECYCLE-008",
+      "rule_citation": "internal/platform/http/governance_handler.go -> HandlePreviewStaging",
+      "zone": "LOCK",
+      "description": "Missing authenticated principal at POST /api/v1/governance/staging/preview",
+      "preconditions": {
+        "session": false
+      },
+      "input": {
+        "operation": "POST /api/v1/governance/staging/preview"
+      },
+      "expected": {
+        "status_or_outcome": 401,
+        "payload_or_result": {
+          "code": "UNAUTHORIZED"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

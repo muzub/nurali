@@ -1,0 +1,147 @@
+{
+  "domain": "hr-service-catalog",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "HR-SERVICE-CATALOG-001",
+      "rule_citation": "internal/hrservices/catalog_test.go -> TestServiceCatalogHasFourSectionsAndTwentyFiveUniqueNumbers",
+      "zone": "LOCK",
+      "description": "Check directory totals",
+      "preconditions": {
+        "sections": [
+          6,
+          7,
+          11,
+          1
+        ]
+      },
+      "input": {
+        "uniqueNumbers": 25,
+        "uniqueSlugs": 25
+      },
+      "expected": {
+        "status_or_outcome": "valid",
+        "payload_or_result": {
+          "services": 25
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "HR-SERVICE-CATALOG-002",
+      "rule_citation": "internal/hrservices/catalog_test.go -> TestServiceCatalogHasFourSectionsAndTwentyFiveUniqueNumbers",
+      "zone": "LOCK",
+      "description": "Department service grant",
+      "preconditions": {
+        "signedIn": true
+      },
+      "input": {
+        "number": "05"
+      },
+      "expected": {
+        "status_or_outcome": "require",
+        "payload_or_result": {
+          "requiredGrant": "department_admin"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "HR-SERVICE-CATALOG-003",
+      "rule_citation": "internal/hrservices/catalog_test.go -> TestServiceCatalogHasFourSectionsAndTwentyFiveUniqueNumbers",
+      "zone": "LOCK",
+      "description": "Ticket exception",
+      "preconditions": {
+        "signedIn": true
+      },
+      "input": {
+        "slug": "sdm-pengajuan-jabfung-dosen"
+      },
+      "expected": {
+        "status_or_outcome": "configure",
+        "payload_or_result": {
+          "ticket": false,
+          "receipt": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "HR-SERVICE-CATALOG-004",
+      "rule_citation": "internal/hrservices/catalog_test.go -> TestPageFieldsAndTemplatesUseResolvableReferences",
+      "zone": "LOCK",
+      "description": "Reject unbound dropdown",
+      "preconditions": {
+        "type": "dropdown"
+      },
+      "input": {
+        "optionKey": ""
+      },
+      "expected": {
+        "status_or_outcome": "invalid",
+        "payload_or_result": {
+          "valid": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "HR-SERVICE-CATALOG-005",
+      "rule_citation": "internal/hrservices/catalog_test.go -> TestStarterReferenceDataAndTemplatesAreComplete",
+      "zone": "LOCK",
+      "description": "Reject incomplete dataset row",
+      "preconditions": {
+        "columns": 3
+      },
+      "input": {
+        "rowWidth": 2
+      },
+      "expected": {
+        "status_or_outcome": "invalid",
+        "payload_or_result": {
+          "valid": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "HR-SERVICE-CATALOG-006",
+      "rule_citation": "internal/hrservices/letters.go -> configureLetters",
+      "zone": "LOCK",
+      "description": "Non-issuable second reference",
+      "preconditions": {
+        "templates": 2
+      },
+      "input": {
+        "number": "08"
+      },
+      "expected": {
+        "status_or_outcome": "configure",
+        "payload_or_result": {
+          "secondPurpose": "reference"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "HR-SERVICE-CATALOG-007",
+      "rule_citation": "internal/hrservices/letters.go -> assignment",
+      "zone": "LOCK",
+      "description": "Annex placement",
+      "preconditions": {
+        "templateIndex": 1
+      },
+      "input": {
+        "number": "07"
+      },
+      "expected": {
+        "status_or_outcome": "configure",
+        "payload_or_result": {
+          "startNewPage": true,
+          "columnCount": 4
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

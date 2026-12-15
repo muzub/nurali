@@ -1,0 +1,191 @@
+{
+  "domain": "reports-export-lifecycle",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "REPORTS-EXPORT-LIFECYCLE-001",
+      "rule_citation": "internal/report/service.go -> startExportWorker",
+      "zone": "LOCK",
+      "description": "Saturated workers",
+      "preconditions": {
+        "active": 2,
+        "capacity": 2
+      },
+      "input": {
+        "newJob": true
+      },
+      "expected": {
+        "status_or_outcome": "defer",
+        "payload_or_result": {
+          "launched": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "REPORTS-EXPORT-LIFECYCLE-002",
+      "rule_citation": "internal/report/service.go -> workerAuthorized",
+      "zone": "LOCK",
+      "description": "Sensitivity revoked",
+      "preconditions": {
+        "active": true,
+        "permissions": [
+          "responses",
+          "export"
+        ]
+      },
+      "input": {
+        "includeSensitive": true
+      },
+      "expected": {
+        "status_or_outcome": "deny",
+        "payload_or_result": {
+          "authorized": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "REPORTS-EXPORT-LIFECYCLE-003",
+      "rule_citation": "internal/report/service.go -> workerAuthorized",
+      "zone": "LOCK",
+      "description": "Authorized workspace worker",
+      "preconditions": {
+        "active": true,
+        "permissions": [
+          "responses",
+          "export"
+        ]
+      },
+      "input": {
+        "projectId": null,
+        "includeSensitive": false
+      },
+      "expected": {
+        "status_or_outcome": "allow",
+        "payload_or_result": {
+          "authorized": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "REPORTS-EXPORT-LIFECYCLE-004",
+      "rule_citation": "internal/report/service.go -> processExportJob",
+      "zone": "LOCK",
+      "description": "Lost lease blocks completion",
+      "preconditions": {
+        "fenced": true,
+        "leaseLost": true
+      },
+      "input": {
+        "status": "completed"
+      },
+      "expected": {
+        "status_or_outcome": "reject",
+        "payload_or_result": {
+          "stored": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "REPORTS-EXPORT-LIFECYCLE-005",
+      "rule_citation": "internal/report/service.go -> processExportJob",
+      "zone": "LOCK",
+      "description": "Output budget crossed",
+      "preconditions": {
+        "format": "pdf"
+      },
+      "input": {
+        "generatedBytes": 33554433
+      },
+      "expected": {
+        "status_or_outcome": "failed",
+        "payload_or_result": {
+          "error": "ErrReportTooLarge"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "REPORTS-EXPORT-LIFECYCLE-006",
+      "rule_citation": "internal/report/service.go -> RecoverPendingExports",
+      "zone": "LOCK",
+      "description": "Transient asset lookup",
+      "preconditions": {
+        "state": "queued"
+      },
+      "input": {
+        "error": "transient"
+      },
+      "expected": {
+        "status_or_outcome": "skip",
+        "payload_or_result": {
+          "state": "queued"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "REPORTS-EXPORT-LIFECYCLE-007",
+      "rule_citation": "internal/report/artifact_cleanup.go -> CleanupArtifacts",
+      "zone": "LOCK",
+      "description": "Expired but processing reference",
+      "preconditions": {
+        "olderThan24Hours": true,
+        "expired": true
+      },
+      "input": {
+        "status": "processing"
+      },
+      "expected": {
+        "status_or_outcome": "retain",
+        "payload_or_result": {
+          "deleted": 0
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "REPORTS-EXPORT-LIFECYCLE-008",
+      "rule_citation": "internal/report/artifact_cleanup.go -> CleanupArtifacts",
+      "zone": "LOCK",
+      "description": "Old unreferenced artifact",
+      "preconditions": {
+        "olderThan24Hours": true,
+        "locked": true,
+        "maintenance": false
+      },
+      "input": {
+        "references": []
+      },
+      "expected": {
+        "status_or_outcome": "delete",
+        "payload_or_result": {
+          "deleted": 1
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "REPORTS-EXPORT-LIFECYCLE-009",
+      "rule_citation": "internal/report/artifact_cleanup.go -> validArtifactKey",
+      "zone": "LOCK",
+      "description": "Nested object denied",
+      "preconditions": {
+        "prefix": "exports/"
+      },
+      "input": {
+        "key": "exports/extra/report.pdf"
+      },
+      "expected": {
+        "status_or_outcome": "deny",
+        "payload_or_result": {
+          "valid": false
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

@@ -1,0 +1,153 @@
+{
+  "domain": "document-templates",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "DOCUMENT-TEMPLATES-001",
+      "rule_citation": "internal/documentstudio/store.go -> CreateTemplate",
+      "zone": "LOCK",
+      "description": "First revision on insert",
+      "preconditions": {
+        "access": true,
+        "pageExists": true
+      },
+      "input": {
+        "name": "Sample",
+        "assetId": "00000000-0000-4000-8000-000000000001"
+      },
+      "expected": {
+        "status_or_outcome": 201,
+        "payload_or_result": {
+          "revision": 1
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "DOCUMENT-TEMPLATES-002",
+      "rule_citation": "internal/documentstudio/store.go -> UpdateTemplate",
+      "zone": "LOCK",
+      "description": "Replace page default",
+      "preconditions": {
+        "revision": 2,
+        "otherDefaultRevision": 4
+      },
+      "input": {
+        "expectedRevision": 2,
+        "isDefault": true,
+        "name": "Next"
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "revision": 3,
+          "otherDefaultRevision": 5,
+          "otherDefault": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "DOCUMENT-TEMPLATES-003",
+      "rule_citation": "internal/documentstudio/store.go -> UpdateTemplate",
+      "zone": "LOCK",
+      "description": "Reject stale update",
+      "preconditions": {
+        "revision": 4
+      },
+      "input": {
+        "expectedRevision": 3,
+        "name": "Next"
+      },
+      "expected": {
+        "status_or_outcome": 409,
+        "payload_or_result": {
+          "code": "REVISION_CONFLICT"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "DOCUMENT-TEMPLATES-004",
+      "rule_citation": "internal/platform/http/document_studio_handler.go -> HandleDeleteTemplate",
+      "zone": "LOCK",
+      "description": "Revision required",
+      "preconditions": {
+        "session": true,
+        "deleteOwn": true
+      },
+      "input": {
+        "body": {}
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_INPUT"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "DOCUMENT-TEMPLATES-005",
+      "rule_citation": "internal/documentstudio/service.go -> DeleteTemplate",
+      "zone": "LOCK",
+      "description": "Cannot delete colleague template",
+      "preconditions": {
+        "deleteOwn": true,
+        "deleteOthers": false,
+        "owner": false,
+        "role": "custom"
+      },
+      "input": {
+        "expectedRevision": 2
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "FORBIDDEN"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "DOCUMENT-TEMPLATES-006",
+      "rule_citation": "internal/documentstudio/service.go -> OpenTemplateAsset",
+      "zone": "LOCK",
+      "description": "Reject unlinked image",
+      "preconditions": {
+        "access": true,
+        "referenced": false
+      },
+      "input": {
+        "file_asset_id": "00000000-0000-4000-8000-000000000001"
+      },
+      "expected": {
+        "status_or_outcome": 404,
+        "payload_or_result": {
+          "code": "NOT_FOUND"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "DOCUMENT-TEMPLATES-007",
+      "rule_citation": "internal/platform/http/document_studio_handler.go -> HandleGetTemplate",
+      "zone": "LOCK",
+      "description": "Malformed identifier at GET /api/v1/document-templates/{id}",
+      "preconditions": {
+        "access": "authorized"
+      },
+      "input": {
+        "operation": "GET /api/v1/document-templates/{id}",
+        "id": "not-a-uuid"
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_ID"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

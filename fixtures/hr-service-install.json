@@ -1,0 +1,153 @@
+{
+  "domain": "hr-service-install",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "HR-SERVICE-INSTALL-001",
+      "rule_citation": "internal/hrservices/seed_integration_test.go -> TestInstallCreatesCatalogAndIsIdempotent",
+      "zone": "LOCK",
+      "description": "Fresh workspace install",
+      "preconditions": {
+        "eligible": true,
+        "session": true,
+        "settings": true
+      },
+      "input": {},
+      "expected": {
+        "status_or_outcome": 201,
+        "payload_or_result": {
+          "pages_created": 25,
+          "templates_created": 17,
+          "project_created": true,
+          "microsite_created": true,
+          "datasets_created": 3,
+          "option_lists_created": 16
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "HR-SERVICE-INSTALL-002",
+      "rule_citation": "internal/hrservices/seed_integration_test.go -> TestInstallCreatesCatalogAndIsIdempotent",
+      "zone": "LOCK",
+      "description": "Repeat without duplication",
+      "preconditions": {
+        "installed": true,
+        "eligible": true,
+        "settings": true
+      },
+      "input": {},
+      "expected": {
+        "status_or_outcome": 201,
+        "payload_or_result": {
+          "pages_created": 0,
+          "templates_created": 0,
+          "pages_skipped": 25,
+          "templates_skipped": 17,
+          "profile_policy_created": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "HR-SERVICE-INSTALL-003",
+      "rule_citation": "internal/hrservices/seed_integration_test.go -> TestInstallUpgradesLegacyCollectionPageWithoutOverwritingAdminEdits",
+      "zone": "LOCK",
+      "description": "Keep administrator approval setting",
+      "preconditions": {
+        "installed": true,
+        "edited": true,
+        "approval": false
+      },
+      "input": {
+        "action": "install"
+      },
+      "expected": {
+        "status_or_outcome": "preserve",
+        "payload_or_result": {
+          "approval": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "HR-SERVICE-INSTALL-004",
+      "rule_citation": "internal/platform/http/hr_services_handler.go -> install",
+      "zone": "LOCK",
+      "description": "Nil UUID is not the default selection",
+      "preconditions": {
+        "session": true,
+        "settings": true
+      },
+      "input": {
+        "project_id": "00000000-0000-0000-0000-000000000000"
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_PROJECT"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "HR-SERVICE-INSTALL-005",
+      "rule_citation": "internal/platform/http/hr_services_handler.go -> install",
+      "zone": "LOCK",
+      "description": "Oversize undecodable selection",
+      "preconditions": {
+        "session": true,
+        "settings": true
+      },
+      "input": {
+        "bodyBytes": 2049,
+        "truncatedJSON": true
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_BODY"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "HR-SERVICE-INSTALL-006",
+      "rule_citation": "internal/platform/http/hr_services_handler.go -> install",
+      "zone": "LOCK",
+      "description": "Workspace denies installer",
+      "preconditions": {
+        "session": true,
+        "settings": true,
+        "serviceError": "ErrForbidden"
+      },
+      "input": {},
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "FORBIDDEN"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "HR-SERVICE-INSTALL-007",
+      "rule_citation": "internal/platform/http/hr_services_handler.go -> install",
+      "zone": "LOCK",
+      "description": "Bad reference data",
+      "preconditions": {
+        "session": true,
+        "settings": true,
+        "serviceError": "other"
+      },
+      "input": {},
+      "expected": {
+        "status_or_outcome": 422,
+        "payload_or_result": {
+          "code": "HR_SERVICES_INSTALL_FAILED"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

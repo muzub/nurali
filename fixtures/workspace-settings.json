@@ -1,0 +1,151 @@
+{
+  "domain": "workspace-settings",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "WORKSPACE-SETTINGS-001",
+      "rule_citation": "internal/workspace/service.go -> SetFeature",
+      "zone": "LOCK",
+      "description": "Enable configured sign-in",
+      "preconditions": {
+        "role": "super_admin",
+        "workspaceConfigured": true
+      },
+      "input": {
+        "key": "googleSignIn",
+        "enabled": true
+      },
+      "expected": {
+        "status_or_outcome": "saved",
+        "payload_or_result": {
+          "enabled": true
+        },
+        "side_effects": [
+          "Persist workspace switch"
+        ]
+      }
+    },
+    {
+      "case_id": "WORKSPACE-SETTINGS-002",
+      "rule_citation": "internal/workspace/service.go -> SetFeature",
+      "zone": "LOCK",
+      "description": "Missing configuration",
+      "preconditions": {
+        "role": "super_admin",
+        "workspaceConfigured": false,
+        "serverConfigured": false
+      },
+      "input": {
+        "key": "googleSignIn",
+        "enabled": true
+      },
+      "expected": {
+        "status_or_outcome": "reject",
+        "payload_or_result": {
+          "changed": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "WORKSPACE-SETTINGS-003",
+      "rule_citation": "internal/workspace/service.go -> SetFeature",
+      "zone": "LOCK",
+      "description": "Reserved feature",
+      "preconditions": {
+        "role": "admin",
+        "permission": "PermFeatures"
+      },
+      "input": {
+        "key": "planner",
+        "enabled": true
+      },
+      "expected": {
+        "status_or_outcome": "ErrForbidden",
+        "payload_or_result": {
+          "changed": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "WORKSPACE-SETTINGS-004",
+      "rule_citation": "internal/workspace/service.go -> UpdateWorkspaceSettings",
+      "zone": "LOCK",
+      "description": "Oversized workspace name",
+      "preconditions": {
+        "permission": "PermSettings"
+      },
+      "input": {
+        "workspace_name_repeat": "a",
+        "repeatCount": 256
+      },
+      "expected": {
+        "status_or_outcome": "reject",
+        "payload_or_result": {
+          "changed": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "WORKSPACE-SETTINGS-005",
+      "rule_citation": "internal/workspace/service.go -> UpdateWorkspaceSettings",
+      "zone": "LOCK",
+      "description": "Unknown timezone",
+      "preconditions": {
+        "permission": "PermSettings"
+      },
+      "input": {
+        "timezone": "Region/NoSuchZone"
+      },
+      "expected": {
+        "status_or_outcome": "reject",
+        "payload_or_result": {
+          "changed": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "WORKSPACE-SETTINGS-006",
+      "rule_citation": "internal/platform/http/workspace_handler.go -> HandleListFeatures",
+      "zone": "LOCK",
+      "description": "Missing authenticated principal at GET /api/v1/workspace/features",
+      "preconditions": {
+        "session": false
+      },
+      "input": {
+        "operation": "GET /api/v1/workspace/features"
+      },
+      "expected": {
+        "status_or_outcome": 401,
+        "payload_or_result": {
+          "code": "UNAUTHORIZED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "WORKSPACE-SETTINGS-007",
+      "rule_citation": "internal/platform/http/workspace_handler.go -> HandleSetFeature",
+      "zone": "LOCK",
+      "description": "Malformed JSON at PATCH /api/v1/workspace/features/{key}",
+      "preconditions": {
+        "access": "authorized",
+        "pathParameters": "valid"
+      },
+      "input": {
+        "operation": "PATCH /api/v1/workspace/features/{key}",
+        "rawBody": "{"
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_REQUEST"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

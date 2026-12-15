@@ -1,0 +1,207 @@
+{
+  "domain": "document-issuance",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "DOCUMENT-ISSUANCE-001",
+      "rule_citation": "internal/documentstudio/service.go -> GetSubmissionDocuments",
+      "zone": "LOCK",
+      "description": "Read blocked view without issuance",
+      "preconditions": {
+        "responses": true,
+        "anonymized": true
+      },
+      "input": {
+        "operation": "GET"
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "blockedReason": "anonymized"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "DOCUMENT-ISSUANCE-002",
+      "rule_citation": "internal/platform/http/document_studio_handler.go -> HandleIssueSubmissionDocument",
+      "zone": "LOCK",
+      "description": "Approval grant also required",
+      "preconditions": {
+        "session": true,
+        "permissions": [
+          "responses"
+        ]
+      },
+      "input": {
+        "format": "print"
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "FORBIDDEN"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "DOCUMENT-ISSUANCE-003",
+      "rule_citation": "internal/documentstudio/service.go -> issueDocument",
+      "zone": "LOCK",
+      "description": "Preview is still approval gated",
+      "preconditions": {
+        "requireApprovedBeforeIssue": true,
+        "approval": true,
+        "status": "pending"
+      },
+      "input": {
+        "format": "print",
+        "recordIssuance": false
+      },
+      "expected": {
+        "status_or_outcome": 409,
+        "payload_or_result": {
+          "code": "APPROVAL_REQUIRED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "DOCUMENT-ISSUANCE-004",
+      "rule_citation": "internal/documentstudio/service.go -> issueDocument",
+      "zone": "LOCK",
+      "description": "Reject unconfirmed image",
+      "preconditions": {
+        "activeSignatureImage": true,
+        "allowPrintExport": true
+      },
+      "input": {
+        "format": "print",
+        "recordIssuance": true,
+        "letterNumber": "A-1",
+        "signerTitle": "Lead",
+        "signerName": "Sample",
+        "confirmSignatureImage": false
+      },
+      "expected": {
+        "status_or_outcome": 422,
+        "payload_or_result": {
+          "code": "SIGNATURE_CONFIRM_REQUIRED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "DOCUMENT-ISSUANCE-005",
+      "rule_citation": "internal/documentstudio/service.go -> issueDocument",
+      "zone": "LOCK",
+      "description": "No inline recording",
+      "preconditions": {
+        "allowDocxExport": true
+      },
+      "input": {
+        "format": "docx",
+        "template": {
+          "name": "Sample"
+        },
+        "recordIssuance": true,
+        "letterNumber": "A-2"
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_INPUT"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "DOCUMENT-ISSUANCE-006",
+      "rule_citation": "internal/documentstudio/service.go -> issueDocument",
+      "zone": "LOCK",
+      "description": "Stable replay",
+      "preconditions": {
+        "sameRequest": true,
+        "sameRender": true,
+        "priorIssue": true
+      },
+      "input": {
+        "format": "print",
+        "recordIssuance": true,
+        "issueKey": "00000000-0000-4000-8000-000000000001"
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "newRecords": 0
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "DOCUMENT-ISSUANCE-007",
+      "rule_citation": "internal/documentstudio/service.go -> issueDocument",
+      "zone": "LOCK",
+      "description": "Reject changed replay",
+      "preconditions": {
+        "sameRequest": true,
+        "sameRender": false,
+        "priorIssue": true
+      },
+      "input": {
+        "format": "print",
+        "recordIssuance": true,
+        "issueKey": "00000000-0000-4000-8000-000000000001"
+      },
+      "expected": {
+        "status_or_outcome": 409,
+        "payload_or_result": {
+          "code": "ISSUANCE_INPUTS_CHANGED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "DOCUMENT-ISSUANCE-008",
+      "rule_citation": "internal/documentstudio/service.go -> IssueDocument",
+      "zone": "LOCK",
+      "description": "Automatic collision budget",
+      "preconditions": {
+        "consecutiveConflicts": 5
+      },
+      "input": {
+        "format": "print",
+        "recordIssuance": true,
+        "autoLetterNumber": true
+      },
+      "expected": {
+        "status_or_outcome": 409,
+        "payload_or_result": {
+          "code": "LETTER_NUMBER_IN_USE",
+          "attempts": 5
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "DOCUMENT-ISSUANCE-009",
+      "rule_citation": "internal/platform/http/document_studio_handler.go -> HandleGetSubmissionDocuments",
+      "zone": "LOCK",
+      "description": "Malformed identifier at GET /api/v1/assets/{id}/submissions/{sub_id}/documents",
+      "preconditions": {
+        "access": "authorized"
+      },
+      "input": {
+        "operation": "GET /api/v1/assets/{id}/submissions/{sub_id}/documents",
+        "id": "not-a-uuid"
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_ID"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

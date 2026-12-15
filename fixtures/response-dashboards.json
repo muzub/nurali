@@ -1,0 +1,182 @@
+{
+  "domain": "response-dashboards",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "RESPONSE-DASHBOARDS-001",
+      "rule_citation": "internal/responsequery/presentation.go -> validateDashboard",
+      "zone": "LOCK",
+      "description": "Blank dashboard name",
+      "preconditions": {},
+      "input": {
+        "name": ""
+      },
+      "expected": {
+        "status_or_outcome": "ErrInvalid",
+        "payload_or_result": {
+          "valid": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "RESPONSE-DASHBOARDS-002",
+      "rule_citation": "internal/responsequery/presentation.go -> validateDashboardsPreserving",
+      "zone": "LOCK",
+      "description": "Picker capacity exceeded",
+      "preconditions": {},
+      "input": {
+        "dashboardCount": 13
+      },
+      "expected": {
+        "status_or_outcome": "ErrInvalid",
+        "payload_or_result": {
+          "valid": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "RESPONSE-DASHBOARDS-003",
+      "rule_citation": "internal/responsequery/widgets.go -> validateWidgetDashboard",
+      "zone": "LOCK",
+      "description": "Valid response metric",
+      "preconditions": {
+        "kind": "widgets",
+        "config_version": 1
+      },
+      "input": {
+        "type": "metric",
+        "measure": "total",
+        "fields": [],
+        "span": 3
+      },
+      "expected": {
+        "status_or_outcome": "ok",
+        "payload_or_result": {
+          "valid": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "RESPONSE-DASHBOARDS-004",
+      "rule_citation": "internal/responsequery/widgets.go -> widgetCapabilities",
+      "zone": "LOCK",
+      "description": "Sensitive column blocked",
+      "preconditions": {
+        "sensitive": true
+      },
+      "input": {
+        "type": "number",
+        "measurement": "quantitative"
+      },
+      "expected": {
+        "status_or_outcome": "deny",
+        "payload_or_result": {
+          "measures": [],
+          "category": false,
+          "histogram": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "RESPONSE-DASHBOARDS-005",
+      "rule_citation": "internal/responsequery/widgets.go -> DashboardQuery",
+      "zone": "LOCK",
+      "description": "Ambiguous dashboard selector",
+      "preconditions": {},
+      "input": {
+        "dashboard_id": "existing",
+        "definition": {}
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_DASHBOARD"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "RESPONSE-DASHBOARDS-006",
+      "rule_citation": "internal/responsequery/presentation.go -> Presentation",
+      "zone": "LOCK",
+      "description": "Overwrite prevented",
+      "preconditions": {
+        "savedRevision": 2
+      },
+      "input": {
+        "revision": 1
+      },
+      "expected": {
+        "status_or_outcome": 409,
+        "payload_or_result": {
+          "code": "PRESENTATION_CHANGED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "RESPONSE-DASHBOARDS-007",
+      "rule_citation": "internal/responsequery/widgets.go -> aggregateResult",
+      "zone": "LOCK",
+      "description": "Answer share",
+      "preconditions": {
+        "answered": 7,
+        "eligible": 8
+      },
+      "input": {
+        "measure": "completion"
+      },
+      "expected": {
+        "status_or_outcome": "ready",
+        "payload_or_result": {
+          "value": "87.5",
+          "base_n": 8,
+          "unit": "%"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "RESPONSE-DASHBOARDS-008",
+      "rule_citation": "internal/responsequery/widgets.go -> aggregateResult",
+      "zone": "LOCK",
+      "description": "Too much trend detail",
+      "preconditions": {
+        "activityBuckets": 121
+      },
+      "input": {
+        "type": "trend"
+      },
+      "expected": {
+        "status_or_outcome": "query_too_large",
+        "payload_or_result": {
+          "timeSeriesOmitted": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "RESPONSE-DASHBOARDS-009",
+      "rule_citation": "internal/platform/http/response_presentation_handler.go -> HandleResponsePresentation",
+      "zone": "LOCK",
+      "description": "Missing authenticated principal at GET /api/v1/assets/{id}/response-analytics/presentation",
+      "preconditions": {
+        "session": false
+      },
+      "input": {
+        "operation": "GET /api/v1/assets/{id}/response-analytics/presentation"
+      },
+      "expected": {
+        "status_or_outcome": 401,
+        "payload_or_result": {
+          "code": "UNAUTHORIZED"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

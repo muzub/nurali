@@ -1,0 +1,172 @@
+{
+  "domain": "submission-intake",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "SUBMISSION-INTAKE-001",
+      "rule_citation": "internal/platform/http/submission_handler_public.go -> HandlePublicSubmit",
+      "zone": "LOCK",
+      "description": "Retry before challenge",
+      "preconditions": {
+        "matchingReplay": true,
+        "turnstileEnabled": true,
+        "published": true
+      },
+      "input": {
+        "idempotencyKey": "A"
+      },
+      "expected": {
+        "status_or_outcome": 201,
+        "payload_or_result": {
+          "success": true,
+          "newRows": 0
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SUBMISSION-INTAKE-002",
+      "rule_citation": "internal/platform/http/submission_handler_public.go -> HandlePublicSubmit",
+      "zone": "LOCK",
+      "description": "Reuse with changed version",
+      "preconditions": {
+        "storedVersion": 2,
+        "storedKey": "A",
+        "fingerprintPresent": true
+      },
+      "input": {
+        "expected_version": 3,
+        "idempotencyKey": "A"
+      },
+      "expected": {
+        "status_or_outcome": 409,
+        "payload_or_result": {
+          "code": "IDEMPOTENCY_CONFLICT"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SUBMISSION-INTAKE-003",
+      "rule_citation": "internal/platform/http/submission_handler_public.go -> allowPublicSubmitRate",
+      "zone": "LOCK",
+      "description": "Rate exceeded",
+      "preconditions": {
+        "limiter": true,
+        "inCurrentMinute": 20
+      },
+      "input": {
+        "request": 21
+      },
+      "expected": {
+        "status_or_outcome": 429,
+        "payload_or_result": {
+          "code": "RATE_LIMITED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SUBMISSION-INTAKE-004",
+      "rule_citation": "internal/platform/http/submission_handler_public.go -> preparePublicSubmission",
+      "zone": "LOCK",
+      "description": "Required visitor absent",
+      "preconditions": {
+        "published": true,
+        "requireUiSignIn": true,
+        "gateEnabled": true
+      },
+      "input": {
+        "visitor": false
+      },
+      "expected": {
+        "status_or_outcome": 401,
+        "payload_or_result": {
+          "code": "UI_SIGN_IN_REQUIRED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SUBMISSION-INTAKE-005",
+      "rule_citation": "internal/platform/http/submission_handler_public.go -> verifyPublicTurnstile",
+      "zone": "LOCK",
+      "description": "Failed challenge",
+      "preconditions": {
+        "turnstileEnabled": true,
+        "verifier": true
+      },
+      "input": {
+        "verified": false
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "CAPTCHA_FAILED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SUBMISSION-INTAKE-006",
+      "rule_citation": "internal/platform/http/submission_handler_public.go -> respondSubmitFormError",
+      "zone": "LOCK",
+      "description": "Write rejected after republish",
+      "preconditions": {
+        "version": 4
+      },
+      "input": {
+        "expected_version": 3
+      },
+      "expected": {
+        "status_or_outcome": 409,
+        "payload_or_result": {
+          "code": "SUBMISSION_CONFLICT"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SUBMISSION-INTAKE-007",
+      "rule_citation": "internal/platform/http/submission_handler_public.go -> respondSubmitFormError",
+      "zone": "LOCK",
+      "description": "Missing required answer",
+      "preconditions": {
+        "activeRequired": [
+          "A"
+        ]
+      },
+      "input": {
+        "answers": {}
+      },
+      "expected": {
+        "status_or_outcome": 422,
+        "payload_or_result": {
+          "code": "VALIDATION_FAILED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SUBMISSION-INTAKE-008",
+      "rule_citation": "internal/submission/service.go -> SubmitForm",
+      "zone": "LOCK",
+      "description": "Retried receipt collision",
+      "preconditions": {
+        "valid": true,
+        "collisions": 2
+      },
+      "input": {
+        "write": true
+      },
+      "expected": {
+        "status_or_outcome": "created",
+        "payload_or_result": {
+          "attempts": 3,
+          "newRows": 1
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

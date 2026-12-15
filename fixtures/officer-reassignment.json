@@ -1,0 +1,181 @@
+{
+  "domain": "officer-reassignment",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "OFFICER-REASSIGNMENT-001",
+      "rule_citation": "internal/responsequery/delegation.go -> ReassignSubmissions",
+      "zone": "LOCK",
+      "description": "Initial assignment advances stage",
+      "preconditions": {
+        "admin": true,
+        "eligible": true,
+        "stage": "received",
+        "revision": 2
+      },
+      "input": {
+        "matchingRows": 1,
+        "notify_assignee": false
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "reassigned_count": 1,
+          "skipped_count": 0,
+          "stage": "in_review",
+          "revision": 3
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OFFICER-REASSIGNMENT-002",
+      "rule_citation": "internal/responsequery/delegation.go -> ReassignSubmissions",
+      "zone": "LOCK",
+      "description": "Reject missing selector",
+      "preconditions": {
+        "admin": true
+      },
+      "input": {
+        "submission_ids": [],
+        "from_officer_id": ""
+      },
+      "expected": {
+        "status_or_outcome": 422,
+        "payload_or_result": {
+          "code": "INVALID_DELEGATE"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OFFICER-REASSIGNMENT-003",
+      "rule_citation": "internal/responsequery/delegation.go -> ReassignSubmissions",
+      "zone": "LOCK",
+      "description": "Reason byte bound",
+      "preconditions": {
+        "admin": true
+      },
+      "input": {
+        "reasonBytes": 2001
+      },
+      "expected": {
+        "status_or_outcome": 422,
+        "payload_or_result": {
+          "code": "INVALID_REVIEW"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OFFICER-REASSIGNMENT-004",
+      "rule_citation": "internal/responsequery/delegation.go -> ReassignSubmissions",
+      "zone": "LOCK",
+      "description": "Nonadmin reviewer",
+      "preconditions": {
+        "role": "reviewer",
+        "grants": [
+          "approve",
+          "responses"
+        ]
+      },
+      "input": {
+        "from_officer_id": "A"
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "FORBIDDEN"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OFFICER-REASSIGNMENT-005",
+      "rule_citation": "internal/responsequery/delegation.go -> ReassignSubmissions",
+      "zone": "LOCK",
+      "description": "One inaccessible project cancels batch",
+      "preconditions": {
+        "admin": true,
+        "matchingRows": 2
+      },
+      "input": {
+        "targetHasProject": [
+          true,
+          false
+        ]
+      },
+      "expected": {
+        "status_or_outcome": 422,
+        "payload_or_result": {
+          "code": "INVALID_DELEGATE",
+          "committedRows": 0
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OFFICER-REASSIGNMENT-006",
+      "rule_citation": "internal/responsequery/delegation.go -> ReassignSubmissions",
+      "zone": "LOCK",
+      "description": "Final response excluded",
+      "preconditions": {
+        "admin": true,
+        "eligible": true,
+        "stage": "approved"
+      },
+      "input": {
+        "matchingIDs": 1
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "reassigned_count": 0,
+          "skipped_count": 0
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OFFICER-REASSIGNMENT-007",
+      "rule_citation": "internal/responsequery/delegation.go -> ReassignSubmissions",
+      "zone": "LOCK",
+      "description": "Same target",
+      "preconditions": {
+        "admin": true,
+        "eligible": true,
+        "stage": "in_review"
+      },
+      "input": {
+        "sameOfficer": true
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "reassigned_count": 0,
+          "skipped_count": 1
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OFFICER-REASSIGNMENT-008",
+      "rule_citation": "internal/platform/http/submission_handler_review.go -> HandleListEligibleAssignees",
+      "zone": "LOCK",
+      "description": "Missing authenticated principal at GET /api/v1/assets/{id}/eligible-assignees",
+      "preconditions": {
+        "session": false
+      },
+      "input": {
+        "operation": "GET /api/v1/assets/{id}/eligible-assignees"
+      },
+      "expected": {
+        "status_or_outcome": 401,
+        "payload_or_result": {
+          "code": "UNAUTHORIZED"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

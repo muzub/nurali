@@ -1,0 +1,243 @@
+{
+  "domain": "backup-restore",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "BACKUP-RESTORE-001",
+      "rule_citation": "internal/backup/restore.go -> PlanRestoreForTarget",
+      "zone": "LOCK",
+      "description": "Reject same object bucket ignoring case",
+      "preconditions": {
+        "sourceBucket": "archive"
+      },
+      "input": {
+        "targetBucket": "ARCHIVE"
+      },
+      "expected": {
+        "status_or_outcome": "ErrInvalidManifest",
+        "payload_or_result": {
+          "planCreated": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "BACKUP-RESTORE-002",
+      "rule_citation": "internal/backup/restore_executor.go -> ExecuteSignedRestore",
+      "zone": "LOCK",
+      "description": "Reject identical signing keys",
+      "preconditions": {
+        "manifestKeyBytes": 32,
+        "auditKeyBytes": 32
+      },
+      "input": {
+        "keysEqual": true
+      },
+      "expected": {
+        "status_or_outcome": "ErrRestoreAuditSignature",
+        "payload_or_result": {
+          "providerCalls": 0
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "BACKUP-RESTORE-003",
+      "rule_citation": "internal/backup/restore_executor.go -> validateRestoreProviderIdentity",
+      "zone": "LOCK",
+      "description": "Disallow undeclared provider when required",
+      "preconditions": {
+        "RequireIdentity": true
+      },
+      "input": {
+        "identityDeclared": false
+      },
+      "expected": {
+        "status_or_outcome": "ErrRestoreVerification",
+        "payload_or_result": {
+          "providerCalls": 0
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "BACKUP-RESTORE-004",
+      "rule_citation": "internal/backup/restore.go -> VerifyRestoreResult",
+      "zone": "LOCK",
+      "description": "Accept mapped target digest",
+      "preconditions": {
+        "databaseMatches": true,
+        "sourceVersion": "v1",
+        "actualVersion": "v2"
+      },
+      "input": {
+        "mapping": {
+          "key": "a",
+          "source_version_id": "v1",
+          "target_version_id": "v2"
+        },
+        "sameHashAndSize": true
+      },
+      "expected": {
+        "status_or_outcome": "verified",
+        "payload_or_result": {
+          "accepted": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "BACKUP-RESTORE-005",
+      "rule_citation": "internal/backup/restore.go -> VerifyRestoreResult",
+      "zone": "LOCK",
+      "description": "Reject size mismatch despite matching digest",
+      "preconditions": {
+        "databaseMatches": true,
+        "digestMatches": true,
+        "expectedBytes": 4
+      },
+      "input": {
+        "actualBytes": 5
+      },
+      "expected": {
+        "status_or_outcome": "ErrRestoreVerification",
+        "payload_or_result": {
+          "accepted": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "BACKUP-RESTORE-006",
+      "rule_citation": "internal/backup/restore_persistence.go -> PersistSignedRestoreAudit",
+      "zone": "LOCK",
+      "description": "Record signed provider failure",
+      "preconditions": {
+        "sink": "ready",
+        "signatureValid": true
+      },
+      "input": {
+        "outcome": "failed",
+        "failure_stage": "provider"
+      },
+      "expected": {
+        "status_or_outcome": "success",
+        "payload_or_result": {
+          "appended": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "BACKUP-RESTORE-007",
+      "rule_citation": "internal/platform/http/database_backup_handler.go -> actor",
+      "zone": "LOCK",
+      "description": "Refuse non-super administrator",
+      "preconditions": {
+        "authenticated": true,
+        "role": "admin"
+      },
+      "input": {
+        "operation": "restore"
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "FORBIDDEN"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "BACKUP-RESTORE-008",
+      "rule_citation": "internal/dbbackup/service.go -> Restore",
+      "zone": "LOCK",
+      "description": "Reject concurrent restore",
+      "preconditions": {
+        "confirmed": true,
+        "authorized": true
+      },
+      "input": {
+        "advisoryLockAvailable": false
+      },
+      "expected": {
+        "status_or_outcome": 409,
+        "payload_or_result": {
+          "code": "IMPORT_CONFLICT",
+          "replaced": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "BACKUP-RESTORE-009",
+      "rule_citation": "internal/dbbackup/service.go -> Restore",
+      "zone": "LOCK",
+      "description": "Guard denies import",
+      "preconditions": {
+        "confirmed": true,
+        "authorized": true,
+        "guardConfigured": true
+      },
+      "input": {
+        "maintenanceActive": false
+      },
+      "expected": {
+        "status_or_outcome": 409,
+        "payload_or_result": {
+          "code": "MAINTENANCE_REQUIRED",
+          "replaced": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "BACKUP-RESTORE-010",
+      "rule_citation": "internal/dbbackup/service.go -> Restore",
+      "zone": "LOCK",
+      "description": "Commit status unknown",
+      "preconditions": {
+        "confirmed": true,
+        "authorized": true,
+        "changesStaged": true
+      },
+      "input": {
+        "commitError": true
+      },
+      "expected": {
+        "status_or_outcome": 503,
+        "payload_or_result": {
+          "code": "IMPORT_UNCONFIRMED",
+          "keepStagedMedia": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "BACKUP-RESTORE-011",
+      "rule_citation": "internal/platform/http/database_backup_handler.go -> HandleRestore",
+      "zone": "LOCK",
+      "description": "Commit confirmed workspace import",
+      "preconditions": {
+        "confirmed": true,
+        "authorized": true,
+        "guardPassed": true,
+        "scope": "workspace"
+      },
+      "input": {
+        "acknowledged": true,
+        "phrase": "RESTORE WORKSPACE",
+        "tokenMatches": true,
+        "passwordCorrect": true
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "restored": true,
+          "sign_in_required": true
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

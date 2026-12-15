@@ -1,0 +1,147 @@
+{
+  "domain": "workspace-roles",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "WORKSPACE-ROLES-001",
+      "rule_citation": "internal/workspace/service.go -> CreateRole",
+      "zone": "LOCK",
+      "description": "Create a limited role",
+      "preconditions": {
+        "role": "super_admin",
+        "idAvailable": true
+      },
+      "input": {
+        "id": "reader",
+        "name": "Reader",
+        "permissions": []
+      },
+      "expected": {
+        "status_or_outcome": "allow",
+        "payload_or_result": {
+          "id": "reader"
+        },
+        "side_effects": [
+          "Store custom role"
+        ]
+      }
+    },
+    {
+      "case_id": "WORKSPACE-ROLES-002",
+      "rule_citation": "internal/workspace/service.go -> CreateRole",
+      "zone": "LOCK",
+      "description": "Blank display name",
+      "preconditions": {
+        "role": "super_admin"
+      },
+      "input": {
+        "id": "reader",
+        "name": " "
+      },
+      "expected": {
+        "status_or_outcome": "reject",
+        "payload_or_result": {
+          "message": "role ID and name are required"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "WORKSPACE-ROLES-003",
+      "rule_citation": "internal/workspace/service.go -> CreateRole",
+      "zone": "LOCK",
+      "description": "Admin cannot delegate feature control",
+      "preconditions": {
+        "role": "admin"
+      },
+      "input": {
+        "permission": "PermFeatures"
+      },
+      "expected": {
+        "status_or_outcome": "ErrForbidden",
+        "payload_or_result": {
+          "allowed": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "WORKSPACE-ROLES-004",
+      "rule_citation": "internal/workspace/admin.go -> DeleteRole",
+      "zone": "LOCK",
+      "description": "Protect workspace default",
+      "preconditions": {
+        "defaultRole": "reader"
+      },
+      "input": {
+        "delete": "reader"
+      },
+      "expected": {
+        "status_or_outcome": "reject",
+        "payload_or_result": {
+          "retained": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "WORKSPACE-ROLES-005",
+      "rule_citation": "internal/workspace/admin.go -> UpdateRole",
+      "zone": "LOCK",
+      "description": "Refuse built-in mutation",
+      "preconditions": {
+        "builtin": true
+      },
+      "input": {
+        "name": "Replacement"
+      },
+      "expected": {
+        "status_or_outcome": "reject",
+        "payload_or_result": {
+          "changed": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "WORKSPACE-ROLES-006",
+      "rule_citation": "internal/platform/http/workspace_handler.go -> HandleListRoles",
+      "zone": "LOCK",
+      "description": "Missing authenticated principal at GET /api/v1/workspace/roles",
+      "preconditions": {
+        "session": false
+      },
+      "input": {
+        "operation": "GET /api/v1/workspace/roles"
+      },
+      "expected": {
+        "status_or_outcome": 401,
+        "payload_or_result": {
+          "code": "UNAUTHORIZED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "WORKSPACE-ROLES-007",
+      "rule_citation": "internal/platform/http/workspace_handler.go -> HandleCreateRole",
+      "zone": "LOCK",
+      "description": "Malformed JSON at POST /api/v1/workspace/roles",
+      "preconditions": {
+        "access": "authorized",
+        "pathParameters": "valid"
+      },
+      "input": {
+        "operation": "POST /api/v1/workspace/roles",
+        "rawBody": "{"
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_REQUEST"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

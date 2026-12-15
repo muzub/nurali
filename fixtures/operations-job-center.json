@@ -1,0 +1,181 @@
+{
+  "domain": "operations-job-center",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "OPERATIONS-JOB-CENTER-001",
+      "rule_citation": "internal/platform/http/job_center_handler.go -> Handle",
+      "zone": "LOCK",
+      "description": "Maximum page size",
+      "preconditions": {
+        "permissions": [
+          "create"
+        ],
+        "jobs": 0
+      },
+      "input": {
+        "limit": 50
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "items": []
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OPERATIONS-JOB-CENTER-002",
+      "rule_citation": "internal/platform/http/job_center_handler.go -> Handle",
+      "zone": "LOCK",
+      "description": "Reject oversized page",
+      "preconditions": {
+        "permissions": [
+          "export"
+        ]
+      },
+      "input": {
+        "limit": 51
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_INPUT"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OPERATIONS-JOB-CENTER-003",
+      "rule_citation": "internal/jobcenter/service.go -> Change",
+      "zone": "LOCK",
+      "description": "Stale export version",
+      "preconditions": {
+        "owner": true,
+        "export": true,
+        "status": "failed",
+        "updated_at": "2026-01-02T00:00:00Z"
+      },
+      "input": {
+        "action": "retry",
+        "expected_updated_at": "2026-01-01T00:00:00Z"
+      },
+      "expected": {
+        "status_or_outcome": 409,
+        "payload_or_result": {
+          "code": "JOB_CONFLICT"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OPERATIONS-JOB-CENTER-004",
+      "rule_citation": "internal/jobcenter/service.go -> Change",
+      "zone": "LOCK",
+      "description": "Duplicate delivery warning",
+      "preconditions": {
+        "admin": true,
+        "settings": true,
+        "status": "delivery_unknown",
+        "expired": false
+      },
+      "input": {
+        "action": "retry",
+        "expected_updated_at": "2026-01-02T00:00:00Z",
+        "confirm_duplicate_delivery": false
+      },
+      "expected": {
+        "status_or_outcome": 422,
+        "payload_or_result": {
+          "code": "DUPLICATE_DELIVERY_RISK"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OPERATIONS-JOB-CENTER-005",
+      "rule_citation": "internal/jobcenter/service.go -> actions",
+      "zone": "LOCK",
+      "description": "Admin cannot cancel another requester's export",
+      "preconditions": {
+        "owner": false,
+        "admin": true,
+        "export": true
+      },
+      "input": {
+        "kind": "export",
+        "status": "queued"
+      },
+      "expected": {
+        "status_or_outcome": "project",
+        "payload_or_result": {
+          "actions": []
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OPERATIONS-JOB-CENTER-006",
+      "rule_citation": "internal/jobcenter/service.go -> TestEmail",
+      "zone": "LOCK",
+      "description": "Test must target active account",
+      "preconditions": {
+        "admin": true,
+        "settings": true,
+        "smtpConfigured": true,
+        "newKey": true
+      },
+      "input": {
+        "request_key": "01112233-4455-4677-8899-aabbccddeeff"
+      },
+      "expected": {
+        "status_or_outcome": 202,
+        "payload_or_result": {
+          "status": "pending",
+          "kind": "email"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OPERATIONS-JOB-CENTER-007",
+      "rule_citation": "internal/jobcenter/service.go -> TestEmail",
+      "zone": "LOCK",
+      "description": "No simulated delivery",
+      "preconditions": {
+        "admin": true,
+        "settings": true,
+        "smtpConfigured": false
+      },
+      "input": {
+        "request_key": "01112233-4455-4677-8899-aabbccddeeff"
+      },
+      "expected": {
+        "status_or_outcome": 409,
+        "payload_or_result": {
+          "code": "SMTP_NOT_CONFIGURED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OPERATIONS-JOB-CENTER-008",
+      "rule_citation": "internal/platform/http/job_center_handler.go -> Handle",
+      "zone": "LOCK",
+      "description": "Missing authenticated principal at GET /api/v1/operation-jobs",
+      "preconditions": {
+        "session": false
+      },
+      "input": {
+        "operation": "GET /api/v1/operation-jobs"
+      },
+      "expected": {
+        "status_or_outcome": 401,
+        "payload_or_result": {
+          "code": "UNAUTHORIZED"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

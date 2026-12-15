@@ -1,0 +1,161 @@
+{
+  "domain": "page-readiness",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "PAGE-READINESS-001",
+      "rule_citation": "internal/platform/http/readiness_handler.go -> HandleReadiness",
+      "zone": "LOCK",
+      "description": "Require authenticated editor",
+      "preconditions": {
+        "session": false
+      },
+      "input": {
+        "expectedRevision": 1
+      },
+      "expected": {
+        "status_or_outcome": 401,
+        "payload_or_result": {
+          "code": "UNAUTHORIZED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PAGE-READINESS-002",
+      "rule_citation": "internal/platform/http/readiness_handler.go -> HandleReadiness",
+      "zone": "LOCK",
+      "description": "Reject zero revision",
+      "preconditions": {
+        "session": true,
+        "write": true
+      },
+      "input": {
+        "expectedRevision": 0
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_INPUT"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PAGE-READINESS-003",
+      "rule_citation": "internal/platform/http/readiness_handler.go -> HandleReadiness",
+      "zone": "LOCK",
+      "description": "Saved draft changed",
+      "preconditions": {
+        "revision": 4
+      },
+      "input": {
+        "expectedRevision": 3
+      },
+      "expected": {
+        "status_or_outcome": 409,
+        "payload_or_result": {
+          "code": "REVISION_CONFLICT"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PAGE-READINESS-004",
+      "rule_citation": "internal/asset/readiness.go -> buildReadiness",
+      "zone": "LOCK",
+      "description": "Valid draft",
+      "preconditions": {
+        "revision": 2,
+        "otherIssues": []
+      },
+      "input": {
+        "expectedRevision": 2
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "status": "ready"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PAGE-READINESS-005",
+      "rule_citation": "internal/asset/readiness.go -> buildReadiness",
+      "zone": "LOCK",
+      "description": "Empty form",
+      "preconditions": {
+        "type": "page"
+      },
+      "input": {
+        "fields": [],
+        "html": ""
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "status": "blocked",
+          "issue": "EMPTY_PAGE"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PAGE-READINESS-006",
+      "rule_citation": "internal/asset/readiness.go -> buildReadiness",
+      "zone": "LOCK",
+      "description": "Gateway warning alone",
+      "preconditions": {
+        "phoneValid": true,
+        "otherIssues": []
+      },
+      "input": {
+        "respondentWhatsAppEnabled": true,
+        "whatsappGatewayUrl": ""
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "status": "ready",
+          "issue": "WHATSAPP_GATEWAY_MISSING"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PAGE-READINESS-007",
+      "rule_citation": "internal/asset/readiness.go -> catalogNumberKey",
+      "zone": "LOCK",
+      "description": "Strip leading zeros",
+      "preconditions": {},
+      "input": {
+        "number": "007"
+      },
+      "expected": {
+        "status_or_outcome": "normalized",
+        "payload_or_result": {
+          "key": "7"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PAGE-READINESS-008",
+      "rule_citation": "internal/asset/readiness.go -> validateCatalogBlock",
+      "zone": "LOCK",
+      "description": "Reject long service number",
+      "preconditions": {},
+      "input": {
+        "catalogNumber": "1000"
+      },
+      "expected": {
+        "status_or_outcome": "invalid",
+        "payload_or_result": {
+          "valid": false
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

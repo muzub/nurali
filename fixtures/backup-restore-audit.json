@@ -1,0 +1,189 @@
+{
+  "domain": "backup-restore-audit",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "BACKUP-RESTORE-AUDIT-001",
+      "rule_citation": "internal/backup/restore_audit.go -> Validate",
+      "zone": "LOCK",
+      "description": "Same instant and empty inventory",
+      "preconditions": {
+        "audit": "valid",
+        "expected_object_count": 0
+      },
+      "input": {
+        "outcome": "verified",
+        "elapsedSeconds": 0,
+        "objects": []
+      },
+      "expected": {
+        "status_or_outcome": "valid",
+        "payload_or_result": {
+          "accepted": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "BACKUP-RESTORE-AUDIT-002",
+      "rule_citation": "internal/backup/restore_audit.go -> Validate",
+      "zone": "LOCK",
+      "description": "Reject reversed chronology",
+      "preconditions": {
+        "audit": "valid"
+      },
+      "input": {
+        "elapsedSeconds": -1
+      },
+      "expected": {
+        "status_or_outcome": "ErrInvalidRestoreAudit",
+        "payload_or_result": {
+          "accepted": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "BACKUP-RESTORE-AUDIT-003",
+      "rule_citation": "internal/backup/restore_audit.go -> NewRestoreFailureAudit",
+      "zone": "LOCK",
+      "description": "Provider failure before any result",
+      "preconditions": {
+        "plan": "valid",
+        "times": "orderedUTC"
+      },
+      "input": {
+        "stage": "provider"
+      },
+      "expected": {
+        "status_or_outcome": "valid",
+        "payload_or_result": {
+          "outcome": "failed",
+          "failure_stage": "provider",
+          "error": "restore attempt failed"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "BACKUP-RESTORE-AUDIT-004",
+      "rule_citation": "internal/backup/restore_audit_signing.go -> Sign",
+      "zone": "LOCK",
+      "description": "Reject short key",
+      "preconditions": {
+        "audit": "valid"
+      },
+      "input": {
+        "keyBytes": 31
+      },
+      "expected": {
+        "status_or_outcome": "ErrRestoreAuditSignature",
+        "payload_or_result": {
+          "signed": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "BACKUP-RESTORE-AUDIT-005",
+      "rule_citation": "internal/backup/audit_keyring.go -> Verify",
+      "zone": "LOCK",
+      "description": "Rotate active key without losing evidence",
+      "preconditions": {
+        "activeKeyBytes": 32,
+        "retained": 1,
+        "distinct": true
+      },
+      "input": {
+        "signatureMatches": "previous"
+      },
+      "expected": {
+        "status_or_outcome": "valid",
+        "payload_or_result": {
+          "verified": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "BACKUP-RESTORE-AUDIT-006",
+      "rule_citation": "internal/backup/audit_keyring.go -> NewAuditSigningKeyring",
+      "zone": "LOCK",
+      "description": "Deny duplicated keys",
+      "preconditions": {
+        "activeKeyBytes": 32
+      },
+      "input": {
+        "previousEqualsActive": true
+      },
+      "expected": {
+        "status_or_outcome": "ErrInvalidAuditKeyring",
+        "payload_or_result": {
+          "accepted": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "BACKUP-RESTORE-AUDIT-007",
+      "rule_citation": "internal/backup/audit_sink.go -> writeExclusive",
+      "zone": "LOCK",
+      "description": "Never overwrite evidence",
+      "preconditions": {
+        "exists": true
+      },
+      "input": {
+        "operation": "append"
+      },
+      "expected": {
+        "status_or_outcome": "ErrAuditAlreadyExist",
+        "payload_or_result": {
+          "originalPreserved": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "BACKUP-RESTORE-AUDIT-008",
+      "rule_citation": "internal/backup/postgres_audit_sink.go -> readSignedWithVerifier",
+      "zone": "LOCK",
+      "description": "Reject payload substitution",
+      "preconditions": {
+        "signed": true,
+        "checksumMatches": true
+      },
+      "input": {
+        "requestedIDMatches": false
+      },
+      "expected": {
+        "status_or_outcome": "ErrAuditSink",
+        "payload_or_result": {
+          "verified": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "BACKUP-RESTORE-AUDIT-009",
+      "rule_citation": "internal/backup/production_audit_sink.go -> ValidateProduction",
+      "zone": "LOCK",
+      "description": "Reject shared failure domain",
+      "preconditions": {
+        "Immutable": true,
+        "EncryptionAtRest": true,
+        "RetentionDays": 1
+      },
+      "input": {
+        "FailureDomain": "ZONE_A",
+        "WorkloadFailureDomain": "zone_a"
+      },
+      "expected": {
+        "status_or_outcome": "ErrInvalidAuditDurability",
+        "payload_or_result": {
+          "accepted": false
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

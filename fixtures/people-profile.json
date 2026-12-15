@@ -1,0 +1,187 @@
+{
+  "domain": "people-profile",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "PEOPLE-PROFILE-001",
+      "rule_citation": "internal/platform/http/member_profile_handler.go -> memberSuperAdmin",
+      "zone": "LOCK",
+      "description": "Regular admin cannot publish",
+      "preconditions": {
+        "role": "admin"
+      },
+      "input": {
+        "operation": "publish"
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "FORBIDDEN"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PEOPLE-PROFILE-002",
+      "rule_citation": "internal/memberprofile/model.go -> validateFields",
+      "zone": "LOCK",
+      "description": "Too many custom fields",
+      "preconditions": {
+        "coreFields": 5
+      },
+      "input": {
+        "customFields": 21
+      },
+      "expected": {
+        "status_or_outcome": "Invalid",
+        "payload_or_result": {
+          "saved": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PEOPLE-PROFILE-003",
+      "rule_citation": "internal/memberprofile/policy.go -> SaveDraft",
+      "zone": "LOCK",
+      "description": "Draft does not publish",
+      "preconditions": {
+        "revision": 3,
+        "activeRevision": 2
+      },
+      "input": {
+        "revision": 3,
+        "fieldsValid": true
+      },
+      "expected": {
+        "status_or_outcome": "success",
+        "payload_or_result": {
+          "revision": 4,
+          "activeRevision": 2
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PEOPLE-PROFILE-004",
+      "rule_citation": "internal/memberprofile/policy.go -> Publish",
+      "zone": "LOCK",
+      "description": "Source changed after review",
+      "preconditions": {
+        "revision": 4,
+        "sourceChanged": true
+      },
+      "input": {
+        "revision": 4
+      },
+      "expected": {
+        "status_or_outcome": "ErrChanged",
+        "payload_or_result": {
+          "published": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PEOPLE-PROFILE-005",
+      "rule_citation": "internal/memberprofile/model.go -> normalizeValue",
+      "zone": "LOCK",
+      "description": "Normalize international phone",
+      "preconditions": {
+        "type": "phone"
+      },
+      "input": {
+        "raw": "+1 (234) 567-8901"
+      },
+      "expected": {
+        "status_or_outcome": "success",
+        "payload_or_result": {
+          "value": "+12345678901"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PEOPLE-PROFILE-006",
+      "rule_citation": "internal/memberprofile/profile.go -> checkAccess",
+      "zone": "LOCK",
+      "description": "Suspended member",
+      "preconditions": {
+        "activeRevision": 2,
+        "suspended": true
+      },
+      "input": {
+        "complete": true
+      },
+      "expected": {
+        "status_or_outcome": "ErrSuspended",
+        "payload_or_result": {
+          "allowed": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PEOPLE-PROFILE-007",
+      "rule_citation": "internal/memberprofile/grants.go -> normalizeServiceKeys",
+      "zone": "LOCK",
+      "description": "Duplicates after trimming",
+      "preconditions": {},
+      "input": {
+        "keys": [
+          "sample",
+          " sample "
+        ]
+      },
+      "expected": {
+        "status_or_outcome": "ErrGrantInvalid",
+        "payload_or_result": {
+          "accepted": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PEOPLE-PROFILE-008",
+      "rule_citation": "internal/memberprofile/grants.go -> AllowsService",
+      "zone": "LOCK",
+      "description": "Unrestricted active grant",
+      "preconditions": {
+        "suspended": false,
+        "matchesVisitor": true,
+        "revoked": false,
+        "keys": []
+      },
+      "input": {
+        "serviceKey": "sample"
+      },
+      "expected": {
+        "status_or_outcome": "success",
+        "payload_or_result": {
+          "allowed": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PEOPLE-PROFILE-009",
+      "rule_citation": "internal/platform/http/member_profile_handler.go -> self",
+      "zone": "LOCK",
+      "description": "Mismatched profile context",
+      "preconditions": {
+        "workspaceMatches": true,
+        "authorized": true
+      },
+      "input": {
+        "headerMatches": false
+      },
+      "expected": {
+        "status_or_outcome": 409,
+        "payload_or_result": {
+          "code": "MEMBER_PROFILE_CHANGED"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

@@ -1,0 +1,164 @@
+{
+  "domain": "workspace-users",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "WORKSPACE-USERS-001",
+      "rule_citation": "internal/workspace/service.go -> CanAssignRole",
+      "zone": "LOCK",
+      "description": "Super administrator assigns administrator",
+      "preconditions": {
+        "role": "super_admin"
+      },
+      "input": {
+        "targetRole": "admin"
+      },
+      "expected": {
+        "status_or_outcome": "allow",
+        "payload_or_result": {
+          "allowed": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "WORKSPACE-USERS-002",
+      "rule_citation": "internal/workspace/service.go -> CanAssignRole",
+      "zone": "LOCK",
+      "description": "Prevent privilege escalation",
+      "preconditions": {
+        "role": "admin",
+        "permission": "PermUsers"
+      },
+      "input": {
+        "targetRole": "super_admin"
+      },
+      "expected": {
+        "status_or_outcome": "ErrForbidden",
+        "payload_or_result": {
+          "allowed": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "WORKSPACE-USERS-003",
+      "rule_citation": "internal/workspace/service.go -> CanAssignRole",
+      "zone": "LOCK",
+      "description": "Custom manager restriction",
+      "preconditions": {
+        "role": "custom",
+        "permission": "PermUsers"
+      },
+      "input": {
+        "targetRole": "admin"
+      },
+      "expected": {
+        "status_or_outcome": "ErrForbidden",
+        "payload_or_result": {
+          "allowed": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "WORKSPACE-USERS-004",
+      "rule_citation": "internal/platform/http/workspace_handler.go -> HandleCreateUser",
+      "zone": "LOCK",
+      "description": "Short optional password",
+      "preconditions": {
+        "permission": "PermUsers"
+      },
+      "input": {
+        "passwordBytes": 7
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "VALIDATION_ERROR"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "WORKSPACE-USERS-005",
+      "rule_citation": "internal/platform/http/workspace_handler.go -> HandleSetUserPassword",
+      "zone": "LOCK",
+      "description": "Below reset minimum",
+      "preconditions": {
+        "permission": "PermUsers",
+        "validTarget": true
+      },
+      "input": {
+        "passwordBytes": 7
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "VALIDATION_ERROR"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "WORKSPACE-USERS-006",
+      "rule_citation": "internal/platform/http/workspace_handler.go -> HandleListUsers",
+      "zone": "LOCK",
+      "description": "Missing authenticated principal at GET /api/v1/workspace/users",
+      "preconditions": {
+        "session": false
+      },
+      "input": {
+        "operation": "GET /api/v1/workspace/users"
+      },
+      "expected": {
+        "status_or_outcome": 401,
+        "payload_or_result": {
+          "code": "UNAUTHORIZED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "WORKSPACE-USERS-007",
+      "rule_citation": "internal/platform/http/workspace_handler.go -> HandleCreateUser",
+      "zone": "LOCK",
+      "description": "Malformed JSON at POST /api/v1/workspace/users",
+      "preconditions": {
+        "access": "authorized",
+        "pathParameters": "valid"
+      },
+      "input": {
+        "operation": "POST /api/v1/workspace/users",
+        "rawBody": "{"
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_REQUEST"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "WORKSPACE-USERS-008",
+      "rule_citation": "internal/platform/http/workspace_handler.go -> HandleUpdateUser",
+      "zone": "LOCK",
+      "description": "Malformed identifier at PATCH /api/v1/workspace/users/{id}",
+      "preconditions": {
+        "access": "authorized"
+      },
+      "input": {
+        "operation": "PATCH /api/v1/workspace/users/{id}",
+        "id": "not-a-uuid"
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_ID"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

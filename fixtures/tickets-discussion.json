@@ -1,0 +1,173 @@
+{
+  "domain": "tickets-discussion",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "TICKETS-DISCUSSION-001",
+      "rule_citation": "internal/discussion/service.go -> ParseLimit",
+      "zone": "LOCK",
+      "description": "Page size capped",
+      "preconditions": {
+        "fallback": 50,
+        "maximum": 100
+      },
+      "input": {
+        "limit": 101
+      },
+      "expected": {
+        "status_or_outcome": "parsed",
+        "payload_or_result": {
+          "limit": 100
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "TICKETS-DISCUSSION-002",
+      "rule_citation": "internal/platform/http/discussion_handler.go -> HandleGetDiscussion",
+      "zone": "LOCK",
+      "description": "Invalid timestamp cursor",
+      "preconditions": {
+        "session": true,
+        "responses": true
+      },
+      "input": {
+        "before": "invalid"
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_CURSOR"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "TICKETS-DISCUSSION-003",
+      "rule_citation": "internal/discussion/service.go -> PerformAction",
+      "zone": "LOCK",
+      "description": "Status change rejected",
+      "preconditions": {
+        "canRead": true,
+        "canSend": true
+      },
+      "input": {
+        "status": "approved",
+        "body": "done",
+        "client_action_id": "A"
+      },
+      "expected": {
+        "status_or_outcome": 422,
+        "payload_or_result": {
+          "code": "VALIDATION_FAILED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "TICKETS-DISCUSSION-004",
+      "rule_citation": "internal/discussion/service.go -> PerformAction",
+      "zone": "LOCK",
+      "description": "No thread access",
+      "preconditions": {
+        "canRead": false
+      },
+      "input": {
+        "body": "hello",
+        "client_action_id": "A"
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "FORBIDDEN"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "TICKETS-DISCUSSION-005",
+      "rule_citation": "internal/discussion/service.go -> sanitizeMentions",
+      "zone": "LOCK",
+      "description": "Duplicate target suppressed",
+      "preconditions": {},
+      "input": {
+        "mentions": [
+          {
+            "name": "Alpha",
+            "user_id": "A"
+          },
+          {
+            "name": "Beta",
+            "user_id": "A"
+          }
+        ]
+      },
+      "expected": {
+        "status_or_outcome": "sanitized",
+        "payload_or_result": {
+          "count": 1
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "TICKETS-DISCUSSION-006",
+      "rule_citation": "internal/discussion/store.go -> MarkRead",
+      "zone": "LOCK",
+      "description": "Read watermark never decreases",
+      "preconditions": {
+        "lastRead": 20
+      },
+      "input": {
+        "at": 12
+      },
+      "expected": {
+        "status_or_outcome": "stored",
+        "payload_or_result": {
+          "lastRead": 20
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "TICKETS-DISCUSSION-007",
+      "rule_citation": "internal/discussion/service.go -> normalizeWhatsAppPhone",
+      "zone": "LOCK",
+      "description": "Normalize local phone",
+      "preconditions": {},
+      "input": {
+        "phone": "0812-000-0000"
+      },
+      "expected": {
+        "status_or_outcome": "normalized",
+        "payload_or_result": {
+          "phone": "628120000000"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "TICKETS-DISCUSSION-008",
+      "rule_citation": "internal/discussion/service.go -> applyAction",
+      "zone": "LOCK",
+      "description": "Mention notifications disabled",
+      "preconditions": {
+        "canRead": true,
+        "canSend": true
+      },
+      "input": {
+        "body": "Ready",
+        "client_action_id": "A",
+        "notify_emails": false
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "statusChanged": false,
+          "notifications": 0
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

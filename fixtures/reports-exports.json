@@ -1,0 +1,193 @@
+{
+  "domain": "reports-exports",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "REPORTS-EXPORTS-001",
+      "rule_citation": "internal/platform/http/report_handler.go -> HandleCreateExportJob",
+      "zone": "LOCK",
+      "description": "Malformed JSON fallback",
+      "preconditions": {
+        "authorized": true
+      },
+      "input": {
+        "bodyMalformed": true
+      },
+      "expected": {
+        "status_or_outcome": 202,
+        "payload_or_result": {
+          "job": {
+            "format": "csv",
+            "status": "queued"
+          }
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "REPORTS-EXPORTS-002",
+      "rule_citation": "internal/report/service.go -> CreateExportJob",
+      "zone": "LOCK",
+      "description": "Published download veto",
+      "preconditions": {
+        "published": true,
+        "reportEnabled": true,
+        "allowExport": false
+      },
+      "input": {
+        "format": "pdf"
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "EXPORT_DISABLED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "REPORTS-EXPORTS-003",
+      "rule_citation": "internal/report/service.go -> CreateExportJob",
+      "zone": "LOCK",
+      "description": "File ZIP clears filters",
+      "preconditions": {
+        "authorized": true
+      },
+      "input": {
+        "format": "ZIP",
+        "statusFilter": "approved"
+      },
+      "expected": {
+        "status_or_outcome": 202,
+        "payload_or_result": {
+          "format": "zip",
+          "statusFilter": "",
+          "dateFrom": null,
+          "dateTo": null
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "REPORTS-EXPORTS-004",
+      "rule_citation": "internal/report/admission.go -> admitExport",
+      "zone": "LOCK",
+      "description": "Requester pending limit",
+      "preconditions": {
+        "user": 64,
+        "workspace": 64,
+        "global": 64
+      },
+      "input": {
+        "format": "csv"
+      },
+      "expected": {
+        "status_or_outcome": 429,
+        "payload_or_result": {
+          "code": "EXPORT_QUEUE_FULL"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "REPORTS-EXPORTS-005",
+      "rule_citation": "internal/submission/report_snapshot.go -> ReportSnapshot",
+      "zone": "LOCK",
+      "description": "Cell budget exceeded",
+      "preconditions": {
+        "rows": 1000,
+        "cells": 200001
+      },
+      "input": {},
+      "expected": {
+        "status_or_outcome": "ErrReportTooLarge",
+        "payload_or_result": {
+          "returned": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "REPORTS-EXPORTS-006",
+      "rule_citation": "internal/platform/http/report_handler.go -> HandleGetExportJob",
+      "zone": "LOCK",
+      "description": "Other asset protection",
+      "preconditions": {
+        "jobAsset": "A"
+      },
+      "input": {
+        "asset": "B"
+      },
+      "expected": {
+        "status_or_outcome": 404,
+        "payload_or_result": {
+          "code": "NOT_FOUND"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "REPORTS-EXPORTS-007",
+      "rule_citation": "internal/report/service.go -> DownloadExport",
+      "zone": "LOCK",
+      "description": "Expired token",
+      "preconditions": {
+        "expiresAt": "2025-02-01T00:00:00Z"
+      },
+      "input": {
+        "now": "2025-02-01T00:00:01Z"
+      },
+      "expected": {
+        "status_or_outcome": 410,
+        "payload_or_result": {
+          "code": "TOKEN_EXPIRED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "REPORTS-EXPORTS-008",
+      "rule_citation": "web/src/lib/dashboard-export.ts -> fitDashboardImage",
+      "zone": "LOCK",
+      "description": "Fit preserves aspect",
+      "preconditions": {},
+      "input": {
+        "canvas": {
+          "width": 400,
+          "height": 200
+        },
+        "available": {
+          "widthMm": 100,
+          "heightMm": 40
+        }
+      },
+      "expected": {
+        "status_or_outcome": "ok",
+        "payload_or_result": {
+          "width": 80,
+          "height": 40
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "REPORTS-EXPORTS-009",
+      "rule_citation": "internal/platform/http/report_handler.go -> HandleCreateExportJob",
+      "zone": "LOCK",
+      "description": "Missing authenticated principal at POST /api/v1/assets/{id}/exports",
+      "preconditions": {
+        "session": false
+      },
+      "input": {
+        "operation": "POST /api/v1/assets/{id}/exports"
+      },
+      "expected": {
+        "status_or_outcome": 401,
+        "payload_or_result": {
+          "code": "UNAUTHORIZED"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

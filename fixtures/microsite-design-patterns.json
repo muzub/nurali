@@ -1,0 +1,152 @@
+{
+  "domain": "microsite-design-patterns",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "MICROSITE-DESIGN-PATTERNS-001",
+      "rule_citation": "web/src/lib/svg-patterns.ts -> sanitizeHexColor",
+      "zone": "LOCK",
+      "description": "Trim three digits",
+      "preconditions": {},
+      "input": {
+        "color": " #abc "
+      },
+      "expected": {
+        "status_or_outcome": "accept",
+        "payload_or_result": {
+          "value": "#abc"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-DESIGN-PATTERNS-002",
+      "rule_citation": "web/src/lib/svg-patterns.ts -> sanitizeHexColor",
+      "zone": "LOCK",
+      "description": "Reject named color",
+      "preconditions": {},
+      "input": {
+        "color": "red"
+      },
+      "expected": {
+        "status_or_outcome": "fallback",
+        "payload_or_result": {
+          "value": "#274015"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-DESIGN-PATTERNS-003",
+      "rule_citation": "web/src/lib/svg-patterns.ts -> generatePatternSvg",
+      "zone": "LOCK",
+      "description": "Low opacity bound",
+      "preconditions": {},
+      "input": {
+        "type": "dots-grid",
+        "opacity": 0.01
+      },
+      "expected": {
+        "status_or_outcome": "render",
+        "payload_or_result": {
+          "effectiveOpacity": 0.04
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-DESIGN-PATTERNS-004",
+      "rule_citation": "web/src/lib/svg-patterns.ts -> generatePatternSvg",
+      "zone": "LOCK",
+      "description": "High density and size cap",
+      "preconditions": {},
+      "input": {
+        "type": "topo-contours",
+        "density": "high",
+        "scale": 8
+      },
+      "expected": {
+        "status_or_outcome": "render",
+        "payload_or_result": {
+          "densityFactor": 1.5,
+          "scale": 2.5
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-DESIGN-PATTERNS-005",
+      "rule_citation": "web/src/lib/svg-patterns.ts -> generatePatternSvg",
+      "zone": "LOCK",
+      "description": "Zero uses default",
+      "preconditions": {},
+      "input": {
+        "type": "topo-contours",
+        "scale": 0
+      },
+      "expected": {
+        "status_or_outcome": "render",
+        "payload_or_result": {
+          "scale": 1
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-DESIGN-PATTERNS-006",
+      "rule_citation": "web/src/lib/svg-patterns.ts -> createPrng",
+      "zone": "LOCK",
+      "description": "Zero seed normalization",
+      "preconditions": {},
+      "input": {
+        "seed": 0
+      },
+      "expected": {
+        "status_or_outcome": "initialize",
+        "payload_or_result": {
+          "state": 1337
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-DESIGN-PATTERNS-007",
+      "rule_citation": "web/tests/backend/review-fixes.spec.ts -> toggle",
+      "zone": "LOCK",
+      "description": "Activation denied by service",
+      "preconditions": {
+        "enabled": false
+      },
+      "input": {
+        "enabled": true,
+        "simulatedStatus": 503
+      },
+      "expected": {
+        "status_or_outcome": 503,
+        "payload_or_result": {
+          "code": "UNAVAILABLE",
+          "checked": false,
+          "retry": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-DESIGN-PATTERNS-008",
+      "rule_citation": "web/src/lib/svg-patterns.ts -> createRandomSvgPatternConfig",
+      "zone": "LOCK",
+      "description": "Exclude previous type",
+      "preconditions": {},
+      "input": {
+        "excludeType": "soft-blobs"
+      },
+      "expected": {
+        "status_or_outcome": "shuffle",
+        "payload_or_result": {
+          "canChooseSoftBlobs": false
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

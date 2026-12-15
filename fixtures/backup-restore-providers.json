@@ -1,0 +1,189 @@
+{
+  "domain": "backup-restore-providers",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "BACKUP-RESTORE-PROVIDERS-001",
+      "rule_citation": "internal/backup/provider.go -> Capture",
+      "zone": "LOCK",
+      "description": "Zero capture clock",
+      "preconditions": {
+        "providers": "ready"
+      },
+      "input": {
+        "clock": "zero"
+      },
+      "expected": {
+        "status_or_outcome": "ErrInvalidManifest",
+        "payload_or_result": {
+          "manifest": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "BACKUP-RESTORE-PROVIDERS-002",
+      "rule_citation": "internal/backup/manifest.go -> Validate",
+      "zone": "LOCK",
+      "description": "Minimum recovery objective",
+      "preconditions": {
+        "descriptor": "valid"
+      },
+      "input": {
+        "rpo_seconds": 1,
+        "rto_seconds": 1
+      },
+      "expected": {
+        "status_or_outcome": "valid",
+        "payload_or_result": {
+          "accepted": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "BACKUP-RESTORE-PROVIDERS-003",
+      "rule_citation": "internal/backup/manifest.go -> ValidateProduction",
+      "zone": "LOCK",
+      "description": "Refuse test environment",
+      "preconditions": {
+        "descriptor": "valid"
+      },
+      "input": {
+        "environment": "TEST"
+      },
+      "expected": {
+        "status_or_outcome": "ErrInvalidManifest",
+        "payload_or_result": {
+          "accepted": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "BACKUP-RESTORE-PROVIDERS-004",
+      "rule_citation": "internal/backup/postgres_restore_provider.go -> RestoreDatabase",
+      "zone": "LOCK",
+      "description": "Complete replay",
+      "preconditions": {
+        "matchedSnapshot": true,
+        "target": "isolated"
+      },
+      "input": {
+        "expectedLSN": "0/20",
+        "replayedLSN": "0/20"
+      },
+      "expected": {
+        "status_or_outcome": "success",
+        "payload_or_result": {
+          "CommitLSN": "0/20",
+          "cleanup": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "BACKUP-RESTORE-PROVIDERS-005",
+      "rule_citation": "internal/backup/postgres_restore_provider.go -> RestoreDatabase",
+      "zone": "LOCK",
+      "description": "Abort before changing target",
+      "preconditions": {
+        "target": "isolated"
+      },
+      "input": {
+        "preflightDigestMatches": false
+      },
+      "expected": {
+        "status_or_outcome": "ErrRestoreVerification",
+        "payload_or_result": {
+          "restoreCalls": 0,
+          "cleanupCalls": 0
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "BACKUP-RESTORE-PROVIDERS-006",
+      "rule_citation": "internal/backup/postgres_restore_provider.go -> RestoreDatabase",
+      "zone": "LOCK",
+      "description": "Undo failed replay",
+      "preconditions": {
+        "snapshotRestored": true
+      },
+      "input": {
+        "replayedLSN": "0/10",
+        "expectedLSN": "0/20"
+      },
+      "expected": {
+        "status_or_outcome": "ErrRestoreVerification",
+        "payload_or_result": {
+          "cleanupCalls": 1
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "BACKUP-RESTORE-PROVIDERS-007",
+      "rule_citation": "internal/backup/s3_restore_provider.go -> RestoreObjects",
+      "zone": "LOCK",
+      "description": "Reject existing destination",
+      "preconditions": {
+        "buckets": "distinct"
+      },
+      "input": {
+        "targetKeyExists": true
+      },
+      "expected": {
+        "status_or_outcome": "ErrRestoreVerification",
+        "payload_or_result": {
+          "putCalls": 0
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "BACKUP-RESTORE-PROVIDERS-008",
+      "rule_citation": "internal/backup/s3_restore_provider.go -> RestoreObjects",
+      "zone": "LOCK",
+      "description": "Retain mapped version",
+      "preconditions": {
+        "sourceVersion": "v1",
+        "targetEmpty": true
+      },
+      "input": {
+        "uploadedVersion": "v2",
+        "digestMatches": true,
+        "sizeMatches": true
+      },
+      "expected": {
+        "status_or_outcome": "success",
+        "payload_or_result": {
+          "source_version_id": "v1",
+          "target_version_id": "v2"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "BACKUP-RESTORE-PROVIDERS-009",
+      "rule_citation": "internal/backup/s3_restore_provider.go -> RestoreObjects",
+      "zone": "LOCK",
+      "description": "Reject unversioned write result",
+      "preconditions": {
+        "targetEmpty": true
+      },
+      "input": {
+        "uploadedVersion": "",
+        "digestMatches": true,
+        "sizeMatches": true
+      },
+      "expected": {
+        "status_or_outcome": "ErrRestoreVerification",
+        "payload_or_result": {
+          "cleanupCalls": 1
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

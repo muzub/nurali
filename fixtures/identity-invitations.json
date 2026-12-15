@@ -1,0 +1,165 @@
+{
+  "domain": "identity-invitations",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "IDENTITY-INVITATIONS-001",
+      "rule_citation": "internal/workspace/service.go -> createStaffInvitation",
+      "zone": "LOCK",
+      "description": "Issue one day invitation",
+      "preconditions": {
+        "permission": "PermUsers",
+        "permittedRole": true
+      },
+      "input": {
+        "email": "staff@example.test"
+      },
+      "expected": {
+        "status_or_outcome": "created",
+        "payload_or_result": {
+          "lifetimeHours": 24
+        },
+        "side_effects": [
+          "Persist invitation"
+        ]
+      }
+    },
+    {
+      "case_id": "IDENTITY-INVITATIONS-002",
+      "rule_citation": "internal/workspace/service.go -> createStaffInvitation",
+      "zone": "LOCK",
+      "description": "Invalid email",
+      "preconditions": {
+        "permission": "PermUsers"
+      },
+      "input": {
+        "email": "invalid"
+      },
+      "expected": {
+        "status_or_outcome": "reject",
+        "payload_or_result": {
+          "message": "a valid email address is required"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "IDENTITY-INVITATIONS-003",
+      "rule_citation": "internal/workspace/service.go -> ResendInvitation",
+      "zone": "LOCK",
+      "description": "Missing delegation",
+      "preconditions": {
+        "permission": "none"
+      },
+      "input": {
+        "action": "resend"
+      },
+      "expected": {
+        "status_or_outcome": "ErrForbidden",
+        "payload_or_result": {
+          "changed": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "IDENTITY-INVITATIONS-004",
+      "rule_citation": "internal/workspace/service.go -> AcceptInvitation",
+      "zone": "LOCK",
+      "description": "Minimum password length",
+      "preconditions": {
+        "tokenState": "pending"
+      },
+      "input": {
+        "name": "Example",
+        "passwordBytes": 7
+      },
+      "expected": {
+        "status_or_outcome": "reject",
+        "payload_or_result": {
+          "message": "password must be at least 8 characters long"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "IDENTITY-INVITATIONS-005",
+      "rule_citation": "internal/workspace/admin.go -> AcceptInvitation",
+      "zone": "LOCK",
+      "description": "Consumed invitation",
+      "preconditions": {
+        "accepted": true
+      },
+      "input": {
+        "action": "accept"
+      },
+      "expected": {
+        "status_or_outcome": "reject",
+        "payload_or_result": {
+          "message": "invitation has already been accepted"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "IDENTITY-INVITATIONS-006",
+      "rule_citation": "internal/platform/http/workspace_handler.go -> HandleListInvitations",
+      "zone": "LOCK",
+      "description": "Missing authenticated principal at GET /api/v1/workspace/invitations",
+      "preconditions": {
+        "session": false
+      },
+      "input": {
+        "operation": "GET /api/v1/workspace/invitations"
+      },
+      "expected": {
+        "status_or_outcome": 401,
+        "payload_or_result": {
+          "code": "UNAUTHORIZED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "IDENTITY-INVITATIONS-007",
+      "rule_citation": "internal/platform/http/workspace_handler.go -> HandleCreateInvitation",
+      "zone": "LOCK",
+      "description": "Malformed JSON at POST /api/v1/workspace/invitations",
+      "preconditions": {
+        "access": "authorized",
+        "pathParameters": "valid"
+      },
+      "input": {
+        "operation": "POST /api/v1/workspace/invitations",
+        "rawBody": "{"
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_REQUEST"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "IDENTITY-INVITATIONS-008",
+      "rule_citation": "internal/platform/http/workspace_handler.go -> HandleResendInvitation",
+      "zone": "LOCK",
+      "description": "Malformed identifier at POST /api/v1/workspace/invitations/{id}/resend",
+      "preconditions": {
+        "access": "authorized"
+      },
+      "input": {
+        "operation": "POST /api/v1/workspace/invitations/{id}/resend",
+        "id": "not-a-uuid"
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_ID"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

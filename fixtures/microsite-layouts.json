@@ -1,0 +1,188 @@
+{
+  "domain": "microsite-layouts",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "MICROSITE-LAYOUTS-001",
+      "rule_citation": "web/src/components/micro/micro-layout.ts -> resolveMicroLayout",
+      "zone": "LOCK",
+      "description": "Empty page layout",
+      "preconditions": {
+        "blocks": []
+      },
+      "input": {
+        "layout": null
+      },
+      "expected": {
+        "status_or_outcome": "resolve",
+        "payload_or_result": {
+          "mode": "classic"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-LAYOUTS-002",
+      "rule_citation": "internal/asset/micro_layout.go -> ValidateMicroDesign",
+      "zone": "LOCK",
+      "description": "Block boundary",
+      "preconditions": {
+        "catalogLocale": "id"
+      },
+      "input": {
+        "blockCount": 500
+      },
+      "expected": {
+        "status_or_outcome": "accept",
+        "payload_or_result": {
+          "valid": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-LAYOUTS-003",
+      "rule_citation": "internal/asset/micro_layout.go -> ValidateMicroDesign",
+      "zone": "LOCK",
+      "description": "Block overflow",
+      "preconditions": {},
+      "input": {
+        "blockCount": 501
+      },
+      "expected": {
+        "status_or_outcome": "reject",
+        "payload_or_result": {
+          "error": "microsite cannot have more than 500 blocks"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-LAYOUTS-004",
+      "rule_citation": "internal/asset/micro_layout.go -> ValidateMicroDesign",
+      "zone": "LOCK",
+      "description": "Version check",
+      "preconditions": {},
+      "input": {
+        "layout": {
+          "version": 2,
+          "preset": "list",
+          "sections": []
+        }
+      },
+      "expected": {
+        "status_or_outcome": "reject",
+        "payload_or_result": {
+          "error": "unsupported microsite layout version: 2"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-LAYOUTS-005",
+      "rule_citation": "internal/asset/micro_layout.go -> ValidateMicroDesign",
+      "zone": "LOCK",
+      "description": "Missing anchor label",
+      "preconditions": {},
+      "input": {
+        "layout": {
+          "version": 1,
+          "preset": "startup",
+          "sections": [
+            {
+              "id": "a",
+              "kind": "grid",
+              "subnav": true
+            }
+          ]
+        }
+      },
+      "expected": {
+        "status_or_outcome": "reject",
+        "payload_or_result": {
+          "error": "sticky sub-navigation requires at least one labeled section"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-LAYOUTS-006",
+      "rule_citation": "internal/asset/micro_layout.go -> isPresentationCompatible",
+      "zone": "LOCK",
+      "description": "Prevent sticky panel presentation on hero",
+      "preconditions": {},
+      "input": {
+        "kind": "hero",
+        "presentation": "split-panel"
+      },
+      "expected": {
+        "status_or_outcome": "deny",
+        "payload_or_result": {
+          "compatible": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-LAYOUTS-007",
+      "rule_citation": "web/src/components/micro/micro-layout.ts -> inferBentoSpan",
+      "zone": "LOCK",
+      "description": "First link expands",
+      "preconditions": {
+        "firstLinkId": "L"
+      },
+      "input": {
+        "id": "L",
+        "type": "link"
+      },
+      "expected": {
+        "status_or_outcome": "render",
+        "payload_or_result": {
+          "span": "2x1"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-LAYOUTS-008",
+      "rule_citation": "web/src/components/micro/micro-layout.ts -> removeSectionFromMicro",
+      "zone": "LOCK",
+      "description": "Keep orphan block",
+      "preconditions": {
+        "layout": {
+          "version": 1,
+          "preset": "startup",
+          "sections": [
+            {
+              "id": "a",
+              "kind": "grid"
+            }
+          ]
+        },
+        "blocks": [
+          {
+            "id": "x",
+            "type": "link",
+            "sectionId": "a"
+          }
+        ]
+      },
+      "input": {
+        "remove": "a"
+      },
+      "expected": {
+        "status_or_outcome": "update",
+        "payload_or_result": {
+          "layoutPresent": false,
+          "blocks": [
+            {
+              "id": "x",
+              "type": "link"
+            }
+          ]
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

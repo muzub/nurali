@@ -1,0 +1,205 @@
+{
+  "domain": "integration-sheets",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "INTEGRATION-SHEETS-001",
+      "rule_citation": "internal/sheets/parser.go -> ConvertSheetValuesToDataRows",
+      "zone": "LOCK",
+      "description": "Duplicate header protects reserved suffix",
+      "preconditions": {},
+      "input": {
+        "values": [
+          [
+            "ID",
+            "A",
+            "A",
+            "A_2"
+          ],
+          [
+            "007",
+            "x",
+            "y",
+            "z"
+          ]
+        ]
+      },
+      "expected": {
+        "status_or_outcome": "converted",
+        "payload_or_result": {
+          "columns": [
+            "ID",
+            "A",
+            "A_3",
+            "A_2"
+          ],
+          "detectedKey": "ID"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "INTEGRATION-SHEETS-002",
+      "rule_citation": "internal/sheets/parser.go -> ConvertSheetValuesToDataRows",
+      "zone": "LOCK",
+      "description": "Custom key missing",
+      "preconditions": {},
+      "input": {
+        "values": [
+          [
+            "ID"
+          ],
+          [
+            "01"
+          ]
+        ],
+        "customKeyColumn": "Code"
+      },
+      "expected": {
+        "status_or_outcome": "reject",
+        "payload_or_result": {
+          "saved": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "INTEGRATION-SHEETS-003",
+      "rule_citation": "internal/sheets/service.go -> SyncToDataset",
+      "zone": "LOCK",
+      "description": "Raw row count beyond default",
+      "preconditions": {
+        "configured": true,
+        "maxRows": 10000
+      },
+      "input": {
+        "rawRowsIncludingHeader": 10002
+      },
+      "expected": {
+        "status_or_outcome": "reject",
+        "payload_or_result": {
+          "saved": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "INTEGRATION-SHEETS-004",
+      "rule_citation": "internal/platform/http/integration_handler.go -> HandleSheetsSync",
+      "zone": "LOCK",
+      "description": "Disabled integration",
+      "preconditions": {
+        "enabled": false,
+        "session": true
+      },
+      "input": {
+        "operation": "sync"
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "SHEETS_DISABLED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "INTEGRATION-SHEETS-005",
+      "rule_citation": "internal/platform/http/integration_handler.go -> HandleSheetsSync",
+      "zone": "LOCK",
+      "description": "Project access denied",
+      "preconditions": {
+        "enabled": true,
+        "master": true,
+        "projectAssigned": false
+      },
+      "input": {
+        "project_id": "00000000-0000-4000-8000-000000000002",
+        "spreadsheet_url": "abcdefghijklmnop"
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "FORBIDDEN"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "INTEGRATION-SHEETS-006",
+      "rule_citation": "internal/sheets/oauth.go -> CompleteOAuth",
+      "zone": "LOCK",
+      "description": "Previously consumed state",
+      "preconditions": {
+        "stateExists": false,
+        "configured": true
+      },
+      "input": {
+        "operation": "callback"
+      },
+      "expected": {
+        "status_or_outcome": "ErrOAuthStateInvalid",
+        "payload_or_result": {
+          "connected": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "INTEGRATION-SHEETS-007",
+      "rule_citation": "internal/platform/http/integration_handler.go -> HandleSheetsSync",
+      "zone": "LOCK",
+      "description": "Provider quota exhausted",
+      "preconditions": {
+        "authorized": true,
+        "providerResult": "ErrQuotaExceeded"
+      },
+      "input": {
+        "operation": "sync"
+      },
+      "expected": {
+        "status_or_outcome": 429,
+        "payload_or_result": {
+          "code": "QUOTA_EXCEEDED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "INTEGRATION-SHEETS-008",
+      "rule_citation": "internal/sheets/parser.go -> ExtractSpreadsheetID",
+      "zone": "LOCK",
+      "description": "Minimum bare ID length",
+      "preconditions": {},
+      "input": {
+        "raw": "abcdefghijklmno"
+      },
+      "expected": {
+        "status_or_outcome": "accepted",
+        "payload_or_result": {
+          "spreadsheetID": "abcdefghijklmno"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "INTEGRATION-SHEETS-009",
+      "rule_citation": "internal/platform/http/integration_handler.go -> HandleSheetsConnection",
+      "zone": "LOCK",
+      "description": "Missing authenticated principal at GET /api/v1/integrations/sheets/connection",
+      "preconditions": {
+        "session": false
+      },
+      "input": {
+        "operation": "GET /api/v1/integrations/sheets/connection"
+      },
+      "expected": {
+        "status_or_outcome": 401,
+        "payload_or_result": {
+          "code": "UNAUTHORIZED"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

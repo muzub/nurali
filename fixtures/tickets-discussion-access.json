@@ -1,0 +1,170 @@
+{
+  "domain": "tickets-discussion-access",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "TICKETS-DISCUSSION-ACCESS-001",
+      "rule_citation": "internal/discussion/access.go -> viewerProjects",
+      "zone": "LOCK",
+      "description": "Reject unassigned project",
+      "preconditions": {
+        "admin": false,
+        "assigned": [
+          "P"
+        ]
+      },
+      "input": {
+        "project_id": "Q"
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "FORBIDDEN"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "TICKETS-DISCUSSION-ACCESS-002",
+      "rule_citation": "internal/discussion/service.go -> ResolveViewerPolicy",
+      "zone": "LOCK",
+      "description": "Roster officer outside project",
+      "preconditions": {
+        "activeOfficer": true,
+        "responses": true,
+        "project": false
+      },
+      "input": {
+        "view": true
+      },
+      "expected": {
+        "status_or_outcome": "policy",
+        "payload_or_result": {
+          "canView": true,
+          "canChat": true,
+          "canChangeStatus": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "TICKETS-DISCUSSION-ACCESS-003",
+      "rule_citation": "internal/discussion/access.go -> buildAccessList",
+      "zone": "LOCK",
+      "description": "Cursor for additional row",
+      "preconditions": {
+        "filteredCount": 2
+      },
+      "input": {
+        "limit": 1
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "total": 2,
+          "next_cursor": "MQ"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "TICKETS-DISCUSSION-ACCESS-004",
+      "rule_citation": "internal/discussion/access.go -> buildAccessList",
+      "zone": "LOCK",
+      "description": "Reject negative cursor",
+      "preconditions": {
+        "filteredCount": 2
+      },
+      "input": {
+        "after": "LTE"
+      },
+      "expected": {
+        "status_or_outcome": 422,
+        "payload_or_result": {
+          "code": "VALIDATION_FAILED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "TICKETS-DISCUSSION-ACCESS-005",
+      "rule_citation": "internal/discussion/access.go -> buildAccessList",
+      "zone": "LOCK",
+      "description": "Offset beyond available rows",
+      "preconditions": {
+        "filteredCount": 1
+      },
+      "input": {
+        "after": "Mw"
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "actors": [],
+          "next_cursor": null
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "TICKETS-DISCUSSION-ACCESS-006",
+      "rule_citation": "internal/discussion/access.go -> scopeActors",
+      "zone": "LOCK",
+      "description": "External without grant absent on response",
+      "preconditions": {
+        "responseOnly": true,
+        "activeOfficer": true
+      },
+      "input": {
+        "hasLiveToken": false
+      },
+      "expected": {
+        "status_or_outcome": "project",
+        "payload_or_result": {
+          "included": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "TICKETS-DISCUSSION-ACCESS-007",
+      "rule_citation": "internal/discussion/access.go -> gateEnabled",
+      "zone": "LOCK",
+      "description": "Workspace list has no status gate",
+      "preconditions": {
+        "page": null,
+        "scope": null
+      },
+      "input": {
+        "check": true
+      },
+      "expected": {
+        "status_or_outcome": "policy",
+        "payload_or_result": {
+          "enabled": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "TICKETS-DISCUSSION-ACCESS-008",
+      "rule_citation": "internal/platform/http/discussion_handler.go -> HandlePageAccessList",
+      "zone": "LOCK",
+      "description": "Malformed identifier at GET /api/v1/assets/{id}/access",
+      "preconditions": {
+        "access": "authorized"
+      },
+      "input": {
+        "operation": "GET /api/v1/assets/{id}/access",
+        "id": "not-a-uuid"
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_ID"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

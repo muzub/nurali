@@ -1,0 +1,201 @@
+{
+  "domain": "file-uploads",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "FILE-UPLOADS-001",
+      "rule_citation": "internal/fileasset/service.go -> Upload",
+      "zone": "LOCK",
+      "description": "Default privacy and state",
+      "preconditions": {
+        "authorized": true,
+        "withinQuota": true
+      },
+      "input": {
+        "filename": "card.png",
+        "validPNG": true
+      },
+      "expected": {
+        "status_or_outcome": "created",
+        "payload_or_result": {
+          "visibility": "private",
+          "revision": 0,
+          "version": 1,
+          "allowDownload": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "FILE-UPLOADS-002",
+      "rule_citation": "internal/fileasset/settings.go -> NormalizeSettings",
+      "zone": "LOCK",
+      "description": "Denylist wins over explicit configuration",
+      "preconditions": {},
+      "input": {
+        "allowedExtensions": [
+          " PNG ",
+          ".EXE",
+          "js"
+        ]
+      },
+      "expected": {
+        "status_or_outcome": "normalized",
+        "payload_or_result": {
+          "allowedExtensions": [
+            ".png"
+          ]
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "FILE-UPLOADS-003",
+      "rule_citation": "internal/fileasset/settings.go -> NormalizeSettings",
+      "zone": "LOCK",
+      "description": "Empty input restores quota defaults",
+      "preconditions": {},
+      "input": {
+        "quota": {
+          "workspaceBytes": 0,
+          "userBytes": 0,
+          "maxFilesPerUser": 0
+        }
+      },
+      "expected": {
+        "status_or_outcome": "normalized",
+        "payload_or_result": {
+          "quota": {
+            "workspaceBytes": 10737418240,
+            "userBytes": 524288000,
+            "maxFilesPerUser": 1000
+          }
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "FILE-UPLOADS-004",
+      "rule_citation": "internal/fileasset/store.go -> Insert",
+      "zone": "LOCK",
+      "description": "One byte over owner limit",
+      "preconditions": {
+        "userBytes": 90,
+        "userLimit": 100,
+        "workspaceAvailable": true,
+        "fileCountAvailable": true
+      },
+      "input": {
+        "sizeBytes": 11
+      },
+      "expected": {
+        "status_or_outcome": "ErrQuotaExceeded",
+        "payload_or_result": {
+          "inserted": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "FILE-UPLOADS-005",
+      "rule_citation": "internal/platform/http/file_asset_handler.go -> HandleReplaceFileAsset",
+      "zone": "LOCK",
+      "description": "Cross-category replacement",
+      "preconditions": {
+        "authorized": true,
+        "currentCategory": "image",
+        "revision": 1
+      },
+      "input": {
+        "expectedRevision": 1,
+        "filename": "paper.pdf"
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_INPUT"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "FILE-UPLOADS-006",
+      "rule_citation": "internal/platform/http/file_asset_handler.go -> HandleUpdateAssetSettings",
+      "zone": "LOCK",
+      "description": "Concurrent settings update",
+      "preconditions": {
+        "PermSettings": true,
+        "revision": 3
+      },
+      "input": {
+        "expectedRevision": 2
+      },
+      "expected": {
+        "status_or_outcome": 409,
+        "payload_or_result": {
+          "code": "REVISION_CONFLICT"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "FILE-UPLOADS-007",
+      "rule_citation": "internal/platform/http/file_asset_handler.go -> HandleUploadFileAsset",
+      "zone": "LOCK",
+      "description": "Create permission missing",
+      "preconditions": {
+        "session": true,
+        "PermCreate": false
+      },
+      "input": {
+        "method": "POST"
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "FORBIDDEN"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "FILE-UPLOADS-008",
+      "rule_citation": "internal/fileasset/settings.go -> ValidateHead",
+      "zone": "LOCK",
+      "description": "Invalid raster signature",
+      "preconditions": {
+        "svgEnabled": false
+      },
+      "input": {
+        "ext": ".png",
+        "head": "plain"
+      },
+      "expected": {
+        "status_or_outcome": "ErrDisallowedFileType",
+        "payload_or_result": {
+          "accepted": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "FILE-UPLOADS-009",
+      "rule_citation": "internal/platform/http/file_asset_handler.go -> HandleUploadFileAsset",
+      "zone": "LOCK",
+      "description": "Missing authenticated principal at POST /api/v1/file-assets",
+      "preconditions": {
+        "session": false
+      },
+      "input": {
+        "operation": "POST /api/v1/file-assets"
+      },
+      "expected": {
+        "status_or_outcome": 401,
+        "payload_or_result": {
+          "code": "UNAUTHORIZED"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

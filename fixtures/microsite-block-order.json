@@ -1,0 +1,222 @@
+{
+  "domain": "microsite-block-order",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "MICROSITE-BLOCK-ORDER-001",
+      "rule_citation": "web/src/components/micro/micro-add-modal.tsx -> MicroAddModal",
+      "zone": "LOCK",
+      "description": "Selection controls default",
+      "preconditions": {},
+      "input": {
+        "selectedTitle": "Example"
+      },
+      "expected": {
+        "status_or_outcome": "open",
+        "payload_or_result": {
+          "position": "after"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-BLOCK-ORDER-002",
+      "rule_citation": "web/src/components/micro/micro-add-modal.tsx -> MicroAddModal",
+      "zone": "LOCK",
+      "description": "Unavailable component",
+      "preconditions": {},
+      "input": {
+        "unavailable": true
+      },
+      "expected": {
+        "status_or_outcome": "deny",
+        "payload_or_result": {
+          "submitted": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-BLOCK-ORDER-003",
+      "rule_citation": "web/src/components/micro/micro-blocks.tsx -> MicroBlockList",
+      "zone": "LOCK",
+      "description": "After header falls back to end",
+      "preconditions": {
+        "ids": [
+          "a",
+          "b"
+        ],
+        "selectedBlockId": "headerBio"
+      },
+      "input": {
+        "position": "after",
+        "newId": "x"
+      },
+      "expected": {
+        "status_or_outcome": "insert",
+        "payload_or_result": {
+          "ids": [
+            "a",
+            "b",
+            "x"
+          ],
+          "selectedBlockId": "x"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-BLOCK-ORDER-004",
+      "rule_citation": "web/src/components/micro/micro-blocks.tsx -> MicroBlockList",
+      "zone": "LOCK",
+      "description": "Move to first position",
+      "preconditions": {
+        "ids": [
+          "a",
+          "b",
+          "c"
+        ]
+      },
+      "input": {
+        "blockId": "c",
+        "to": 0
+      },
+      "expected": {
+        "status_or_outcome": "move",
+        "payload_or_result": {
+          "ids": [
+            "c",
+            "a",
+            "b"
+          ]
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-BLOCK-ORDER-005",
+      "rule_citation": "web/src/components/micro/micro-blocks.tsx -> MicroBlockList",
+      "zone": "LOCK",
+      "description": "Reject target equal to count",
+      "preconditions": {
+        "ids": [
+          "a",
+          "b"
+        ]
+      },
+      "input": {
+        "blockId": "a",
+        "to": 2
+      },
+      "expected": {
+        "status_or_outcome": "ignore",
+        "payload_or_result": {
+          "ids": [
+            "a",
+            "b"
+          ]
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-BLOCK-ORDER-006",
+      "rule_citation": "web/src/components/micro/micro-blocks.tsx -> MicroBlockList",
+      "zone": "LOCK",
+      "description": "Undo removal",
+      "preconditions": {
+        "ids": [
+          "a",
+          "b",
+          "c"
+        ]
+      },
+      "input": {
+        "remove": "b",
+        "undo": true
+      },
+      "expected": {
+        "status_or_outcome": "restore",
+        "payload_or_result": {
+          "ids": [
+            "a",
+            "b",
+            "c"
+          ],
+          "expanded": "b"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-BLOCK-ORDER-007",
+      "rule_citation": "web/src/components/micro/micro-blocks.tsx -> MicroBlockList",
+      "zone": "LOCK",
+      "description": "Special profile changes no blocks",
+      "preconditions": {
+        "ids": [],
+        "showBio": false
+      },
+      "input": {
+        "action": "special",
+        "target": "profile"
+      },
+      "expected": {
+        "status_or_outcome": "expand",
+        "payload_or_result": {
+          "showAvatar": true,
+          "showTitle": true,
+          "showBio": true,
+          "ids": []
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-BLOCK-ORDER-008",
+      "rule_citation": "web/src/lib/helpers.ts -> formatMarkdownText",
+      "zone": "LOCK",
+      "description": "Insert placeholder inside emphasis",
+      "preconditions": {},
+      "input": {
+        "source": "ab",
+        "start": 1,
+        "end": 1,
+        "prefix": "**",
+        "suffix": "**",
+        "defaultPlaceholder": "X"
+      },
+      "expected": {
+        "status_or_outcome": "replace",
+        "payload_or_result": {
+          "text": "a**X**b",
+          "selectionStart": 3,
+          "selectionEnd": 4
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-BLOCK-ORDER-009",
+      "rule_citation": "web/src/lib/helpers.ts -> formatMarkdownText",
+      "zone": "LOCK",
+      "description": "Repeated numbered prefix",
+      "preconditions": {},
+      "input": {
+        "source": "a\nb",
+        "start": 0,
+        "end": 3,
+        "prefix": "1. "
+      },
+      "expected": {
+        "status_or_outcome": "replace",
+        "payload_or_result": {
+          "text": "1. a\n1. b",
+          "selectionStart": 0,
+          "selectionEnd": 9
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

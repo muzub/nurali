@@ -1,0 +1,158 @@
+{
+  "domain": "microsite-design",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "MICROSITE-DESIGN-001",
+      "rule_citation": "web/src/lib/micro-contrast.ts -> contrastRatio",
+      "zone": "LOCK",
+      "description": "Maximum contrast",
+      "preconditions": {},
+      "input": {
+        "hexA": "#000",
+        "hexB": "#fff"
+      },
+      "expected": {
+        "status_or_outcome": "calculate",
+        "payload_or_result": {
+          "ratio": 21
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-DESIGN-002",
+      "rule_citation": "web/src/lib/micro-contrast.ts -> contrastRatio",
+      "zone": "LOCK",
+      "description": "Invalid color fallback",
+      "preconditions": {},
+      "input": {
+        "hexA": "badcolor",
+        "hexB": "#fff"
+      },
+      "expected": {
+        "status_or_outcome": "fallback",
+        "payload_or_result": {
+          "ratio": 7
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-DESIGN-003",
+      "rule_citation": "web/src/lib/micro-contrast.ts -> ensureContrast",
+      "zone": "LOCK",
+      "description": "Threshold already met",
+      "preconditions": {},
+      "input": {
+        "fgHex": "#fff",
+        "bgHex": "#000",
+        "minRatio": 21
+      },
+      "expected": {
+        "status_or_outcome": "retain",
+        "payload_or_result": {
+          "color": "#fff"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-DESIGN-004",
+      "rule_citation": "web/src/lib/micro-contrast.ts -> parseHexRGB",
+      "zone": "LOCK",
+      "description": "Malformed length",
+      "preconditions": {},
+      "input": {
+        "hex": "#1122"
+      },
+      "expected": {
+        "status_or_outcome": "reject",
+        "payload_or_result": {
+          "rgb": null
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-DESIGN-005",
+      "rule_citation": "web/src/lib/micro-contrast.ts -> deriveMicroSurfaceTokens",
+      "zone": "LOCK",
+      "description": "Square takes card precedence",
+      "preconditions": {},
+      "input": {
+        "radius": "Pill",
+        "buttonStyle": "Square"
+      },
+      "expected": {
+        "status_or_outcome": "derive",
+        "payload_or_result": {
+          "controlRadius": "9999px",
+          "cardRadius": "0px"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-DESIGN-006",
+      "rule_citation": "web/src/lib/micro-design-palettes.ts -> buildRandomMicroDesign",
+      "zone": "LOCK",
+      "description": "Pattern disabled",
+      "preconditions": {
+        "allowPattern": false
+      },
+      "input": {
+        "modeRoll": 0.99
+      },
+      "expected": {
+        "status_or_outcome": "deny-pattern",
+        "payload_or_result": {
+          "mode": "gradient"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-DESIGN-007",
+      "rule_citation": "web/src/lib/micro-design-palettes.ts -> buildRandomMicroDesign",
+      "zone": "LOCK",
+      "description": "Pattern interval inclusive",
+      "preconditions": {
+        "allowPattern": true
+      },
+      "input": {
+        "modeRoll": 0.65
+      },
+      "expected": {
+        "status_or_outcome": "choose",
+        "payload_or_result": {
+          "mode": "pattern"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-DESIGN-008",
+      "rule_citation": "web/src/lib/micro-design-palettes.ts -> applyColorPalettePatch",
+      "zone": "LOCK",
+      "description": "Low-contrast text cleared",
+      "preconditions": {
+        "block": {
+          "type": "link",
+          "color": "#fff"
+        }
+      },
+      "input": {
+        "buttonStyle": "Solid",
+        "buttonColor": "#ffffff"
+      },
+      "expected": {
+        "status_or_outcome": "update",
+        "payload_or_result": {
+          "hasColor": false
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

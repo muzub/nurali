@@ -1,0 +1,175 @@
+{
+  "domain": "document-printing",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "DOCUMENT-PRINTING-001",
+      "rule_citation": "web/src/components/document-studio/document-print-portal.tsx -> DocumentPrintPortal",
+      "zone": "LOCK",
+      "description": "No selected template",
+      "preconditions": {
+        "browser": true
+      },
+      "input": {
+        "template": null
+      },
+      "expected": {
+        "status_or_outcome": "skip",
+        "payload_or_result": {
+          "output": null
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "DOCUMENT-PRINTING-002",
+      "rule_citation": "web/src/components/document-studio/document-paper-view.tsx -> DocumentPaperView",
+      "zone": "LOCK",
+      "description": "Reserve banner space",
+      "preconditions": {
+        "layout": "banner",
+        "topMargin": 20
+      },
+      "input": {
+        "bannerHeightMm": 22,
+        "bannerTopMm": 4
+      },
+      "expected": {
+        "status_or_outcome": "render",
+        "payload_or_result": {
+          "bodyTopMm": 29
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "DOCUMENT-PRINTING-003",
+      "rule_citation": "web/src/components/document-studio/document-paper-view.tsx -> DocumentPaperView",
+      "zone": "LOCK",
+      "description": "First page only",
+      "preconditions": {
+        "layout": "banner",
+        "printMode": true
+      },
+      "input": {
+        "firstPageOnly": true
+      },
+      "expected": {
+        "status_or_outcome": "render",
+        "payload_or_result": {
+          "repeatBanner": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "DOCUMENT-PRINTING-004",
+      "rule_citation": "web/src/lib/document-renderer.ts -> formatLetterNumberPattern",
+      "zone": "LOCK",
+      "description": "Clamp fractional input",
+      "preconditions": {
+        "year": 2026
+      },
+      "input": {
+        "pattern": "",
+        "seq": 0.5
+      },
+      "expected": {
+        "status_or_outcome": "format",
+        "payload_or_result": {
+          "number": "001/DOC/2026"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "DOCUMENT-PRINTING-005",
+      "rule_citation": "web/src/lib/document-renderer.ts -> substitutePlaceholders",
+      "zone": "LOCK",
+      "description": "Missing token removed",
+      "preconditions": {
+        "variables": {}
+      },
+      "input": {
+        "text": "{{missing}}"
+      },
+      "expected": {
+        "status_or_outcome": "render",
+        "payload_or_result": {
+          "text": ""
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "DOCUMENT-PRINTING-006",
+      "rule_citation": "web/src/lib/document-renderer.ts -> evaluateDocumentCondition",
+      "zone": "LOCK",
+      "description": "No equality on missing value",
+      "preconditions": {
+        "answers": {}
+      },
+      "input": {
+        "fieldId": "x",
+        "operator": "equals",
+        "value": ""
+      },
+      "expected": {
+        "status_or_outcome": "evaluate",
+        "payload_or_result": {
+          "matches": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "DOCUMENT-PRINTING-007",
+      "rule_citation": "web/src/lib/document-renderer.ts -> buildDocumentVariables",
+      "zone": "LOCK",
+      "description": "PIN masked even with sensitive access",
+      "preconditions": {
+        "includeSensitive": true,
+        "publishedFields": [
+          {
+            "id": "x",
+            "type": "pin"
+          }
+        ]
+      },
+      "input": {
+        "answers": {
+          "x": "synthetic"
+        }
+      },
+      "expected": {
+        "status_or_outcome": "mask",
+        "payload_or_result": {
+          "bulletCount": 4
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "DOCUMENT-PRINTING-008",
+      "rule_citation": "internal/platform/http/document_studio_handler.go -> HandlePreviewDOCX",
+      "zone": "LOCK",
+      "description": "Response grant alone cannot preview Word",
+      "preconditions": {
+        "session": true,
+        "permissions": [
+          "responses"
+        ]
+      },
+      "input": {
+        "operation": "preview"
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "FORBIDDEN"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

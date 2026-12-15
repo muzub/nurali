@@ -1,0 +1,165 @@
+{
+  "domain": "shortlinks-qr",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "SHORTLINKS-QR-001",
+      "rule_citation": "internal/platform/http/qr_handler.go -> HandleGetPublicQR",
+      "zone": "LOCK",
+      "description": "Unpublished slug",
+      "preconditions": {
+        "status": "draft"
+      },
+      "input": {
+        "slug": "test"
+      },
+      "expected": {
+        "status_or_outcome": 404,
+        "payload_or_result": {
+          "code": "NOT_FOUND"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SHORTLINKS-QR-002",
+      "rule_citation": "internal/platform/http/qr_handler.go -> HandleGetAssetQR",
+      "zone": "LOCK",
+      "description": "Project unavailable",
+      "preconditions": {
+        "authenticated": true,
+        "workspaceMatch": true,
+        "canAccessProject": false
+      },
+      "input": {
+        "id": "00000000-0000-4000-8000-000000000011"
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "FORBIDDEN"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SHORTLINKS-QR-003",
+      "rule_citation": "internal/platform/http/qr_handler.go -> renderQR",
+      "zone": "LOCK",
+      "description": "Published link defaults",
+      "preconditions": {
+        "status": "published",
+        "type": "link",
+        "base": "https://example.invalid/app/"
+      },
+      "input": {
+        "slug": "sample"
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "encoded": "https://example.invalid/app/s/sample",
+          "mime": "image/svg+xml"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SHORTLINKS-QR-004",
+      "rule_citation": "internal/qr/service.go -> GeneratePNG",
+      "zone": "LOCK",
+      "description": "Bound PNG request",
+      "preconditions": {
+        "content": "https://example.invalid/s/test"
+      },
+      "input": {
+        "size": 2049
+      },
+      "expected": {
+        "status_or_outcome": "success",
+        "payload_or_result": {
+          "size": 2048
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SHORTLINKS-QR-005",
+      "rule_citation": "internal/platform/http/qr_handler.go -> resolvePublicURL",
+      "zone": "LOCK",
+      "description": "Match local port",
+      "preconditions": {
+        "base": "http://localhost:9000/base/?x=1"
+      },
+      "input": {
+        "host": "127.0.0.1:9000",
+        "path": "/m/test"
+      },
+      "expected": {
+        "status_or_outcome": "success",
+        "payload_or_result": {
+          "url": "http://127.0.0.1:9000/base/m/test"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SHORTLINKS-QR-006",
+      "rule_citation": "internal/qr/service.go -> normalizeHex",
+      "zone": "LOCK",
+      "description": "Invalid color",
+      "preconditions": {
+        "fallback": "#ffffff"
+      },
+      "input": {
+        "value": "bogus"
+      },
+      "expected": {
+        "status_or_outcome": "fallback",
+        "payload_or_result": {
+          "color": "#ffffff"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SHORTLINKS-QR-007",
+      "rule_citation": "internal/platform/http/qr_handler.go -> HandleGetAssetQR",
+      "zone": "LOCK",
+      "description": "Malformed identifier at GET /api/v1/assets/{id}/qr",
+      "preconditions": {
+        "access": "authorized"
+      },
+      "input": {
+        "operation": "GET /api/v1/assets/{id}/qr",
+        "id": "not-a-uuid"
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_ID"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SHORTLINKS-QR-008",
+      "rule_citation": "internal/platform/http/qr_handler.go -> HandleGetAssetQR",
+      "zone": "LOCK",
+      "description": "Missing authenticated principal at GET /api/v1/assets/{id}/qr",
+      "preconditions": {
+        "session": false
+      },
+      "input": {
+        "operation": "GET /api/v1/assets/{id}/qr"
+      },
+      "expected": {
+        "status_or_outcome": 401,
+        "payload_or_result": {
+          "code": "UNAUTHORIZED"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

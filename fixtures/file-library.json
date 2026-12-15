@@ -1,0 +1,198 @@
+{
+  "domain": "file-library",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "FILE-LIBRARY-001",
+      "rule_citation": "internal/fileasset/store.go -> List",
+      "zone": "LOCK",
+      "description": "Shared excludes own asset",
+      "preconditions": {
+        "workspace": "W",
+        "actor": "U",
+        "owner": "U",
+        "visibility": "workspace"
+      },
+      "input": {
+        "scope": "shared"
+      },
+      "expected": {
+        "status_or_outcome": "ok",
+        "payload_or_result": {
+          "included": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "FILE-LIBRARY-002",
+      "rule_citation": "internal/fileasset/store.go -> List",
+      "zone": "LOCK",
+      "description": "Active project share allows search",
+      "preconditions": {
+        "actorProjects": [
+          "P"
+        ],
+        "grantProject": "P",
+        "grantUnexpired": true,
+        "owner": "other",
+        "title": "Report"
+      },
+      "input": {
+        "scope": "shared",
+        "q": "por"
+      },
+      "expected": {
+        "status_or_outcome": "ok",
+        "payload_or_result": {
+          "included": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "FILE-LIBRARY-003",
+      "rule_citation": "internal/fileasset/service.go -> slugify",
+      "zone": "LOCK",
+      "description": "Normalize title separators",
+      "preconditions": {},
+      "input": {
+        "title": " A_B..C - "
+      },
+      "expected": {
+        "status_or_outcome": "slug",
+        "payload_or_result": {
+          "value": "a-b-c"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "FILE-LIBRARY-004",
+      "rule_citation": "internal/platform/http/file_asset_handler.go -> HandleUpdateFileAsset",
+      "zone": "LOCK",
+      "description": "Negative download cap",
+      "preconditions": {
+        "authorized": true,
+        "revision": 2
+      },
+      "input": {
+        "expectedRevision": 2,
+        "maxDownloads": -1
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_INPUT"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "FILE-LIBRARY-005",
+      "rule_citation": "internal/platform/http/file_asset_handler.go -> HandleUpdateFileAsset",
+      "zone": "LOCK",
+      "description": "Revision race",
+      "preconditions": {
+        "authorized": true,
+        "revision": 3
+      },
+      "input": {
+        "expectedRevision": 2,
+        "title": "Next"
+      },
+      "expected": {
+        "status_or_outcome": 409,
+        "payload_or_result": {
+          "code": "REVISION_CONFLICT"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "FILE-LIBRARY-006",
+      "rule_citation": "internal/fileasset/service.go -> Open",
+      "zone": "LOCK",
+      "description": "Admin metadata rights do not suffice",
+      "preconditions": {
+        "role": "admin",
+        "superAdmin": false,
+        "owner": "other",
+        "visibility": "private",
+        "canView": false,
+        "scanStatus": "clean"
+      },
+      "input": {
+        "operation": "open"
+      },
+      "expected": {
+        "status_or_outcome": "ErrForbidden",
+        "payload_or_result": {
+          "bytesServed": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "FILE-LIBRARY-007",
+      "rule_citation": "internal/fileasset/model.go -> availableAfterScan",
+      "zone": "LOCK",
+      "description": "Quarantine blocks content",
+      "preconditions": {
+        "scanStatus": "quarantined"
+      },
+      "input": {
+        "operation": "read"
+      },
+      "expected": {
+        "status_or_outcome": "deny",
+        "payload_or_result": {
+          "available": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "FILE-LIBRARY-008",
+      "rule_citation": "internal/platform/http/file_asset_handler.go -> serveContent",
+      "zone": "LOCK",
+      "description": "SVG forced attachment",
+      "preconditions": {
+        "authorized": true,
+        "scanStatus": "clean",
+        "fileExt": ".svg",
+        "mime": "image/svg+xml"
+      },
+      "input": {
+        "download": 0
+      },
+      "expected": {
+        "status_or_outcome": "attachment",
+        "payload_or_result": {
+          "inline": false,
+          "sandbox": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "FILE-LIBRARY-009",
+      "rule_citation": "internal/platform/http/file_asset_handler.go -> HandleListFileAssets",
+      "zone": "LOCK",
+      "description": "Missing authenticated principal at GET /api/v1/file-assets",
+      "preconditions": {
+        "session": false
+      },
+      "input": {
+        "operation": "GET /api/v1/file-assets"
+      },
+      "expected": {
+        "status_or_outcome": 401,
+        "payload_or_result": {
+          "code": "UNAUTHORIZED"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

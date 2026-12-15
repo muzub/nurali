@@ -1,0 +1,207 @@
+{
+  "domain": "tickets-tracking",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "TICKETS-TRACKING-001",
+      "rule_citation": "internal/submission/tracking.go -> trackingAvailable",
+      "zone": "LOCK",
+      "description": "Lifetime upper bound excluded",
+      "preconditions": {
+        "hashPresent": true,
+        "anonymized": false
+      },
+      "input": {
+        "ageDays": 30
+      },
+      "expected": {
+        "status_or_outcome": "expired",
+        "payload_or_result": {
+          "available": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "TICKETS-TRACKING-002",
+      "rule_citation": "internal/submission/tracking.go -> TrackRequest",
+      "zone": "LOCK",
+      "description": "Subject mismatch",
+      "preconditions": {
+        "bound": true
+      },
+      "input": {
+        "wrongSubject": true
+      },
+      "expected": {
+        "status_or_outcome": "ErrSubmissionNotFound",
+        "payload_or_result": {
+          "exposed": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "TICKETS-TRACKING-003",
+      "rule_citation": "internal/platform/http/request_tracking_handler.go -> HandleTrackingRecovery",
+      "zone": "LOCK",
+      "description": "Unknown contact hidden",
+      "preconditions": {
+        "pageFound": true
+      },
+      "input": {
+        "reference": "RC-TEST",
+        "contact": "unknown"
+      },
+      "expected": {
+        "status_or_outcome": 202,
+        "payload_or_result": {
+          "accepted": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "TICKETS-TRACKING-004",
+      "rule_citation": "internal/responsequery/stage_tags.go -> ChangeStageTag",
+      "zone": "LOCK",
+      "description": "Stale catalog",
+      "preconditions": {
+        "revision": 4
+      },
+      "input": {
+        "expected_revision": 3
+      },
+      "expected": {
+        "status_or_outcome": 409,
+        "payload_or_result": {
+          "code": "STAGE_TAG_CONFLICT"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "TICKETS-TRACKING-005",
+      "rule_citation": "internal/responsequery/stage_tags.go -> applyStageTagUpdate",
+      "zone": "LOCK",
+      "description": "Case insensitive collision",
+      "preconditions": {
+        "existing": "Review"
+      },
+      "input": {
+        "name": "review"
+      },
+      "expected": {
+        "status_or_outcome": 409,
+        "payload_or_result": {
+          "code": "TAG_NAME_IN_USE"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "TICKETS-TRACKING-006",
+      "rule_citation": "internal/responsequery/stage_tags.go -> applyStageTagUpdate",
+      "zone": "LOCK",
+      "description": "Maximum catalog size exceeded",
+      "preconditions": {
+        "count": 64
+      },
+      "input": {
+        "create": true,
+        "position": 65
+      },
+      "expected": {
+        "status_or_outcome": 422,
+        "payload_or_result": {
+          "code": "INVALID_STAGE_TAG"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "TICKETS-TRACKING-007",
+      "rule_citation": "internal/submission/tracking_stages.go -> trackingStages",
+      "zone": "LOCK",
+      "description": "Rejection stops remaining stages",
+      "preconditions": {
+        "enabled": true,
+        "visible": 3,
+        "currentIndex": 1
+      },
+      "input": {
+        "rejected": true
+      },
+      "expected": {
+        "status_or_outcome": "project",
+        "payload_or_result": {
+          "states": [
+            "done",
+            "done",
+            "stopped",
+            "stopped"
+          ]
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "TICKETS-TRACKING-008",
+      "rule_citation": "internal/submission/ticket_messages.go -> SaveTicketMessageTx",
+      "zone": "LOCK",
+      "description": "Too many message files",
+      "preconditions": {
+        "owned": true
+      },
+      "input": {
+        "count": 6
+      },
+      "expected": {
+        "status_or_outcome": "INVALID_ATTACHMENTS",
+        "payload_or_result": {
+          "saved": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "TICKETS-TRACKING-009",
+      "rule_citation": "internal/platform/http/ticket_message_handler.go -> HandleTicketMessageUpload",
+      "zone": "LOCK",
+      "description": "Wrong handler",
+      "preconditions": {
+        "canAct": false,
+        "ownerPresent": true
+      },
+      "input": {
+        "upload": true
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "FORBIDDEN"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "TICKETS-TRACKING-010",
+      "rule_citation": "internal/platform/http/ticket_message_handler.go -> HandleTicketMessageUpload",
+      "zone": "LOCK",
+      "description": "Missing authenticated principal at POST /api/v1/assets/{id}/submissions/{sub_id}/message-attachments",
+      "preconditions": {
+        "session": false
+      },
+      "input": {
+        "operation": "POST /api/v1/assets/{id}/submissions/{sub_id}/message-attachments"
+      },
+      "expected": {
+        "status_or_outcome": 401,
+        "payload_or_result": {
+          "code": "UNAUTHORIZED"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

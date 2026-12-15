@@ -1,0 +1,180 @@
+{
+  "domain": "governance-recycle-bin",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "GOVERNANCE-RECYCLE-BIN-001",
+      "rule_citation": "internal/trash/service.go -> RestoreAssetRow",
+      "zone": "LOCK",
+      "description": "Restore increments both revisions",
+      "preconditions": {
+        "deleted": true,
+        "revision": 8,
+        "draft_revision": 3
+      },
+      "input": {
+        "action": "restore"
+      },
+      "expected": {
+        "status_or_outcome": "commit",
+        "payload_or_result": {
+          "status": "Inactive",
+          "revision": 9,
+          "draft_revision": 4,
+          "purge_after": null
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "GOVERNANCE-RECYCLE-BIN-002",
+      "rule_citation": "internal/trash/service.go -> SetPolicy",
+      "zone": "LOCK",
+      "description": "Minimum valid retention",
+      "preconditions": {
+        "role": "super_admin"
+      },
+      "input": {
+        "retention_days": 7,
+        "auto_purge": true,
+        "acknowledge_permanent_deletion": true
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "retention_days": 7,
+          "auto_purge": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "GOVERNANCE-RECYCLE-BIN-003",
+      "rule_citation": "internal/trash/service.go -> SetPolicy",
+      "zone": "LOCK",
+      "description": "Maximum exceeded",
+      "preconditions": {
+        "role": "super_admin"
+      },
+      "input": {
+        "retention_days": 366,
+        "auto_purge": false
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_INPUT"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "GOVERNANCE-RECYCLE-BIN-004",
+      "rule_citation": "internal/trash/service.go -> Purge",
+      "zone": "LOCK",
+      "description": "Wrong confirmation for trash",
+      "preconditions": {
+        "role": "super_admin",
+        "revision": 2
+      },
+      "input": {
+        "expected_revision": 2,
+        "confirmation_phrase": "PERMANENT DELETE",
+        "acknowledge_permanent_deletion": true
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_INPUT"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "GOVERNANCE-RECYCLE-BIN-005",
+      "rule_citation": "internal/trash/service.go -> Restore",
+      "zone": "LOCK",
+      "description": "Stale restoration",
+      "preconditions": {
+        "deleted": true,
+        "revision": 5,
+        "can_restore": true
+      },
+      "input": {
+        "expected_revision": 4
+      },
+      "expected": {
+        "status_or_outcome": 409,
+        "payload_or_result": {
+          "code": "REVISION_CONFLICT"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "GOVERNANCE-RECYCLE-BIN-006",
+      "rule_citation": "internal/trash/service.go -> Purge",
+      "zone": "LOCK",
+      "description": "Admin cannot purge",
+      "preconditions": {
+        "role": "admin",
+        "deleteOthers": true,
+        "deleted": true
+      },
+      "input": {
+        "expected_revision": 2,
+        "confirmation_phrase": "DELETE PERMANENTLY",
+        "acknowledge_permanent_deletion": true
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "FORBIDDEN"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "GOVERNANCE-RECYCLE-BIN-007",
+      "rule_citation": "internal/trash/service.go -> Purge",
+      "zone": "LOCK",
+      "description": "Confirmed retry finds audit",
+      "preconditions": {
+        "role": "super_admin",
+        "missing": true,
+        "asset_purged": true
+      },
+      "input": {
+        "expected_revision": 2,
+        "confirmation_phrase": "DELETE PERMANENTLY",
+        "acknowledge_permanent_deletion": true
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "success": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "GOVERNANCE-RECYCLE-BIN-008",
+      "rule_citation": "internal/platform/http/trash_handler.go -> Handle",
+      "zone": "LOCK",
+      "description": "Missing authenticated principal at GET /api/v1/trash",
+      "preconditions": {
+        "session": false
+      },
+      "input": {
+        "operation": "GET /api/v1/trash"
+      },
+      "expected": {
+        "status_or_outcome": 401,
+        "payload_or_result": {
+          "code": "UNAUTHORIZED"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

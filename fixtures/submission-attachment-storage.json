@@ -1,0 +1,162 @@
+{
+  "domain": "submission-attachment-storage",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "SUBMISSION-ATTACHMENT-STORAGE-001",
+      "rule_citation": "internal/submission/storage.go -> Save",
+      "zone": "LOCK",
+      "description": "Maximum PDF accepted",
+      "preconditions": {
+        "storage": "local",
+        "mime": "application/pdf"
+      },
+      "input": {
+        "name": "a.PDF",
+        "bytes": 10485760
+      },
+      "expected": {
+        "status_or_outcome": "saved",
+        "payload_or_result": {
+          "file_size": 10485760
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SUBMISSION-ATTACHMENT-STORAGE-002",
+      "rule_citation": "internal/submission/storage.go -> Save",
+      "zone": "LOCK",
+      "description": "One byte over",
+      "preconditions": {
+        "storage": "local",
+        "mime": "application/pdf"
+      },
+      "input": {
+        "name": "a.pdf",
+        "bytes": 10485761
+      },
+      "expected": {
+        "status_or_outcome": "ErrFileTooLarge",
+        "payload_or_result": {
+          "published": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SUBMISSION-ATTACHMENT-STORAGE-003",
+      "rule_citation": "internal/submission/storage.go -> Save",
+      "zone": "LOCK",
+      "description": "Denied extension",
+      "preconditions": {
+        "storage": "local"
+      },
+      "input": {
+        "name": "a.svg"
+      },
+      "expected": {
+        "status_or_outcome": "ErrDisallowedFileType",
+        "payload_or_result": {
+          "published": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SUBMISSION-ATTACHMENT-STORAGE-004",
+      "rule_citation": "internal/submission/object_storage.go -> safeObjectKey",
+      "zone": "LOCK",
+      "description": "Empty segment",
+      "preconditions": {},
+      "input": {
+        "path": "attachments//a"
+      },
+      "expected": {
+        "status_or_outcome": "ErrFileNotFound",
+        "payload_or_result": {
+          "allowed": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SUBMISSION-ATTACHMENT-STORAGE-005",
+      "rule_citation": "internal/submission/object_storage.go -> persistedObjectKey",
+      "zone": "LOCK",
+      "description": "Restored name agrees with physical key",
+      "preconditions": {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "stored_name": "attachments/22222222-2222-4222-8222-222222222222"
+      },
+      "input": {
+        "storage_path": "attachments/22222222-2222-4222-8222-222222222222"
+      },
+      "expected": {
+        "status_or_outcome": "valid",
+        "payload_or_result": {
+          "allowed": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SUBMISSION-ATTACHMENT-STORAGE-006",
+      "rule_citation": "internal/submission/cleanup_guard.go -> ReconcileStorageCleanup",
+      "zone": "LOCK",
+      "description": "Another worker holds row",
+      "preconditions": {
+        "locked": true
+      },
+      "input": {
+        "reconcile": true
+      },
+      "expected": {
+        "status_or_outcome": "skipped",
+        "payload_or_result": {
+          "done": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SUBMISSION-ATTACHMENT-STORAGE-007",
+      "rule_citation": "internal/submission/cleanup_guard.go -> ReconcileStorageCleanup",
+      "zone": "LOCK",
+      "description": "Thumbnail still referenced",
+      "preconditions": {
+        "thumbnailReferences": 1
+      },
+      "input": {
+        "reconcile": true
+      },
+      "expected": {
+        "status_or_outcome": "committed",
+        "payload_or_result": {
+          "removedBlob": false,
+          "retiredRow": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SUBMISSION-ATTACHMENT-STORAGE-008",
+      "rule_citation": "internal/submission/cleanup_guard.go -> ReconcileStorageCleanup",
+      "zone": "LOCK",
+      "description": "Transient deletion failure",
+      "preconditions": {
+        "references": 0
+      },
+      "input": {
+        "removeError": "timeout"
+      },
+      "expected": {
+        "status_or_outcome": "rollback",
+        "payload_or_result": {
+          "retiredRow": false
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

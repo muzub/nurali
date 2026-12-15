@@ -1,0 +1,190 @@
+{
+  "domain": "demo-mode",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "DEMO-MODE-001",
+      "rule_citation": "web/src/lib/runtime.ts -> prototypeToolsEnabled",
+      "zone": "LOCK",
+      "description": "Development alone stays signed out",
+      "preconditions": {
+        "DEV": true
+      },
+      "input": {
+        "VITE_TAUTAN_DEMO": "0",
+        "VITE_TAUTAN_ENABLE_PROTOTYPE_LAB": "1"
+      },
+      "expected": {
+        "status_or_outcome": "evaluate",
+        "payload_or_result": {
+          "prototypeToolsEnabled": false,
+          "demoMode": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "DEMO-MODE-002",
+      "rule_citation": "web/src/lib/runtime.ts -> prototypeToolsEnabled",
+      "zone": "LOCK",
+      "description": "Explicit production demo lab",
+      "preconditions": {
+        "DEV": false
+      },
+      "input": {
+        "VITE_TAUTAN_DEMO": "1",
+        "VITE_TAUTAN_ENABLE_PROTOTYPE_LAB": "1"
+      },
+      "expected": {
+        "status_or_outcome": "evaluate",
+        "payload_or_result": {
+          "prototypeToolsEnabled": true,
+          "demoMode": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "DEMO-MODE-003",
+      "rule_citation": "web/src/lib/simulation.ts -> withinWindow",
+      "zone": "LOCK",
+      "description": "Start is included",
+      "preconditions": {},
+      "input": {
+        "startAt": "2026-01-01T00:00:00Z",
+        "endAt": "2026-01-02T00:00:00Z",
+        "time": 1767225600000
+      },
+      "expected": {
+        "status_or_outcome": "evaluate",
+        "payload_or_result": {
+          "withinWindow": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "DEMO-MODE-004",
+      "rule_citation": "web/src/lib/simulation.ts -> withinWindow",
+      "zone": "LOCK",
+      "description": "End is excluded",
+      "preconditions": {},
+      "input": {
+        "startAt": "2026-01-01T00:00:00Z",
+        "endAt": "2026-01-02T00:00:00Z",
+        "time": 1767312000000
+      },
+      "expected": {
+        "status_or_outcome": "evaluate",
+        "payload_or_result": {
+          "withinWindow": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "DEMO-MODE-005",
+      "rule_citation": "web/src/lib/simulation.ts -> withinWindow",
+      "zone": "LOCK",
+      "description": "Invalid start closes window",
+      "preconditions": {},
+      "input": {
+        "startAt": "bad",
+        "time": 0
+      },
+      "expected": {
+        "status_or_outcome": "evaluate",
+        "payload_or_result": {
+          "withinWindow": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "DEMO-MODE-006",
+      "rule_citation": "web/src/lib/simulation.ts -> simulatedRequest",
+      "zone": "LOCK",
+      "description": "Cancellation before wait",
+      "preconditions": {
+        "latency": 1500
+      },
+      "input": {
+        "aborted": true
+      },
+      "expected": {
+        "status_or_outcome": "AbortError",
+        "payload_or_result": {
+          "message": "Cancelled"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "DEMO-MODE-007",
+      "rule_citation": "web/src/lib/store.ts -> burstTraffic",
+      "zone": "LOCK",
+      "description": "Published short link increments clicks",
+      "preconditions": {
+        "role": "super",
+        "links": true,
+        "status": "Published",
+        "clicks": 3,
+        "available": true
+      },
+      "input": {
+        "assetId": "demo-link",
+        "count": 10
+      },
+      "expected": {
+        "status_or_outcome": 10,
+        "payload_or_result": {
+          "clicks": 13,
+          "eventsAdded": 10
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "DEMO-MODE-008",
+      "rule_citation": "web/src/lib/store.ts -> burstResponses",
+      "zone": "LOCK",
+      "description": "Simulated failure blocks generated submissions",
+      "preconditions": {
+        "role": "super",
+        "submissionFailure": true,
+        "activeCollector": true
+      },
+      "input": {
+        "assetId": "demo-page",
+        "count": 50
+      },
+      "expected": {
+        "status_or_outcome": 0,
+        "payload_or_result": {
+          "added": 0
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "DEMO-MODE-009",
+      "rule_citation": "web/src/lib/store.ts -> wipeDemo",
+      "zone": "LOCK",
+      "description": "Non-super cannot wipe",
+      "preconditions": {
+        "demoMode": true,
+        "role": "editor"
+      },
+      "input": {
+        "action": "wipe"
+      },
+      "expected": {
+        "status_or_outcome": "deny",
+        "payload_or_result": {
+          "unchanged": true
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

@@ -1,0 +1,181 @@
+{
+  "domain": "microsite-profile",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "MICROSITE-PROFILE-001",
+      "rule_citation": "web/src/components/micro/micro-utils.ts -> socialItemsForDesign",
+      "zone": "LOCK",
+      "description": "Empty list suppresses legacy",
+      "preconditions": {
+        "socials": {
+          "custom": "https://example.test"
+        }
+      },
+      "input": {
+        "socialItems": []
+      },
+      "expected": {
+        "status_or_outcome": "resolve",
+        "payload_or_result": {
+          "items": []
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-PROFILE-002",
+      "rule_citation": "web/src/components/micro/micro-utils.ts -> socialPlatformId",
+      "zone": "LOCK",
+      "description": "Duplicate platform",
+      "preconditions": {
+        "existing": [
+          "instagram",
+          "instagram-2"
+        ]
+      },
+      "input": {
+        "platform": "Instagram"
+      },
+      "expected": {
+        "status_or_outcome": "assign",
+        "payload_or_result": {
+          "id": "instagram-3"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-PROFILE-003",
+      "rule_citation": "web/src/components/micro/micro-utils.ts -> socialItemHref",
+      "zone": "LOCK",
+      "description": "Malformed address",
+      "preconditions": {},
+      "input": {
+        "platform": "Email",
+        "url": "bad"
+      },
+      "expected": {
+        "status_or_outcome": "reject",
+        "payload_or_result": {
+          "href": ""
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-PROFILE-004",
+      "rule_citation": "internal/platform/http/microsite_social_test.go -> TestMicrositeHandler_SocialItemClickValidation",
+      "zone": "LOCK",
+      "description": "Active link",
+      "preconditions": {
+        "active": true,
+        "url": "https://example.test",
+        "id": "a"
+      },
+      "input": {
+        "blockId": "social:a"
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "accepted": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-PROFILE-005",
+      "rule_citation": "internal/platform/http/microsite_social_test.go -> TestMicrositeHandler_SocialItemClickValidation",
+      "zone": "LOCK",
+      "description": "Inactive link",
+      "preconditions": {
+        "active": false,
+        "url": "https://example.test",
+        "id": "a"
+      },
+      "input": {
+        "blockId": "social:a"
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "accepted": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-PROFILE-006",
+      "rule_citation": "web/src/components/micro/micro-utils.ts -> youtubeVideoId",
+      "zone": "LOCK",
+      "description": "Provider lookalike",
+      "preconditions": {},
+      "input": {
+        "url": "https://notyoutube.com/watch?v=ABCDEFGHIJK"
+      },
+      "expected": {
+        "status_or_outcome": "reject",
+        "payload_or_result": {
+          "id": ""
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-PROFILE-007",
+      "rule_citation": "web/src/components/micro/micro-utils.ts -> sliderDurationMs",
+      "zone": "LOCK",
+      "description": "Minimum",
+      "preconditions": {},
+      "input": {
+        "intervalMs": 1500
+      },
+      "expected": {
+        "status_or_outcome": "resolve",
+        "payload_or_result": {
+          "durationMs": 1500
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-PROFILE-008",
+      "rule_citation": "web/src/components/micro/micro-utils.ts -> sliderDurationMs",
+      "zone": "LOCK",
+      "description": "Upper cap",
+      "preconditions": {},
+      "input": {
+        "intervalMs": 60001
+      },
+      "expected": {
+        "status_or_outcome": "resolve",
+        "payload_or_result": {
+          "durationMs": 60000
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-PROFILE-009",
+      "rule_citation": "web/src/lib/micro-vcard.ts -> buildVCardContent",
+      "zone": "LOCK",
+      "description": "Do not export hidden biography",
+      "preconditions": {
+        "title": "Example"
+      },
+      "input": {
+        "showBio": false,
+        "bio": "Demo",
+        "blocks": []
+      },
+      "expected": {
+        "status_or_outcome": "download",
+        "payload_or_result": {
+          "notePresent": false
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

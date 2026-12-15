@@ -1,0 +1,180 @@
+{
+  "domain": "submission-fields-and-drafts",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "SUBMISSION-FIELDS-AND-DRAFTS-001",
+      "rule_citation": "internal/platform/http/draft_token.go -> ParseAndVerifyResumeDraftToken",
+      "zone": "LOCK",
+      "description": "Expiry second still valid",
+      "preconditions": {
+        "payloadSlug": "P",
+        "expires_at": 100,
+        "authentic": true
+      },
+      "input": {
+        "expectedSlug": "p",
+        "nowUnix": 100
+      },
+      "expected": {
+        "status_or_outcome": "valid",
+        "payload_or_result": {
+          "accepted": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SUBMISSION-FIELDS-AND-DRAFTS-002",
+      "rule_citation": "internal/platform/http/submission_handler_public.go -> HandleResumeDraft",
+      "zone": "LOCK",
+      "description": "Expired link",
+      "preconditions": {
+        "expires_at": 100,
+        "authentic": true,
+        "slug": "p"
+      },
+      "input": {
+        "slug": "p",
+        "nowUnix": 101
+      },
+      "expected": {
+        "status_or_outcome": 410,
+        "payload_or_result": {
+          "code": "DRAFT_EXPIRED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SUBMISSION-FIELDS-AND-DRAFTS-003",
+      "rule_citation": "internal/platform/http/submission_handler_public.go -> HandleResumeDraft",
+      "zone": "LOCK",
+      "description": "Visitor mismatch",
+      "preconditions": {
+        "requireUiSignIn": true,
+        "visitor": "A",
+        "validToken": true
+      },
+      "input": {
+        "tokenVisitor": "B"
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "DRAFT_FORBIDDEN"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SUBMISSION-FIELDS-AND-DRAFTS-004",
+      "rule_citation": "internal/platform/http/submission_handler_public.go -> HandleResumeDraft",
+      "zone": "LOCK",
+      "description": "No token",
+      "preconditions": {
+        "published": true
+      },
+      "input": {
+        "token": ""
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "MISSING_TOKEN"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SUBMISSION-FIELDS-AND-DRAFTS-005",
+      "rule_citation": "internal/platform/http/submission_handler_public.go -> HandleResumeDraft",
+      "zone": "LOCK",
+      "description": "Different form",
+      "preconditions": {
+        "published": true,
+        "tokenSlug": "p",
+        "authentic": true
+      },
+      "input": {
+        "slug": "q"
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "SLUG_MISMATCH"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SUBMISSION-FIELDS-AND-DRAFTS-006",
+      "rule_citation": "internal/submission/validator.go -> ValidateSubmission",
+      "zone": "LOCK",
+      "description": "Rating overflow",
+      "preconditions": {
+        "type": "rating",
+        "active": true,
+        "collect": true
+      },
+      "input": {
+        "value": 6
+      },
+      "expected": {
+        "status_or_outcome": "ErrInvalidField",
+        "payload_or_result": {
+          "accepted": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SUBMISSION-FIELDS-AND-DRAFTS-007",
+      "rule_citation": "internal/submission/validator.go -> ValidateSubmission",
+      "zone": "LOCK",
+      "description": "Rating upper bound",
+      "preconditions": {
+        "type": "rating",
+        "active": true,
+        "collect": true
+      },
+      "input": {
+        "value": "5"
+      },
+      "expected": {
+        "status_or_outcome": "valid",
+        "payload_or_result": {
+          "value": 5
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SUBMISSION-FIELDS-AND-DRAFTS-008",
+      "rule_citation": "internal/submission/respondent_validation.go -> ActiveFields",
+      "zone": "LOCK",
+      "description": "Backward branch stops",
+      "preconditions": {
+        "sections": [
+          "first",
+          "b",
+          "c"
+        ],
+        "routeB": "first"
+      },
+      "input": {
+        "values": {}
+      },
+      "expected": {
+        "status_or_outcome": "stop",
+        "payload_or_result": {
+          "visited": [
+            "first",
+            "b"
+          ]
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

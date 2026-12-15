@@ -1,0 +1,189 @@
+{
+  "domain": "reports-sharing",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "REPORTS-SHARING-001",
+      "rule_citation": "internal/platform/http/report_handler.go -> HandlePublicReport",
+      "zone": "LOCK",
+      "description": "Missing URL component",
+      "preconditions": {},
+      "input": {
+        "slug": ""
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_SLUG"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "REPORTS-SHARING-002",
+      "rule_citation": "internal/report/service.go -> GetPublicReportWithGrant",
+      "zone": "LOCK",
+      "description": "Expired grant",
+      "preconditions": {
+        "idScoped": true,
+        "now": "2026-01-01T10:00:00Z"
+      },
+      "input": {
+        "expiresAt": "2026-01-01T10:00:00Z"
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "GRANT_INVALID"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "REPORTS-SHARING-003",
+      "rule_citation": "internal/report/service.go -> IssuePublicReportGrant",
+      "zone": "LOCK",
+      "description": "Multiple normalized matches",
+      "preconditions": {
+        "protected": true,
+        "idScoped": true,
+        "matches": 2
+      },
+      "input": {
+        "identity": "example"
+      },
+      "expected": {
+        "status_or_outcome": 401,
+        "payload_or_result": {
+          "code": "INVALID_REPORT_IDENTITY"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "REPORTS-SHARING-004",
+      "rule_citation": "internal/report/projection.go -> ProjectSharedReport",
+      "zone": "LOCK",
+      "description": "Inclusive closing time",
+      "preconditions": {
+        "enabled": true,
+        "endAt": "2026-02-01T00:00:00Z"
+      },
+      "input": {
+        "now": "2026-02-01T00:00:00Z",
+        "submissions": []
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "totalSubmissions": 0
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "REPORTS-SHARING-005",
+      "rule_citation": "internal/report/projection.go -> ProjectSharedReport",
+      "zone": "LOCK",
+      "description": "Finite scores only",
+      "preconditions": {
+        "field": "number"
+      },
+      "input": {
+        "values": [
+          2,
+          3,
+          "invalid"
+        ]
+      },
+      "expected": {
+        "status_or_outcome": "ok",
+        "payload_or_result": {
+          "totalAnswers": 3,
+          "ratingAverage": 2.5
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "REPORTS-SHARING-006",
+      "rule_citation": "internal/report/service.go -> IssueReportGrant",
+      "zone": "LOCK",
+      "description": "TTL clamped",
+      "preconditions": {
+        "published": true,
+        "idScoped": true,
+        "eligible": true
+      },
+      "input": {
+        "expiresInMinutes": 2000
+      },
+      "expected": {
+        "status_or_outcome": 201,
+        "payload_or_result": {
+          "ttlMinutes": 1440
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "REPORTS-SHARING-007",
+      "rule_citation": "internal/report/service.go -> ExportPublicReport",
+      "zone": "LOCK",
+      "description": "ZIP not supported publicly",
+      "preconditions": {
+        "allowExport": true
+      },
+      "input": {
+        "format": "zip"
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "UNSUPPORTED_FORMAT"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "REPORTS-SHARING-008",
+      "rule_citation": "internal/platform/http/report_handler.go -> allowPasswordAttempt",
+      "zone": "LOCK",
+      "description": "Limiter unavailable",
+      "preconditions": {
+        "limiter": null
+      },
+      "input": {
+        "action": "unlock"
+      },
+      "expected": {
+        "status_or_outcome": 503,
+        "payload_or_result": {
+          "code": "SERVICE_UNAVAILABLE"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "REPORTS-SHARING-009",
+      "rule_citation": "internal/platform/http/report_handler.go -> HandleUnlockReport",
+      "zone": "LOCK",
+      "description": "Malformed JSON at POST /api/v1/public/reports/{slug}/unlock",
+      "preconditions": {
+        "access": "authorized",
+        "pathParameters": "valid"
+      },
+      "input": {
+        "operation": "POST /api/v1/public/reports/{slug}/unlock",
+        "rawBody": "{"
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_BODY"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

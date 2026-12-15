@@ -1,0 +1,187 @@
+{
+  "domain": "tickets-clarification-replies",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "TICKETS-CLARIFICATION-REPLIES-001",
+      "rule_citation": "internal/submission/store_clarifications.go -> markClarificationViewed",
+      "zone": "LOCK",
+      "description": "First read",
+      "preconditions": {
+        "viewed_at": null
+      },
+      "input": {
+        "view": true
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "new": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "TICKETS-CLARIFICATION-REPLIES-002",
+      "rule_citation": "internal/submission/store_clarifications.go -> markClarificationViewed",
+      "zone": "LOCK",
+      "description": "Repeat read",
+      "preconditions": {
+        "viewed": true
+      },
+      "input": {
+        "view": true
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "new": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "TICKETS-CLARIFICATION-REPLIES-003",
+      "rule_citation": "internal/platform/http/clarification_handler.go -> HandlePublicClarificationFile",
+      "zone": "LOCK",
+      "description": "Past submitted grace",
+      "preconditions": {
+        "status": "submitted"
+      },
+      "input": {
+        "secondsAfterExpiry": 86401
+      },
+      "expected": {
+        "status_or_outcome": 410,
+        "payload_or_result": {
+          "code": "EXPIRED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "TICKETS-CLARIFICATION-REPLIES-004",
+      "rule_citation": "internal/platform/http/clarification_handler.go -> HandlePublicClarificationFile",
+      "zone": "LOCK",
+      "description": "Foreign grant file",
+      "preconditions": {
+        "status": "pending",
+        "active": true
+      },
+      "input": {
+        "matchingAsset": true,
+        "matchingClarification": false
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "FORBIDDEN"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "TICKETS-CLARIFICATION-REPLIES-005",
+      "rule_citation": "internal/platform/http/clarification_handler.go -> HandlePublicClarificationReply",
+      "zone": "LOCK",
+      "description": "Empty reply",
+      "preconditions": {
+        "status": "pending",
+        "active": true
+      },
+      "input": {
+        "reply_text": "   ",
+        "file_ids": []
+      },
+      "expected": {
+        "status_or_outcome": 422,
+        "payload_or_result": {
+          "code": "VALIDATION_FAILED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "TICKETS-CLARIFICATION-REPLIES-006",
+      "rule_citation": "internal/platform/http/clarification_handler.go -> HandlePublicClarificationReply",
+      "zone": "LOCK",
+      "description": "Used link cannot resubmit",
+      "preconditions": {
+        "status": "submitted"
+      },
+      "input": {
+        "reply_text": "again"
+      },
+      "expected": {
+        "status_or_outcome": 409,
+        "payload_or_result": {
+          "code": "ALREADY_USED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "TICKETS-CLARIFICATION-REPLIES-007",
+      "rule_citation": "internal/platform/http/clarification_handler.go -> HandlePublicClarificationUpload",
+      "zone": "LOCK",
+      "description": "File over limit within request cap",
+      "preconditions": {
+        "status": "pending",
+        "active": true
+      },
+      "input": {
+        "bytes": 10485761
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "FILE_TOO_LARGE"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "TICKETS-CLARIFICATION-REPLIES-008",
+      "rule_citation": "internal/submission/store_clarifications.go -> SubmitClarificationReply",
+      "zone": "LOCK",
+      "description": "Duplicate file rolls back",
+      "preconditions": {
+        "status": "pending",
+        "active": true
+      },
+      "input": {
+        "fileCount": 2,
+        "distinctUpdated": 1
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "FORBIDDEN",
+          "committed": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "TICKETS-CLARIFICATION-REPLIES-009",
+      "rule_citation": "internal/platform/http/clarification_handler.go -> HandlePublicClarificationReply",
+      "zone": "LOCK",
+      "description": "Malformed JSON at POST /api/v1/public/clarifications/{token}/reply",
+      "preconditions": {
+        "access": "authorized",
+        "pathParameters": "valid"
+      },
+      "input": {
+        "operation": "POST /api/v1/public/clarifications/{token}/reply",
+        "rawBody": "{"
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_PAYLOAD"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

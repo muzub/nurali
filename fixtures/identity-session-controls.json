@@ -1,0 +1,254 @@
+{
+  "domain": "identity-session-controls",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "IDENTITY-SESSION-CONTROLS-001",
+      "rule_citation": "internal/platform/http/auth_handler.go -> AuthHandler.HandleChangePassword",
+      "zone": "LOCK",
+      "description": "Authentication required before decoding",
+      "preconditions": {
+        "authenticated": false
+      },
+      "input": {},
+      "expected": {
+        "status_or_outcome": 401,
+        "payload_or_result": {
+          "code": "UNAUTHORIZED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "IDENTITY-SESSION-CONTROLS-002",
+      "rule_citation": "internal/platform/http/auth_handler.go -> AuthHandler.HandleChangePassword",
+      "zone": "LOCK",
+      "description": "Null current password is treated as empty",
+      "preconditions": {
+        "authenticated": true,
+        "csrf": "match",
+        "limiter": "allow"
+      },
+      "input": {
+        "old_password": null,
+        "new_password": "abcdefgh"
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "VALIDATION_ERROR"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "IDENTITY-SESSION-CONTROLS-003",
+      "rule_citation": "internal/platform/http/auth_handler.go -> AuthHandler.HandleChangePassword",
+      "zone": "LOCK",
+      "description": "Short new password fails before checking a wrong current password",
+      "preconditions": {
+        "authenticated": true,
+        "csrf": "match",
+        "limiter": "allow",
+        "old_matches": false
+      },
+      "input": {
+        "old_password": "x",
+        "new_password": "1234567"
+      },
+      "expected": {
+        "status_or_outcome": 422,
+        "payload_or_result": {
+          "code": "PASSWORD_UPDATE_FAILED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "IDENTITY-SESSION-CONTROLS-004",
+      "rule_citation": "internal/platform/http/auth_handler.go -> AuthHandler.HandleChangePassword",
+      "zone": "LOCK",
+      "description": "Eight bytes accepted and current session retained",
+      "preconditions": {
+        "authenticated": true,
+        "csrf": "match",
+        "limiter": "allow",
+        "old_matches": true,
+        "other_sessions": 2
+      },
+      "input": {
+        "old_password": "synthetic",
+        "new_password": "abcdefgh"
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "status": "ok",
+          "message": "Password updated successfully"
+        },
+        "side_effects": [
+          "replace password hash",
+          "revoke 2 other sessions"
+        ]
+      }
+    },
+    {
+      "case_id": "IDENTITY-SESSION-CONTROLS-005",
+      "rule_citation": "internal/platform/http/auth_handler.go -> AuthHandler.HandleChangePassword",
+      "zone": "LOCK",
+      "description": "Wrong current password prevents mutation",
+      "preconditions": {
+        "authenticated": true,
+        "csrf": "match",
+        "limiter": "allow",
+        "old_matches": false
+      },
+      "input": {
+        "old_password": "mismatch",
+        "new_password": "abcdefgh"
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_CREDENTIALS"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "IDENTITY-SESSION-CONTROLS-006",
+      "rule_citation": "internal/platform/http/auth_handler.go -> AuthHandler.HandleChangePassword",
+      "zone": "LOCK",
+      "description": "Sixth attempt within one minute exceeds per-user quota",
+      "preconditions": {
+        "authenticated": true,
+        "csrf": "match",
+        "attempts_previous_minute": 5,
+        "limiter": true
+      },
+      "input": {
+        "old_password": "x",
+        "new_password": "abcdefgh"
+      },
+      "expected": {
+        "status_or_outcome": 429,
+        "payload_or_result": {
+          "code": "RATE_LIMITED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "IDENTITY-SESSION-CONTROLS-007",
+      "rule_citation": "internal/platform/http/auth_handler.go -> AuthHandler.HandleRevokeSessions",
+      "zone": "LOCK",
+      "description": "Repeated revocation is safe",
+      "preconditions": {
+        "authenticated": true,
+        "csrf": "match",
+        "limiter": "allow",
+        "other_unrevoked_sessions": 0
+      },
+      "input": {
+        "method": "POST",
+        "path": "/api/v1/auth/revoke-sessions"
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "status": "ok",
+          "revoked_sessions": 0
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "IDENTITY-SESSION-CONTROLS-008",
+      "rule_citation": "web/src/lib/idle-timer.ts -> detectIdleScope",
+      "zone": "LOCK",
+      "description": "Public route segment selects pages",
+      "preconditions": {},
+      "input": {
+        "hash": "#/verify/sample",
+        "path": "/"
+      },
+      "expected": {
+        "status_or_outcome": "pages",
+        "payload_or_result": {
+          "scope": "pages"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "IDENTITY-SESSION-CONTROLS-009",
+      "rule_citation": "web/src/components/idle-lock.tsx -> IdleLockProvider",
+      "zone": "LOCK",
+      "description": "Legacy value equal to 60 is ignored",
+      "preconditions": {
+        "admin_key": null
+      },
+      "input": {
+        "legacy": 60
+      },
+      "expected": {
+        "status_or_outcome": "default",
+        "payload_or_result": {
+          "admin_timeout_seconds": 900
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "IDENTITY-SESSION-CONTROLS-010",
+      "rule_citation": "web/src/components/idle-lock.tsx -> IdleLockProvider",
+      "zone": "LOCK",
+      "description": "Exact pages warning threshold shows countdown",
+      "preconditions": {
+        "enabled": true,
+        "currentUserId": "test",
+        "scope": "pages",
+        "timeout": 30,
+        "locked": false
+      },
+      "input": {
+        "idle_ms": 20000
+      },
+      "expected": {
+        "status_or_outcome": "warning",
+        "payload_or_result": {
+          "remaining_seconds": 10
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "IDENTITY-SESSION-CONTROLS-011",
+      "rule_citation": "web/src/components/idle-lock.tsx -> IdleLockProvider",
+      "zone": "LOCK",
+      "description": "Timeout locks the screen even if logout fails",
+      "preconditions": {
+        "enabled": true,
+        "currentUserId": "test",
+        "scope": "admin",
+        "timeout": 300,
+        "locked": false,
+        "demo": false,
+        "logout": "fails"
+      },
+      "input": {
+        "idle_ms": 300000
+      },
+      "expected": {
+        "status_or_outcome": "locked",
+        "payload_or_result": {
+          "locked": true
+        },
+        "side_effects": [
+          "write local lock",
+          "attempt logout"
+        ]
+      }
+    }
+  ]
+}

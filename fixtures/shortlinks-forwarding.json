@@ -1,0 +1,152 @@
+{
+  "domain": "shortlinks-forwarding",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "SHORTLINKS-FORWARDING-001",
+      "rule_citation": "internal/asset/shortlink_policy.go -> CheckLinkLifecycle",
+      "zone": "LOCK",
+      "description": "Expiry is exclusive",
+      "preconditions": {
+        "status": "published",
+        "expires": "2030-01-01T00:00:00Z"
+      },
+      "input": {
+        "now": "2030-01-01T00:00:00Z"
+      },
+      "expected": {
+        "status_or_outcome": "ErrLinkExpired",
+        "payload_or_result": {
+          "available": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SHORTLINKS-FORWARDING-002",
+      "rule_citation": "internal/shortlink/service.go -> GetPublicLink",
+      "zone": "LOCK",
+      "description": "Protected metadata",
+      "preconditions": {
+        "status": "published",
+        "protected": true,
+        "targetValid": true
+      },
+      "input": {
+        "slug": "demo"
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "available": true,
+          "targetPresent": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SHORTLINKS-FORWARDING-003",
+      "rule_citation": "internal/platform/http/redirect_handler.go -> HandleUnlockLink",
+      "zone": "LOCK",
+      "description": "Correct password only checks access",
+      "preconditions": {
+        "protected": true,
+        "clicks": 4
+      },
+      "input": {
+        "passwordMatches": true
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "unlocked": true,
+          "clicks": 4
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SHORTLINKS-FORWARDING-004",
+      "rule_citation": "internal/platform/http/redirect_handler.go -> linkError",
+      "zone": "LOCK",
+      "description": "Password denied",
+      "preconditions": {
+        "protected": true
+      },
+      "input": {
+        "error": "ErrInvalidPassword"
+      },
+      "expected": {
+        "status_or_outcome": 401,
+        "payload_or_result": {
+          "code": "INVALID_PASSWORD"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SHORTLINKS-FORWARDING-005",
+      "rule_citation": "internal/shortlink/service.go -> FollowLink",
+      "zone": "LOCK",
+      "description": "Exhausted quota falls back",
+      "preconditions": {
+        "clicks": 2,
+        "maxClicks": 2,
+        "fallbackUrl": "https://example.invalid/full"
+      },
+      "input": {
+        "slug": "demo"
+      },
+      "expected": {
+        "status_or_outcome": "success",
+        "payload_or_result": {
+          "statusCode": 302,
+          "isFallback": true,
+          "clicks": 2
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SHORTLINKS-FORWARDING-006",
+      "rule_citation": "internal/shortlink/service.go -> FollowLink",
+      "zone": "LOCK",
+      "description": "Strip password parameters and keep target precedence",
+      "preconditions": {
+        "target": "https://example.invalid/?a=1",
+        "passQuery": true
+      },
+      "input": {
+        "query": "a=2&b=3&PWD=x&Password=y"
+      },
+      "expected": {
+        "status_or_outcome": "success",
+        "payload_or_result": {
+          "targetUrl": "https://example.invalid/?a=1&b=3"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SHORTLINKS-FORWARDING-007",
+      "rule_citation": "internal/platform/http/redirect_handler.go -> readPassword",
+      "zone": "LOCK",
+      "description": "Protected resolve limit",
+      "preconditions": {
+        "limiter": true,
+        "protected": true,
+        "usedThisMinute": 10
+      },
+      "input": {
+        "operation": "resolve"
+      },
+      "expected": {
+        "status_or_outcome": 429,
+        "payload_or_result": {
+          "code": "RATE_LIMITED"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

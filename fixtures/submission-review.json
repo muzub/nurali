@@ -1,0 +1,182 @@
+{
+  "domain": "submission-review",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "SUBMISSION-REVIEW-001",
+      "rule_citation": "internal/submission/review.go -> ApplyReview",
+      "zone": "LOCK",
+      "description": "Start available review",
+      "preconditions": {
+        "stage": "received",
+        "revision": 1,
+        "assigned": false,
+        "progressAvailable": true
+      },
+      "input": {
+        "action": "start",
+        "expected_revision": 1
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "stage": "in_review",
+          "revision": 2
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SUBMISSION-REVIEW-002",
+      "rule_citation": "internal/submission/review.go -> ApplyReview",
+      "zone": "LOCK",
+      "description": "Stale evidence",
+      "preconditions": {
+        "revision": 3
+      },
+      "input": {
+        "action": "start",
+        "expected_revision": 2
+      },
+      "expected": {
+        "status_or_outcome": 409,
+        "payload_or_result": {
+          "code": "REVIEW_CONFLICT"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SUBMISSION-REVIEW-003",
+      "rule_citation": "internal/submission/review.go -> ApplyReview",
+      "zone": "LOCK",
+      "description": "Reason over byte limit",
+      "preconditions": {
+        "revision": 3
+      },
+      "input": {
+        "action": "start",
+        "expected_revision": 3,
+        "reasonBytes": 2001
+      },
+      "expected": {
+        "status_or_outcome": 422,
+        "payload_or_result": {
+          "code": "INVALID_REVIEW"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SUBMISSION-REVIEW-004",
+      "rule_citation": "internal/submission/review.go -> ApplyReview",
+      "zone": "LOCK",
+      "description": "Peer cannot decide",
+      "preconditions": {
+        "owner": false,
+        "revision": 3,
+        "stage": "in_review"
+      },
+      "input": {
+        "action": "approve",
+        "expected_revision": 3
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "REVIEW_NOT_OWNER"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SUBMISSION-REVIEW-005",
+      "rule_citation": "internal/submission/review.go -> ApplyReview",
+      "zone": "LOCK",
+      "description": "Rejection lacks documented basis",
+      "preconditions": {
+        "owner": true,
+        "revision": 3,
+        "stage": "in_review",
+        "checks": [],
+        "rejectedStatus": "R"
+      },
+      "input": {
+        "action": "reject",
+        "status": "R",
+        "expected_revision": 3,
+        "reason": "missing"
+      },
+      "expected": {
+        "status_or_outcome": 422,
+        "payload_or_result": {
+          "code": "REJECTION_BASIS_REQUIRED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SUBMISSION-REVIEW-006",
+      "rule_citation": "internal/submission/review.go -> ApplyReview",
+      "zone": "LOCK",
+      "description": "Reopen requires confirmation",
+      "preconditions": {
+        "admin": true,
+        "stage": "approved",
+        "revision": 4
+      },
+      "input": {
+        "action": "reopen",
+        "expected_revision": 4,
+        "reason": "correction",
+        "acknowledge_impact": false
+      },
+      "expected": {
+        "status_or_outcome": 422,
+        "payload_or_result": {
+          "code": "REOPEN_IMPACT_REQUIRED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SUBMISSION-REVIEW-007",
+      "rule_citation": "internal/responsequery/review_action.go -> findReviewAction",
+      "zone": "LOCK",
+      "description": "Changed replay payload",
+      "preconditions": {
+        "sameActor": true,
+        "actionIdExists": true
+      },
+      "input": {
+        "fingerprintChanged": true
+      },
+      "expected": {
+        "status_or_outcome": 409,
+        "payload_or_result": {
+          "code": "REVIEW_ACTION_CONFLICT"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SUBMISSION-REVIEW-008",
+      "rule_citation": "internal/platform/http/submission_handler_review.go -> HandleUpdateStatus",
+      "zone": "LOCK",
+      "description": "Missing authenticated principal at PATCH /api/v1/assets/{id}/submissions/{sub_id}/status",
+      "preconditions": {
+        "session": false
+      },
+      "input": {
+        "operation": "PATCH /api/v1/assets/{id}/submissions/{sub_id}/status"
+      },
+      "expected": {
+        "status_or_outcome": 401,
+        "payload_or_result": {
+          "code": "UNAUTHORIZED"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

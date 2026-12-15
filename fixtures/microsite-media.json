@@ -1,0 +1,214 @@
+{
+  "domain": "microsite-media",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "MICROSITE-MEDIA-001",
+      "rule_citation": "internal/platform/http/microsite_media_handler.go -> authorizeMicrosite",
+      "zone": "LOCK",
+      "description": "Project denial",
+      "preconditions": {
+        "authenticated": true,
+        "permEdit": true
+      },
+      "input": {
+        "canAccessProject": false
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "FORBIDDEN"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-MEDIA-002",
+      "rule_citation": "internal/platform/http/microsite_media_handler.go -> authorizeMicrosite",
+      "zone": "LOCK",
+      "description": "Restrict mutation to owner",
+      "preconditions": {
+        "role": "content_editor",
+        "canAccessProject": true,
+        "owner": false
+      },
+      "input": {
+        "mutation": true
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "FORBIDDEN"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-MEDIA-003",
+      "rule_citation": "internal/platform/http/microsite_media_handler.go -> HandleUploadMedia",
+      "zone": "LOCK",
+      "description": "Image at exact limit",
+      "preconditions": {
+        "liveCount": 0,
+        "liveBytes": 0,
+        "scan": "pass"
+      },
+      "input": {
+        "kind": "image",
+        "filename": "demo.png",
+        "signature": "89504E470D0A1A0A",
+        "bytes": 5242880
+      },
+      "expected": {
+        "status_or_outcome": 201,
+        "payload_or_result": {
+          "kind": "image",
+          "mimeType": "image/png"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-MEDIA-004",
+      "rule_citation": "internal/platform/http/microsite_media_handler.go -> HandleUploadMedia",
+      "zone": "LOCK",
+      "description": "Disagreeing signature and extension",
+      "preconditions": {
+        "liveCount": 0
+      },
+      "input": {
+        "kind": "image",
+        "filename": "demo.webp",
+        "signature": "89504E470D0A1A0A"
+      },
+      "expected": {
+        "status_or_outcome": 415,
+        "payload_or_result": {
+          "code": "UNSUPPORTED_MEDIA_TYPE"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-MEDIA-005",
+      "rule_citation": "internal/platform/http/microsite_media_handler.go -> respondUploadScanError",
+      "zone": "LOCK",
+      "description": "Scanner unavailable",
+      "preconditions": {
+        "liveCount": 0,
+        "scan": "unavailable"
+      },
+      "input": {
+        "kind": "image",
+        "filename": "demo.png"
+      },
+      "expected": {
+        "status_or_outcome": 503,
+        "payload_or_result": {
+          "code": "UPLOAD_SCAN_UNAVAILABLE"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-MEDIA-006",
+      "rule_citation": "internal/platform/http/microsite_media_handler.go -> HandleUploadMedia",
+      "zone": "LOCK",
+      "description": "Count exhausted",
+      "preconditions": {
+        "liveCount": 60
+      },
+      "input": {
+        "kind": "image",
+        "filename": "demo.png"
+      },
+      "expected": {
+        "status_or_outcome": 413,
+        "payload_or_result": {
+          "code": "QUOTA_EXCEEDED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-MEDIA-007",
+      "rule_citation": "internal/assetmedia/service.go -> Upload",
+      "zone": "LOCK",
+      "description": "Aggregate overflow",
+      "preconditions": {
+        "liveCount": 59,
+        "liveBytes": 262144000
+      },
+      "input": {
+        "kind": "image",
+        "validPngBytes": 128
+      },
+      "expected": {
+        "status_or_outcome": "ErrQuotaExceeded",
+        "payload_or_result": {
+          "deleteBlobAttempted": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-MEDIA-008",
+      "rule_citation": "internal/platform/http/microsite_media_handler.go -> HandleGetPublicMedia",
+      "zone": "LOCK",
+      "description": "Grant required",
+      "preconditions": {
+        "published": true,
+        "referenced": true
+      },
+      "input": {
+        "validGrant": false
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "MICROSITE_LOCKED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-MEDIA-009",
+      "rule_citation": "internal/assetmedia/assetmedia_test.go -> TestDeleteSoftDeletesAndPublicLookupRequiresReference",
+      "zone": "LOCK",
+      "description": "Published version retained",
+      "preconditions": {
+        "deleted": true
+      },
+      "input": {
+        "activeSnapshotReference": true
+      },
+      "expected": {
+        "status_or_outcome": "lookup",
+        "payload_or_result": {
+          "privateFound": false,
+          "publicFound": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-MEDIA-010",
+      "rule_citation": "internal/platform/http/microsite_media_handler.go -> HandleDeleteAssetMedia",
+      "zone": "LOCK",
+      "description": "Repeated delete",
+      "preconditions": {
+        "deleted": true
+      },
+      "input": {
+        "action": "delete"
+      },
+      "expected": {
+        "status_or_outcome": 404,
+        "payload_or_result": {
+          "code": "NOT_FOUND"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

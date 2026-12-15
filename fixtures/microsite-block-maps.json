@@ -1,0 +1,151 @@
+{
+  "domain": "microsite-block-maps",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "MICROSITE-BLOCK-MAPS-001",
+      "rule_citation": "internal/platform/http/server.go -> handleResolveMap",
+      "zone": "LOCK",
+      "description": "Rate limit before validation",
+      "preconditions": {
+        "limiterAllowed": false
+      },
+      "input": {
+        "url": ""
+      },
+      "expected": {
+        "status_or_outcome": 429,
+        "payload_or_result": {
+          "code": "RATE_LIMIT_EXCEEDED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-BLOCK-MAPS-002",
+      "rule_citation": "internal/platform/http/server.go -> handleResolveMap",
+      "zone": "LOCK",
+      "description": "Reject nonstandard port",
+      "preconditions": {},
+      "input": {
+        "url": "https://maps.google.com:8443/maps"
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_URL"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-BLOCK-MAPS-003",
+      "rule_citation": "internal/platform/http/server.go -> handleResolveMap",
+      "zone": "LOCK",
+      "description": "Reject unrelated host",
+      "preconditions": {},
+      "input": {
+        "url": "https://example.test/maps"
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "UNSUPPORTED_DOMAIN"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-BLOCK-MAPS-004",
+      "rule_citation": "internal/platform/http/server.go -> parseGoogleMapsDestination",
+      "zone": "LOCK",
+      "description": "Place beats coordinates",
+      "preconditions": {},
+      "input": {
+        "url": "https://www.google.com/maps/place/Test+Park/@1.123456,2.123456,17z"
+      },
+      "expected": {
+        "status_or_outcome": "parse",
+        "payload_or_result": {
+          "placeName": "Test Park",
+          "lat": "1.123456",
+          "lng": "2.123456",
+          "embedUrl": "https://maps.google.com/maps?q=Test+Park&output=embed"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-BLOCK-MAPS-005",
+      "rule_citation": "web/src/components/micro/micro-utils.ts -> parseGoogleMapsUrl",
+      "zone": "LOCK",
+      "description": "Incomplete encoding",
+      "preconditions": {},
+      "input": {
+        "raw": "https://www.google.com/maps/place/Test%2"
+      },
+      "expected": {
+        "status_or_outcome": "parse",
+        "payload_or_result": {
+          "placeName": "Test%2",
+          "embedUrl": "https://www.google.com/maps?q=Test%252&output=embed"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-BLOCK-MAPS-006",
+      "rule_citation": "web/src/components/micro/micro-utils.ts -> safeGoogleMapsEmbedUrl",
+      "zone": "LOCK",
+      "description": "Reject non-map path",
+      "preconditions": {},
+      "input": {
+        "raw": "https://www.google.com/search"
+      },
+      "expected": {
+        "status_or_outcome": "reject",
+        "payload_or_result": {
+          "url": ""
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-BLOCK-MAPS-007",
+      "rule_citation": "web/src/components/micro/micro-utils.ts -> sanitizeMapQuery",
+      "zone": "LOCK",
+      "description": "Remove markup characters",
+      "preconditions": {},
+      "input": {
+        "value": " A   & B "
+      },
+      "expected": {
+        "status_or_outcome": "sanitize",
+        "payload_or_result": {
+          "query": "A B"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-BLOCK-MAPS-008",
+      "rule_citation": "web/src/components/micro/micro-blocks.tsx -> DebouncedMapFrame",
+      "zone": "LOCK",
+      "description": "Wait for quiet period",
+      "preconditions": {
+        "current": "A"
+      },
+      "input": {
+        "replacement": "B",
+        "elapsedMs": 699
+      },
+      "expected": {
+        "status_or_outcome": "wait",
+        "payload_or_result": {
+          "display": "A"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

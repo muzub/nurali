@@ -1,0 +1,152 @@
+{
+  "domain": "page-fields-templates",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "PAGE-FIELDS-TEMPLATES-001",
+      "rule_citation": "internal/asset/validator.go -> ValidateFields",
+      "zone": "LOCK",
+      "description": "Valid forward branch",
+      "preconditions": {
+        "ids": [
+          "a",
+          "b"
+        ]
+      },
+      "input": {
+        "source": "a",
+        "route": "b"
+      },
+      "expected": {
+        "status_or_outcome": "allow",
+        "payload_or_result": {
+          "valid": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PAGE-FIELDS-TEMPLATES-002",
+      "rule_citation": "internal/asset/validator.go -> ValidateFields",
+      "zone": "LOCK",
+      "description": "Self branch",
+      "preconditions": {
+        "ids": [
+          "a"
+        ]
+      },
+      "input": {
+        "source": "a",
+        "route": "a"
+      },
+      "expected": {
+        "status_or_outcome": "ErrBranchSelfLoop",
+        "payload_or_result": {
+          "valid": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PAGE-FIELDS-TEMPLATES-003",
+      "rule_citation": "internal/asset/validator.go -> ValidateFields",
+      "zone": "LOCK",
+      "description": "Reverse branch",
+      "preconditions": {
+        "ids": [
+          "a",
+          "b"
+        ]
+      },
+      "input": {
+        "source": "b",
+        "route": "a"
+      },
+      "expected": {
+        "status_or_outcome": "ErrBranchBackwardJump",
+        "payload_or_result": {
+          "valid": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PAGE-FIELDS-TEMPLATES-004",
+      "rule_citation": "internal/asset/field_analysis.go -> validateFieldAnalysis",
+      "zone": "LOCK",
+      "description": "Upper precision",
+      "preconditions": {
+        "type": "number"
+      },
+      "input": {
+        "measurement": "quantitative",
+        "precision": 12
+      },
+      "expected": {
+        "status_or_outcome": "allow",
+        "payload_or_result": {
+          "valid": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PAGE-FIELDS-TEMPLATES-005",
+      "rule_citation": "internal/asset/field_analysis.go -> validateFieldAnalysis",
+      "zone": "LOCK",
+      "description": "Sensitive narrative",
+      "preconditions": {
+        "type": "number",
+        "sensitive": true
+      },
+      "input": {
+        "measurement": "quantitative",
+        "narrativeAllowed": true
+      },
+      "expected": {
+        "status_or_outcome": "deny",
+        "payload_or_result": {
+          "valid": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PAGE-FIELDS-TEMPLATES-006",
+      "rule_citation": "web/src/lib/template-dependencies.ts -> needsTemplateOptionList",
+      "zone": "LOCK",
+      "description": "Provision at threshold",
+      "preconditions": {
+        "type": "dropdown"
+      },
+      "input": {
+        "optionCount": 5
+      },
+      "expected": {
+        "status_or_outcome": "allow",
+        "payload_or_result": {
+          "needsList": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PAGE-FIELDS-TEMPLATES-007",
+      "rule_citation": "internal/asset/validator.go -> MatchesParentValue",
+      "zone": "LOCK",
+      "description": "Partial parent label",
+      "preconditions": {},
+      "input": {
+        "parent": "Northwest",
+        "value": "west"
+      },
+      "expected": {
+        "status_or_outcome": "match",
+        "payload_or_result": {
+          "matched": true
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

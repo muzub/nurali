@@ -1,0 +1,198 @@
+{
+  "domain": "operations-samples",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "OPERATIONS-SAMPLES-001",
+      "rule_citation": "internal/sampleworkspace/service.go -> Info",
+      "zone": "LOCK",
+      "description": "Available before first use",
+      "preconditions": {
+        "pool": true,
+        "owned": false
+      },
+      "input": {
+        "action": "get"
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "available": true,
+          "is_sample": false,
+          "pages": 0
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OPERATIONS-SAMPLES-002",
+      "rule_citation": "internal/sampleworkspace/service.go -> Info",
+      "zone": "LOCK",
+      "description": "All seven campus slugs identify example set",
+      "preconditions": {
+        "pool": true,
+        "owned": true,
+        "pages": 7,
+        "campusPages": 7
+      },
+      "input": {
+        "action": "get"
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "example_set": "campus-v1"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OPERATIONS-SAMPLES-003",
+      "rule_citation": "internal/platform/http/sample_workspace_handler.go -> Handle",
+      "zone": "LOCK",
+      "description": "Refresh refuses unknown fields",
+      "preconditions": {
+        "owner": true
+      },
+      "input": {
+        "acknowledge": true,
+        "unexpected": 1
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "CONFIRMATION_REQUIRED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OPERATIONS-SAMPLES-004",
+      "rule_citation": "internal/platform/http/sample_workspace_handler.go -> Handle",
+      "zone": "LOCK",
+      "description": "Delete phrase is case-sensitive",
+      "preconditions": {
+        "owner": true
+      },
+      "input": {
+        "acknowledge": true,
+        "phrase": "delete sample"
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "CONFIRMATION_REQUIRED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OPERATIONS-SAMPLES-005",
+      "rule_citation": "internal/platform/http/sample_workspace_handler.go -> Handle",
+      "zone": "LOCK",
+      "description": "Source session unavailable after confirmed deletion",
+      "preconditions": {
+        "owner": true,
+        "active": true,
+        "sourceAccess": false
+      },
+      "input": {
+        "action": "delete",
+        "acknowledge": true,
+        "phrase": "DELETE SAMPLE"
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "deleted": true,
+          "requires_login": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OPERATIONS-SAMPLES-006",
+      "rule_citation": "internal/platform/http/sample_workspace_handler.go -> Middleware",
+      "zone": "LOCK",
+      "description": "Prevent edits to personal sample",
+      "preconditions": {
+        "sample": true,
+        "session": true
+      },
+      "input": {
+        "action": "edit"
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "SAMPLE_READ_ONLY"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OPERATIONS-SAMPLES-007",
+      "rule_citation": "internal/platform/http/submission_handler_review.go -> HandleGetSampleResponsesStats",
+      "zone": "LOCK",
+      "description": "No flagged records",
+      "preconditions": {
+        "permission": "PermResponses",
+        "flagged": 0
+      },
+      "input": {
+        "action": "stats"
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "sample_count": 0,
+          "can_purge": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OPERATIONS-SAMPLES-008",
+      "rule_citation": "internal/submission/store_submissions.go -> PurgeSampleResponses",
+      "zone": "LOCK",
+      "description": "Traffic decrement cannot go negative",
+      "preconditions": {
+        "views": 1,
+        "sampleViews": 3,
+        "flagged": 2,
+        "unflagged": 5
+      },
+      "input": {
+        "action": "purge"
+      },
+      "expected": {
+        "status_or_outcome": "commit",
+        "payload_or_result": {
+          "views": 0,
+          "purged": 2,
+          "remaining": 5
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OPERATIONS-SAMPLES-009",
+      "rule_citation": "internal/platform/http/sample_workspace_handler.go -> Handle",
+      "zone": "LOCK",
+      "description": "Missing authenticated principal at GET /api/v1/sample-workspace",
+      "preconditions": {
+        "session": false
+      },
+      "input": {
+        "operation": "GET /api/v1/sample-workspace"
+      },
+      "expected": {
+        "status_or_outcome": 401,
+        "payload_or_result": {
+          "code": "UNAUTHORIZED"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

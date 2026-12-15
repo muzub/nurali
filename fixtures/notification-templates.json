@@ -1,0 +1,192 @@
+{
+  "domain": "notification-templates",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "NOTIFICATION-TEMPLATES-001",
+      "rule_citation": "internal/messagetemplate/service.go -> Render",
+      "zone": "LOCK",
+      "description": "Single pass avoids expanding answer data",
+      "preconditions": {
+        "values": {
+          "a": "{{b}}",
+          "b": "sample"
+        }
+      },
+      "input": {
+        "text": "{{a}}"
+      },
+      "expected": {
+        "status_or_outcome": "render",
+        "payload_or_result": {
+          "text": "{{b}}"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "NOTIFICATION-TEMPLATES-002",
+      "rule_citation": "internal/messagetemplate/service.go -> Validate",
+      "zone": "LOCK",
+      "description": "Reject oversized template list",
+      "preconditions": {
+        "allRequiredPresent": true
+      },
+      "input": {
+        "templateCount": 101
+      },
+      "expected": {
+        "status_or_outcome": "invalid",
+        "payload_or_result": {
+          "valid": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "NOTIFICATION-TEMPLATES-003",
+      "rule_citation": "internal/messagetemplate/service.go -> Validate",
+      "zone": "LOCK",
+      "description": "Required token in subject does not count",
+      "preconditions": {
+        "group": "discussion_link",
+        "otherwiseValid": true
+      },
+      "input": {
+        "subject": "{{response_url}}",
+        "body": "{{expires_at}}"
+      },
+      "expected": {
+        "status_or_outcome": "invalid",
+        "payload_or_result": {
+          "valid": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "NOTIFICATION-TEMPLATES-004",
+      "rule_citation": "internal/messagetemplate/service.go -> RenderTelegram",
+      "zone": "LOCK",
+      "description": "Preserve response URL on overflow",
+      "preconditions": {
+        "expandedRunes": 5000,
+        "responseURLRunes": 40
+      },
+      "input": {
+        "detailsTokens": 1,
+        "detailsRunes": 3000
+      },
+      "expected": {
+        "status_or_outcome": "shorten",
+        "payload_or_result": {
+          "bodyRunes": 4096,
+          "urlIntact": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "NOTIFICATION-TEMPLATES-005",
+      "rule_citation": "internal/messagetemplate/service.go -> Save",
+      "zone": "LOCK",
+      "description": "Atomic template replacement",
+      "preconditions": {
+        "currentRevision": 2,
+        "validatedList": true
+      },
+      "input": {
+        "revision": 2
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "revision": 3
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "NOTIFICATION-TEMPLATES-006",
+      "rule_citation": "internal/platform/http/message_template_handler.go -> Handle",
+      "zone": "LOCK",
+      "description": "Stale replace rejected",
+      "preconditions": {
+        "currentRevision": 3,
+        "settings": true,
+        "validatedList": true
+      },
+      "input": {
+        "revision": 2
+      },
+      "expected": {
+        "status_or_outcome": 409,
+        "payload_or_result": {
+          "code": "TEMPLATES_NOT_SAVED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "NOTIFICATION-TEMPLATES-007",
+      "rule_citation": "internal/platform/http/message_template_handler.go -> Handle",
+      "zone": "LOCK",
+      "description": "Readers cannot write",
+      "preconditions": {
+        "session": true,
+        "settings": false
+      },
+      "input": {
+        "method": "PUT"
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "FORBIDDEN"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "NOTIFICATION-TEMPLATES-008",
+      "rule_citation": "internal/platform/http/message_template_handler.go -> Handle",
+      "zone": "LOCK",
+      "description": "Unknown write field",
+      "preconditions": {
+        "session": true,
+        "settings": true
+      },
+      "input": {
+        "revision": 1,
+        "groups": [],
+        "templates": []
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_REQUEST"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "NOTIFICATION-TEMPLATES-009",
+      "rule_citation": "internal/platform/http/message_template_handler.go -> Handle",
+      "zone": "LOCK",
+      "description": "Missing authenticated principal at GET /api/v1/workspace/message-templates",
+      "preconditions": {
+        "session": false
+      },
+      "input": {
+        "operation": "GET /api/v1/workspace/message-templates"
+      },
+      "expected": {
+        "status_or_outcome": 401,
+        "payload_or_result": {
+          "code": "UNAUTHORIZED"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

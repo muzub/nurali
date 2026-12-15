@@ -1,0 +1,186 @@
+{
+  "domain": "master-data-datasets",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "MASTER-DATA-DATASETS-001",
+      "rule_citation": "internal/masterdata/store.go -> CreateDataset",
+      "zone": "LOCK",
+      "description": "Create first immutable snapshot",
+      "preconditions": {
+        "workspace": "W"
+      },
+      "input": {
+        "title": "Codes",
+        "columns": [
+          "ID"
+        ],
+        "key_column": "ID",
+        "rows": [
+          {
+            "ID": "007"
+          }
+        ]
+      },
+      "expected": {
+        "status_or_outcome": "created",
+        "payload_or_result": {
+          "version": 1,
+          "row_count": 1
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MASTER-DATA-DATASETS-002",
+      "rule_citation": "internal/masterdata/store.go -> UpdateDataset",
+      "zone": "LOCK",
+      "description": "Matching positive version",
+      "preconditions": {
+        "version": 2,
+        "archived": false,
+        "payloadValid": true
+      },
+      "input": {
+        "expected_version": 2
+      },
+      "expected": {
+        "status_or_outcome": "updated",
+        "payload_or_result": {
+          "version": 3
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MASTER-DATA-DATASETS-003",
+      "rule_citation": "internal/platform/http/masterdata_handler.go -> HandleUpdateDataset",
+      "zone": "LOCK",
+      "description": "Second editor loses race",
+      "preconditions": {
+        "version": 3,
+        "payloadValid": true,
+        "authorized": true
+      },
+      "input": {
+        "expected_version": 2
+      },
+      "expected": {
+        "status_or_outcome": 409,
+        "payload_or_result": {
+          "code": "VERSION_CONFLICT"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MASTER-DATA-DATASETS-004",
+      "rule_citation": "internal/masterdata/validator.go -> ValidateDataset",
+      "zone": "LOCK",
+      "description": "Above row bound",
+      "preconditions": {
+        "columns": [
+          "ID"
+        ]
+      },
+      "input": {
+        "rowCount": 10001
+      },
+      "expected": {
+        "status_or_outcome": "ErrTooManyRows",
+        "payload_or_result": {
+          "accepted": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MASTER-DATA-DATASETS-005",
+      "rule_citation": "internal/platform/http/masterdata_handler.go -> HandleCreateDataset",
+      "zone": "LOCK",
+      "description": "Blank key after trimming",
+      "preconditions": {
+        "authorized": true
+      },
+      "input": {
+        "title": "Codes",
+        "columns": [
+          "ID"
+        ],
+        "key_column": "ID",
+        "rows": [
+          {
+            "ID": " "
+          }
+        ]
+      },
+      "expected": {
+        "status_or_outcome": 422,
+        "payload_or_result": {
+          "code": "VALIDATION_FAILED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MASTER-DATA-DATASETS-006",
+      "rule_citation": "internal/platform/http/masterdata_handler.go -> HandleArchiveDataset",
+      "zone": "LOCK",
+      "description": "Published usage blocks archive",
+      "preconditions": {
+        "authorized": true,
+        "activePublishedRefs": 1
+      },
+      "input": {
+        "operation": "DELETE"
+      },
+      "expected": {
+        "status_or_outcome": 409,
+        "payload_or_result": {
+          "code": "DATASET_IN_USE",
+          "archived": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MASTER-DATA-DATASETS-007",
+      "rule_citation": "internal/platform/http/masterdata_handler.go -> HandleCreateDataset",
+      "zone": "LOCK",
+      "description": "Feature disabled",
+      "preconditions": {
+        "master": false,
+        "permission": "master"
+      },
+      "input": {
+        "operation": "POST"
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "FORBIDDEN"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MASTER-DATA-DATASETS-008",
+      "rule_citation": "internal/platform/http/masterdata_handler.go -> HandleListDatasets",
+      "zone": "LOCK",
+      "description": "Missing authenticated principal at GET /api/v1/datasets",
+      "preconditions": {
+        "session": false
+      },
+      "input": {
+        "operation": "GET /api/v1/datasets"
+      },
+      "expected": {
+        "status_or_outcome": 401,
+        "payload_or_result": {
+          "code": "UNAUTHORIZED"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

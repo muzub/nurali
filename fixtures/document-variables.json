@@ -1,0 +1,181 @@
+{
+  "domain": "document-variables",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "DOCUMENT-VARIABLES-001",
+      "rule_citation": "internal/documentstudio/condition.go -> SelectRecommendedTemplate",
+      "zone": "LOCK",
+      "description": "Match outranks fallback",
+      "preconditions": {
+        "templates": [
+          {
+            "id": "A",
+            "priority": 1,
+            "isActive": true,
+            "isDefault": true
+          },
+          {
+            "id": "B",
+            "priority": 2,
+            "isActive": true,
+            "matchRule": {
+              "fieldId": "x",
+              "operator": "equals",
+              "value": "go"
+            }
+          }
+        ]
+      },
+      "input": {
+        "x": "GO"
+      },
+      "expected": {
+        "status_or_outcome": "select",
+        "payload_or_result": {
+          "id": "B",
+          "matched": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "DOCUMENT-VARIABLES-002",
+      "rule_citation": "internal/documentstudio/condition.go -> EvaluateCondition",
+      "zone": "LOCK",
+      "description": "Absent value equals blank",
+      "preconditions": {
+        "answers": {}
+      },
+      "input": {
+        "fieldId": "x",
+        "operator": "equals",
+        "value": ""
+      },
+      "expected": {
+        "status_or_outcome": "evaluate",
+        "payload_or_result": {
+          "matches": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "DOCUMENT-VARIABLES-003",
+      "rule_citation": "internal/documentstudio/condition.go -> EvaluateCondition",
+      "zone": "LOCK",
+      "description": "Empty substring never matches",
+      "preconditions": {
+        "answers": {
+          "x": "abc"
+        }
+      },
+      "input": {
+        "fieldId": "x",
+        "operator": "contains",
+        "value": ""
+      },
+      "expected": {
+        "status_or_outcome": "evaluate",
+        "payload_or_result": {
+          "matches": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "DOCUMENT-VARIABLES-004",
+      "rule_citation": "internal/documentstudio/validator.go -> validateCondition",
+      "zone": "LOCK",
+      "description": "Sensitive rule rejected",
+      "preconditions": {
+        "fields": {
+          "x": {
+            "sensitive": true
+          }
+        }
+      },
+      "input": {
+        "fieldId": "x",
+        "operator": "is_empty"
+      },
+      "expected": {
+        "status_or_outcome": "ErrInvalidInput",
+        "payload_or_result": {
+          "allowed": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "DOCUMENT-VARIABLES-005",
+      "rule_citation": "internal/documentstudio/validator.go -> validateTableCells",
+      "zone": "LOCK",
+      "description": "Reject ragged table",
+      "preconditions": {
+        "width": 2
+      },
+      "input": {
+        "rows": [
+          [
+            "a"
+          ]
+        ]
+      },
+      "expected": {
+        "status_or_outcome": "ErrInvalidInput",
+        "payload_or_result": {
+          "allowed": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "DOCUMENT-VARIABLES-006",
+      "rule_citation": "internal/documentstudio/variables.go -> FormatLetterNumberPattern",
+      "zone": "LOCK",
+      "description": "Clamp sequence at one",
+      "preconditions": {
+        "date": "2026-09-15",
+        "zone": "UTC"
+      },
+      "input": {
+        "pattern": "{seq}/DOC/{year}",
+        "seq": 0
+      },
+      "expected": {
+        "status_or_outcome": "format",
+        "payload_or_result": {
+          "number": "001/DOC/2026"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "DOCUMENT-VARIABLES-007",
+      "rule_citation": "internal/documentstudio/variables.go -> conditionAnswers",
+      "zone": "LOCK",
+      "description": "Current sensitivity blocks historic filter",
+      "preconditions": {
+        "published": [
+          "x"
+        ],
+        "currentSensitive": [
+          "x"
+        ]
+      },
+      "input": {
+        "answers": {
+          "x": "synthetic"
+        }
+      },
+      "expected": {
+        "status_or_outcome": "omit",
+        "payload_or_result": {
+          "answers": {}
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

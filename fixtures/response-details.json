@@ -1,0 +1,167 @@
+{
+  "domain": "response-details",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "RESPONSE-DETAILS-001",
+      "rule_citation": "internal/submission/store_submissions.go -> ListSubmissions",
+      "zone": "LOCK",
+      "description": "Empty result has a page",
+      "preconditions": {
+        "count": 0
+      },
+      "input": {
+        "page": 0,
+        "limit": 101
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "page": 1,
+          "limit": 20,
+          "total_pages": 1
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "RESPONSE-DETAILS-002",
+      "rule_citation": "internal/submission/store_submissions.go -> ListSubmissions",
+      "zone": "LOCK",
+      "description": "Full page plus one",
+      "preconditions": {
+        "count": 101
+      },
+      "input": {
+        "limit": 100,
+        "page": 2
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "total_pages": 2,
+          "rows": 1
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "RESPONSE-DETAILS-003",
+      "rule_citation": "internal/platform/http/response_projection.go -> projectResponse",
+      "zone": "LOCK",
+      "description": "Prior sensitivity survives draft edits",
+      "preconditions": {
+        "publishedSensitive": true,
+        "draftSensitive": false,
+        "canSensitive": false
+      },
+      "input": {
+        "answerType": "text"
+      },
+      "expected": {
+        "status_or_outcome": "project",
+        "payload_or_result": {
+          "value": "[REDACTED]"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "RESPONSE-DETAILS-004",
+      "rule_citation": "internal/platform/http/response_projection.go -> projectResponse",
+      "zone": "LOCK",
+      "description": "PIN remains private for privileged staff",
+      "preconditions": {
+        "canSensitive": true
+      },
+      "input": {
+        "answerType": "pin"
+      },
+      "expected": {
+        "status_or_outcome": "project",
+        "payload_or_result": {
+          "value": "[REDACTED]"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "RESPONSE-DETAILS-005",
+      "rule_citation": "internal/platform/http/response_projection.go -> authorizedStaffNotes",
+      "zone": "LOCK",
+      "description": "Reader lacks approval",
+      "preconditions": {
+        "canApprove": false,
+        "hasNotes": true
+      },
+      "input": {
+        "read": true
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "notes": null
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "RESPONSE-DETAILS-006",
+      "rule_citation": "internal/platform/http/submission_handler_review.go -> HandleAddNote",
+      "zone": "LOCK",
+      "description": "Reject blank note",
+      "preconditions": {
+        "canApprove": true
+      },
+      "input": {
+        "note": ""
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "ADD_NOTE_FAILED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "RESPONSE-DETAILS-007",
+      "rule_citation": "internal/platform/http/submission_handler_review.go -> HandleAddNote",
+      "zone": "LOCK",
+      "description": "Successful note",
+      "preconditions": {
+        "canApprove": true,
+        "scoped": true
+      },
+      "input": {
+        "note": "  Checked  "
+      },
+      "expected": {
+        "status_or_outcome": 201,
+        "payload_or_result": {
+          "note": "Checked"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "RESPONSE-DETAILS-008",
+      "rule_citation": "internal/platform/http/submission_handler_review.go -> HandleListSubmissions",
+      "zone": "LOCK",
+      "description": "Missing authenticated principal at GET /api/v1/assets/{id}/submissions",
+      "preconditions": {
+        "session": false
+      },
+      "input": {
+        "operation": "GET /api/v1/assets/{id}/submissions"
+      },
+      "expected": {
+        "status_or_outcome": 401,
+        "payload_or_result": {
+          "code": "UNAUTHORIZED"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

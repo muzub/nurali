@@ -1,0 +1,176 @@
+{
+  "domain": "notification-queues",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "NOTIFICATION-QUEUES-001",
+      "rule_citation": "internal/notification/sql_queue_store.go -> Enqueue",
+      "zone": "LOCK",
+      "description": "Default new job",
+      "preconditions": {
+        "workspaceExists": true,
+        "assetActive": true
+      },
+      "input": {
+        "purpose": "system",
+        "max_attempts": 0
+      },
+      "expected": {
+        "status_or_outcome": "queue",
+        "payload_or_result": {
+          "status": "pending",
+          "max_attempts": 5
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "NOTIFICATION-QUEUES-002",
+      "rule_citation": "internal/notification/sql_queue_store.go -> ClaimBatch",
+      "zone": "LOCK",
+      "description": "Expired unconfirmed send",
+      "preconditions": {
+        "status": "processing",
+        "purpose": "officer_notification"
+      },
+      "input": {
+        "leaseExpired": true
+      },
+      "expected": {
+        "status_or_outcome": "recover",
+        "payload_or_result": {
+          "status": "delivery_unknown",
+          "last_error": "DELIVERY_UNKNOWN"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "NOTIFICATION-QUEUES-003",
+      "rule_citation": "internal/notification/sql_queue_store.go -> ClaimBatch",
+      "zone": "LOCK",
+      "description": "Expired before first delivery",
+      "preconditions": {
+        "status": "pending"
+      },
+      "input": {
+        "expiresAtNow": true
+      },
+      "expected": {
+        "status_or_outcome": "reject",
+        "payload_or_result": {
+          "status": "failed",
+          "last_error": "DELIVERY_EXPIRED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "NOTIFICATION-QUEUES-004",
+      "rule_citation": "internal/notification/sql_queue_store.go -> AuthorizeDelivery",
+      "zone": "LOCK",
+      "description": "Officer removed before dispatch",
+      "preconditions": {
+        "purpose": "officer_notification",
+        "assetActive": true
+      },
+      "input": {
+        "currentOfficerActive": false
+      },
+      "expected": {
+        "status_or_outcome": "deny",
+        "payload_or_result": {
+          "code": "DELIVERY_PERMISSION_REVOKED",
+          "permanent": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "NOTIFICATION-QUEUES-005",
+      "rule_citation": "internal/notification/sql_queue_store.go -> FinishDelivery",
+      "zone": "LOCK",
+      "description": "Reject stale worker",
+      "preconditions": {
+        "status": "processing",
+        "leaseLive": true
+      },
+      "input": {
+        "matchingToken": false
+      },
+      "expected": {
+        "status_or_outcome": "ErrItemNotFound",
+        "payload_or_result": {
+          "changed": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "NOTIFICATION-QUEUES-006",
+      "rule_citation": "internal/notification/worker.go -> ProcessBatch",
+      "zone": "LOCK",
+      "description": "Cap exponential retry",
+      "preconditions": {
+        "attempts": 6,
+        "max_attempts": 9,
+        "defaultConfig": true
+      },
+      "input": {
+        "error": "SMTP_UNAVAILABLE"
+      },
+      "expected": {
+        "status_or_outcome": "retry",
+        "payload_or_result": {
+          "delaySeconds": 900,
+          "attempts": 7
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "NOTIFICATION-QUEUES-007",
+      "rule_citation": "internal/notification/sql_queue_store.go -> FinishDelivery",
+      "zone": "LOCK",
+      "description": "Last permitted attempt",
+      "preconditions": {
+        "attempts": 4,
+        "max_attempts": 5,
+        "leaseLive": true,
+        "matchingToken": true
+      },
+      "input": {
+        "status": "failed",
+        "terminal": false
+      },
+      "expected": {
+        "status_or_outcome": "finish",
+        "payload_or_result": {
+          "status": "failed",
+          "attempts": 5
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "NOTIFICATION-QUEUES-008",
+      "rule_citation": "internal/notification/mailer.go -> sendEmail",
+      "zone": "LOCK",
+      "description": "Reject multiline subject",
+      "preconditions": {
+        "configured": true
+      },
+      "input": {
+        "subject": "test\r\nInjected"
+      },
+      "expected": {
+        "status_or_outcome": "deny",
+        "payload_or_result": {
+          "code": "SMTP_INVALID_HEADERS",
+          "permanent": true
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

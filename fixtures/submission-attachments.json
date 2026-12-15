@@ -1,0 +1,174 @@
+{
+  "domain": "submission-attachments",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "SUBMISSION-ATTACHMENTS-001",
+      "rule_citation": "internal/platform/http/submission_handler_files.go -> HandlePublicUpload",
+      "zone": "LOCK",
+      "description": "PNG photo accepted",
+      "preconditions": {
+        "published": true,
+        "format": "image",
+        "scan": "accepted",
+        "storage": "available"
+      },
+      "input": {
+        "field_id": "photo",
+        "mime": "image/png",
+        "bytes": 800
+      },
+      "expected": {
+        "status_or_outcome": 201,
+        "payload_or_result": {
+          "file": {
+            "file_size": 800,
+            "mime_type": "image/png"
+          }
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SUBMISSION-ATTACHMENTS-002",
+      "rule_citation": "internal/platform/http/submission_handler_files.go -> HandlePublicUpload",
+      "zone": "LOCK",
+      "description": "Field omitted",
+      "preconditions": {
+        "published": true,
+        "fileFields": 1
+      },
+      "input": {
+        "field_id": ""
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "MISSING_FIELD_ID"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SUBMISSION-ATTACHMENTS-003",
+      "rule_citation": "internal/platform/http/submission_handler_files.go -> HandlePublicUpload",
+      "zone": "LOCK",
+      "description": "Body exceeds cap",
+      "preconditions": {
+        "published": true,
+        "fileFields": 1
+      },
+      "input": {
+        "multipartBytes": 11010049
+      },
+      "expected": {
+        "status_or_outcome": 413,
+        "payload_or_result": {
+          "code": "FILE_TOO_LARGE"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SUBMISSION-ATTACHMENTS-004",
+      "rule_citation": "internal/platform/http/submission_handler_files.go -> validUploadImage",
+      "zone": "LOCK",
+      "description": "Nonphoto rejected",
+      "preconditions": {
+        "imageOnly": true
+      },
+      "input": {
+        "mime": "image/webp"
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "PROHIBITED_FILE_TYPE"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SUBMISSION-ATTACHMENTS-005",
+      "rule_citation": "internal/platform/http/submission_handler_files.go -> signedFileAllowed",
+      "zone": "LOCK",
+      "description": "Wrong submission binding",
+      "preconditions": {
+        "fileSubmission": "A",
+        "asset": "P"
+      },
+      "input": {
+        "tokenSubmission": "B",
+        "asset": "P"
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "TOKEN_MISMATCH"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SUBMISSION-ATTACHMENTS-006",
+      "rule_citation": "internal/platform/http/submission_handler_files.go -> fileAccessAllowed",
+      "zone": "LOCK",
+      "description": "Unlinked sensitive file",
+      "preconditions": {
+        "linked": false,
+        "sensitive": true
+      },
+      "input": {
+        "permissions": [
+          "responses"
+        ]
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "FORBIDDEN"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SUBMISSION-ATTACHMENTS-007",
+      "rule_citation": "internal/submission/store_uploads.go -> LinkSubmissionFiles",
+      "zone": "LOCK",
+      "description": "Concurrent claim loses",
+      "preconditions": {
+        "requested": 2,
+        "alreadyClaimed": 1
+      },
+      "input": {
+        "affected": 1
+      },
+      "expected": {
+        "status_or_outcome": "error",
+        "payload_or_result": {
+          "accepted": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SUBMISSION-ATTACHMENTS-008",
+      "rule_citation": "internal/platform/http/submission_handler_files.go -> HandleDownloadFile",
+      "zone": "LOCK",
+      "description": "Missing authenticated principal at GET /api/v1/files/{id}",
+      "preconditions": {
+        "session": false
+      },
+      "input": {
+        "operation": "GET /api/v1/files/{id}"
+      },
+      "expected": {
+        "status_or_outcome": 401,
+        "payload_or_result": {
+          "code": "UNAUTHORIZED"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

@@ -1,0 +1,182 @@
+{
+  "domain": "operations-audit",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "OPERATIONS-AUDIT-001",
+      "rule_citation": "internal/audit/audit.go -> RedactMetadata",
+      "zone": "LOCK",
+      "description": "Nested value is masked and ordinary text survives",
+      "preconditions": {},
+      "input": {
+        "metadata": {
+          "list": [
+            {
+              "ApiKey": "demo",
+              "tag": "Blue"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "status_or_outcome": "sanitize",
+        "payload_or_result": {
+          "metadata": {
+            "list": [
+              {
+                "ApiKey": "[REDACTED]",
+                "tag": "Blue"
+              }
+            ]
+          }
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OPERATIONS-AUDIT-002",
+      "rule_citation": "internal/audit/audit.go -> RedactMetadata",
+      "zone": "LOCK",
+      "description": "Substring takes precedence over value type",
+      "preconditions": {},
+      "input": {
+        "metadata": {
+          "shipping": [
+            "item"
+          ]
+        }
+      },
+      "expected": {
+        "status_or_outcome": "sanitize",
+        "payload_or_result": {
+          "metadata": {
+            "shipping": "[REDACTED]"
+          }
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OPERATIONS-AUDIT-003",
+      "rule_citation": "internal/platform/http/workspace_handler.go -> HandleListAudit",
+      "zone": "LOCK",
+      "description": "Missing session",
+      "preconditions": {
+        "session": false
+      },
+      "input": {},
+      "expected": {
+        "status_or_outcome": 401,
+        "payload_or_result": {
+          "code": "UNAUTHORIZED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OPERATIONS-AUDIT-004",
+      "rule_citation": "internal/platform/http/workspace_handler.go -> HandleListAudit",
+      "zone": "LOCK",
+      "description": "Settings access denied",
+      "preconditions": {
+        "session": true,
+        "settings": false
+      },
+      "input": {},
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "FORBIDDEN"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OPERATIONS-AUDIT-005",
+      "rule_citation": "internal/platform/http/workspace_handler.go -> HandleListAudit",
+      "zone": "LOCK",
+      "description": "Malformed paging reverts to defaults",
+      "preconditions": {
+        "settings": true,
+        "recorder": false
+      },
+      "input": {
+        "limit": 201,
+        "offset": -1
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "events": [],
+          "audit": []
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OPERATIONS-AUDIT-006",
+      "rule_citation": "internal/audit/audit.go -> ListEvents",
+      "zone": "LOCK",
+      "description": "Workspace is filtered before offset",
+      "preconditions": {
+        "workspace": "W",
+        "order": [
+          "W:a",
+          "X:b",
+          "W:c"
+        ]
+      },
+      "input": {
+        "limit": 1,
+        "offset": 1
+      },
+      "expected": {
+        "status_or_outcome": "list",
+        "payload_or_result": {
+          "ids": [
+            "c"
+          ]
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OPERATIONS-AUDIT-007",
+      "rule_citation": "internal/platform/http/workspace_handler.go -> HandleListAudit",
+      "zone": "LOCK",
+      "description": "Failed metadata decode",
+      "preconditions": {
+        "settings": true,
+        "malformedStoredMetadata": true
+      },
+      "input": {},
+      "expected": {
+        "status_or_outcome": 500,
+        "payload_or_result": {
+          "code": "INTERNAL_ERROR"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OPERATIONS-AUDIT-008",
+      "rule_citation": "web/src/views/settings/tab-audit.tsx -> AuditLog",
+      "zone": "LOCK",
+      "description": "Export ignores visible page and filter",
+      "preconditions": {
+        "loaded": 35,
+        "filtered": 3
+      },
+      "input": {
+        "action": "export"
+      },
+      "expected": {
+        "status_or_outcome": "download",
+        "payload_or_result": {
+          "dataRows": 35
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

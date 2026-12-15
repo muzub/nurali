@@ -1,0 +1,177 @@
+{
+  "domain": "officer-kpi",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "OFFICER-KPI-001",
+      "rule_citation": "internal/platform/http/discussion_handler.go -> HandleGetOfficersKPI",
+      "zone": "LOCK",
+      "description": "Responses permission required",
+      "preconditions": {
+        "session": true,
+        "responses": false
+      },
+      "input": {
+        "kind": "internal"
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "FORBIDDEN"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OFFICER-KPI-002",
+      "rule_citation": "internal/discussion/officer_kpi.go -> GetOfficersKPI",
+      "zone": "LOCK",
+      "description": "Restricted page project",
+      "preconditions": {
+        "canAccessProject": false
+      },
+      "input": {
+        "pageRequested": true
+      },
+      "expected": {
+        "status_or_outcome": "ErrForbidden",
+        "payload_or_result": {
+          "report": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OFFICER-KPI-003",
+      "rule_citation": "internal/discussion/officer_kpi.go -> GetOfficersKPI",
+      "zone": "LOCK",
+      "description": "One breach in three assignments",
+      "preconditions": {
+        "hasPages": true
+      },
+      "input": {
+        "assigned": 3,
+        "breached": 1
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "sla_compliance_rate": 66.7
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OFFICER-KPI-004",
+      "rule_citation": "internal/discussion/officer_kpi.go -> GetOfficersKPI",
+      "zone": "LOCK",
+      "description": "Positive minima by submission",
+      "preconditions": {
+        "hasPages": true
+      },
+      "input": {
+        "firstMinutesBySubmission": [
+          [
+            10,
+            5,
+            20
+          ],
+          [
+            15,
+            0
+          ]
+        ]
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "median_first_action_minutes": 10,
+          "avg_first_response_minutes": 10
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OFFICER-KPI-005",
+      "rule_citation": "internal/discussion/officer_kpi.go -> GetOfficersKPI",
+      "zone": "LOCK",
+      "description": "No matching pages",
+      "preconditions": {
+        "pages": []
+      },
+      "input": {
+        "active_only": true
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "officers": [],
+          "overall_sla_compliance": 0
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OFFICER-KPI-006",
+      "rule_citation": "internal/discussion/officer_kpi.go -> isRecordedDecision",
+      "zone": "LOCK",
+      "description": "Unknown status excluded",
+      "preconditions": {
+        "known": false,
+        "retired": false
+      },
+      "input": {
+        "key": "outside"
+      },
+      "expected": {
+        "status_or_outcome": "decision",
+        "payload_or_result": {
+          "resolved": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OFFICER-KPI-007",
+      "rule_citation": "internal/discussion/officer_kpi.go -> isRecordedDecision",
+      "zone": "LOCK",
+      "description": "Retired rejection still counts",
+      "preconditions": {
+        "known": false,
+        "retiredCategory": "rejected"
+      },
+      "input": {
+        "key": "old_denial"
+      },
+      "expected": {
+        "status_or_outcome": "decision",
+        "payload_or_result": {
+          "resolved": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OFFICER-KPI-008",
+      "rule_citation": "internal/discussion/officer_kpi_test.go -> TestIsShiftOnDutyOvernightUsesStartDayInWIB",
+      "zone": "LOCK",
+      "description": "After midnight on previous shift",
+      "preconditions": {
+        "start": "22:00",
+        "end": "06:00",
+        "day": "Mon"
+      },
+      "input": {
+        "weekday": "Tue",
+        "localTime": "01:00"
+      },
+      "expected": {
+        "status_or_outcome": "duty",
+        "payload_or_result": {
+          "on_duty": true
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

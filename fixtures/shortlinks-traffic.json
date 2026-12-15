@@ -1,0 +1,164 @@
+{
+  "domain": "shortlinks-traffic",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "SHORTLINKS-TRAFFIC-001",
+      "rule_citation": "internal/traffic/sql_analytics.go -> boundedAnalytics",
+      "zone": "LOCK",
+      "description": "Redirects contribute to CTR",
+      "preconditions": {
+        "asset": "A"
+      },
+      "input": {
+        "views": 2,
+        "clicks": 1,
+        "redirects": 2
+      },
+      "expected": {
+        "status_or_outcome": "success",
+        "payload_or_result": {
+          "ctr": 150
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SHORTLINKS-TRAFFIC-002",
+      "rule_citation": "internal/traffic/sql_analytics.go -> boundedAnalytics",
+      "zone": "LOCK",
+      "description": "Zero denominator",
+      "preconditions": {
+        "asset": "A"
+      },
+      "input": {
+        "views": 0,
+        "clicks": 1,
+        "redirects": 2
+      },
+      "expected": {
+        "status_or_outcome": "success",
+        "payload_or_result": {
+          "ctr": 0
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SHORTLINKS-TRAFFIC-003",
+      "rule_citation": "internal/traffic/sql_analytics.go -> boundedAnalytics",
+      "zone": "LOCK",
+      "description": "Recent result bound",
+      "preconditions": {
+        "asset": "A"
+      },
+      "input": {
+        "events": 51
+      },
+      "expected": {
+        "status_or_outcome": "success",
+        "payload_or_result": {
+          "recentCount": 50
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SHORTLINKS-TRAFFIC-004",
+      "rule_citation": "internal/traffic/service.go -> categorizeReferrer",
+      "zone": "LOCK",
+      "description": "Require domain boundary",
+      "preconditions": {},
+      "input": {
+        "referrer": "https://notgoogle.com/path"
+      },
+      "expected": {
+        "status_or_outcome": "classified",
+        "payload_or_result": {
+          "channel": "notgoogle.com"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SHORTLINKS-TRAFFIC-005",
+      "rule_citation": "internal/traffic/service.go -> RecordEventAsync",
+      "zone": "LOCK",
+      "description": "Full queue",
+      "preconditions": {
+        "queueLength": 5000
+      },
+      "input": {
+        "eventType": "view"
+      },
+      "expected": {
+        "status_or_outcome": "rejected",
+        "payload_or_result": {
+          "accepted": false,
+          "dropDelta": 1
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SHORTLINKS-TRAFFIC-006",
+      "rule_citation": "internal/platform/http/traffic_handler.go -> HandleGetAssetAnalytics",
+      "zone": "LOCK",
+      "description": "Project denied",
+      "preconditions": {
+        "permResponses": true,
+        "workspaceMatch": true,
+        "canAccessProject": false
+      },
+      "input": {
+        "id": "00000000-0000-4000-8000-000000000012"
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "FORBIDDEN"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SHORTLINKS-TRAFFIC-007",
+      "rule_citation": "internal/platform/http/traffic_handler.go -> HandleGetAssetAnalytics",
+      "zone": "LOCK",
+      "description": "Malformed identifier at GET /api/v1/assets/{id}/analytics",
+      "preconditions": {
+        "access": "authorized"
+      },
+      "input": {
+        "operation": "GET /api/v1/assets/{id}/analytics",
+        "id": "not-a-uuid"
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_ID"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SHORTLINKS-TRAFFIC-008",
+      "rule_citation": "internal/platform/http/traffic_handler.go -> HandleGetAssetAnalytics",
+      "zone": "LOCK",
+      "description": "Missing authenticated principal at GET /api/v1/assets/{id}/analytics",
+      "preconditions": {
+        "session": false
+      },
+      "input": {
+        "operation": "GET /api/v1/assets/{id}/analytics"
+      },
+      "expected": {
+        "status_or_outcome": 401,
+        "payload_or_result": {
+          "code": "UNAUTHORIZED"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

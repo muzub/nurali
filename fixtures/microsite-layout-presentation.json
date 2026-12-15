@@ -1,0 +1,192 @@
+{
+  "domain": "microsite-layout-presentation",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "MICROSITE-LAYOUT-PRESENTATION-001",
+      "rule_citation": "web/src/views/microsite-builder.tsx -> MicrositeBuilder",
+      "zone": "LOCK",
+      "description": "Project gate",
+      "preconditions": {
+        "assetFound": true
+      },
+      "input": {
+        "inProject": false
+      },
+      "expected": {
+        "status_or_outcome": "deny",
+        "payload_or_result": {
+          "available": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-LAYOUT-PRESENTATION-002",
+      "rule_citation": "web/src/views/microsite-builder.tsx -> MicrositeBuilder",
+      "zone": "LOCK",
+      "description": "Publish permission missing",
+      "preconditions": {
+        "editable": true,
+        "publishing": false
+      },
+      "input": {
+        "canPublish": false
+      },
+      "expected": {
+        "status_or_outcome": "deny",
+        "payload_or_result": {
+          "publishDisabled": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-LAYOUT-PRESENTATION-003",
+      "rule_citation": "web/src/views/microsite-builder.tsx -> MicrositeBuilder",
+      "zone": "LOCK",
+      "description": "Cancel private file confirmation",
+      "preconditions": {
+        "editable": true,
+        "canPublish": true,
+        "privateFiles": 1
+      },
+      "input": {
+        "confirm": false
+      },
+      "expected": {
+        "status_or_outcome": "cancel",
+        "payload_or_result": {
+          "submitted": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-LAYOUT-PRESENTATION-004",
+      "rule_citation": "web/src/components/micro/micro-layout-section.tsx -> variantForSection",
+      "zone": "LOCK",
+      "description": "Footer link",
+      "preconditions": {},
+      "input": {
+        "kind": "footer",
+        "blockType": "link"
+      },
+      "expected": {
+        "status_or_outcome": "render",
+        "payload_or_result": {
+          "variant": "inline"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-LAYOUT-PRESENTATION-005",
+      "rule_citation": "web/src/components/micro/micro-layout-section.tsx -> ReadingProgressBar",
+      "zone": "LOCK",
+      "description": "Halfway through document",
+      "preconditions": {},
+      "input": {
+        "scrollHeight": 1800,
+        "innerHeight": 800,
+        "scrollY": 500
+      },
+      "expected": {
+        "status_or_outcome": "calculate",
+        "payload_or_result": {
+          "progress": 50
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-LAYOUT-PRESENTATION-006",
+      "rule_citation": "web/src/components/micro/micro-layout-section.tsx -> TrackPresentation",
+      "zone": "LOCK",
+      "description": "No horizontal overflow",
+      "preconditions": {},
+      "input": {
+        "scrollWidth": 600,
+        "clientWidth": 600,
+        "scrollLeft": 0
+      },
+      "expected": {
+        "status_or_outcome": "calculate",
+        "payload_or_result": {
+          "progress": 100
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-LAYOUT-PRESENTATION-007",
+      "rule_citation": "web/src/lib/go-api.ts -> loadGoMicrositeVisitorCount",
+      "zone": "LOCK",
+      "description": "Invalid aggregate",
+      "preconditions": {},
+      "input": {
+        "views": -1
+      },
+      "expected": {
+        "status_or_outcome": "reject",
+        "payload_or_result": {
+          "error": "Invalid visit count"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-LAYOUT-PRESENTATION-008",
+      "rule_citation": "web/tests/backend/ui-ux-2611.spec.ts -> url",
+      "zone": "LOCK",
+      "description": "Unavailable account provider",
+      "preconditions": {},
+      "input": {
+        "code": "UI_SIGN_IN_UNAVAILABLE"
+      },
+      "expected": {
+        "status_or_outcome": 503,
+        "payload_or_result": {
+          "showGoogleSignIn": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-LAYOUT-PRESENTATION-009",
+      "rule_citation": "web/tests/backend/master-regressions.spec.ts -> concurrent",
+      "zone": "LOCK",
+      "description": "Invalid click",
+      "preconditions": {},
+      "input": {
+        "blockId": "invalid"
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "accepted": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-LAYOUT-PRESENTATION-010",
+      "rule_citation": "web/src/components/micro/micro-layout-section.tsx -> LayoutContent",
+      "zone": "LOCK",
+      "description": "Catalog pagination",
+      "preconditions": {
+        "eligibleLinks": 13
+      },
+      "input": {
+        "page": 2
+      },
+      "expected": {
+        "status_or_outcome": "render",
+        "payload_or_result": {
+          "visibleLinks": 1
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

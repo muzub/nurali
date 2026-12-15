@@ -1,0 +1,134 @@
+{
+  "domain": "page-html-sandbox",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "PAGE-HTML-SANDBOX-001",
+      "rule_citation": "internal/platform/http/integration_handler.go -> HandleValidateHTML",
+      "zone": "LOCK",
+      "description": "Over server cap",
+      "preconditions": {},
+      "input": {
+        "rawBytes": 512001
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "HTML_TOO_LARGE"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PAGE-HTML-SANDBOX-002",
+      "rule_citation": "internal/platform/http/integration_handler.go -> HandleValidateHTML",
+      "zone": "LOCK",
+      "description": "Blank document",
+      "preconditions": {},
+      "input": {
+        "html": ""
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "VALIDATION_FAILED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PAGE-HTML-SANDBOX-003",
+      "rule_citation": "internal/platform/http/integration_handler.go -> HandleValidateHTML",
+      "zone": "LOCK",
+      "description": "Reserved field name",
+      "preconditions": {},
+      "input": {
+        "html": "<input name=\"Constructor\">"
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "PROTOTYPE_POLLUTION"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PAGE-HTML-SANDBOX-004",
+      "rule_citation": "internal/platform/http/integration_handler.go -> HandleValidateHTML",
+      "zone": "LOCK",
+      "description": "Too many controls",
+      "preconditions": {},
+      "input": {
+        "distinctNames": 101
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "TOO_MANY_FIELDS"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PAGE-HTML-SANDBOX-005",
+      "rule_citation": "internal/htmlsandbox/validator.go -> ValidateAndSanitizeHTML",
+      "zone": "LOCK",
+      "description": "Form alone",
+      "preconditions": {},
+      "input": {
+        "html": "<form></form>"
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "form_count": 1,
+          "has_inputs": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PAGE-HTML-SANDBOX-006",
+      "rule_citation": "web/src/components/html-sandbox.tsx -> HtmlSandbox",
+      "zone": "LOCK",
+      "description": "Clamp accepted height",
+      "preconditions": {
+        "sourceMatches": true,
+        "tokenMatches": true,
+        "opaque": true
+      },
+      "input": {
+        "type": "tautan:height",
+        "height": 100000
+      },
+      "expected": {
+        "status_or_outcome": "accept",
+        "payload_or_result": {
+          "height": 12000
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PAGE-HTML-SANDBOX-007",
+      "rule_citation": "web/src/components/html-sandbox.tsx -> HtmlSandbox",
+      "zone": "LOCK",
+      "description": "Foreign sender",
+      "preconditions": {
+        "sourceMatches": false,
+        "tokenMatches": true
+      },
+      "input": {
+        "type": "tautan:ready"
+      },
+      "expected": {
+        "status_or_outcome": "ignore",
+        "payload_or_result": {
+          "ready": false
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

@@ -1,0 +1,193 @@
+{
+  "domain": "backup-transfer",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "BACKUP-TRANSFER-001",
+      "rule_citation": "internal/platform/http/database_backup_handler.go -> actor",
+      "zone": "LOCK",
+      "description": "Reject non-super administrator",
+      "preconditions": {
+        "authenticated": true,
+        "role": "admin"
+      },
+      "input": {
+        "method": "GET"
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "FORBIDDEN"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "BACKUP-TRANSFER-002",
+      "rule_citation": "internal/dbbackup/service.go -> Capabilities",
+      "zone": "LOCK",
+      "description": "Report unavailable service",
+      "preconditions": {
+        "actor": "super_admin",
+        "pool": false
+      },
+      "input": {
+        "operation": "capabilities"
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "available": false,
+          "server_allowed": false,
+          "max_bytes": 134217728
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "BACKUP-TRANSFER-003",
+      "rule_citation": "internal/platform/http/database_backup_handler.go -> HandleInspect",
+      "zone": "LOCK",
+      "description": "Reject competing inspection",
+      "preconditions": {
+        "actor": "super_admin",
+        "slot": "occupied"
+      },
+      "input": {
+        "method": "POST"
+      },
+      "expected": {
+        "status_or_outcome": 429,
+        "payload_or_result": {
+          "code": "BACKUP_BUSY"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "BACKUP-TRANSFER-004",
+      "rule_citation": "internal/dbbackup/archive.go -> Decode",
+      "zone": "LOCK",
+      "description": "Oversized archive",
+      "preconditions": {
+        "actor": "super_admin"
+      },
+      "input": {
+        "bytes": 134217729
+      },
+      "expected": {
+        "status_or_outcome": 413,
+        "payload_or_result": {
+          "code": "BACKUP_TOO_LARGE"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "BACKUP-TRANSFER-005",
+      "rule_citation": "internal/dbbackup/archive.go -> Encode",
+      "zone": "LOCK",
+      "description": "Short backup password",
+      "preconditions": {
+        "archive": "valid"
+      },
+      "input": {
+        "passwordBytes": 11
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_BACKUP"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "BACKUP-TRANSFER-006",
+      "rule_citation": "internal/dbbackup/service.go -> Inspect",
+      "zone": "LOCK",
+      "description": "Protect present member data",
+      "preconditions": {
+        "memberRows": 1,
+        "authorized": true
+      },
+      "input": {
+        "version": 1
+      },
+      "expected": {
+        "status_or_outcome": 409,
+        "payload_or_result": {
+          "code": "IMPORT_CONFLICT"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "BACKUP-TRANSFER-007",
+      "rule_citation": "internal/dbbackup/service.go -> Confirm",
+      "zone": "LOCK",
+      "description": "Confirm the reviewed file",
+      "preconditions": {
+        "state": "review",
+        "matchingActor": true,
+        "unexpired": true
+      },
+      "input": {
+        "acknowledged": true,
+        "hashMatches": true
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "state": "confirmed",
+          "tokenHexLength": 64
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "BACKUP-TRANSFER-008",
+      "rule_citation": "internal/dbbackup/service.go -> Confirm",
+      "zone": "LOCK",
+      "description": "Prevent confirmation replay",
+      "preconditions": {
+        "state": "confirmed",
+        "matchingActor": true,
+        "unexpired": true
+      },
+      "input": {
+        "acknowledged": true,
+        "hashMatches": true
+      },
+      "expected": {
+        "status_or_outcome": 409,
+        "payload_or_result": {
+          "code": "CONFIRMATION_REQUIRED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "BACKUP-TRANSFER-009",
+      "rule_citation": "internal/dbbackup/service.go -> Cancel",
+      "zone": "LOCK",
+      "description": "Cancel matching review",
+      "preconditions": {
+        "matchingActor": true,
+        "state": "review"
+      },
+      "input": {
+        "operation": "cancel"
+      },
+      "expected": {
+        "status_or_outcome": 204,
+        "payload_or_result": {
+          "state": "cancelled",
+          "payloadBytes": 0,
+          "confirmation_hash": null
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

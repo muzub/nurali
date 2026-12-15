@@ -1,0 +1,166 @@
+{
+  "domain": "response-insights",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "RESPONSE-INSIGHTS-001",
+      "rule_citation": "internal/platform/http/response_overview_handler.go -> HandleResponseOverview",
+      "zone": "LOCK",
+      "description": "Invalid project",
+      "preconditions": {
+        "authenticated": true
+      },
+      "input": {
+        "project_id": "xyz"
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_PROJECT"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "RESPONSE-INSIGHTS-002",
+      "rule_citation": "internal/platform/http/response_overview_handler.go -> HandleResponseOverview",
+      "zone": "LOCK",
+      "description": "No login",
+      "preconditions": {
+        "authenticated": false
+      },
+      "input": {},
+      "expected": {
+        "status_or_outcome": 401,
+        "payload_or_result": {
+          "code": "UNAUTHORIZED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "RESPONSE-INSIGHTS-003",
+      "rule_citation": "internal/platform/http/response_overview_handler.go -> HandleResponseOverview",
+      "zone": "LOCK",
+      "description": "Unsupported day count",
+      "preconditions": {
+        "authenticated": true
+      },
+      "input": {
+        "days": 8
+      },
+      "expected": {
+        "status_or_outcome": 503,
+        "payload_or_result": {
+          "code": "OVERVIEW_UNAVAILABLE"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "RESPONSE-INSIGHTS-004",
+      "rule_citation": "internal/responsequery/overview.go -> Overview",
+      "zone": "LOCK",
+      "description": "Sample pending disabled",
+      "preconditions": {
+        "canApprove": true,
+        "sample": true,
+        "pending": 5
+      },
+      "input": {
+        "days": 30,
+        "timezone": "UTC"
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "actionable_pending": 0
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "RESPONSE-INSIGHTS-005",
+      "rule_citation": "internal/responsequery/engine.go -> summarize",
+      "zone": "LOCK",
+      "description": "Absent field partition",
+      "preconditions": {},
+      "input": {
+        "states": [
+          "answered",
+          "not_present",
+          "invalid"
+        ]
+      },
+      "expected": {
+        "status_or_outcome": "ok",
+        "payload_or_result": {
+          "eligible_n": 2,
+          "not_present_n": 1,
+          "not_applicable_n": 1
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "RESPONSE-INSIGHTS-006",
+      "rule_citation": "internal/responsequery/histogram.go -> numericHistogram",
+      "zone": "LOCK",
+      "description": "Repeated measurement",
+      "preconditions": {},
+      "input": {
+        "sorted": [
+          3,
+          3,
+          3
+        ]
+      },
+      "expected": {
+        "status_or_outcome": "ok",
+        "payload_or_result": {
+          "buckets": [
+            {
+              "label": "3",
+              "lower": "3",
+              "upper": "3",
+              "count": 3,
+              "last": true
+            }
+          ]
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "RESPONSE-INSIGHTS-007",
+      "rule_citation": "web/src/lib/response-query.ts -> computeDistributionLeaderStats",
+      "zone": "LOCK",
+      "description": "Equal positive leaders",
+      "preconditions": {
+        "answeredN": 8
+      },
+      "input": {
+        "distribution": [
+          {
+            "count": 4
+          },
+          {
+            "count": 4
+          },
+          {
+            "count": 0
+          }
+        ]
+      },
+      "expected": {
+        "status_or_outcome": "ok",
+        "payload_or_result": {
+          "isAllEqual": true,
+          "isTie": false,
+          "sharePct": 50
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

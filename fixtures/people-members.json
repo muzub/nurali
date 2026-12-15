@@ -1,0 +1,160 @@
+{
+  "domain": "people-members",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "PEOPLE-MEMBERS-001",
+      "rule_citation": "internal/platform/http/member_profile_handler.go -> memberManager",
+      "zone": "LOCK",
+      "description": "No member permission",
+      "preconditions": {
+        "authenticated": true,
+        "permUsers": false
+      },
+      "input": {
+        "operation": "list"
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "FORBIDDEN"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PEOPLE-MEMBERS-002",
+      "rule_citation": "internal/platform/http/member_profile_handler.go -> list",
+      "zone": "LOCK",
+      "description": "Offset upper bound exceeded",
+      "preconditions": {
+        "permUsers": true
+      },
+      "input": {
+        "offset": 100001
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_QUERY"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PEOPLE-MEMBERS-003",
+      "rule_citation": "internal/memberprofile/admin.go -> normalizeEmail",
+      "zone": "LOCK",
+      "description": "Case folding",
+      "preconditions": {},
+      "input": {
+        "email": "DEMO@EXAMPLE.INVALID"
+      },
+      "expected": {
+        "status_or_outcome": "success",
+        "payload_or_result": {
+          "email": "demo@example.invalid"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PEOPLE-MEMBERS-004",
+      "rule_citation": "internal/memberprofile/admin.go -> Update",
+      "zone": "LOCK",
+      "description": "Bound email locked",
+      "preconditions": {
+        "bound": true,
+        "revision": 3,
+        "email": "demo@example.invalid"
+      },
+      "input": {
+        "revision": 3,
+        "email": "new@example.invalid"
+      },
+      "expected": {
+        "status_or_outcome": "ErrIdentity",
+        "payload_or_result": {
+          "updated": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PEOPLE-MEMBERS-005",
+      "rule_citation": "internal/memberprofile/admin.go -> runImport",
+      "zone": "LOCK",
+      "description": "Existing email in create mode",
+      "preconditions": {
+        "revision": 2,
+        "matches": 1
+      },
+      "input": {
+        "mode": "create",
+        "revision": 2,
+        "rows": [
+          {
+            "email": "demo@example.invalid"
+          }
+        ]
+      },
+      "expected": {
+        "status_or_outcome": "success",
+        "payload_or_result": {
+          "skip": 1,
+          "create": 0
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PEOPLE-MEMBERS-006",
+      "rule_citation": "internal/memberprofile/admin.go -> runImport",
+      "zone": "LOCK",
+      "description": "Upper bound exceeded",
+      "preconditions": {
+        "revision": 2
+      },
+      "input": {
+        "rowCount": 2001,
+        "revision": 2
+      },
+      "expected": {
+        "status_or_outcome": "ErrImportLimit",
+        "payload_or_result": {
+          "committed": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PEOPLE-MEMBERS-007",
+      "rule_citation": "internal/platform/http/member_profile_handler.go -> importMembersInternal",
+      "zone": "LOCK",
+      "description": "Duplicate email aborts entire import",
+      "preconditions": {
+        "revision": 1
+      },
+      "input": {
+        "mode": "create",
+        "revision": 1,
+        "rows": [
+          {
+            "email": "a@example.invalid"
+          },
+          {
+            "email": "A@example.invalid"
+          }
+        ]
+      },
+      "expected": {
+        "status_or_outcome": 422,
+        "payload_or_result": {
+          "code": "MEMBER_IMPORT_INVALID",
+          "committed": false
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

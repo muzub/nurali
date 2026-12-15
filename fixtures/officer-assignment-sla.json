@@ -1,0 +1,175 @@
+{
+  "domain": "officer-assignment-sla",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "OFFICER-ASSIGNMENT-SLA-001",
+      "rule_citation": "internal/notification/assignment.go -> SelectRoundRobinOfficer",
+      "zone": "LOCK",
+      "description": "Rotation wraps",
+      "preconditions": {
+        "activeOnDuty": [
+          "A",
+          "B"
+        ]
+      },
+      "input": {
+        "sequenceIndex": 2
+      },
+      "expected": {
+        "status_or_outcome": "assigned",
+        "payload_or_result": {
+          "officer": "A"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OFFICER-ASSIGNMENT-SLA-002",
+      "rule_citation": "internal/notification/assignment.go -> SelectRoundRobinOfficer",
+      "zone": "LOCK",
+      "description": "Off duty fallback",
+      "preconditions": {
+        "active": [
+          "B"
+        ],
+        "onDuty": []
+      },
+      "input": {
+        "sequenceIndex": 3
+      },
+      "expected": {
+        "status_or_outcome": "assigned",
+        "payload_or_result": {
+          "officer": "B"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OFFICER-ASSIGNMENT-SLA-003",
+      "rule_citation": "internal/notification/assignment.go -> SelectRoundRobinOfficer",
+      "zone": "LOCK",
+      "description": "No active officer",
+      "preconditions": {
+        "active": []
+      },
+      "input": {
+        "sequenceIndex": 1
+      },
+      "expected": {
+        "status_or_outcome": "unassigned",
+        "payload_or_result": {
+          "officer": null
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OFFICER-ASSIGNMENT-SLA-004",
+      "rule_citation": "internal/notification/assignment.go -> CheckSubmissionSLA",
+      "zone": "LOCK",
+      "description": "Simple warning boundary",
+      "preconditions": {
+        "slaHours": 10,
+        "escalationHours": 0
+      },
+      "input": {
+        "elapsedMinutes": 420
+      },
+      "expected": {
+        "status_or_outcome": "warning",
+        "payload_or_result": {
+          "ShouldEscalate": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OFFICER-ASSIGNMENT-SLA-005",
+      "rule_citation": "internal/submission/ticket_sla.go -> EvaluateTicketSLA",
+      "zone": "LOCK",
+      "description": "Ticket warning boundary",
+      "preconditions": {
+        "target": 10,
+        "calendarEnabled": false,
+        "timeline": []
+      },
+      "input": {
+        "elapsedMinutes": 480
+      },
+      "expected": {
+        "status_or_outcome": "warning",
+        "payload_or_result": {
+          "mode": "running"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OFFICER-ASSIGNMENT-SLA-006",
+      "rule_citation": "internal/submission/ticket_sla.go -> EvaluateTicketSLA",
+      "zone": "LOCK",
+      "description": "Reject excessive target",
+      "preconditions": {
+        "hasCreatedAt": true
+      },
+      "input": {
+        "target": 721
+      },
+      "expected": {
+        "status_or_outcome": "absent",
+        "payload_or_result": {
+          "ticketSLA": null
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OFFICER-ASSIGNMENT-SLA-007",
+      "rule_citation": "internal/platform/http/ticket_calendar_handler.go -> HandleTicketSLACalendar",
+      "zone": "LOCK",
+      "description": "Duplicate day",
+      "preconditions": {
+        "settings": true
+      },
+      "input": {
+        "enabled": true,
+        "timezone": "UTC",
+        "opens": "08:00",
+        "closes": "17:00",
+        "weekdays": [
+          1,
+          1
+        ],
+        "holidays": []
+      },
+      "expected": {
+        "status_or_outcome": 422,
+        "payload_or_result": {
+          "code": "INVALID_CALENDAR"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OFFICER-ASSIGNMENT-SLA-008",
+      "rule_citation": "internal/platform/http/ticket_calendar_handler.go -> HandleTicketSLACalendar",
+      "zone": "LOCK",
+      "description": "Insufficient permission",
+      "preconditions": {
+        "settings": false
+      },
+      "input": {
+        "method": "GET"
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "FORBIDDEN"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

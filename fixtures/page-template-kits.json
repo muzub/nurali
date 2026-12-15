@@ -1,0 +1,145 @@
+{
+  "domain": "page-template-kits",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "PAGE-TEMPLATE-KITS-001",
+      "rule_citation": "web/src/components/create-asset.tsx -> SolutionBundlesGrid",
+      "zone": "LOCK",
+      "description": "Creator lacks start access",
+      "preconditions": {
+        "creating": false
+      },
+      "input": {
+        "canStart": false
+      },
+      "expected": {
+        "status_or_outcome": "disabled",
+        "payload_or_result": {
+          "install": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PAGE-TEMPLATE-KITS-002",
+      "rule_citation": "web/src/components/create-asset.tsx -> SolutionBundlesGrid",
+      "zone": "LOCK",
+      "description": "Block second start",
+      "preconditions": {
+        "creating": true
+      },
+      "input": {
+        "canStart": true
+      },
+      "expected": {
+        "status_or_outcome": "disabled",
+        "payload_or_result": {
+          "install": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PAGE-TEMPLATE-KITS-003",
+      "rule_citation": "web/tests/solution-bundles.test.ts -> solutionBundles",
+      "zone": "LOCK",
+      "description": "Catalog minima",
+      "preconditions": {},
+      "input": {
+        "pages": 2,
+        "datasets": 2,
+        "highlights": 3,
+        "portal": true
+      },
+      "expected": {
+        "status_or_outcome": "meets_minima",
+        "payload_or_result": {
+          "valid": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PAGE-TEMPLATE-KITS-004",
+      "rule_citation": "web/tests/solution-bundles.test.ts -> installSolutionBundle",
+      "zone": "LOCK",
+      "description": "Academic suite",
+      "preconditions": {
+        "suite": "bundle-academic-suite"
+      },
+      "input": {
+        "action": "install"
+      },
+      "expected": {
+        "status_or_outcome": "success",
+        "payload_or_result": {
+          "pages": 3,
+          "microsites": 1,
+          "assets": 4
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PAGE-TEMPLATE-KITS-005",
+      "rule_citation": "internal/asset/source_templates_test.go -> TestSourceFormCatalogInstantiationAndScopedSelectionDatasets",
+      "zone": "LOCK",
+      "description": "Reject foreign selection",
+      "preconditions": {
+        "project": "P"
+      },
+      "input": {
+        "targetProject": "Q"
+      },
+      "expected": {
+        "status_or_outcome": "deny",
+        "payload_or_result": {
+          "valid": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PAGE-TEMPLATE-KITS-006",
+      "rule_citation": "internal/asset/source_templates_test.go -> TestSourceFormCatalogInstantiationAndScopedSelectionDatasets",
+      "zone": "LOCK",
+      "description": "Missing historical dataset",
+      "preconditions": {
+        "availableVersions": [
+          1
+        ]
+      },
+      "input": {
+        "masterVersion": 999
+      },
+      "expected": {
+        "status_or_outcome": "reject",
+        "payload_or_result": {
+          "valid": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PAGE-TEMPLATE-KITS-007",
+      "rule_citation": "internal/workspace/febui_seeder_integration_test.go -> TestSeedDefaultFEBUIWorkspaceIsOneShotAndKeepsUserData",
+      "zone": "LOCK",
+      "description": "Deletion survives rerun",
+      "preconditions": {
+        "seeded": true,
+        "sampleCount": 0
+      },
+      "input": {
+        "action": "seed"
+      },
+      "expected": {
+        "status_or_outcome": "success",
+        "payload_or_result": {
+          "sampleCount": 0
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

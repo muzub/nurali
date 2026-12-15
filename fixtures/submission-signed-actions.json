@@ -1,0 +1,151 @@
+{
+  "domain": "submission-signed-actions",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "SUBMISSION-SIGNED-ACTIONS-001",
+      "rule_citation": "internal/platform/http/submission_handler_public.go -> HandlePublicAction",
+      "zone": "LOCK",
+      "description": "Preview an already used link",
+      "preconditions": {
+        "valid": true,
+        "used": true,
+        "published": true,
+        "quick": true,
+        "approval": true
+      },
+      "input": {
+        "action": "claim"
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "already_used": true,
+          "target_status": "reviewed"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SUBMISSION-SIGNED-ACTIONS-002",
+      "rule_citation": "internal/notification/action_token.go -> VerifyActionToken",
+      "zone": "LOCK",
+      "description": "Last valid second",
+      "preconditions": {
+        "signatureValid": true,
+        "payloadValid": true,
+        "exp": 100
+      },
+      "input": {
+        "unixNow": 100
+      },
+      "expected": {
+        "status_or_outcome": "valid",
+        "payload_or_result": {
+          "expired": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SUBMISSION-SIGNED-ACTIONS-003",
+      "rule_citation": "internal/platform/http/submission_handler_public.go -> HandlePublicAction",
+      "zone": "LOCK",
+      "description": "Expired preview",
+      "preconditions": {
+        "signatureValid": true,
+        "exp": 100
+      },
+      "input": {
+        "unixNow": 101
+      },
+      "expected": {
+        "status_or_outcome": 410,
+        "payload_or_result": {
+          "code": "TOKEN_EXPIRED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SUBMISSION-SIGNED-ACTIONS-004",
+      "rule_citation": "internal/platform/http/submission_handler_public.go -> HandlePublicAction",
+      "zone": "LOCK",
+      "description": "Unknown signed action",
+      "preconditions": {
+        "valid": true
+      },
+      "input": {
+        "action": "erase"
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_ACTION"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SUBMISSION-SIGNED-ACTIONS-005",
+      "rule_citation": "internal/platform/http/submission_handler_public.go -> HandleExecutePublicAction",
+      "zone": "LOCK",
+      "description": "Expired execute",
+      "preconditions": {
+        "expired": true
+      },
+      "input": {
+        "method": "POST"
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_TOKEN"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SUBMISSION-SIGNED-ACTIONS-006",
+      "rule_citation": "internal/platform/http/submission_handler_public.go -> HandleExecutePublicAction",
+      "zone": "LOCK",
+      "description": "Execution prohibited",
+      "preconditions": {
+        "valid": true,
+        "responseAccessible": true
+      },
+      "input": {
+        "method": "POST",
+        "action": "approve"
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "AUTHENTICATED_REVIEW_REQUIRED",
+          "decisionChanged": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SUBMISSION-SIGNED-ACTIONS-007",
+      "rule_citation": "internal/platform/http/submission_handler_public.go -> actionSubmission",
+      "zone": "LOCK",
+      "description": "Current setting revokes link",
+      "preconditions": {
+        "publishedQuick": true,
+        "draftQuick": false
+      },
+      "input": {
+        "validToken": true
+      },
+      "expected": {
+        "status_or_outcome": "ErrSubmissionNotFound",
+        "payload_or_result": {
+          "exposed": false
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

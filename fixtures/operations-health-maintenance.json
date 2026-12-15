@@ -1,0 +1,259 @@
+{
+  "domain": "operations-health-maintenance",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "OPERATIONS-HEALTH-MAINTENANCE-001",
+      "rule_citation": "internal/platform/http/server.go -> handleReadyz",
+      "zone": "LOCK",
+      "description": "Blocked server fails readiness",
+      "preconditions": {
+        "serverBlocked": true
+      },
+      "input": {
+        "method": "GET"
+      },
+      "expected": {
+        "status_or_outcome": 503,
+        "payload_or_result": {
+          "status": "maintenance_or_unavailable",
+          "retryAfter": 30
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OPERATIONS-HEALTH-MAINTENANCE-002",
+      "rule_citation": "internal/health/service.go -> Collect",
+      "zone": "LOCK",
+      "description": "Threshold equality passes",
+      "preconditions": {
+        "requestsDelta": 20,
+        "serverErrorsDelta": 1
+      },
+      "input": {
+        "durationDeltaSeconds": 40
+      },
+      "expected": {
+        "status_or_outcome": "healthy",
+        "payload_or_result": {
+          "apiTraffic": "healthy"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OPERATIONS-HEALTH-MAINTENANCE-003",
+      "rule_citation": "internal/health/service.go -> record",
+      "zone": "LOCK",
+      "description": "Third failure opens incident",
+      "preconditions": {
+        "consecutiveFailures": 2
+      },
+      "input": {
+        "bad": true
+      },
+      "expected": {
+        "status_or_outcome": "open",
+        "payload_or_result": {
+          "consecutiveFailures": 3,
+          "open": 1
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OPERATIONS-HEALTH-MAINTENANCE-004",
+      "rule_citation": "internal/health/service.go -> record",
+      "zone": "LOCK",
+      "description": "One clean observation recovers incident",
+      "preconditions": {
+        "open": 1,
+        "consecutiveFailures": 3
+      },
+      "input": {
+        "bad": false
+      },
+      "expected": {
+        "status_or_outcome": "recovered",
+        "payload_or_result": {
+          "open": 0,
+          "consecutiveFailures": 0
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OPERATIONS-HEALTH-MAINTENANCE-005",
+      "rule_citation": "internal/platform/http/system_health_handler.go -> Handle",
+      "zone": "LOCK",
+      "description": "Malformed incident identifier",
+      "preconditions": {
+        "permitted": true
+      },
+      "input": {
+        "id": "invalid"
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_INPUT"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OPERATIONS-HEALTH-MAINTENANCE-006",
+      "rule_citation": "internal/platform/http/system_health_handler.go -> systemHealthError",
+      "zone": "LOCK",
+      "description": "Different workspace incident",
+      "preconditions": {
+        "permitted": true,
+        "foreign": true
+      },
+      "input": {
+        "action": "acknowledge"
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "FORBIDDEN"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OPERATIONS-HEALTH-MAINTENANCE-007",
+      "rule_citation": "internal/platform/http/maintenance_handler.go -> Handle",
+      "zone": "LOCK",
+      "description": "Pause must be acknowledged",
+      "preconditions": {
+        "workspaceSuper": true
+      },
+      "input": {
+        "action": "enter",
+        "scope": "workspace",
+        "expected_revision": 0,
+        "acknowledge_write_pause": false
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_INPUT"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OPERATIONS-HEALTH-MAINTENANCE-008",
+      "rule_citation": "internal/maintenance/service.go -> Enter",
+      "zone": "LOCK",
+      "description": "Schedule with valid revision",
+      "preconditions": {
+        "workspaceSuper": true,
+        "status": "off",
+        "revision": 2
+      },
+      "input": {
+        "scope": "workspace",
+        "expected_revision": 2,
+        "startsInDays": 1,
+        "acknowledge_write_pause": true
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "status": "scheduled",
+          "revision": 3
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OPERATIONS-HEALTH-MAINTENANCE-009",
+      "rule_citation": "internal/platform/http/maintenance_handler.go -> maintenanceError",
+      "zone": "LOCK",
+      "description": "Optimistic mismatch",
+      "preconditions": {
+        "status": "active",
+        "revision": 4,
+        "ready": true,
+        "authorized": true
+      },
+      "input": {
+        "action": "exit",
+        "expected_revision": 3
+      },
+      "expected": {
+        "status_or_outcome": 409,
+        "payload_or_result": {
+          "code": "MAINTENANCE_CONFLICT"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OPERATIONS-HEALTH-MAINTENANCE-010",
+      "rule_citation": "internal/platform/http/maintenance_handler.go -> maintenanceError",
+      "zone": "LOCK",
+      "description": "Readiness failure holds pause",
+      "preconditions": {
+        "authorized": true,
+        "status": "active",
+        "ready": false
+      },
+      "input": {
+        "action": "exit"
+      },
+      "expected": {
+        "status_or_outcome": 503,
+        "payload_or_result": {
+          "code": "DEPENDENCIES_NOT_READY",
+          "retryAfter": 30
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OPERATIONS-HEALTH-MAINTENANCE-011",
+      "rule_citation": "internal/maintenance/service.go -> Public",
+      "zone": "LOCK",
+      "description": "Due server takes precedence",
+      "preconditions": {
+        "workspace": "active",
+        "server": "draining",
+        "due": true
+      },
+      "input": {
+        "slug": "example"
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "status": "draining",
+          "blocked": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "OPERATIONS-HEALTH-MAINTENANCE-012",
+      "rule_citation": "internal/platform/http/system_health_handler.go -> Handle",
+      "zone": "LOCK",
+      "description": "Missing authenticated principal at GET /api/v1/system-health",
+      "preconditions": {
+        "session": false
+      },
+      "input": {
+        "operation": "GET /api/v1/system-health"
+      },
+      "expected": {
+        "status_or_outcome": 401,
+        "payload_or_result": {
+          "code": "UNAUTHORIZED"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

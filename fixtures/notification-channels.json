@@ -1,0 +1,151 @@
+{
+  "domain": "notification-channels",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "NOTIFICATION-CHANNELS-001",
+      "rule_citation": "internal/submission/notification_intents.go -> respondentWhatsAppNumber",
+      "zone": "LOCK",
+      "description": "Normalize local prefix",
+      "preconditions": {},
+      "input": {
+        "value": "08 000-0000"
+      },
+      "expected": {
+        "status_or_outcome": "normalize",
+        "payload_or_result": {
+          "number": "6280000000"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "NOTIFICATION-CHANNELS-002",
+      "rule_citation": "internal/submission/notification_intents.go -> respondentWhatsAppNumber",
+      "zone": "LOCK",
+      "description": "Minimum eight digits",
+      "preconditions": {},
+      "input": {
+        "value": "12345678"
+      },
+      "expected": {
+        "status_or_outcome": "normalize",
+        "payload_or_result": {
+          "number": "12345678"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "NOTIFICATION-CHANNELS-003",
+      "rule_citation": "internal/submission/notification_intents.go -> respondentWhatsAppNumber",
+      "zone": "LOCK",
+      "description": "Reject extensions",
+      "preconditions": {},
+      "input": {
+        "value": "12345678x"
+      },
+      "expected": {
+        "status_or_outcome": "skip",
+        "payload_or_result": {
+          "number": ""
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "NOTIFICATION-CHANNELS-004",
+      "rule_citation": "internal/notification/public_url.go -> PublicURL",
+      "zone": "LOCK",
+      "description": "Join trusted base and route",
+      "preconditions": {},
+      "input": {
+        "base": "https://example.invalid/app/",
+        "route": "/verify/form/sample"
+      },
+      "expected": {
+        "status_or_outcome": "resolve",
+        "payload_or_result": {
+          "url": "https://example.invalid/app/#/verify/form/sample"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "NOTIFICATION-CHANNELS-005",
+      "rule_citation": "internal/notification/safe_client.go -> ValidateTargetURL",
+      "zone": "LOCK",
+      "description": "Require TLS for normal gateway",
+      "preconditions": {
+        "requireHTTPS": true,
+        "allowLoopback": false
+      },
+      "input": {
+        "url": "http://example.invalid/notify"
+      },
+      "expected": {
+        "status_or_outcome": "ErrSchemeNotTLS",
+        "payload_or_result": {
+          "allowed": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "NOTIFICATION-CHANNELS-006",
+      "rule_citation": "internal/notification/submission_effects.go -> channelCipher",
+      "zone": "LOCK",
+      "description": "Reject undersized protection material",
+      "preconditions": {},
+      "input": {
+        "keyLengthBytes": 31
+      },
+      "expected": {
+        "status_or_outcome": "error",
+        "payload_or_result": {
+          "configured": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "NOTIFICATION-CHANNELS-007",
+      "rule_citation": "internal/notification/submission_effects_test.go -> TestAuditChannelOutboxIsEncryptedAndResourceBound",
+      "zone": "LOCK",
+      "description": "Reject changed resource",
+      "preconditions": {
+        "sealed": true
+      },
+      "input": {
+        "resourceChanged": true
+      },
+      "expected": {
+        "status_or_outcome": "error",
+        "payload_or_result": {
+          "authenticated": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "NOTIFICATION-CHANNELS-008",
+      "rule_citation": "internal/responsequery/delivery.go -> authorizeDelivery",
+      "zone": "LOCK",
+      "description": "Published PIN prevents delivery",
+      "preconditions": {
+        "superAdmin": true,
+        "active": true
+      },
+      "input": {
+        "publishedFieldType": "pin"
+      },
+      "expected": {
+        "status_or_outcome": "ErrForbidden",
+        "payload_or_result": {
+          "allowed": false
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

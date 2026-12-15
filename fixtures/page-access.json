@@ -1,0 +1,146 @@
+{
+  "domain": "page-access",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "PAGE-ACCESS-001",
+      "rule_citation": "internal/platform/http/page_access.go -> PageAccessMiddlewareWithGoogle",
+      "zone": "LOCK",
+      "description": "Start inclusive",
+      "preconditions": {
+        "now": "2026-01-01T00:00:00Z",
+        "protected": false
+      },
+      "input": {
+        "startAt": "2026-01-01T00:00:00Z"
+      },
+      "expected": {
+        "status_or_outcome": "allow",
+        "payload_or_result": {
+          "scheduleOpen": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PAGE-ACCESS-002",
+      "rule_citation": "internal/platform/http/page_access.go -> PageAccessMiddlewareWithGoogle",
+      "zone": "LOCK",
+      "description": "End exclusive",
+      "preconditions": {
+        "now": "2026-01-01T00:00:00Z"
+      },
+      "input": {
+        "endAt": "2026-01-01T00:00:00Z"
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "SCHEDULE_CLOSED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PAGE-ACCESS-003",
+      "rule_citation": "internal/platform/http/page_access.go -> PageAccessMiddlewareWithGoogle",
+      "zone": "LOCK",
+      "description": "Malformed schedule",
+      "preconditions": {},
+      "input": {
+        "startAt": "invalid"
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "SCHEDULE_CLOSED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PAGE-ACCESS-004",
+      "rule_citation": "internal/platform/http/page_access.go -> PageAccessMiddlewareWithGoogle",
+      "zone": "LOCK",
+      "description": "Protected landing",
+      "preconditions": {
+        "protected": true,
+        "granted": false
+      },
+      "input": {
+        "method": "GET",
+        "operation": ""
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "locked": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PAGE-ACCESS-005",
+      "rule_citation": "internal/platform/http/page_access.go -> PageAccessMiddlewareWithGoogle",
+      "zone": "LOCK",
+      "description": "Stale version grant",
+      "preconditions": {
+        "version": 4,
+        "protected": true
+      },
+      "input": {
+        "cookieVersion": 3,
+        "operation": "submit"
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "PAGE_LOCKED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PAGE-ACCESS-006",
+      "rule_citation": "internal/platform/http/page_access.go -> PageAccessMiddlewareWithGoogle",
+      "zone": "LOCK",
+      "description": "Reject disabled intake",
+      "preconditions": {
+        "protected": false,
+        "collectResponses": false
+      },
+      "input": {
+        "operation": "save-draft"
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "FORM_CLOSED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PAGE-ACCESS-007",
+      "rule_citation": "internal/platform/http/page_access.go -> PageAccessMiddlewareWithGoogle",
+      "zone": "LOCK",
+      "description": "Throttle unlock",
+      "preconditions": {
+        "allowed": false,
+        "limiter": true,
+        "signingConfigured": true
+      },
+      "input": {
+        "operation": "unlock",
+        "method": "POST"
+      },
+      "expected": {
+        "status_or_outcome": 429,
+        "payload_or_result": {
+          "code": "RATE_LIMITED"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

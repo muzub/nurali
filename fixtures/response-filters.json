@@ -1,0 +1,179 @@
+{
+  "domain": "response-filters",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "RESPONSE-FILTERS-001",
+      "rule_citation": "internal/responsequery/filter.go -> prepare",
+      "zone": "LOCK",
+      "description": "Apply defaults",
+      "preconditions": {},
+      "input": {
+        "page": 0,
+        "limit": 0
+      },
+      "expected": {
+        "status_or_outcome": "ok",
+        "payload_or_result": {
+          "page": 1,
+          "limit": 20,
+          "timezone": "UTC"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "RESPONSE-FILTERS-002",
+      "rule_citation": "internal/responsequery/filter.go -> prepare",
+      "zone": "LOCK",
+      "description": "Page budget exhausted",
+      "preconditions": {},
+      "input": {
+        "page": 1000001
+      },
+      "expected": {
+        "status_or_outcome": "ErrInvalid",
+        "payload_or_result": {
+          "reason": "Query budget exceeded"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "RESPONSE-FILTERS-003",
+      "rule_citation": "internal/responsequery/filter.go -> prepare",
+      "zone": "LOCK",
+      "description": "Implicit host timezone refused",
+      "preconditions": {},
+      "input": {
+        "date": {
+          "timezone": "Local"
+        }
+      },
+      "expected": {
+        "status_or_outcome": "ErrInvalid",
+        "payload_or_result": {
+          "valid": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "RESPONSE-FILTERS-004",
+      "rule_citation": "internal/responsequery/filter.go -> matches",
+      "zone": "LOCK",
+      "description": "Unknown policy excluded",
+      "preconditions": {
+        "reviewPolicyUnknown": true,
+        "reviewApplicable": false
+      },
+      "input": {
+        "review_status": "not_applicable"
+      },
+      "expected": {
+        "status_or_outcome": "exclude",
+        "payload_or_result": {
+          "match": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "RESPONSE-FILTERS-005",
+      "rule_citation": "internal/responsequery/filter.go -> filterMatches",
+      "zone": "LOCK",
+      "description": "Half open boundary",
+      "preconditions": {
+        "state": "answered",
+        "value": 1
+      },
+      "input": {
+        "operator": "bucket",
+        "values": [
+          "0",
+          "1"
+        ]
+      },
+      "expected": {
+        "status_or_outcome": "exclude",
+        "payload_or_result": {
+          "match": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "RESPONSE-FILTERS-006",
+      "rule_citation": "internal/responsequery/filter.go -> filterMatches",
+      "zone": "LOCK",
+      "description": "Closed boundary",
+      "preconditions": {
+        "state": "answered",
+        "value": 1
+      },
+      "input": {
+        "operator": "bucket_closed",
+        "values": [
+          "1/2",
+          "1"
+        ]
+      },
+      "expected": {
+        "status_or_outcome": "include",
+        "payload_or_result": {
+          "match": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "RESPONSE-FILTERS-007",
+      "rule_citation": "internal/responsequery/compare.go -> numericComparisonEffect",
+      "zone": "LOCK",
+      "description": "Small cohort suppression",
+      "preconditions": {
+        "type": "number",
+        "means": [
+          3,
+          4
+        ]
+      },
+      "input": {
+        "answered": [
+          19,
+          20
+        ]
+      },
+      "expected": {
+        "status_or_outcome": "suppressed",
+        "payload_or_result": {
+          "pooled_mean": "",
+          "mean_difference": ""
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "RESPONSE-FILTERS-008",
+      "rule_citation": "internal/responsequery/compare.go -> comparisonWindowOverlap",
+      "zone": "LOCK",
+      "description": "Distinct form versions despite shared dates",
+      "preconditions": {},
+      "input": {
+        "primaryVersions": [
+          1
+        ],
+        "secondaryVersions": [
+          2
+        ]
+      },
+      "expected": {
+        "status_or_outcome": "ok",
+        "payload_or_result": {
+          "overlap": false
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

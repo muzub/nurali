@@ -1,0 +1,154 @@
+{
+  "domain": "document-settings",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "DOCUMENT-SETTINGS-001",
+      "rule_citation": "internal/platform/http/document_studio_handler.go -> HandleGetDocumentSettings",
+      "zone": "LOCK",
+      "description": "Reviewer reads defaults",
+      "preconditions": {
+        "session": true,
+        "permissions": [
+          "approve"
+        ]
+      },
+      "input": {
+        "operation": "GET"
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "field": "settings"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "DOCUMENT-SETTINGS-002",
+      "rule_citation": "internal/platform/http/document_studio_handler.go -> HandleUpdateDocumentSettings",
+      "zone": "LOCK",
+      "description": "Revision zero is present",
+      "preconditions": {
+        "session": true,
+        "permissions": [
+          "settings"
+        ],
+        "revision": 0
+      },
+      "input": {
+        "expectedRevision": 0,
+        "allowPrintExport": true
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "field": "settings"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "DOCUMENT-SETTINGS-003",
+      "rule_citation": "internal/platform/http/document_studio_handler.go -> HandleUpdateDocumentSettings",
+      "zone": "LOCK",
+      "description": "Omitted write fence",
+      "preconditions": {
+        "session": true,
+        "permissions": [
+          "settings"
+        ]
+      },
+      "input": {
+        "allowPrintExport": true
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_INPUT"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "DOCUMENT-SETTINGS-004",
+      "rule_citation": "internal/documentstudio/service.go -> OpenSettingsAsset",
+      "zone": "LOCK",
+      "description": "Reject unreferenced asset",
+      "preconditions": {
+        "references": []
+      },
+      "input": {
+        "file_asset_id": "00000000-0000-4000-8000-000000000001"
+      },
+      "expected": {
+        "status_or_outcome": 404,
+        "payload_or_result": {
+          "code": "NOT_FOUND"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "DOCUMENT-SETTINGS-005",
+      "rule_citation": "internal/platform/http/document_studio_handler.go -> HandleUpdateDocumentSettings",
+      "zone": "LOCK",
+      "description": "Reviewer cannot save",
+      "preconditions": {
+        "session": true,
+        "permissions": [
+          "approve"
+        ]
+      },
+      "input": {
+        "expectedRevision": 1
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "FORBIDDEN"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "DOCUMENT-SETTINGS-006",
+      "rule_citation": "internal/documentstudio/service.go -> validateAssetIDList",
+      "zone": "LOCK",
+      "description": "Disallow pending image",
+      "preconditions": {
+        "scan": "pending",
+        "assetExists": true
+      },
+      "input": {
+        "addImage": true
+      },
+      "expected": {
+        "status_or_outcome": 422,
+        "payload_or_result": {
+          "code": "INVALID_MEDIA_REFERENCE"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "DOCUMENT-SETTINGS-007",
+      "rule_citation": "internal/platform/http/document_studio_handler.go -> HandleGetDocumentSettingsAsset",
+      "zone": "LOCK",
+      "description": "Missing authenticated principal at GET /api/v1/workspace/document-settings/assets/{file_asset_id}",
+      "preconditions": {
+        "session": false
+      },
+      "input": {
+        "operation": "GET /api/v1/workspace/document-settings/assets/{file_asset_id}"
+      },
+      "expected": {
+        "status_or_outcome": 401,
+        "payload_or_result": {
+          "code": "UNAUTHORIZED"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

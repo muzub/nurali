@@ -1,0 +1,177 @@
+{
+  "domain": "tickets-clarification",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "TICKETS-CLARIFICATION-001",
+      "rule_citation": "internal/responsequery/clarification.go -> RequestInformation",
+      "zone": "LOCK",
+      "description": "Default grant duration",
+      "preconditions": {
+        "owner": true,
+        "reviewOpen": true,
+        "revision": 2
+      },
+      "input": {
+        "expected_revision": 2,
+        "officer_message": "Clarify",
+        "ttl_days": 0
+      },
+      "expected": {
+        "status_or_outcome": 201,
+        "payload_or_result": {
+          "durationHours": 168,
+          "status": "pending"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "TICKETS-CLARIFICATION-002",
+      "rule_citation": "internal/responsequery/clarification.go -> RequestInformation",
+      "zone": "LOCK",
+      "description": "TTL exceeds maximum",
+      "preconditions": {
+        "revision": 2
+      },
+      "input": {
+        "officer_message": "Clarify",
+        "ttl_days": 8
+      },
+      "expected": {
+        "status_or_outcome": 422,
+        "payload_or_result": {
+          "code": "INVALID_INFORMATION_REQUEST"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "TICKETS-CLARIFICATION-003",
+      "rule_citation": "internal/responsequery/clarification.go -> RequestInformation",
+      "zone": "LOCK",
+      "description": "Phone too short",
+      "preconditions": {
+        "revision": 2
+      },
+      "input": {
+        "officer_message": "Clarify",
+        "recipient_phone": "123456"
+      },
+      "expected": {
+        "status_or_outcome": 422,
+        "payload_or_result": {
+          "code": "INVALID_INFORMATION_REQUEST"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "TICKETS-CLARIFICATION-004",
+      "rule_citation": "internal/responsequery/clarification.go -> RequestInformation",
+      "zone": "LOCK",
+      "description": "Duplicate criteria",
+      "preconditions": {
+        "criteria": [
+          "a"
+        ],
+        "revision": 2
+      },
+      "input": {
+        "expected_revision": 2,
+        "officer_message": "Clarify",
+        "criterion_ids": [
+          "a",
+          "a"
+        ]
+      },
+      "expected": {
+        "status_or_outcome": 422,
+        "payload_or_result": {
+          "code": "INVALID_REVIEW_CRITERION"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "TICKETS-CLARIFICATION-005",
+      "rule_citation": "internal/platform/http/clarification_handler.go -> HandleCreateClarification",
+      "zone": "LOCK",
+      "description": "Peer reviewer denied",
+      "preconditions": {
+        "owner": false,
+        "revision": 2
+      },
+      "input": {
+        "expected_revision": 2,
+        "officer_message": "Clarify"
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "REVIEW_NOT_OWNER"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "TICKETS-CLARIFICATION-006",
+      "rule_citation": "internal/platform/http/clarification_handler.go -> HandleCreateClarification",
+      "zone": "LOCK",
+      "description": "Link build fails after commit",
+      "preconditions": {
+        "saved": true
+      },
+      "input": {
+        "linkBuildFailed": true
+      },
+      "expected": {
+        "status_or_outcome": 503,
+        "payload_or_result": {
+          "code": "LINK_UNAVAILABLE",
+          "saved": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "TICKETS-CLARIFICATION-007",
+      "rule_citation": "internal/platform/http/clarification_handler.go -> HandleCreateClarification",
+      "zone": "LOCK",
+      "description": "Missing authenticated principal at POST /api/v1/assets/{id}/submissions/{sub_id}/clarifications",
+      "preconditions": {
+        "session": false
+      },
+      "input": {
+        "operation": "POST /api/v1/assets/{id}/submissions/{sub_id}/clarifications"
+      },
+      "expected": {
+        "status_or_outcome": 401,
+        "payload_or_result": {
+          "code": "UNAUTHORIZED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "TICKETS-CLARIFICATION-008",
+      "rule_citation": "internal/platform/http/clarification_handler.go -> HandleCreateClarification",
+      "zone": "LOCK",
+      "description": "Malformed identifier at POST /api/v1/assets/{id}/submissions/{sub_id}/clarifications",
+      "preconditions": {
+        "access": "authorized"
+      },
+      "input": {
+        "operation": "POST /api/v1/assets/{id}/submissions/{sub_id}/clarifications",
+        "id": "not-a-uuid"
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_ID"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

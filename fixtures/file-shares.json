@@ -1,0 +1,230 @@
+{
+  "domain": "file-shares",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "FILE-SHARES-001",
+      "rule_citation": "internal/fileasset/store.go -> GetAccess",
+      "zone": "LOCK",
+      "description": "Strongest matching unexpired grant",
+      "preconditions": {
+        "visibility": "shared_users",
+        "owner": false,
+        "admin": false,
+        "grants": [
+          "view",
+          "edit"
+        ]
+      },
+      "input": {
+        "operation": "resolve"
+      },
+      "expected": {
+        "status_or_outcome": "edit",
+        "payload_or_result": {
+          "canShare": true,
+          "canUse": true,
+          "canView": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "FILE-SHARES-002",
+      "rule_citation": "internal/fileasset/share.go -> ReplaceShares",
+      "zone": "LOCK",
+      "description": "Grant count limit",
+      "preconditions": {
+        "canShare": true
+      },
+      "input": {
+        "shareCount": 201
+      },
+      "expected": {
+        "status_or_outcome": "ErrInvalidInput",
+        "payload_or_result": {
+          "changed": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "FILE-SHARES-003",
+      "rule_citation": "internal/fileasset/store.go -> ReplaceShares",
+      "zone": "LOCK",
+      "description": "Duplicate role principal",
+      "preconditions": {
+        "manager": true
+      },
+      "input": {
+        "shares": [
+          {
+            "principalType": "role",
+            "principalId": "reviewer",
+            "accessLevel": "view"
+          },
+          {
+            "principalType": "role",
+            "principalId": "reviewer",
+            "accessLevel": "use"
+          }
+        ]
+      },
+      "expected": {
+        "status_or_outcome": "ErrInvalidInput",
+        "payload_or_result": {
+          "changed": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "FILE-SHARES-004",
+      "rule_citation": "internal/fileasset/store.go -> TransferOwnership",
+      "zone": "LOCK",
+      "description": "Admin cannot self-transfer private file",
+      "preconditions": {
+        "role": "admin",
+        "owner": "other",
+        "visibility": "private",
+        "superAdmin": false
+      },
+      "input": {
+        "targetIsActor": true
+      },
+      "expected": {
+        "status_or_outcome": "ErrForbidden",
+        "payload_or_result": {
+          "owner": "other"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "FILE-SHARES-005",
+      "rule_citation": "internal/fileasset/share.go -> PublicMeta",
+      "zone": "LOCK",
+      "description": "Clamp remaining downloads",
+      "preconditions": {
+        "public": true,
+        "scan": "clean",
+        "maxDownloads": 2,
+        "downloadCount": 4
+      },
+      "input": {
+        "operation": "metadata"
+      },
+      "expected": {
+        "status_or_outcome": "ok",
+        "payload_or_result": {
+          "downloadsLeft": 0
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "FILE-SHARES-006",
+      "rule_citation": "internal/platform/http/file_asset_share_handler.go -> servePublicContent",
+      "zone": "LOCK",
+      "description": "Expired at equality",
+      "preconditions": {
+        "public": true,
+        "scan": "clean",
+        "nowEqualsExpiry": true
+      },
+      "input": {
+        "download": 1
+      },
+      "expected": {
+        "status_or_outcome": 410,
+        "payload_or_result": {
+          "code": "LINK_EXPIRED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "FILE-SHARES-007",
+      "rule_citation": "internal/fileasset/store.go -> ConsumeDownload",
+      "zone": "LOCK",
+      "description": "Second concurrent request loses last slot",
+      "preconditions": {
+        "active": true,
+        "maxDownloads": 3,
+        "downloadCount": 3
+      },
+      "input": {
+        "operation": "consume"
+      },
+      "expected": {
+        "status_or_outcome": "ErrDownloadLimitReached",
+        "payload_or_result": {
+          "downloadCount": 3
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "FILE-SHARES-008",
+      "rule_citation": "internal/platform/http/file_asset_share_handler.go -> serveScopedLibraryAsset",
+      "zone": "LOCK",
+      "description": "Site open but block locked",
+      "preconditions": {
+        "siteGrant": true,
+        "blockGrant": false,
+        "published": true
+      },
+      "input": {
+        "kind": "microsite"
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "BLOCK_LOCKED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "FILE-SHARES-009",
+      "rule_citation": "internal/platform/http/file_asset_share_handler.go -> HandleUnlockPublicLibrary",
+      "zone": "LOCK",
+      "description": "Invalid supplied password",
+      "preconditions": {
+        "public": true,
+        "passwordRequired": true,
+        "allowed": true
+      },
+      "input": {
+        "passwordMatches": false,
+        "nonblank": true
+      },
+      "expected": {
+        "status_or_outcome": 401,
+        "payload_or_result": {
+          "code": "INVALID_PASSWORD"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "FILE-SHARES-010",
+      "rule_citation": "internal/platform/http/file_asset_share_handler.go -> HandleListFileAssetShares",
+      "zone": "LOCK",
+      "description": "Missing authenticated principal at GET /api/v1/file-assets/{id}/shares",
+      "preconditions": {
+        "session": false
+      },
+      "input": {
+        "operation": "GET /api/v1/file-assets/{id}/shares"
+      },
+      "expected": {
+        "status_or_outcome": 401,
+        "payload_or_result": {
+          "code": "UNAUTHORIZED"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

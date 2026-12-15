@@ -1,0 +1,150 @@
+{
+  "domain": "notification-recipients",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "NOTIFICATION-RECIPIENTS-001",
+      "rule_citation": "internal/notification/mailer_test.go -> TestSelectRecipients",
+      "zone": "LOCK",
+      "description": "Overnight recipient",
+      "preconditions": {
+        "activeShifts": [
+          "08:00-16:00",
+          "22:00-06:00"
+        ]
+      },
+      "input": {
+        "onlyOnDuty": true,
+        "businessTime": "23:30"
+      },
+      "expected": {
+        "status_or_outcome": "select",
+        "payload_or_result": {
+          "recipientCount": 1,
+          "shift": "overnight"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "NOTIFICATION-RECIPIENTS-002",
+      "rule_citation": "internal/notification/mailer.go -> FindRespondentEmail",
+      "zone": "LOCK",
+      "description": "Explicit missing field blocks guessing",
+      "preconditions": {
+        "respondentEmailFieldID": "unanswered",
+        "otherEmailAvailable": true
+      },
+      "input": {
+        "answers": {}
+      },
+      "expected": {
+        "status_or_outcome": "skip",
+        "payload_or_result": {
+          "email": ""
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "NOTIFICATION-RECIPIENTS-003",
+      "rule_citation": "internal/notification/mailer.go -> FormatAnswerValue",
+      "zone": "LOCK",
+      "description": "PIN projection",
+      "preconditions": {
+        "type": "pin"
+      },
+      "input": {
+        "value": "synthetic"
+      },
+      "expected": {
+        "status_or_outcome": "mask",
+        "payload_or_result": {
+          "bulletCount": 6
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "NOTIFICATION-RECIPIENTS-004",
+      "rule_citation": "web/src/lib/officer-notifications.ts -> dispatchOfficerNotification",
+      "zone": "LOCK",
+      "description": "Disabled officer notification",
+      "preconditions": {
+        "notifyOfficers": false
+      },
+      "input": {
+        "operation": "dispatch"
+      },
+      "expected": {
+        "status_or_outcome": "skip",
+        "payload_or_result": {
+          "success": false,
+          "reason": "notifications_disabled",
+          "recipientCount": 0
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "NOTIFICATION-RECIPIENTS-005",
+      "rule_citation": "web/src/lib/officer-notifications.ts -> dispatchRespondentReceipt",
+      "zone": "LOCK",
+      "description": "Disabled receipt",
+      "preconditions": {
+        "autoResponderEnabled": false
+      },
+      "input": {
+        "operation": "dispatch"
+      },
+      "expected": {
+        "status_or_outcome": "skip",
+        "payload_or_result": {
+          "success": false,
+          "reason": "auto_responder_disabled"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "NOTIFICATION-RECIPIENTS-006",
+      "rule_citation": "internal/notification/discussion_mail.go -> SendDiscussionEmail",
+      "zone": "LOCK",
+      "description": "Reject malformed address",
+      "preconditions": {
+        "storePresent": true
+      },
+      "input": {
+        "recipient": "invalid"
+      },
+      "expected": {
+        "status_or_outcome": "skip",
+        "payload_or_result": {
+          "queued": 0
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "NOTIFICATION-RECIPIENTS-007",
+      "rule_citation": "internal/notification/discussion_mail.go -> SendDiscussionEmail",
+      "zone": "LOCK",
+      "description": "Message has author",
+      "preconditions": {
+        "recipientValid": true,
+        "storePresent": true
+      },
+      "input": {
+        "authorName": "Officer"
+      },
+      "expected": {
+        "status_or_outcome": "queue",
+        "payload_or_result": {
+          "purpose": "discussion_message",
+          "maxAttempts": 5
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

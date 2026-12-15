@@ -1,0 +1,181 @@
+{
+  "domain": "response-query",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "RESPONSE-QUERY-001",
+      "rule_citation": "internal/platform/http/response_query_handler.go -> HandleResponseQuery",
+      "zone": "LOCK",
+      "description": "Sign-in gate",
+      "preconditions": {
+        "authenticated": false
+      },
+      "input": {
+        "query": {}
+      },
+      "expected": {
+        "status_or_outcome": 401,
+        "payload_or_result": {
+          "code": "UNAUTHORIZED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "RESPONSE-QUERY-002",
+      "rule_citation": "internal/platform/http/response_query_handler.go -> HandleResponseQuery",
+      "zone": "LOCK",
+      "description": "Unknown key",
+      "preconditions": {
+        "authenticated": true
+      },
+      "input": {
+        "unknown": true
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_QUERY"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "RESPONSE-QUERY-003",
+      "rule_citation": "internal/responsequery/source.go -> Query",
+      "zone": "LOCK",
+      "description": "Project outside membership",
+      "preconditions": {
+        "role": "custom",
+        "permissions": [
+          "responses"
+        ],
+        "assigned": []
+      },
+      "input": {
+        "project": "P"
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "FORBIDDEN"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "RESPONSE-QUERY-004",
+      "rule_citation": "internal/responsequery/source.go -> Query",
+      "zone": "LOCK",
+      "description": "Column budget crossed",
+      "preconditions": {
+        "columns": 50,
+        "records": 10001
+      },
+      "input": {
+        "versions": [
+          1
+        ]
+      },
+      "expected": {
+        "status_or_outcome": 422,
+        "payload_or_result": {
+          "code": "QUERY_TOO_LARGE"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "RESPONSE-QUERY-005",
+      "rule_citation": "internal/responsequery/catalog.go -> applyColumnOptions",
+      "zone": "LOCK",
+      "description": "Search starts at twenty",
+      "preconditions": {
+        "more": false
+      },
+      "input": {
+        "distinctOptions": 20
+      },
+      "expected": {
+        "status_or_outcome": "ok",
+        "payload_or_result": {
+          "filter_mode": "search"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "RESPONSE-QUERY-006",
+      "rule_citation": "internal/responsequery/engine.go -> Evaluate",
+      "zone": "LOCK",
+      "description": "Beyond last page",
+      "preconditions": {
+        "matched": 7
+      },
+      "input": {
+        "page": 2,
+        "limit": 10
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "total": 7,
+          "rows": []
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "RESPONSE-QUERY-007",
+      "rule_citation": "internal/responsequery/source.go -> Query",
+      "zone": "LOCK",
+      "description": "Filter absent from comparison version",
+      "preconditions": {
+        "primaryKeys": [
+          "a"
+        ],
+        "secondaryKeys": [
+          "b"
+        ]
+      },
+      "input": {
+        "filters": [
+          {
+            "field": "a",
+            "operator": "empty",
+            "values": []
+          }
+        ]
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "comparison": {
+            "state": "incompatible"
+          }
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "RESPONSE-QUERY-008",
+      "rule_citation": "internal/platform/http/response_query_handler.go -> HandleResponseQuery",
+      "zone": "LOCK",
+      "description": "Malformed identifier at POST /api/v1/assets/{id}/response-analytics/query",
+      "preconditions": {
+        "access": "authorized"
+      },
+      "input": {
+        "operation": "POST /api/v1/assets/{id}/response-analytics/query",
+        "id": "not-a-uuid"
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_ID"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

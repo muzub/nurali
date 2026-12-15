@@ -1,0 +1,146 @@
+{
+  "domain": "page-publication",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "PAGE-PUBLICATION-001",
+      "rule_citation": "internal/asset/store.go -> publishWithRequirements",
+      "zone": "LOCK",
+      "description": "Republish after edit",
+      "preconditions": {
+        "revision": 8,
+        "maxVersion": 3,
+        "ready": true
+      },
+      "input": {
+        "expectedRevision": 8
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "revision": 9,
+          "version": 4,
+          "status": "Published"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PAGE-PUBLICATION-002",
+      "rule_citation": "internal/platform/http/asset_handler.go -> HandlePublishAsset",
+      "zone": "LOCK",
+      "description": "Reject oversized fingerprint",
+      "preconditions": {
+        "write": true
+      },
+      "input": {
+        "fingerprintBytes": 65
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_INPUT"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PAGE-PUBLICATION-003",
+      "rule_citation": "internal/platform/http/asset_handler.go -> HandlePublishAsset",
+      "zone": "LOCK",
+      "description": "No publisher session",
+      "preconditions": {
+        "session": false
+      },
+      "input": {
+        "action": "publish"
+      },
+      "expected": {
+        "status_or_outcome": 401,
+        "payload_or_result": {
+          "code": "UNAUTHORIZED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PAGE-PUBLICATION-004",
+      "rule_citation": "internal/platform/http/asset_handler.go -> HandlePublishAsset",
+      "zone": "LOCK",
+      "description": "Draft changed",
+      "preconditions": {
+        "revision": 4
+      },
+      "input": {
+        "expectedRevision": 3
+      },
+      "expected": {
+        "status_or_outcome": 409,
+        "payload_or_result": {
+          "code": "REVISION_CONFLICT"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PAGE-PUBLICATION-005",
+      "rule_citation": "internal/platform/http/asset_handler.go -> HandlePublishAsset",
+      "zone": "LOCK",
+      "description": "Blocked dependency",
+      "preconditions": {
+        "ready": false,
+        "revision": 3
+      },
+      "input": {
+        "expectedRevision": 3
+      },
+      "expected": {
+        "status_or_outcome": 422,
+        "payload_or_result": {
+          "code": "PUBLISH_BLOCKED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PAGE-PUBLICATION-006",
+      "rule_citation": "internal/platform/http/asset_handler.go -> HandleUpdateStatus",
+      "zone": "LOCK",
+      "description": "No direct publication",
+      "preconditions": {
+        "write": true
+      },
+      "input": {
+        "status": "Published"
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_STATUS"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "PAGE-PUBLICATION-007",
+      "rule_citation": "internal/asset/store.go -> UpdateStatus",
+      "zone": "LOCK",
+      "description": "Close published asset",
+      "preconditions": {
+        "status": "Published",
+        "revision": 3
+      },
+      "input": {
+        "status": "Inactive"
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "status": "Inactive",
+          "revision": 3
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

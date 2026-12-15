@@ -1,0 +1,213 @@
+{
+  "domain": "master-data-options",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "MASTER-DATA-OPTIONS-001",
+      "rule_citation": "internal/masterdata/service.go -> CreateOptionList",
+      "zone": "LOCK",
+      "description": "Normalize server option rows",
+      "preconditions": {
+        "master": true
+      },
+      "input": {
+        "name": "Groups",
+        "options": [
+          " A ",
+          "",
+          "B"
+        ]
+      },
+      "expected": {
+        "status_or_outcome": "created",
+        "payload_or_result": {
+          "name": "Groups",
+          "options": [
+            "A",
+            "B"
+          ]
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MASTER-DATA-OPTIONS-002",
+      "rule_citation": "internal/platform/http/masterdata_handler.go -> HandleUpdateOptionList",
+      "zone": "LOCK",
+      "description": "Missing optimistic edit timestamp",
+      "preconditions": {
+        "authorized": true,
+        "found": true
+      },
+      "input": {
+        "name": "Groups",
+        "options": [
+          "A"
+        ]
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_VERSION"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MASTER-DATA-OPTIONS-003",
+      "rule_citation": "internal/masterdata/option_publication.go -> PublishOptionList",
+      "zone": "LOCK",
+      "description": "Alias count over limit",
+      "preconditions": {
+        "sql": true,
+        "expectedNonzero": true
+      },
+      "input": {
+        "official": true,
+        "aliasCount": 21
+      },
+      "expected": {
+        "status_or_outcome": "ErrInvalidOptionPublication",
+        "payload_or_result": {
+          "saved": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MASTER-DATA-OPTIONS-004",
+      "rule_citation": "internal/platform/http/masterdata_handler.go -> HandlePublishOptionList",
+      "zone": "LOCK",
+      "description": "Official name conflict",
+      "preconditions": {
+        "authorized": true,
+        "otherOfficialName": "Region",
+        "sourceName": "Zone",
+        "updated_at": "2026-01-01T00:00:02Z"
+      },
+      "input": {
+        "expected_updated_at": "2026-01-01T00:00:02Z",
+        "official": true,
+        "aliases": [
+          "region"
+        ]
+      },
+      "expected": {
+        "status_or_outcome": 409,
+        "payload_or_result": {
+          "code": "PUBLICATION_CONFLICT"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MASTER-DATA-OPTIONS-005",
+      "rule_citation": "internal/platform/http/masterdata_handler.go -> HandleDeleteOptionList",
+      "zone": "LOCK",
+      "description": "Profile linkage protects source",
+      "preconditions": {
+        "authorized": true,
+        "profileLinks": 1
+      },
+      "input": {
+        "operation": "DELETE"
+      },
+      "expected": {
+        "status_or_outcome": 409,
+        "payload_or_result": {
+          "code": "MEMBER_PROFILE_OPTION_LIST_IN_USE"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MASTER-DATA-OPTIONS-006",
+      "rule_citation": "internal/platform/http/masterdata_handler.go -> HandleListOptionLists",
+      "zone": "LOCK",
+      "description": "Feature unavailable",
+      "preconditions": {
+        "session": true,
+        "PermEdit": true,
+        "masterEnabled": false
+      },
+      "input": {
+        "project_id": "all"
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "FORBIDDEN"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MASTER-DATA-OPTIONS-007",
+      "rule_citation": "web/src/lib/option-catalog.ts -> canUseOptionList",
+      "zone": "LOCK",
+      "description": "Project grant permits use",
+      "preconditions": {
+        "projectId": "A",
+        "publication": {
+          "official": true,
+          "projects": [
+            "B"
+          ]
+        }
+      },
+      "input": {
+        "projectId": "B"
+      },
+      "expected": {
+        "status_or_outcome": "allow",
+        "payload_or_result": {
+          "allowed": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MASTER-DATA-OPTIONS-008",
+      "rule_citation": "internal/platform/http/masterdata_handler.go -> HandleUpdateOptionList",
+      "zone": "LOCK",
+      "description": "Stale editor loses",
+      "preconditions": {
+        "authorized": true,
+        "updated_at": "2026-01-01T00:00:02Z"
+      },
+      "input": {
+        "name": "Groups",
+        "options": [
+          "B"
+        ],
+        "expected_updated_at": "2026-01-01T00:00:01Z"
+      },
+      "expected": {
+        "status_or_outcome": 409,
+        "payload_or_result": {
+          "code": "VERSION_CONFLICT"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MASTER-DATA-OPTIONS-009",
+      "rule_citation": "internal/platform/http/masterdata_handler.go -> HandleListOptionLists",
+      "zone": "LOCK",
+      "description": "Missing authenticated principal at GET /api/v1/option-lists",
+      "preconditions": {
+        "session": false
+      },
+      "input": {
+        "operation": "GET /api/v1/option-lists"
+      },
+      "expected": {
+        "status_or_outcome": 401,
+        "payload_or_result": {
+          "code": "UNAUTHORIZED"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

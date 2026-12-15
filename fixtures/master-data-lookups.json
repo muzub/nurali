@@ -1,0 +1,232 @@
+{
+  "domain": "master-data-lookups",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "MASTER-DATA-LOOKUPS-001",
+      "rule_citation": "internal/masterdata/service.go -> LookupKey",
+      "zone": "LOCK",
+      "description": "Blank value yields no row",
+      "preconditions": {
+        "version": 1,
+        "datasetID": "D"
+      },
+      "input": {
+        "keyValue": " "
+      },
+      "expected": {
+        "status_or_outcome": "miss",
+        "payload_or_result": {
+          "found": false,
+          "key": " "
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MASTER-DATA-LOOKUPS-002",
+      "rule_citation": "internal/masterdata/store.go -> LookupRow",
+      "zone": "LOCK",
+      "description": "Case folded exact match",
+      "preconditions": {
+        "workspace": "W",
+        "active": true,
+        "version": 2,
+        "key_value": "AB7"
+      },
+      "input": {
+        "keyValue": " ab7 "
+      },
+      "expected": {
+        "status_or_outcome": "match",
+        "payload_or_result": {
+          "found": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MASTER-DATA-LOOKUPS-003",
+      "rule_citation": "internal/platform/http/masterdata_handler.go -> HandlePublicLookup",
+      "zone": "LOCK",
+      "description": "Public projection drops unmapped data",
+      "preconditions": {
+        "field_id": "L",
+        "version": 2,
+        "mappings": {
+          "F": "Label"
+        },
+        "row": {
+          "Label": "Blue",
+          "Other": "X"
+        }
+      },
+      "input": {
+        "key": "007X",
+        "field_id": "L"
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "found": true,
+          "field_values": {
+            "F": "Blue"
+          },
+          "rawRowExposed": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MASTER-DATA-LOOKUPS-004",
+      "rule_citation": "internal/platform/http/masterdata_handler.go -> HandlePublicLookup",
+      "zone": "LOCK",
+      "description": "Protected mapping without grant",
+      "preconditions": {
+        "staffAllowed": false,
+        "sensitive": true,
+        "grant": false,
+        "datasetActive": true
+      },
+      "input": {
+        "key": "ABC",
+        "field_id": "L"
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "LOOKUP_AUTH_REQUIRED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MASTER-DATA-LOOKUPS-005",
+      "rule_citation": "internal/platform/http/lookup_otp.go -> HandleLookupOTPStart",
+      "zone": "LOCK",
+      "description": "Overlong lookup key",
+      "preconditions": {},
+      "input": {
+        "keyBytes": 257,
+        "field_id": "L"
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_REQUEST"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MASTER-DATA-LOOKUPS-006",
+      "rule_citation": "internal/platform/http/lookup_otp.go -> HandleLookupOTPVerify",
+      "zone": "LOCK",
+      "description": "Expired at equality",
+      "preconditions": {
+        "challengeExists": true,
+        "nowEqualsExpiry": true,
+        "attempts": 0,
+        "matches": true
+      },
+      "input": {
+        "operation": "verify"
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "INVALID_CODE",
+          "attempts": 1
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MASTER-DATA-LOOKUPS-007",
+      "rule_citation": "internal/platform/http/lookup_otp.go -> HandleLookupOTPVerify",
+      "zone": "LOCK",
+      "description": "Concurrent retry after consumption",
+      "preconditions": {
+        "used": true,
+        "attempts": 0,
+        "matches": true
+      },
+      "input": {
+        "operation": "verify"
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "INVALID_CODE",
+          "attempts": 1
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MASTER-DATA-LOOKUPS-008",
+      "rule_citation": "internal/platform/http/lookup_otp.go -> HandleLookupOTPVerify",
+      "zone": "LOCK",
+      "description": "Final allowed verification",
+      "preconditions": {
+        "used": false,
+        "attempts": 4,
+        "unexpired": true,
+        "matches": true
+      },
+      "input": {
+        "operation": "verify"
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "verified": true,
+          "maxAge": 600
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MASTER-DATA-LOOKUPS-009",
+      "rule_citation": "internal/asset/lookup.go -> validateLookupBinding",
+      "zone": "LOCK",
+      "description": "Version pin is mandatory",
+      "preconditions": {
+        "key": "ID",
+        "columns": [
+          "ID"
+        ]
+      },
+      "input": {
+        "masterVersion": 0,
+        "keyColumn": "ID"
+      },
+      "expected": {
+        "status_or_outcome": "reject",
+        "payload_or_result": {
+          "valid": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MASTER-DATA-LOOKUPS-010",
+      "rule_citation": "internal/platform/http/masterdata_handler.go -> HandleLookupKey",
+      "zone": "LOCK",
+      "description": "Missing authenticated principal at GET /api/v1/datasets/{id}/lookup",
+      "preconditions": {
+        "session": false
+      },
+      "input": {
+        "operation": "GET /api/v1/datasets/{id}/lookup"
+      },
+      "expected": {
+        "status_or_outcome": 401,
+        "payload_or_result": {
+          "code": "UNAUTHORIZED"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

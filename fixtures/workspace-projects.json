@@ -1,0 +1,178 @@
+{
+  "domain": "workspace-projects",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "WORKSPACE-PROJECTS-001",
+      "rule_citation": "internal/workspace/service.go -> CreateProject",
+      "zone": "LOCK",
+      "description": "Trim and default color",
+      "preconditions": {
+        "permission": "PermCreate"
+      },
+      "input": {
+        "name": " Alpha "
+      },
+      "expected": {
+        "status_or_outcome": "created",
+        "payload_or_result": {
+          "name": "Alpha",
+          "color": "#10b981"
+        },
+        "side_effects": [
+          "Assign supplied creator"
+        ]
+      }
+    },
+    {
+      "case_id": "WORKSPACE-PROJECTS-002",
+      "rule_citation": "internal/workspace/service.go -> CreateProject",
+      "zone": "LOCK",
+      "description": "No blank project names",
+      "preconditions": {
+        "permission": "PermCreate"
+      },
+      "input": {
+        "name": " "
+      },
+      "expected": {
+        "status_or_outcome": "rejected",
+        "payload_or_result": {
+          "message": "project name is required"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "WORKSPACE-PROJECTS-003",
+      "rule_citation": "internal/workspace/service.go -> UpdateProject",
+      "zone": "LOCK",
+      "description": "Deny unassigned project",
+      "preconditions": {
+        "role": "custom",
+        "permission": "PermSettings",
+        "assigned": []
+      },
+      "input": {
+        "project": "P"
+      },
+      "expected": {
+        "status_or_outcome": "ErrProjectAccess",
+        "payload_or_result": {
+          "changed": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "WORKSPACE-PROJECTS-004",
+      "rule_citation": "internal/platform/http/workspace_handler.go -> HandleListProjects",
+      "zone": "LOCK",
+      "description": "Archived rows included by default",
+      "preconditions": {
+        "visible": [
+          "P"
+        ],
+        "archived": [
+          "P"
+        ]
+      },
+      "input": {
+        "query": {}
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "included": [
+            "P"
+          ]
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "WORKSPACE-PROJECTS-005",
+      "rule_citation": "internal/platform/http/workspace_handler.go -> HandleListProjects",
+      "zone": "LOCK",
+      "description": "Explicit archive filter",
+      "preconditions": {
+        "visible": [
+          "P"
+        ],
+        "archived": [
+          "P"
+        ]
+      },
+      "input": {
+        "include_archived": "false"
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "included": []
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "WORKSPACE-PROJECTS-006",
+      "rule_citation": "internal/platform/http/workspace_handler.go -> HandleListWorkspaces",
+      "zone": "LOCK",
+      "description": "Missing authenticated principal at GET /api/v1/workspaces",
+      "preconditions": {
+        "session": false
+      },
+      "input": {
+        "operation": "GET /api/v1/workspaces"
+      },
+      "expected": {
+        "status_or_outcome": 401,
+        "payload_or_result": {
+          "code": "UNAUTHORIZED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "WORKSPACE-PROJECTS-007",
+      "rule_citation": "internal/platform/http/workspace_handler.go -> HandleCreateProject",
+      "zone": "LOCK",
+      "description": "Malformed JSON at POST /api/v1/projects",
+      "preconditions": {
+        "access": "authorized",
+        "pathParameters": "valid"
+      },
+      "input": {
+        "operation": "POST /api/v1/projects",
+        "rawBody": "{"
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_REQUEST"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "WORKSPACE-PROJECTS-008",
+      "rule_citation": "internal/platform/http/workspace_handler.go -> HandleUpdateProject",
+      "zone": "LOCK",
+      "description": "Malformed identifier at PUT /api/v1/projects/{id}",
+      "preconditions": {
+        "access": "authorized"
+      },
+      "input": {
+        "operation": "PUT /api/v1/projects/{id}",
+        "id": "not-a-uuid"
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_ID"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

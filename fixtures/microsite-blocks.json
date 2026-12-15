@@ -1,0 +1,205 @@
+{
+  "domain": "microsite-blocks",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "MICROSITE-BLOCKS-001",
+      "rule_citation": "web/src/components/micro/micro-utils.ts -> createMicroBlock",
+      "zone": "LOCK",
+      "description": "Seven-day target",
+      "preconditions": {},
+      "input": {
+        "type": "countdown",
+        "now": 0
+      },
+      "expected": {
+        "status_or_outcome": "create",
+        "payload_or_result": {
+          "targetAt": "1970-01-08T00:00:00.000Z",
+          "style": "boxes"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-BLOCKS-002",
+      "rule_citation": "web/src/components/micro/micro-utils.ts -> countdownState",
+      "zone": "LOCK",
+      "description": "Exact expiry",
+      "preconditions": {},
+      "input": {
+        "targetAt": "1970-01-01T00:00:01Z",
+        "nowMs": 1000
+      },
+      "expected": {
+        "status_or_outcome": "end",
+        "payload_or_result": {
+          "ended": true,
+          "invalid": false,
+          "seconds": "00"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-BLOCKS-003",
+      "rule_citation": "web/src/components/micro/micro-utils.ts -> countdownState",
+      "zone": "LOCK",
+      "description": "Missing deadline",
+      "preconditions": {},
+      "input": {
+        "targetAt": "",
+        "nowMs": 0
+      },
+      "expected": {
+        "status_or_outcome": "invalid",
+        "payload_or_result": {
+          "invalid": true,
+          "ended": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-BLOCKS-004",
+      "rule_citation": "web/src/components/micro/micro-renderer.tsx -> LinkBlock",
+      "zone": "LOCK",
+      "description": "Anchor cannot open a new window",
+      "preconditions": {
+        "editor": false
+      },
+      "input": {
+        "url": "#demo",
+        "openInNewTab": true
+      },
+      "expected": {
+        "status_or_outcome": "scroll",
+        "payload_or_result": {
+          "openInNewTab": false,
+          "registeredClick": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-BLOCKS-005",
+      "rule_citation": "web/src/lib/micro-catalog.ts -> filterMicroCatalog",
+      "zone": "LOCK",
+      "description": "Padded service number",
+      "preconditions": {
+        "blocks": [
+          {
+            "type": "link",
+            "active": true,
+            "catalogNumber": "03",
+            "title": "Office"
+          }
+        ]
+      },
+      "input": {
+        "query": "3"
+      },
+      "expected": {
+        "status_or_outcome": "match",
+        "payload_or_result": {
+          "count": 1
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-BLOCKS-006",
+      "rule_citation": "web/src/lib/micro-catalog.ts -> filterMicroCatalog",
+      "zone": "LOCK",
+      "description": "Exclude inactive links",
+      "preconditions": {
+        "blocks": [
+          {
+            "type": "link",
+            "active": false,
+            "catalogNumber": "03",
+            "title": "Office"
+          }
+        ]
+      },
+      "input": {
+        "query": "Office"
+      },
+      "expected": {
+        "status_or_outcome": "deny-match",
+        "payload_or_result": {
+          "count": 0
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-BLOCKS-007",
+      "rule_citation": "web/src/lib/micro-catalog.ts -> paginateMicroCatalog",
+      "zone": "LOCK",
+      "description": "Clamp page and size",
+      "preconditions": {},
+      "input": {
+        "items": [
+          1,
+          2,
+          3
+        ],
+        "page": 5,
+        "pageSize": 0
+      },
+      "expected": {
+        "status_or_outcome": "paginate",
+        "payload_or_result": {
+          "items": [
+            3
+          ],
+          "page": 3,
+          "totalPages": 3,
+          "totalItems": 3
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-BLOCKS-008",
+      "rule_citation": "web/tests/backend/microsite-components-2310.spec.ts -> statsRequests",
+      "zone": "LOCK",
+      "description": "Read-only polling",
+      "preconditions": {
+        "views": 1,
+        "published": true,
+        "active": true
+      },
+      "input": {
+        "polls": 4
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "views": 1
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MICROSITE-BLOCKS-009",
+      "rule_citation": "web/tests/backend/microsite-components-2310.spec.ts -> statsRequests",
+      "zone": "LOCK",
+      "description": "Unpublished counter",
+      "preconditions": {
+        "published": false
+      },
+      "input": {
+        "action": "read"
+      },
+      "expected": {
+        "status_or_outcome": 404,
+        "payload_or_result": {
+          "available": false
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

@@ -1,0 +1,171 @@
+{
+  "domain": "master-data-import",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "MASTER-DATA-IMPORT-001",
+      "rule_citation": "internal/platform/http/masterdata_handler.go -> HandlePreviewImport",
+      "zone": "LOCK",
+      "description": "Quoted comma and leading zeros",
+      "preconditions": {
+        "session": true
+      },
+      "input": {
+        "raw_text": "ID,Name\n001,\"A,B\""
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "has_header": true,
+          "sample_rows": [
+            {
+              "ID": "001",
+              "Name": "A,B"
+            }
+          ],
+          "detected_key": "ID"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MASTER-DATA-IMPORT-002",
+      "rule_citation": "internal/masterdata/service.go -> PreviewImport",
+      "zone": "LOCK",
+      "description": "Report blanks and duplicates",
+      "preconditions": {
+        "session": true
+      },
+      "input": {
+        "raw_text": "ID,Name\nA,X\nA,Y\n,Z"
+      },
+      "expected": {
+        "status_or_outcome": "preview",
+        "payload_or_result": {
+          "total_rows": 3,
+          "blank_keys": 1,
+          "duplicates": [
+            {
+              "key": "A",
+              "count": 2
+            }
+          ]
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MASTER-DATA-IMPORT-003",
+      "rule_citation": "internal/masterdata/parser.go -> ParseDelimited",
+      "zone": "LOCK",
+      "description": "Byte limit exceeded",
+      "preconditions": {},
+      "input": {
+        "inputBytes": 5242881
+      },
+      "expected": {
+        "status_or_outcome": "ErrImportTooLarge",
+        "payload_or_result": {
+          "parsed": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MASTER-DATA-IMPORT-004",
+      "rule_citation": "internal/masterdata/parser.go -> ParseDelimited",
+      "zone": "LOCK",
+      "description": "Unclosed quoted value",
+      "preconditions": {},
+      "input": {
+        "text": "ID,Name\n1,\"bad"
+      },
+      "expected": {
+        "status_or_outcome": "ErrUnclosedQuote",
+        "payload_or_result": {
+          "parsed": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MASTER-DATA-IMPORT-005",
+      "rule_citation": "internal/masterdata/validator.go -> ValidateDataset",
+      "zone": "LOCK",
+      "description": "Preview input cannot be saved empty",
+      "preconditions": {},
+      "input": {
+        "title": "Catalog",
+        "columns": [
+          "ID"
+        ],
+        "keyColumn": "ID",
+        "rows": []
+      },
+      "expected": {
+        "status_or_outcome": "ErrNoRows",
+        "payload_or_result": {
+          "accepted": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MASTER-DATA-IMPORT-006",
+      "rule_citation": "internal/platform/http/masterdata_handler.go -> HandlePreviewImport",
+      "zone": "LOCK",
+      "description": "Session missing",
+      "preconditions": {
+        "session": false
+      },
+      "input": {
+        "text": "ID"
+      },
+      "expected": {
+        "status_or_outcome": 401,
+        "payload_or_result": {
+          "code": "UNAUTHORIZED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MASTER-DATA-IMPORT-007",
+      "rule_citation": "internal/masterdata/parser.go -> ParseDelimited",
+      "zone": "LOCK",
+      "description": "Reserved header",
+      "preconditions": {},
+      "input": {
+        "text": "ID,Constructor\n1,x"
+      },
+      "expected": {
+        "status_or_outcome": "ErrReservedColumn",
+        "payload_or_result": {
+          "parsed": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "MASTER-DATA-IMPORT-008",
+      "rule_citation": "internal/platform/http/masterdata_handler.go -> HandlePreviewImport",
+      "zone": "LOCK",
+      "description": "Malformed JSON at POST /api/v1/datasets/preview",
+      "preconditions": {
+        "access": "authorized",
+        "pathParameters": "valid"
+      },
+      "input": {
+        "operation": "POST /api/v1/datasets/preview",
+        "rawBody": "{"
+      },
+      "expected": {
+        "status_or_outcome": 400,
+        "payload_or_result": {
+          "code": "INVALID_BODY"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

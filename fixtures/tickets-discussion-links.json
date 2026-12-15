@@ -1,0 +1,144 @@
+{
+  "domain": "tickets-discussion-links",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "TICKETS-DISCUSSION-LINKS-001",
+      "rule_citation": "internal/discussion/service.go -> issueToken",
+      "zone": "LOCK",
+      "description": "Healthy grant reused",
+      "preconditions": {
+        "existing": true,
+        "expired": false,
+        "decryptable": true
+      },
+      "input": {
+        "issue": true
+      },
+      "expected": {
+        "status_or_outcome": "success",
+        "payload_or_result": {
+          "reused": true
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "TICKETS-DISCUSSION-LINKS-002",
+      "rule_citation": "internal/discussion/service.go -> IssueLink",
+      "zone": "LOCK",
+      "description": "Issuer outside project",
+      "preconditions": {
+        "responses": true,
+        "approve": true,
+        "project": false
+      },
+      "input": {
+        "page_officer_id": "officer1"
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "FORBIDDEN"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "TICKETS-DISCUSSION-LINKS-003",
+      "rule_citation": "internal/discussion/service.go -> IssueLink",
+      "zone": "LOCK",
+      "description": "Empty roster identifier",
+      "preconditions": {
+        "authorized": true
+      },
+      "input": {
+        "page_officer_id": "   "
+      },
+      "expected": {
+        "status_or_outcome": 422,
+        "payload_or_result": {
+          "code": "VALIDATION_FAILED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "TICKETS-DISCUSSION-LINKS-004",
+      "rule_citation": "internal/discussion/service.go -> Exchange",
+      "zone": "LOCK",
+      "description": "Expired at exact boundary",
+      "preconditions": {
+        "expiresAt": 100
+      },
+      "input": {
+        "now": 100
+      },
+      "expected": {
+        "status_or_outcome": 410,
+        "payload_or_result": {
+          "code": "LINK_EXPIRED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "TICKETS-DISCUSSION-LINKS-005",
+      "rule_citation": "internal/discussion/service.go -> ResolveSession",
+      "zone": "LOCK",
+      "description": "Revoked session",
+      "preconditions": {
+        "revoked": true
+      },
+      "input": {
+        "cookiePresent": true
+      },
+      "expected": {
+        "status_or_outcome": 401,
+        "payload_or_result": {
+          "code": "LINK_INVALID"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "TICKETS-DISCUSSION-LINKS-006",
+      "rule_citation": "internal/platform/http/discussion_handler.go -> HandlePublicAction",
+      "zone": "LOCK",
+      "description": "No CSRF token",
+      "preconditions": {
+        "sessionValid": true
+      },
+      "input": {
+        "csrfPresent": false
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "CSRF_ERROR"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "TICKETS-DISCUSSION-LINKS-007",
+      "rule_citation": "internal/platform/http/discussion_handler.go -> HandlePublicLogout",
+      "zone": "LOCK",
+      "description": "Sign out of valid session",
+      "preconditions": {
+        "sessionValid": true
+      },
+      "input": {
+        "csrfMatches": true
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "success": true,
+          "cookieExpired": true
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

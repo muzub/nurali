@@ -1,0 +1,132 @@
+{
+  "domain": "identity-google-settings",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "IDENTITY-GOOGLE-SETTINGS-001",
+      "rule_citation": "internal/workspace/service.go -> NormalizeGoogleAuthDomain",
+      "zone": "LOCK",
+      "description": "Normalize and deduplicate",
+      "preconditions": {},
+      "input": {
+        "raw": "EXAMPLE.ORG,example.org,other.invalid"
+      },
+      "expected": {
+        "status_or_outcome": "success",
+        "payload_or_result": {
+          "domain": "example.org,other.invalid"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "IDENTITY-GOOGLE-SETTINGS-002",
+      "rule_citation": "internal/workspace/service.go -> NormalizeGoogleAuthDomain",
+      "zone": "LOCK",
+      "description": "Reject long label",
+      "preconditions": {},
+      "input": {
+        "raw": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example"
+      },
+      "expected": {
+        "status_or_outcome": "error",
+        "payload_or_result": {
+          "saved": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "IDENTITY-GOOGLE-SETTINGS-003",
+      "rule_citation": "internal/workspace/service.go -> NormalizeGoogleAuthDomain",
+      "zone": "LOCK",
+      "description": "Wildcard wins immediately",
+      "preconditions": {},
+      "input": {
+        "raw": "example.org,*,invalid"
+      },
+      "expected": {
+        "status_or_outcome": "success",
+        "payload_or_result": {
+          "domain": "*"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "IDENTITY-GOOGLE-SETTINGS-004",
+      "rule_citation": "internal/workspace/service.go -> SetGoogleOAuthConfig",
+      "zone": "LOCK",
+      "description": "Ordinary admin denied",
+      "preconditions": {
+        "role": "admin"
+      },
+      "input": {
+        "clientID": "demo"
+      },
+      "expected": {
+        "status_or_outcome": "ErrForbidden",
+        "payload_or_result": {
+          "saved": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "IDENTITY-GOOGLE-SETTINGS-005",
+      "rule_citation": "internal/platform/http/google_auth_handler.go -> HandleVisitorSession",
+      "zone": "LOCK",
+      "description": "Anonymous status",
+      "preconditions": {
+        "cookie": false
+      },
+      "input": {},
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "authenticated": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "IDENTITY-GOOGLE-SETTINGS-006",
+      "rule_citation": "internal/platform/http/google_auth_handler.go -> Authorize",
+      "zone": "LOCK",
+      "description": "Old visitor session",
+      "preconditions": {
+        "enabled": true,
+        "createdBeforeFeatureUpdate": true
+      },
+      "input": {
+        "method": "GET"
+      },
+      "expected": {
+        "status_or_outcome": 401,
+        "payload_or_result": {
+          "code": "UI_SIGN_IN_REQUIRED"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "IDENTITY-GOOGLE-SETTINGS-007",
+      "rule_citation": "internal/platform/http/google_auth_handler.go -> HandleVisitorLogout",
+      "zone": "LOCK",
+      "description": "Visitor logout requires CSRF",
+      "preconditions": {
+        "sessionValid": true
+      },
+      "input": {
+        "csrfHeader": false
+      },
+      "expected": {
+        "status_or_outcome": 403,
+        "payload_or_result": {
+          "code": "CSRF_ERROR"
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}

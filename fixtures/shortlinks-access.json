@@ -1,0 +1,217 @@
+{
+  "domain": "shortlinks-access",
+  "immutable_contract": true,
+  "cases": [
+    {
+      "case_id": "SHORTLINKS-ACCESS-001",
+      "rule_citation": "web/src/components/create-asset.tsx -> ShortLinkCreation",
+      "zone": "LOCK",
+      "description": "Normalize missing scheme before creation",
+      "preconditions": {
+        "canStart": true,
+        "creating": false
+      },
+      "input": {
+        "targetUrl": "docs.example.test/alpha",
+        "title": "",
+        "slug": ""
+      },
+      "expected": {
+        "status_or_outcome": "create",
+        "payload_or_result": {
+          "targetUrl": "https://docs.example.test/alpha"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SHORTLINKS-ACCESS-002",
+      "rule_citation": "web/src/views/short-links.tsx -> ShortLinkEditor",
+      "zone": "LOCK",
+      "description": "New protected link rejects three characters",
+      "preconditions": {
+        "editable": true,
+        "passwordSet": false
+      },
+      "input": {
+        "target": "https://example.test",
+        "slug": "abc",
+        "protected": true,
+        "password": "xyz"
+      },
+      "expected": {
+        "status_or_outcome": "blocked",
+        "payload_or_result": {
+          "error": "Use a password with at least 4 characters."
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SHORTLINKS-ACCESS-003",
+      "rule_citation": "web/src/views/short-links.tsx -> ShortLinkEditor",
+      "zone": "LOCK",
+      "description": "Expiry equal to application clock is rejected",
+      "preconditions": {
+        "editable": true,
+        "clock": "2031-01-01T00:00:00Z"
+      },
+      "input": {
+        "slug": "abc",
+        "target": "https://example.test",
+        "expires": "2031-01-01T00:00:00Z"
+      },
+      "expected": {
+        "status_or_outcome": "blocked",
+        "payload_or_result": {
+          "error": "Choose an expiration date after the simulated application time."
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SHORTLINKS-ACCESS-004",
+      "rule_citation": "web/src/views/short-links.tsx -> ShortLinkEditor",
+      "zone": "LOCK",
+      "description": "Edit-only role cannot publish",
+      "preconditions": {
+        "canEdit": true,
+        "canPublish": false,
+        "busy": false,
+        "recoveryBusy": false
+      },
+      "input": {
+        "open": "link"
+      },
+      "expected": {
+        "status_or_outcome": "render",
+        "payload_or_result": {
+          "saveDraftEnabled": true,
+          "publishEnabled": false
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SHORTLINKS-ACCESS-005",
+      "rule_citation": "internal/shortlink/service.go -> MergeUTM",
+      "zone": "LOCK",
+      "description": "Keep existing attribution and skip blank values",
+      "preconditions": {},
+      "input": {
+        "target": "https://example.test/?utm_source=wire",
+        "utm": {
+          "source": "other",
+          "utm_term": " two words ",
+          "content": " "
+        }
+      },
+      "expected": {
+        "status_or_outcome": "merged",
+        "payload_or_result": {
+          "target": "https://example.test/?utm_source=wire&utm_term=two+words"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SHORTLINKS-ACCESS-006",
+      "rule_citation": "internal/shortlink/service.go -> ValidateDestination",
+      "zone": "LOCK",
+      "description": "Reject embedded user info",
+      "preconditions": {},
+      "input": {
+        "target": "https://user@example.test/path"
+      },
+      "expected": {
+        "status_or_outcome": "ErrInvalidDestination",
+        "payload_or_result": {
+          "message": "invalid destination URL: missing host"
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SHORTLINKS-ACCESS-007",
+      "rule_citation": "internal/shortlink/service.go -> Service.GetPublicLink",
+      "zone": "LOCK",
+      "description": "Protected publication omits its destination",
+      "preconditions": {
+        "status": "Published",
+        "active": true,
+        "protected": true,
+        "passwordSet": true,
+        "target": "https://example.test/",
+        "traffic": false
+      },
+      "input": {
+        "slug": "abc"
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "available": true,
+          "protected": true,
+          "passwordSet": true,
+          "omitted": [
+            "target",
+            "password",
+            "workspaceId",
+            "projectId"
+          ]
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SHORTLINKS-ACCESS-008",
+      "rule_citation": "internal/shortlink/service.go -> Service.GetPublicLink",
+      "zone": "LOCK",
+      "description": "Inactive link remains inspectable without target",
+      "preconditions": {
+        "status": "Inactive",
+        "active": true,
+        "traffic": false,
+        "fallbackUrl": "https://example.test/closed"
+      },
+      "input": {
+        "slug": "abc"
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "available": false,
+          "unavailableReason": "short link is inactive or its published version changed",
+          "fallbackUrl": "https://example.test/closed",
+          "omitted": [
+            "target"
+          ]
+        },
+        "side_effects": []
+      }
+    },
+    {
+      "case_id": "SHORTLINKS-ACCESS-009",
+      "rule_citation": "internal/platform/http/redirect_handler.go -> HandleUnlockLink",
+      "zone": "LOCK",
+      "description": "Unlock verifies without spending quota",
+      "preconditions": {
+        "available": true,
+        "protected": true,
+        "matches": true,
+        "clicks": 4
+      },
+      "input": {
+        "slug": "abc",
+        "password": "sample-match"
+      },
+      "expected": {
+        "status_or_outcome": 200,
+        "payload_or_result": {
+          "unlocked": true
+        },
+        "side_effects": []
+      }
+    }
+  ]
+}
