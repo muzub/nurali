@@ -1,6 +1,7 @@
 import { Head, router, useForm } from '@inertiajs/react';
 import { useEffect, useState, type FormEvent } from 'react';
 
+import ApiTokensPanel from '../../components/settings/ApiTokensPanel';
 import AuditLogPanel from '../../components/settings/AuditLogPanel';
 import DocumentSettingsPanel from '../../components/settings/DocumentSettingsPanel';
 import MessageTemplateSettings from '../../components/settings/MessageTemplateSettings';
@@ -19,7 +20,7 @@ import {
 } from '../../schemas/settings';
 import type { DocumentSettings, FeatureFlag, MessageTemplatesDocument, SettingsIndexProps } from '../../types';
 
-type SettingsTab = 'general' | 'features' | 'templates' | 'documents' | 'audit';
+type SettingsTab = 'general' | 'features' | 'templates' | 'documents' | 'audit' | 'api-tokens';
 
 const EMPTY_MESSAGE_TEMPLATES: MessageTemplatesDocument = {
     revision: 0,
@@ -40,6 +41,10 @@ function settingsTabFromProp(tab: string | undefined): SettingsTab {
 
     if (tab === 'audit') {
         return 'audit';
+    }
+
+    if (tab === 'api-tokens' || tab === 'api_tokens') {
+        return 'api-tokens';
     }
 
     return tab === 'features' ? 'features' : 'general';
@@ -74,6 +79,7 @@ export default function Settings({
     message_templates,
     document_settings,
     audit_events,
+    api_tokens,
 }: SettingsIndexProps) {
     const [activeTab, setActiveTab] = useState<SettingsTab>(() => settingsTabFromProp(tab));
 
@@ -94,7 +100,7 @@ export default function Settings({
 
             <WorkspaceLayout
                 title="Settings"
-                description="Kelola identitas workspace, zona waktu, role default, modul fitur yang aktif, template pesan, pengaturan dokumen, dan log audit."
+                description="Kelola identitas workspace, zona waktu, role default, modul fitur yang aktif, template pesan, pengaturan dokumen, log audit, dan token API."
             >
                 <section
                     aria-label="Informasi workspace"
@@ -194,6 +200,21 @@ export default function Settings({
                     >
                         Audit
                     </button>
+                    <button
+                        type="button"
+                        role="tab"
+                        id="settings-tab-api-tokens"
+                        aria-selected={activeTab === 'api-tokens'}
+                        aria-controls="settings-panel-api-tokens"
+                        onClick={() => setActiveTab('api-tokens')}
+                        className={`${tabClasses} ${
+                            activeTab === 'api-tokens'
+                                ? 'border-primary bg-primary text-white shadow-sm'
+                                : 'border-line bg-white text-ink hover:border-focus hover:bg-canvas'
+                        }`}
+                    >
+                        API Tokens
+                    </button>
                 </div>
 
                 {activeTab === 'general' ? (
@@ -233,9 +254,13 @@ export default function Settings({
                             canEdit={abilities.update_settings}
                         />
                     </div>
-                ) : (
+                ) : activeTab === 'audit' ? (
                     <div id="settings-panel-audit" role="tabpanel" aria-labelledby="settings-tab-audit">
                         <AuditLogPanel events={audit_events ?? []} />
+                    </div>
+                ) : (
+                    <div id="settings-panel-api-tokens" role="tabpanel" aria-labelledby="settings-tab-api-tokens">
+                        <ApiTokensPanel tokens={api_tokens ?? []} canEdit={abilities.update_settings} />
                     </div>
                 )}
             </WorkspaceLayout>

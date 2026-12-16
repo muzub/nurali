@@ -40,7 +40,8 @@ nurali/
 │  │  ├─ invitations.rs      # InvitationDto, Create/Resend response, PublicInvitation, Accept
 │  │  ├─ documents.rs        # DocumentSettingsDto, DocumentTemplateDto, blocks/conditions, requests
 │  │  ├─ document_issuance.rs # SubmissionDocumentsView, IssuedDocument, IssueRequest/Response
-│  │  └─ audit.rs            # AuditEventDto, AuditListDto (events + audit alias), AuditQuery
+│  │  ├─ audit.rs            # AuditEventDto, AuditListDto (events + audit alias), AuditQuery
+│  │  └─ api_tokens.rs       # ApiTokenDto/List, CreateApiToken request/response (raw sekali)
 │  ├─ services/              # Business logic transport-agnostic
 │  │  ├─ projects.rs         # list/get/create/update/set_archived/abilities
 │  │  ├─ roles.rs            # list/create/update/delete role + aturan eskalasi
@@ -58,7 +59,8 @@ nurali/
 │  │  ├─ documents.rs        # settings dokumen, template CRUD, validasi blok/kondisi, rekomendasi, number pattern
 │  │  ├─ document_docx.rs    # helper DOCX: mm_to_twips, placeholder, sanitasi XML, render DOCX (ZIP STORE + CRC32)
 │  │  ├─ document_issuance.rs # view dokumen submission, preview/issue print/docx, replay issue_key, riwayat issued_documents
-│  │  └─ audit.rs            # redaksi metadata sensitif, rekam event, daftar event workspace (paging/isolasi)
+│  │  ├─ audit.rs            # redaksi metadata sensitif, rekam event, daftar event workspace (paging/isolasi)
+│  │  └─ api_tokens.rs       # generate/hash token nrl_, list/create/revoke token workspace + audit hook
 │  ├─ support/               # AppError + render error JSON/validasi
 │  ├─ models/                # Model ORM + factory (User, Project)
 │  ├─ http/handlers/         # Thin handlers
@@ -88,9 +90,9 @@ nurali/
 │  ├─ migrations/            # users, workspaces, roles, memberships, projects, api_tokens, ...
 │  └─ seeders/mod.rs         # role bawaan + workspace demo + token demo
 ├─ resources/js/
-│  ├─ types/                 # mirror DTO Rust (project, auth, role, workspaceUser, settings, shortlink, masterData, pages, reports, messageTemplates, invitations, documents, documentIssuance, audit)
+│  ├─ types/                 # mirror DTO Rust (project, auth, role, workspaceUser, settings, shortlink, masterData, pages, reports, messageTemplates, invitations, documents, documentIssuance, audit, apiTokens)
 │  ├─ schemas/               # validasi form (project, role, workspaceUser, settings, shortlink, masterData, pages, publicPage, responses, invitations)
-│  ├─ lib/                   # helper murni (format, access, masterCsv, optionCatalog, reportExport, messageTemplates, documents, documentIssuance, documentPrint, audit)
+│  ├─ lib/                   # helper murni (format, access, masterCsv, optionCatalog, reportExport, messageTemplates, documents, documentIssuance, documentPrint, audit, rolePresets)
 │  ├─ components/ui/         # komponen murni (Button, Field, Badge, EmptyState)
 │  ├─ components/projects/   # ProjectCard, ProjectForm
 │  ├─ components/people/     # RoleCard, RoleForm, UserCard, UserForm
@@ -99,7 +101,7 @@ nurali/
 │  ├─ components/pages/      # katalog page, form builder field, panel settings, field form publik
 │  ├─ components/responses/  # daftar submission, badge status/stage, detail jawaban + aksi review
 │  ├─ components/reports/    # form buat export, daftar job export, badge, catatan akses
-│  ├─ components/settings/   # editor message templates, panel document settings, audit log panel
+│  ├─ components/settings/   # editor message templates, panel document settings, audit log panel, API tokens panel
 │  ├─ components/invitations/ # form undangan, kartu undangan, kartu tautan terbaru
 │  ├─ components/documents/  # katalog template, editor template/block/letterhead/condition, modal issue + paper preview
 │  ├─ layouts/               # WorkspaceLayout (navigasi Projects/Pages/Documents/Links/Master Data/Responses/Reports/Users/Invitations/Roles/Settings)
@@ -255,6 +257,15 @@ Modul **People** melengkapi fondasi Phase 0: pengelolaan peran dan anggota works
 - **Web**: tab **Audit** di Settings (`GET /settings/audit`, prop `audit_events` 100 event terbaru di semua tab Settings; pengguna `users`-only mendapat array kosong) dengan ringkasan total/cocok/aksi unik, pencarian + filter aksi + reset, daftar event (waktu, label aksi, pengguna, target, detail metadata), pagination 20 per halaman, dan ekspor CSV client-side seluruh event termuat (`nuralink-audit-log-YYYY-MM-DD.csv`).
 - **Belum termasuk slice ini**: endpoint/CLI pembersihan retensi audit, audit atomik dalam transaksi yang sama untuk semua aksi, pengujian metadata tersimpan rusak (kolom jsonb selalu valid; jalur parse error → `500 INTERNAL_ERROR` tetap ada), dan hook pada modul lain selain yang tercantum.
 
+## Vertical Slice 14: API Token Management
+
+- **Token API workspace**: API `GET/POST /api/v1/workspace/api-tokens`, `DELETE /api/v1/workspace/api-tokens/{id}` (Bearer; butuh izin `settings`); web tab **API Tokens** di Settings (`GET /settings/api-tokens` + alias `/settings/api_tokens`, `POST /settings/api-tokens`, `DELETE /settings/api-tokens/{id}`).
+  - Token mentah berformat `nrl_` + 40 hex lowercase, hanya dikembalikan sekali (API `raw_token`, web flash `api_token_raw`); database hanya menyimpan SHA-256 hex (cocok dengan guard `ApiTokens`) + `token_prefix` (12 char pertama untuk tampilan) + `last_used_at`. Token demo lama dengan prefix kosong tetap valid.
+  - `POST` body `{name, expires_in_days?}` (nama wajib ≤100 byte; expiry 1–365 hari) → `201 {token, raw_token}`; list workspace-scoped dengan `is_revoked`/`is_expired`, pemilik (`user_name`/`user_email`), tanpa pernah mengekspos hash/raw; `DELETE` idempotent mengisi `revoked_at` sehingga token langsung ditolak guard (401); isolasi workspace → 404 `NOT_FOUND` (`API token not found`).
+  - Guard bearer memperbarui `last_used_at` best-effort; audit hook `api_token_created` (metadata `name`, `token_prefix` yang key-nya teredaksi oleh aturan redaksi `token`) dan `api_token_revoked`.
+- **Frontend**: panel API Tokens dengan form buat (nama + kedaluwarsa opsional), kartu token baru sekali tampil + CopyButton + peringatan, daftar token (prefix mono, badge Aktif/Dicabut/Kedaluwarsa, pemilik, dibuat/kedaluwarsa/terakhir dipakai), tombol Cabut dengan konfirmasi, ringkasan & empty state, mode read-only tanpa izin settings.
+- **Belum termasuk slice ini**: scope/permission per token (token mewarisi hak user saat ini), rotasi otomatis, rate limit per token, UI pemilih workspace untuk token, dan `last_used_at` akurat tinggi (best-effort).
+
 ## Production Hardening
 
 - **Security headers** global: `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: geolocation=(), microphone=(), camera=(self)`.
@@ -312,7 +323,7 @@ curl.exe -X POST http://localhost:8000/api/v1/workspace/roles `
 ## Verifikasi
 
 ```powershell
-cargo test                 # 378 feature test (auth, bootstrap, projects, roles, workspace_users, invitations, workspace_settings, shortlinks, master_data, pages, submissions, reports, message_templates, documents, document_issuance, document_docx, audit, hardening)
+cargo test                 # 396 feature test (auth, bootstrap, projects, roles, workspace_users, invitations, workspace_settings, shortlinks, master_data, pages, submissions, reports, message_templates, documents, document_issuance, document_docx, audit, api_tokens, hardening)
 cargo clippy --all-targets
 cargo fmt --check
 npm run types:check
@@ -336,4 +347,5 @@ npm run build
 - Audit Trail: hook best-effort (gagal insert audit tidak menggagalkan aksi), `document_issued`/`invitation_accepted` dicatat setelah commit, metadata jsonb selalu valid (fixture malformed metadata tidak dapat disuntik tanpa mengubah skema; jalur parse error tetap → 500 `INTERNAL_ERROR`), metadata beberapa hook kosong `{}`, belum ada retensi/cleanup, dan CSV diekspor di client (`nuralink-audit-log-YYYY-MM-DD.csv`).
 - Document DOCX: render Word minimal tanpa embed gambar/logo nyata (blok image/signature jadi teks/placeholder), footer/letterhead tidak dirender di Word, preview DOCX memakai blok langsung tanpa evaluasi kondisi dan mengisi token 20 underscore (kecuali `workspace_name`), public supporting DOCX belum ada, dan `allow_docx_preview_when_disabled` mengizinkan preview meski ekspor Word mati.
 - Role Presets: 9 starter permission presets + dependency hints di form People/Roles (`lib/rolePresets.ts`, `components/people/RolePresetsPicker.tsx`); client-side, tidak membuat role built-in baru.
-- Belum ada fitur di luar Projects, Roles (+ preset UI), Workspace Users, Invitations, Settings/Features, Short Links, Master Data, Pages/Submissions, Reports/Exports, Message Templates, Document Studio (Settings/Templates/Issuance Print & DOCX), dan Audit Trail. Modul berikutnya sesuai blueprint: Notifications (outbox/queues/channels), Microsites, File library/uploads, Backup, Identity Google/Sessions, dan penutupan deviasi parity.
+- API Tokens: token mentah `nrl_` + 40 hex hanya tampil sekali; token mewarisi seluruh hak user saat ini (tanpa scope per token), list mencakup semua token workspace, revoke idempotent, `last_used_at` best-effort, dan metadata audit `token_prefix` teredaksi karena mengandung kata `token`.
+- Belum ada fitur di luar Projects, Roles (+ preset UI), Workspace Users, Invitations, API Tokens, Settings/Features, Short Links, Master Data, Pages/Submissions, Reports/Exports, Message Templates, Document Studio (Settings/Templates/Issuance Print & DOCX), dan Audit Trail. Modul berikutnya sesuai blueprint: Notifications (outbox/queues/channels), Microsites, File library/uploads, Backup, Identity Google/Sessions, dan penutupan deviasi parity.

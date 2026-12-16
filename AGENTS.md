@@ -59,7 +59,7 @@ Load the relevant skill under `.agents/skills/` when working on these areas:
 
 - `src/auth/` — neutral `AuthUser`, permission catalog/policy, session user provider (`Principal`), and stateless bearer-token guard.
 - `src/dto/` — request and response contracts shared by Inertia and `/api/v1` transports; mirrored in `resources/js/types/`.
-- `src/services/` — transport-agnostic business operations returning `Result<DTO, AppError>` (`projects`, `roles`, `workspace_users`, `workspace_settings`, `shortlinks`, `qr`, `traffic`, `master_data`, `pages`, `reports`, `message_templates`, `invitations`, `documents`, `document_docx`, `document_issuance`, `audit`).
+- `src/services/` — transport-agnostic business operations returning `Result<DTO, AppError>` (`projects`, `roles`, `workspace_users`, `workspace_settings`, `shortlinks`, `qr`, `traffic`, `master_data`, `pages`, `reports`, `message_templates`, `invitations`, `documents`, `document_docx`, `document_issuance`, `audit`, `api_tokens`).
 - `src/support/` — `AppError` and error-to-HTTP rendering.
 - `src/http/handlers/` — thin Inertia handlers (`auth.rs`, `projects.rs`, `project_archives.rs`, `roles.rs`, `people_users.rs`, `invitations.rs`, `settings.rs`, `links.rs`, `master_data.rs`, `pages.rs`, `responses.rs`, `reports.rs`, `documents.rs`, `document_issuance.rs`) plus public page renderer (`public_pages.rs`), public native redirect handlers (`redirect_links.rs`) and JSON API handlers (`api/`).
 - `src/http/middleware/` — `HandleInertiaRequests` and global security headers.

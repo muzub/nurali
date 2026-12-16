@@ -1,3 +1,4 @@
+pub mod api_tokens;
 pub mod audit;
 pub mod document_docx;
 pub mod document_issuance;

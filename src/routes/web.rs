@@ -42,11 +42,15 @@ pub fn routes(route: &mut Router) {
         route.get("/settings/message-templates", settings::message_templates_tab);
         route.get("/settings/documents", settings::documents_tab);
         route.get("/settings/document-studio", settings::documents_tab);
+        route.get("/settings/api-tokens", settings::api_tokens_tab);
+        route.get("/settings/api_tokens", settings::api_tokens_tab);
         route.get("/settings/{tab}", settings::tab);
         route.patch("/settings", settings::update);
         route.patch("/settings/features/{key}", settings::update_feature);
         route.put("/settings/message-templates", settings::update_message_templates);
         route.put("/settings/documents", settings::update_document_settings);
+        route.post("/settings/api-tokens", settings::create_api_token);
+        route.delete("/settings/api-tokens/{id}", settings::revoke_api_token);
 
         route.get("/documents", documents::index);
         route.post("/documents/preview-docx", documents::preview_docx);

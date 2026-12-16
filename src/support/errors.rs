@@ -200,6 +200,9 @@ pub enum AppError {
     #[error("invitation auth required")]
     #[status(401)]
     InvitationAuthRequired,
+    #[error("API token not found")]
+    #[status(404)]
+    ApiTokenNotFound,
     #[error("{0}")]
     #[status(400)]
     InvalidInput(String),
@@ -311,6 +314,7 @@ impl AppError {
             Self::AcceptFailed(_) => "ACCEPT_FAILED",
             Self::InvitationTokenRequired => "INVALID_TOKEN",
             Self::InvitationAuthRequired => "INVITATION_AUTH_REQUIRED",
+            Self::ApiTokenNotFound => "NOT_FOUND",
             Self::InvalidInput(_) => "INVALID_INPUT",
             Self::FeatureDisabled => "FEATURE_DISABLED",
             Self::DocumentTemplateNotFound => "NOT_FOUND",

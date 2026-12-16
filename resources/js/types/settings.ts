@@ -1,3 +1,4 @@
+import type { ApiToken } from './apiTokens';
 import type { AuditEvent } from './audit';
 import type { DocumentSettings } from './documents';
 import type { MessageTemplatesDocument } from './messageTemplates';
@@ -40,5 +41,6 @@ export interface SettingsIndexProps {
     message_templates?: MessageTemplatesDocument;
     document_settings?: DocumentSettings;
     audit_events?: AuditEvent[];
+    api_tokens?: ApiToken[];
     [key: string]: unknown;
 }

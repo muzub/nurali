@@ -7,11 +7,14 @@ use crate::auth::{PERM_USERS, Principal};
 use crate::dto::workspace_settings::{
     SetFeatureInput, UpdateFeatureRequest, UpdateWorkspaceSettingsInput, UpdateWorkspaceSettingsRequest,
 };
+use crate::http::handlers::api_tokens_support::decode_create_request;
 use crate::http::handlers::document_support;
 use crate::http::handlers::message_templates_support::decode_save_request;
-use crate::services::{audit, documents, message_templates, roles as role_service, workspace_settings};
-use crate::support::AppError;
+use crate::services::{
+    api_tokens as api_token_service, audit, documents, message_templates, roles as role_service, workspace_settings,
+};
 use crate::support::errors::web_validation;
+use crate::support::{AppError, parse_uuid};
 
 pub async fn index(Authenticated(principal): Authenticated<Principal>) -> laravel::Result<Page> {
     render_settings(principal, "general").await
@@ -26,6 +29,7 @@ pub async fn tab(
         "templates" | "message-templates" => render_settings(principal, "templates").await,
         "documents" | "document-studio" => render_settings(principal, "documents").await,
         "audit" => render_settings(principal, "audit").await,
+        "api-tokens" | "api_tokens" => render_settings(principal, "api-tokens").await,
         _ => Err(laravel::abort(404)),
     }
 }
@@ -36,6 +40,41 @@ pub async fn message_templates_tab(Authenticated(principal): Authenticated<Princ
 
 pub async fn documents_tab(Authenticated(principal): Authenticated<Principal>) -> laravel::Result<Page> {
     render_settings(principal, "documents").await
+}
+
+pub async fn api_tokens_tab(Authenticated(principal): Authenticated<Principal>) -> laravel::Result<Page> {
+    render_settings(principal, "api-tokens").await
+}
+
+pub async fn create_api_token(
+    Authenticated(principal): Authenticated<Principal>,
+    body: Bytes,
+) -> laravel::Result<Redirect> {
+    let auth = principal.auth_user();
+    let request = decode_create_request(body.as_ref()).map_err(web_validation)?;
+    let response = api_token_service::create_api_token(&auth, request)
+        .await
+        .map_err(web_validation)?;
+
+    inertia::flash("toast", "API token created.")?;
+    inertia::flash("api_token_raw", response.raw_token)?;
+
+    Ok(Redirect::to("/settings/api-tokens"))
+}
+
+pub async fn revoke_api_token(
+    Authenticated(principal): Authenticated<Principal>,
+    Params(id): Params<String>,
+) -> laravel::Result<Redirect> {
+    let token_id = parse_uuid(&id).map_err(web_validation)?;
+    let auth = principal.auth_user();
+    api_token_service::revoke_api_token(&auth, token_id)
+        .await
+        .map_err(web_validation)?;
+
+    inertia::flash("toast", "API token revoked.")?;
+
+    Ok(Redirect::to("/settings/api-tokens"))
 }
 
 pub async fn update(
@@ -117,6 +156,10 @@ async fn render_settings(principal: Principal, tab: &str) -> laravel::Result<Pag
         Err(AppError::Forbidden) => Vec::new(),
         Err(error) => return Err(error.into()),
     };
+    let api_tokens = api_token_service::list_api_tokens(&auth)
+        .await
+        .unwrap_or_default()
+        .tokens;
 
     Ok(inertia::render(
         "Settings/Index",
@@ -128,6 +171,7 @@ async fn render_settings(principal: Principal, tab: &str) -> laravel::Result<Pag
             roles,
             abilities,
             audit_events,
+            api_tokens,
             tab => tab.to_owned(),
         },
     ))

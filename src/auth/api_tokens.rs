@@ -17,6 +17,7 @@ pub struct ApiTokens {
 
 #[derive(db::FromRow)]
 struct TokenRow {
+    id: Uuid,
     user_id: Uuid,
     workspace_id: Uuid,
 }
@@ -32,7 +33,7 @@ impl RequestGuard for ApiTokens {
         let token_hash = hex::encode(Sha256::digest(token.as_bytes()));
 
         let row: Option<TokenRow> = db::query!(
-            "SELECT user_id, workspace_id FROM api_tokens
+            "SELECT id, user_id, workspace_id FROM api_tokens
              WHERE token_hash = {token_hash} AND revoked_at IS NULL
                AND (expires_at IS NULL OR expires_at > now())"
         )
@@ -43,6 +44,14 @@ impl RequestGuard for ApiTokens {
             return Ok(None);
         };
 
-        self.users.find_in_workspace(row.user_id, row.workspace_id).await
+        let principal = self.users.find_in_workspace(row.user_id, row.workspace_id).await?;
+        if principal.is_some() {
+            let token_id = row.id;
+            let _ = db::query!("UPDATE api_tokens SET last_used_at = now() WHERE id = {token_id}")
+                .update()
+                .await;
+        }
+
+        Ok(principal)
     }
 }
