@@ -1,0 +1,34 @@
+use laravel::auth::Authenticate;
+use laravel::prelude::*;
+use serde_json::json;
+
+use crate::auth::ApiTokens;
+use crate::http::handlers::api::{projects, roles, workspace_settings, workspace_users};
+
+pub fn routes(route: &mut Router) {
+    route.get("/version", async || Json(json!({ "laravel": laravel::VERSION })));
+
+    route.middleware(Authenticate::via::<ApiTokens>()).group(|route| {
+        route.get("/projects", projects::index);
+        route.post("/projects", projects::store);
+        route.get("/projects/{project}", projects::show);
+        route.put("/projects/{project}", projects::update);
+        route.post("/projects/{project}/archive", projects::archive);
+        route.delete("/projects/{project}/archive", projects::unarchive);
+
+        route.get("/workspace/roles", roles::index);
+        route.post("/workspace/roles", roles::store);
+        route.put("/workspace/roles/{role}", roles::update);
+        route.delete("/workspace/roles/{role}", roles::destroy);
+
+        route.get("/workspace/users", workspace_users::index);
+        route.post("/workspace/users", workspace_users::store);
+        route.patch("/workspace/users/{user}", workspace_users::update);
+        route.post("/workspace/users/{user}/password", workspace_users::set_password);
+
+        route.get("/workspace/settings", workspace_settings::show);
+        route.patch("/workspace/settings", workspace_settings::update);
+        route.get("/workspace/features", workspace_settings::features);
+        route.patch("/workspace/features/{key}", workspace_settings::update_feature);
+    });
+}

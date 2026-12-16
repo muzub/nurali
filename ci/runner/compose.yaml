@@ -1,0 +1,27 @@
+# Self-hosted GitHub Actions runner for muzub/nurali on 152.118.116.155 (user feb).
+#
+#   cp .env.example .env   # fill RUNNER_TOKEN with a fresh registration token
+#   docker compose up -d --build
+#
+# Host networking lets the jobs reach the dedicated CI PostgreSQL container
+# (`nuralink-ci-postgres`, 127.0.0.1:55433). No Docker socket is mounted.
+name: nuralink-ci-runner
+
+services:
+    runner:
+        build: .
+        restart: unless-stopped
+        network_mode: host
+        environment:
+            RUNNER_URL: ${RUNNER_URL:-}
+            RUNNER_TOKEN: ${RUNNER_TOKEN:-}
+            RUNNER_NAME: ${RUNNER_NAME:-nuralink-feb}
+            RUNNER_LABELS: ${RUNNER_LABELS:-nuralink}
+            RUNNER_WORKDIR: ${RUNNER_WORK_ROOT:-/home/feb/nuralink-runner}/_work
+        volumes:
+            # Same path inside and outside so paths referenced by workflow env vars resolve on the host.
+            - ${RUNNER_WORK_ROOT:-/home/feb/nuralink-runner}:${RUNNER_WORK_ROOT:-/home/feb/nuralink-runner}
+            - runner-home:/home/runner
+
+volumes:
+    runner-home:

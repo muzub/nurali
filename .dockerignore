@@ -1,0 +1,25 @@
+# Build context hygiene for Dockerfile
+.git
+.github
+.agents
+.cargo
+.env
+.env.*
+!.env.production.example
+target
+node_modules
+public/build
+public/hot
+bootstrap/ssr
+storage/logs/*
+!storage/logs/.gitignore
+storage/app/*
+!storage/app/.gitignore
+fixtures
+domains
+tests
+*.md
+**/*.md
+*.log
+.vscode
+.idea

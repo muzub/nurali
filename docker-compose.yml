@@ -1,0 +1,56 @@
+# Deployment production-like untuk Nuralink.
+#
+# Cara pakai:
+#   1. cp .env.production.example .env.production
+#   2. Isi APP_KEY (lihat DEPLOYMENT.md), APP_URL, POSTGRES_PASSWORD, dan
+#      DATABASE_URL dengan nilai produksi. Jangan commit .env.production.
+#   3. docker compose --env-file .env.production up -d --build
+#
+# Selalu jalankan dengan `--env-file .env.production` agar interpolasi
+# ${POSTGRES_PASSWORD} di bawah mengambil password dari .env.production.
+# Tanpa itu `docker compose up -d --build` tetap jalan memakai fallback
+# `change-me-in-production` untuk db & app - JANGAN dipakai di produksi.
+
+services:
+    db:
+        image: postgres:16-alpine
+        environment:
+            POSTGRES_DB: nuralink
+            POSTGRES_USER: nuralink
+            POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-in-production}
+        volumes:
+            - nuralink_pgdata:/var/lib/postgresql/data
+        healthcheck:
+            test: ['CMD-SHELL', 'pg_isready -U nuralink -d nuralink']
+            interval: 5s
+            timeout: 5s
+            retries: 10
+            start_period: 5s
+        restart: unless-stopped
+        # Sengaja tanpa `ports`: PostgreSQL hanya dapat diakses jaringan internal Compose.
+
+    app:
+        build:
+            context: .
+            dockerfile: Dockerfile
+        image: nuralink:latest
+        env_file:
+            - .env.production
+        environment:
+            APP_ENV: production
+            DATABASE_URL: postgres://nuralink:${POSTGRES_PASSWORD:-change-me-in-production}@db:5432/nuralink
+        depends_on:
+            db:
+                condition: service_healthy
+        ports:
+            - '8000:8000'
+        restart: unless-stopped
+        # Beri waktu graceful shutdown (SERVER_SHUTDOWN_TIMEOUT=20s) selesai
+        # sebelum Docker mengirim SIGKILL.
+        stop_grace_period: 30s
+        # Jangan mount source code ke container produksi; binary, aset, dan
+        # views sudah berada di dalam image. Healthcheck diwarisi dari Dockerfile
+        # (GET /up di dalam container).
+
+volumes:
+    nuralink_pgdata:

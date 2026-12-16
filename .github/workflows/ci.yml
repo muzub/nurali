@@ -1,0 +1,54 @@
+name: CI
+
+on:
+    push:
+        branches: [main]
+    pull_request:
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+concurrency:
+    group: ${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    rust:
+        name: Rust
+        runs-on: [self-hosted, linux, x64, nuralink]
+        timeout-minutes: 30
+        env:
+            CARGO_TERM_COLOR: always
+            CARGO_TARGET_DIR: /home/feb/nuralink-runner/cargo-target
+            DATABASE_URL: postgres://postgres:postgres@127.0.0.1:55433/nuralink_ci
+        steps:
+            - uses: actions/checkout@v7
+
+            - name: Check formatting
+              run: cargo fmt --check
+
+            - name: Lint
+              run: cargo clippy --all-targets -- -D warnings
+
+            - name: Test
+              run: cargo test
+
+    frontend:
+        name: Frontend
+        runs-on: [self-hosted, linux, x64, nuralink]
+        timeout-minutes: 30
+        steps:
+            - uses: actions/checkout@v7
+
+            - name: Install dependencies
+              run: npm ci
+
+            - name: Typecheck
+              run: npm run types:check
+
+            - name: Lint and format
+              run: npm run check
+
+            - name: Build assets
+              run: npm run build

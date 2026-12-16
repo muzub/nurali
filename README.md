@@ -1,0 +1,188 @@
+# Nuralink
+
+Nuralink adalah platform workspace untuk mengelola layanan digital institusi: proyek, formulir (pages), microsite, tautan pendek, pustaka berkas, data referensi, pengajuan, tiket layanan, laporan, dan dokumen. Aplikasi dibangun **Web-First, Mobile-Ready**: seluruh logika bisnis hidup di service layer Rust yang transport-agnostic, sehingga handler Inertia web dan endpoint JSON `/api/v1` untuk Android/iOS memanggil service dan DTO yang sama.
+
+Implementasi berada di repo ini (folder `nurali`), yang sebelumnya hanya berisi spesifikasi (`BLUEPRINT.md`, `DATA_MODEL.md`, `SYSTEM_CONTRACT.md`, `UI_SPEC.md`, `domains/`, `fixtures/`). Basis kode memakai official Laravel for Rust application skeleton dari `github.com/laravel/rust` dengan crate `laravel-rust 0.3.0`.
+
+## Stack Terdeteksi
+
+| Lapisan | Versi / Konvensi |
+| --- | --- |
+| Backend | `laravel-rust 0.3.0` (Axum/Tokio, edition 2024, MSRV 1.99), Rust toolchain 1.100.1 |
+| Database | PostgreSQL 16 (`database-postgres`, SQLx) |
+| Frontend | Inertia v3 (`@inertiajs/react`), React 19, TypeScript 5.9, Tailwind CSS v4, Vite Plus |
+| Auth web | Session guard Laravel Rust dengan `UserProvider` kustom (`NuralinkUsers` → `Principal`) |
+| Auth API | Stateless bearer token (`RequestGuard` `ApiTokens`, SHA-256 hash di tabel `api_tokens`) |
+| Testing | `#[laravel::test]`, HTTP feature tests, `refresh_database()` dengan PostgreSQL |
+
+## Struktur Folder
+
+```text
+nurali/
+├─ src/
+│  ├─ auth/                  # AuthUser netral + policy izin/scope proyek
+│  │  ├─ mod.rs              # AuthUser, has_permission, can_access_project
+│  │  ├─ permissions.rs      # katalog 14 izin + kanonikalisasi case-insensitive
+│  │  ├─ principal.rs        # Principal (Authenticatable) → AuthUser
+│  │  ├─ provider.rs         # NuralinkUsers (UserProvider: users+memberships+roles+projects)
+│  │  └─ api_tokens.rs       # ApiTokens (RequestGuard bearer token untuk /api/v1)
+│  ├─ dto/                   # Kontrak request/response eksplisit (serde)
+│  │  ├─ auth.rs             # AuthUserDto (termasuk permissions)
+│  │  ├─ projects.rs         # ProjectDto, ProjectListDto, input/request/query structs
+│  │  ├─ roles.rs            # RoleDto, PermissionDto, RoleListDto, request role
+│  │  ├─ workspace_users.rs  # WorkspaceUserDto, request/input user workspace
+│  │  └─ workspace_settings.rs # WorkspaceSettingsDto, FeatureDto, request settings/feature
+│  ├─ services/              # Business logic transport-agnostic
+│  │  ├─ projects.rs         # list/get/create/update/set_archived/abilities
+│  │  ├─ roles.rs            # list/create/update/delete role + aturan eskalasi
+│  │  ├─ workspace_users.rs  # list/create/update/set_password + can_assign_role + proteksi super admin
+│  │  └─ workspace_settings.rs # get/update settings + katalog & toggle fitur
+│  ├─ support/               # AppError + render error JSON/validasi
+│  ├─ models/                # Model ORM + factory (User, Project)
+│  ├─ http/handlers/         # Thin handlers
+│  │  ├─ auth.rs             # login (rate-limited 5/menit per email+IP)/logout (Inertia)
+│  │  ├─ projects.rs         # index/store/update (Inertia)
+│  │  ├─ project_archives.rs # archive/restore (Inertia)
+│  │  ├─ roles.rs            # index/store/update/destroy role (Inertia)
+│  │  ├─ people_users.rs     # index/store/update user workspace (Inertia)
+│  │  ├─ settings.rs         # index/tab/update settings + update feature (Inertia)
+│  │  └─ api/                # handler JSON /api/v1 (projects, roles, workspace_users, workspace_settings)
+│  ├─ http/middleware/       # HandleInertiaRequests, security headers (Referrer/Permissions/XCTO/XFO)
+│  ├─ http/middleware/       # HandleInertiaRequests (shared props)
+│  ├─ routes/                # web.rs, api.rs (prefix /api/v1), channels.rs
+│  ├─ app.rs                 # registrasi auth, routing, middleware, error renderer
+│  └─ testing.rs
+├─ database/
+│  ├─ migrations/            # users, workspaces, roles, memberships, projects, api_tokens, ...
+│  └─ seeders/mod.rs         # role bawaan + workspace demo + token demo
+├─ resources/js/
+│  ├─ types/                 # mirror DTO Rust (project, auth, role, workspaceUser, settings)
+│  ├─ schemas/               # validasi form (project, role, workspaceUser, settings)
+│  ├─ lib/                   # helper murni (format.ts, access.ts)
+│  ├─ components/ui/         # komponen murni (Button, Field, Badge, EmptyState)
+│  ├─ components/projects/   # ProjectCard, ProjectForm
+│  ├─ components/people/     # RoleCard, RoleForm, UserCard, UserForm
+│  ├─ layouts/               # WorkspaceLayout (navigasi Projects/Users/Roles/Settings)
+│  └─ pages/                 # Projects/Index, People/Users, People/Roles, Settings/Index, Auth/Login, Error
+├─ database/migrations/ + seeders/
+├─ ci/runner/                # self-hosted GitHub Actions runner (Dockerfile, compose.yaml, entrypoint)
+├─ tests/                    # feature test: auth, projects, roles, workspace_users, workspace_settings, hardening
+├─ Dockerfile, docker-compose.yml, DEPLOYMENT.md, .env.production.example  # artefak deploy produksi
+├─ BLUEPRINT.md, DATA_MODEL.md, SYSTEM_CONTRACT.md, UI_SPEC.md, domains/, fixtures/  # spesifikasi
+└─ AGENTS.md, .agents/skills/  # konvensi + skill Laravel Rust
+```
+
+## Vertical Slice Referensi: Projects
+
+Modul pertama adalah **Projects** (domain `workspace-projects`) karena menjadi fondasi tenant/workspace sebelum modul lain.
+
+- **Skema**: `users`, `password_credentials`, `workspaces`, `roles`, `role_permissions`, `memberships`, `projects`, `project_memberships`, `api_tokens`.
+- **Aturan yang diterapkan**:
+  - `create` butuh izin `create`; nama di-trim, nama kosong ditolak (`project name is required`), warna default `#10b981`, pembuat otomatis menjadi anggota proyek (`project_memberships`), dalam satu transaksi.
+  - `update` dan arsip butuh izin `settings`; pengguna non-admin hanya boleh mengubah proyek yang ditugaskan (`ErrProjectAccess` → `403 FORBIDDEN`); proyek workspace lain → `404 PROJECT_NOT_FOUND`.
+  - Daftar proyek selalu workspace-scoped; `include_archived` default `true`; `include_archived=false` menyembunyikan arsip; `admin`/`super_admin` melihat semua proyek workspace, peran lain hanya proyek yang ditugaskan.
+  - Perbandingan izin case-insensitive; `super_admin` selalu diizinkan.
+- **Web (Inertia)**: `GET /projects`, `POST /projects`, `PUT /projects/{project}`, `POST|DELETE /projects/{project}/archive`, `GET|POST /login`, `POST /logout`.
+- **API (stateless, Bearer token)**: `GET/POST /api/v1/projects`, `GET/PUT /api/v1/projects/{project}`, `POST/DELETE /api/v1/projects/{project}/archive`.
+- Error API mengikuti bentuk standar `{ code, message, request_id, field_errors? }`; autentikasi gagal → `401 { code: "UNAUTHORIZED", ... }`; ID tidak valid → `400 INVALID_ID`.
+
+## Vertical Slice 2: Workspace Administration (Roles & Users)
+
+Modul **People** melengkapi fondasi Phase 0: pengelolaan peran dan anggota workspace, dengan UI di `/people/users` dan `/people/roles`.
+
+- **Roles**
+  - Web: `GET|POST /people/roles`, `PUT|DELETE /people/roles/{role}`. API: `GET|POST /api/v1/workspace/roles`, `PUT|DELETE /api/v1/workspace/roles/{role}`.
+  - Semua operasi butuh izin `users` (super_admin selalu boleh).
+  - Daftar = 5 role bawaan (urut `super_admin`, `admin`, `content_editor`, `data_analyst`, `field_staff`) + role kustom workspace; disertai `permission_catalog` 14 izin.
+  - ID role kustom: lowercase slug 1–64 (`[a-z0-9][a-z0-9_-]{0,63}`), unik global. Izin di-kanonikalisasi case-insensitive dan di-dedupe; izin tak dikenal ditolak.
+  - Hanya `super_admin` yang boleh memberi izin `features`; aktor non-super_admin juga tidak boleh memberi izin yang tidak dimilikinya.
+  - Role bawaan tidak bisa diubah/dihapus; role default workspace (`workspaces.default_role_id`) dan role yang masih dipakai anggota tidak bisa dihapus.
+- **Workspace Users**
+  - Web: `GET|POST /people/users`, `PATCH /people/users/{user}`. API: `GET|POST /api/v1/workspace/users`, `PATCH /api/v1/workspace/users/{user}`, `POST /api/v1/workspace/users/{user}/password`.
+  - Semua operasi butuh izin `users`. Daftar hanya anggota workspace aktif/nonaktif milik aktor, lengkap dengan `role_name` dan `project_ids`.
+  - Pembuatan user: email dinormalisasi lowercase + unik case-insensitive, nama di-trim, warna default `#10b981`, password opsional (8–72 byte; tanpa password akun belum bisa login sampai password diatur), penugasan proyek harus milik workspace, dan aturan `can_assign_role`: hanya `super_admin` boleh memberi `super_admin`; hanya `super_admin`/`admin` boleh memberi `admin`; aktor lain hanya boleh memberi role yang seluruh izinnya dimilikinya.
+  - Update PATCH mendukung `name`, `phone`, `color`, `role_id`, `is_active`, `project_ids` (replace), dan `password` opsional. Target ber-role `super_admin` hanya bisa diubah `super_admin`; target `admin` hanya oleh `super_admin`/`admin`.
+  - Proteksi super admin terakhir: menurunkan role atau menonaktifkan super_admin aktif terakhir ditolak (`at least one super admin must remain`).
+- **Frontend**: navigasi header menampilkan Projects, Users, Roles (menu People hanya untuk pemilik izin `users`), halaman People/Users dengan form tambah + edit inline, halaman People/Roles dengan daftar role bawaan/kustom + editor permission checklist.
+
+## Vertical Slice 3: Workspace Settings & Features
+
+- **Settings**: web `GET /settings`, `GET /settings/{tab}` (`general` | `features`), `PATCH /settings`; API `GET/PATCH /api/v1/workspace/settings`.
+  - `GET` boleh untuk izin `settings` atau `users`; `PATCH` butuh `settings` (super_admin selalu boleh).
+  - Field: `name` (trim, wajib, ≤255), `timezone` (IANA valid via `TimeZone::get`, mis. `Asia/Jakarta`, `Asia/Makassar`, `UTC`), `default_role_id` (role builtin/custom workspace). Perubahan atomik dan mengembalikan DTO terbaru.
+  - Integrasi Google (`google_oauth_client_id`, `google_oauth_redirect_uri`, `google_auth_allowed_domain`, `google_oauth_client_secret_set`) hanya-baca; secret mentah tidak pernah diekspos.
+- **Features**: API `GET /api/v1/workspace/features`, `PATCH /api/v1/workspace/features/{key}`; web `PATCH /settings/features/{key}`.
+  - 13 fitur dengan default: `pages, microsites, links, master, reports, approval, checkin, html (experimental), assets, randomSvg, documentStudio` aktif; `planner` dan `googleSignIn` nonaktif.
+  - Toggle butuh izin `features`; `randomSvg`, `planner`, `googleSignIn` hanya boleh diubah `super_admin`. Mengaktifkan `googleSignIn` mensyaratkan OAuth workspace terkonfigurasi.
+  - Override disimpan di `workspace_features`; halaman Settings menampilkan tab General (form + kartu integrasi Google) dan Features (toggle, `planner` disembunyikan, badge Experimental/Super admin).
+
+## Production Hardening
+
+- **Security headers** global: `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: geolocation=(), microphone=(), camera=(self)`.
+- **Login rate limit**: 5 percobaan/menit per kombinasi `email + IP` (framework rate limiter; `429` saat terlampaui).
+- **CORS**: `/api/*` default mengizinkan semua origin untuk klien non-browser; set `CORS_ALLOWED_ORIGINS` (dipisah koma) untuk membatasi origin browser yang diizinkan.
+- **Deploy**: lihat `DEPLOYMENT.md`, `Dockerfile`, `docker-compose.yml`, `.env.production.example`, dan `ci/runner/` untuk self-hosted GitHub Actions runner di server `152.118.116.155`.
+
+## Menjalankan Lokal
+
+```powershell
+# 1. PostgreSQL (port 5435, database nuralink)
+docker run -d --name nuralink-postgres `
+  -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=nuralink `
+  -p 127.0.0.1:5435:5432 postgres:16-alpine
+
+# 2. Lingkungan & dependency
+#    Salin .env.example → .env lalu isi APP_KEY (atau: cargo run -- key:generate)
+npm ci
+
+# 3. Migrasi + data demo
+cargo run -- migrate:fresh --seed
+
+# 4. Aset frontend
+npm run build
+
+# 5. Jalankan server (http://localhost:8000)
+cargo run
+```
+
+Untuk pengembangan frontend dengan hot reload: `npm run dev` (menjalankan server, queue worker, dan Vite).
+
+### Akun & Token Demo
+
+| Peran | Email | Password | Akses proyek |
+| --- | --- | --- | --- |
+| `admin` | `admin@nuralink.test` | `password` | Semua proyek workspace |
+| `content_editor` | `editor@nuralink.test` | `password` | Hanya `Program Studi` |
+
+Token API demo (admin): `nuralink-demo-token`
+
+```powershell
+curl.exe http://localhost:8000/api/v1/projects -H "Authorization: Bearer nuralink-demo-token" -H "Accept: application/json"
+curl.exe -X POST http://localhost:8000/api/v1/projects `
+  -H "Authorization: Bearer nuralink-demo-token" -H "Accept: application/json" -H "Content-Type: application/json" `
+  -d '{\"name\":\" Proyek Baru \",\"description\":\"Contoh\"}'
+
+curl.exe http://localhost:8000/api/v1/workspace/roles -H "Authorization: Bearer nuralink-demo-token" -H "Accept: application/json"
+curl.exe http://localhost:8000/api/v1/workspace/users -H "Authorization: Bearer nuralink-demo-token" -H "Accept: application/json"
+curl.exe -X POST http://localhost:8000/api/v1/workspace/roles `
+  -H "Authorization: Bearer nuralink-demo-token" -H "Accept: application/json" -H "Content-Type: application/json" `
+  -d '{\"id\":\"reader\",\"name\":\"Reader\",\"permissions\":[\"edit\"]}'
+```
+
+## Verifikasi
+
+```powershell
+cargo test                 # 85 feature test (auth, projects, roles, workspace_users, workspace_settings, hardening)
+cargo clippy --all-targets
+cargo fmt --check
+npm run types:check
+npm run check
+npm run build
+```
+
+## Catatan Slice & Langkah Berikutnya
+
+- Tabel `api_tokens` adalah scaffolding slice untuk bearer token stateless; saat fase identity/mobile dirancang, tabel ini dapat direkonsiliasi dengan model sesi/token resmi.
+- Konteks workspace pada sesi web saat ini diambil dari keanggotaan aktif pertama pengguna; pemilih workspace, undangan, reset password, rate limit login, dan audit belum termasuk slice ini.
+- Validasi API memakai `422 VALIDATION_ERROR` (konvensi Laravel Rust) untuk semua kegagalan validasi, termasuk kasus password user yang di fixture lama tercatat `400`; status finalnya perlu diputuskan di fase parity. Body JSON malformed pada route API ditangani framework dengan status `400` dan body `{ "message": ... }` tanpa field `code: "INVALID_REQUEST"`.
+- Belum ada fitur di luar Projects, Roles, dan Workspace Users. Menunggu arahan modul berikutnya (mis. shortlinks sebagai pilot Phase 1, master data, atau identity/invitations).
