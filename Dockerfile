@@ -51,9 +51,9 @@ COPY storage ./storage
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 
 RUN chmod +x /app/nuralink /usr/local/bin/entrypoint.sh \
-    && mkdir -p /app/storage/app /app/storage/logs \
+    && mkdir -p /app/uploads /app/storage/app /app/storage/logs \
         /app/storage/framework/cache /app/storage/framework/sessions /app/storage/framework/views \
-    && chown -R app:app /app/storage
+    && chown -R app:app /app/uploads /app/storage
 
 ENV APP_ENV=production \
     APP_BASE_PATH=/app \

@@ -44,6 +44,10 @@ services:
                 condition: service_healthy
         ports:
             - '8000:8000'
+        volumes:
+            # Artefak export (CSV/XLSX/PDF/DOCX) disimpan di /app/uploads dan harus
+            # bertahan antar-deploy serta dibagi bila replica app ditambah.
+            - nuralink_uploads:/app/uploads
         restart: unless-stopped
         # Beri waktu graceful shutdown (SERVER_SHUTDOWN_TIMEOUT=20s) selesai
         # sebelum Docker mengirim SIGKILL.
@@ -54,3 +58,4 @@ services:
 
 volumes:
     nuralink_pgdata:
+    nuralink_uploads:

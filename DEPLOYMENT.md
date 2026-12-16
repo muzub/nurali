@@ -290,7 +290,7 @@ Workflow CI berjalan di **self-hosted GitHub Actions runner** di server `152.118
 - [ ] Port PostgreSQL tidak dipublikasikan ke host; port 8000 dibatasi firewall atau hanya `127.0.0.1`.
 - [ ] TLS aktif (sertifikat valid, redirect HTTP→HTTPS, HSTS) dan reverse proxy meneruskan Host domain `APP_URL` + header `X-Forwarded-*`; pertimbangkan `trust_proxies` di `src/app.rs`.
 - [ ] Data awal produksi sudah disiapkan tanpa menjalankan seeder demo; token demo `nuralink-demo-token` tidak ada di database produksi.
-- [ ] Migrasi (`migrate --force`) berhasil dan `migrate:status` bersih; backup database dijadwalkan, terenkripsi, disimpan offsite, dan prosedur restore sudah diuji.
+- [ ] Migrasi (`migrate --force`) berhasil dan `migrate:status` bersih; backup database dijadwalkan, terenkripsi, disimpan offsite, dan prosedur restore sudah diuji. Volume `nuralink_uploads` (artefak export di `/app/uploads`) ikut dibackup atau dijadwalkan pembersihan berkala; bila menjalankan lebih dari satu replica `app`, pastikan replika berbagi volume storage yang sama atau pindahkan artefak ke object storage.
 - [ ] Logging terpusat/rotasi aktif, monitoring `/up` dan error 5xx berjalan, kapasitas disk volume dipantau.
 - [ ] Rate limiting di reverse proxy/WAF dipertimbangkan untuk `/login` dan `/api/v1`; kebijakan CORS dan manajemen `api_tokens` ditinjau.
 - [ ] Health check `GET /up` mengembalikan `200 OK` dan halaman `/login` tampil normal setelah deploy.
