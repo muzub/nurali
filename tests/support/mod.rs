@@ -179,6 +179,103 @@ pub async fn submit_public_page(app: &Application, slug: &str, answers: serde_js
     response.json()["receipt"].clone()
 }
 
+/// Creates and publishes a page, submits one public response, and returns
+/// `(asset_id, slug, submission_id, receipt_number, receipt)`.
+pub async fn create_published_submission(
+    app: &Application,
+    page_body: serde_json::Value,
+    answers: serde_json::Value,
+) -> (String, String, String, String, serde_json::Value) {
+    let (asset_id, slug) = create_published_page(app, page_body).await;
+    let receipt = submit_public_page(app, &slug, answers).await;
+    let submission_id = receipt["submission_id"].as_str().expect("submission id").to_owned();
+    let receipt_number = receipt["receipt_number"].as_str().expect("receipt number").to_owned();
+    (asset_id, slug, submission_id, receipt_number, receipt)
+}
+
+pub async fn approve_submission(app: &Application, token: &str, asset_id: &str, submission_id: &str) {
+    let status_url = format!("/api/v1/assets/{asset_id}/submissions/{submission_id}/status");
+    app.patch(&status_url)
+        .token(token)
+        .json(serde_json::json!({ "action": "start", "expected_revision": 1 }))
+        .await
+        .assert_ok();
+    app.patch(&status_url)
+        .token(token)
+        .json(serde_json::json!({ "action": "approve", "expected_revision": 2 }))
+        .await
+        .assert_ok();
+}
+
+pub async fn reject_submission(app: &Application, token: &str, asset_id: &str, submission_id: &str, reason: &str) {
+    let status_url = format!("/api/v1/assets/{asset_id}/submissions/{submission_id}/status");
+    app.patch(&status_url)
+        .token(token)
+        .json(serde_json::json!({ "action": "start", "expected_revision": 1 }))
+        .await
+        .assert_ok();
+    app.patch(&status_url)
+        .token(token)
+        .json(serde_json::json!({
+            "action": "reject",
+            "expected_revision": 2,
+            "reason": reason,
+        }))
+        .await
+        .assert_ok();
+}
+
+pub async fn update_document_settings_api(
+    app: &Application,
+    token: &str,
+    overrides: serde_json::Value,
+) -> serde_json::Value {
+    let current = app.get("/api/v1/workspace/document-settings").token(token).await;
+    current.assert_ok();
+    let mut settings = current.json()["settings"].clone();
+    let revision = settings["revision"].as_i64().expect("document settings revision");
+    let object = settings.as_object_mut().expect("document settings object");
+    object.remove("revision");
+    object.insert("expected_revision".to_owned(), serde_json::json!(revision));
+    if let Some(overrides) = overrides.as_object() {
+        for (key, value) in overrides {
+            object.insert(key.clone(), value.clone());
+        }
+    }
+    let saved = app
+        .put("/api/v1/workspace/document-settings")
+        .token(token)
+        .json(settings)
+        .await;
+    saved.assert_ok();
+    saved.json()["settings"].clone()
+}
+
+pub async fn create_document_template_api(
+    app: &Application,
+    token: &str,
+    body: serde_json::Value,
+) -> serde_json::Value {
+    let response = app.post("/api/v1/document-templates").token(token).json(body).await;
+    response.assert_created();
+    response.json()
+}
+
+pub async fn issue_document_request(
+    app: &Application,
+    token: &str,
+    asset_id: &str,
+    submission_id: &str,
+    body: serde_json::Value,
+) -> laravel::testing::TestResponse {
+    app.post(format!(
+        "/api/v1/assets/{asset_id}/submissions/{submission_id}/documents"
+    ))
+    .token(token)
+    .json(body)
+    .await
+}
+
 pub fn parse_csv(text: &str) -> Vec<Vec<String>> {
     let mut rows = Vec::new();
     let mut row = Vec::new();

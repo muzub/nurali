@@ -209,6 +209,33 @@ pub enum AppError {
     #[error("document template not found")]
     #[status(404)]
     DocumentTemplateNotFound,
+    #[error("format is disabled")]
+    #[status(403)]
+    FormatDisabled,
+    #[error("letter number is required")]
+    #[status(422)]
+    LetterNumberRequired,
+    #[error("letter number is already in use")]
+    #[status(409)]
+    LetterNumberInUse,
+    #[error("signer name and title are required")]
+    #[status(422)]
+    SignerRequired,
+    #[error("confirm the signature image before issuing")]
+    #[status(422)]
+    SignatureConfirmRequired,
+    #[error("submission has been anonymized")]
+    #[status(409)]
+    SubmissionAnonymized,
+    #[error("submission has been rejected")]
+    #[status(409)]
+    SubmissionRejected,
+    #[error("submission must be approved before issuing")]
+    #[status(409)]
+    ApprovalRequired,
+    #[error("issuance inputs or render changed")]
+    #[status(409)]
+    IssuanceInputsChanged,
     #[error("Internal server error.")]
     #[status(500)]
     Internal(String),
@@ -284,6 +311,15 @@ impl AppError {
             Self::InvalidInput(_) => "INVALID_INPUT",
             Self::FeatureDisabled => "FEATURE_DISABLED",
             Self::DocumentTemplateNotFound => "NOT_FOUND",
+            Self::FormatDisabled => "FORMAT_DISABLED",
+            Self::LetterNumberRequired => "LETTER_NUMBER_REQUIRED",
+            Self::LetterNumberInUse => "LETTER_NUMBER_IN_USE",
+            Self::SignerRequired => "SIGNER_REQUIRED",
+            Self::SignatureConfirmRequired => "SIGNATURE_CONFIRM_REQUIRED",
+            Self::SubmissionAnonymized => "SUBMISSION_ANONYMIZED",
+            Self::SubmissionRejected => "SUBMISSION_REJECTED",
+            Self::ApprovalRequired => "APPROVAL_REQUIRED",
+            Self::IssuanceInputsChanged => "ISSUANCE_INPUTS_CHANGED",
             Self::Internal(_) => "INTERNAL_ERROR",
         }
     }
@@ -336,6 +372,29 @@ pub fn web_validation(error: AppError) -> laravel::Error {
             .into(),
         AppError::DocumentTemplateNotFound => InvalidInput::new()
             .with("general", "document template not found")
+            .into(),
+        AppError::FormatDisabled => InvalidInput::new().with("general", "format is disabled").into(),
+        AppError::LetterNumberRequired => InvalidInput::new().with("general", "letter number is required").into(),
+        AppError::LetterNumberInUse => InvalidInput::new()
+            .with("general", "letter number is already in use")
+            .into(),
+        AppError::SignerRequired => InvalidInput::new()
+            .with("general", "signer name and title are required")
+            .into(),
+        AppError::SignatureConfirmRequired => InvalidInput::new()
+            .with("general", "confirm the signature image before issuing")
+            .into(),
+        AppError::SubmissionAnonymized => InvalidInput::new()
+            .with("general", "submission has been anonymized")
+            .into(),
+        AppError::SubmissionRejected => InvalidInput::new()
+            .with("general", "submission has been rejected")
+            .into(),
+        AppError::ApprovalRequired => InvalidInput::new()
+            .with("general", "submission must be approved before issuing")
+            .into(),
+        AppError::IssuanceInputsChanged => InvalidInput::new()
+            .with("general", "issuance inputs or render changed")
             .into(),
         AppError::ExportTooLarge => InvalidInput::new().with("general", "export too large").into(),
         error => error.into(),

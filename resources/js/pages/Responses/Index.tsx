@@ -105,7 +105,13 @@ export default function Index({
                             />
                         </div>
                         <aside className="min-w-0 lg:sticky lg:top-24">
-                            <ResponseDetail key={selected.id} submission={selected} abilities={abilities} />
+                            <ResponseDetail
+                                key={selected.id}
+                                submission={selected}
+                                abilities={abilities}
+                                assetId={selected_page_id ?? selected.asset_id}
+                                pageTitle={selectedPage?.title}
+                            />
                         </aside>
                     </div>
                 ) : (

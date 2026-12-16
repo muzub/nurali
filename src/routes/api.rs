@@ -5,8 +5,8 @@ use serde_json::json;
 
 use crate::auth::ApiTokens;
 use crate::http::handlers::api::{
-    assets, documents, invitations, master_data, message_templates, pages, projects, public_links, public_pages,
-    reports, roles, submissions, workspace_settings, workspace_users,
+    assets, document_issuance, documents, invitations, master_data, message_templates, pages, projects, public_links,
+    public_pages, reports, roles, submissions, workspace_settings, workspace_users,
 };
 
 pub fn routes(route: &mut Router) {
@@ -72,6 +72,14 @@ pub fn routes(route: &mut Router) {
         route.patch(
             "/assets/{asset}/submissions/{submission}/status",
             submissions::update_status,
+        );
+        route.get(
+            "/assets/{asset}/submissions/{submission}/documents",
+            document_issuance::index,
+        );
+        route.post(
+            "/assets/{asset}/submissions/{submission}/documents",
+            document_issuance::store,
         );
 
         route.post("/assets/{asset}/exports", reports::create_export_job);

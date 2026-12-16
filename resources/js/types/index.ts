@@ -18,6 +18,7 @@ export type {
     MarginsMm,
     SignatoryPreset,
 } from './documents';
+export type { IssueDocumentRequest, IssueResponse, IssuedDocument, SubmissionDocumentsView } from './documentIssuance';
 export type {
     DataRow,
     Dataset,

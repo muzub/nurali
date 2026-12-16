@@ -1,5 +1,6 @@
 pub mod api;
 pub mod auth;
+pub mod document_issuance;
 pub mod document_support;
 pub mod documents;
 pub mod invitations;

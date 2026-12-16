@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { formatDate } from '../../lib/format';
 import { formatSubmissionAnswer, resolveReviewErrors } from '../../schemas/responses';
 import type { ResponseAbilities, Submission } from '../../types';
+import DocumentIssueModal from '../documents/DocumentIssueModal';
 import Badge from '../ui/Badge';
 import Button from '../ui/Button';
 import { ReviewStageBadge, SubmissionStatusBadge } from './SubmissionBadges';
@@ -18,14 +19,17 @@ const cardClasses = 'rounded-2xl border border-line bg-white p-5 shadow-[0_1px_2
 interface ResponseDetailProps {
     submission: Submission;
     abilities: ResponseAbilities;
+    assetId: string;
+    pageTitle?: string;
 }
 
-export default function ResponseDetail({ submission, abilities }: ResponseDetailProps) {
+export default function ResponseDetail({ submission, abilities, assetId, pageTitle }: ResponseDetailProps) {
     const [reason, setReason] = useState('');
     const [acknowledged, setAcknowledged] = useState(false);
     const [pendingAction, setPendingAction] = useState<ReviewAction | null>(null);
     const [actionError, setActionError] = useState<string | null>(null);
     const [conflict, setConflict] = useState(false);
+    const [issueOpen, setIssueOpen] = useState(false);
 
     const busy = pendingAction !== null;
     const stage = (submission.review_stage || '').trim().toLowerCase();
@@ -350,6 +354,30 @@ export default function ResponseDetail({ submission, abilities }: ResponseDetail
                     ) : null}
                 </div>
             </section>
+
+            {canDecide ? (
+                <section aria-label="Dokumen respons" className={cardClasses}>
+                    <div className="mb-3">
+                        <h2 className="font-display text-base font-bold text-ink">Dokumen</h2>
+                        <p className="mt-1 text-xs leading-relaxed text-muted">
+                            Terbitkan surat atau dokumen resmi dari respons ini menggunakan template halaman.
+                        </p>
+                    </div>
+                    <Button type="button" onClick={() => setIssueOpen(true)}>
+                        Terbitkan Dokumen
+                    </Button>
+                </section>
+            ) : null}
+
+            {issueOpen ? (
+                <DocumentIssueModal
+                    assetId={assetId}
+                    submissionId={submission.id}
+                    pageTitle={pageTitle}
+                    submissionReceipt={submission.receipt_number}
+                    onClose={() => setIssueOpen(false)}
+                />
+            ) : null}
         </div>
     );
 }

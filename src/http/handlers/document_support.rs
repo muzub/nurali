@@ -1,5 +1,6 @@
 use serde_json::Value;
 
+use crate::dto::document_issuance::IssueDocumentRequest;
 use crate::dto::documents::{
     CreateDocumentTemplateRequest, UpdateDocumentSettingsRequest, UpdateDocumentTemplateRequest,
 };
@@ -7,6 +8,7 @@ use crate::support::AppError;
 
 const MAX_SETTINGS_BYTES: usize = 64 * 1024;
 const MAX_TEMPLATE_BYTES: usize = 512 * 1024;
+const MAX_ISSUE_BYTES: usize = 512 * 1024;
 
 pub fn decode_update_settings_request(body: &[u8]) -> Result<UpdateDocumentSettingsRequest, AppError> {
     if body.is_empty() || body.len() > MAX_SETTINGS_BYTES {
@@ -27,6 +29,13 @@ pub fn decode_update_template_request(body: &[u8]) -> Result<UpdateDocumentTempl
         return Err(AppError::InvalidInput("invalid document template payload".to_owned()));
     }
     serde_json::from_slice(body).map_err(|_| AppError::InvalidInput("invalid document template payload".to_owned()))
+}
+
+pub fn decode_issue_request(body: &[u8]) -> Result<IssueDocumentRequest, AppError> {
+    if body.is_empty() || body.len() > MAX_ISSUE_BYTES {
+        return Err(AppError::InvalidInput("invalid issue request payload".to_owned()));
+    }
+    serde_json::from_slice(body).map_err(|_| AppError::InvalidInput("invalid issue request payload".to_owned()))
 }
 
 pub fn parse_expected_revision_query(raw: Option<&str>) -> Result<Option<i64>, AppError> {

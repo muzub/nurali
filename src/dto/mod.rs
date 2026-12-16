@@ -1,4 +1,5 @@
 pub mod auth;
+pub mod document_issuance;
 pub mod documents;
 pub mod invitations;
 pub mod master_data;
