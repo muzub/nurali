@@ -4,6 +4,9 @@ use laravel::hash;
 use laravel::str::Uuid;
 use sha2::{Digest, Sha256};
 
+mod production;
+pub use production::{BootstrapInput, bootstrap, production};
+
 const BUILTIN_ROLES: &[(&str, &str, &[&str])] = &[
     (
         "super_admin",
@@ -70,7 +73,7 @@ pub async fn database() -> laravel::Result<()> {
     Ok(())
 }
 
-async fn seed_roles() -> laravel::Result<()> {
+pub(super) async fn seed_roles() -> laravel::Result<()> {
     for (role_id, name, permissions) in BUILTIN_ROLES {
         let role_id = *role_id;
         let name = *name;

@@ -1,7 +1,7 @@
 use laravel::auth::{Authenticate, RedirectIfAuthenticated};
 use laravel::prelude::*;
 
-use crate::http::handlers::{auth, people_users, project_archives, projects, roles, settings};
+use crate::http::handlers::{auth, links, people_users, project_archives, projects, roles, settings};
 
 pub fn routes(route: &mut Router) {
     route.redirect("/", "/projects");
@@ -33,6 +33,14 @@ pub fn routes(route: &mut Router) {
         route.get("/settings/{tab}", settings::tab);
         route.patch("/settings", settings::update);
         route.patch("/settings/features/{key}", settings::update_feature);
+
+        route.get("/links", links::index);
+        route.post("/links", links::store);
+        route.get("/links/{link}", links::show);
+        route.put("/links/{link}/draft", links::update_draft);
+        route.post("/links/{link}/publish", links::publish);
+        route.post("/links/{link}/deactivate", links::deactivate);
+        route.get("/links/{link}/qr", links::qr);
     });
 
     route.fallback(async || laravel::abort(404));

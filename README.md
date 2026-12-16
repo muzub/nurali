@@ -31,12 +31,16 @@ nurali/
 │  │  ├─ projects.rs         # ProjectDto, ProjectListDto, input/request/query structs
 │  │  ├─ roles.rs            # RoleDto, PermissionDto, RoleListDto, request role
 │  │  ├─ workspace_users.rs  # WorkspaceUserDto, request/input user workspace
-│  │  └─ workspace_settings.rs # WorkspaceSettingsDto, FeatureDto, request settings/feature
+│  │  ├─ workspace_settings.rs # WorkspaceSettingsDto, FeatureDto, request settings/feature
+│  │  └─ shortlinks.rs       # AssetDto, LinkSettingsDto, PublicLinkDto, analytics DTOs
 │  ├─ services/              # Business logic transport-agnostic
 │  │  ├─ projects.rs         # list/get/create/update/set_archived/abilities
 │  │  ├─ roles.rs            # list/create/update/delete role + aturan eskalasi
 │  │  ├─ workspace_users.rs  # list/create/update/set_password + can_assign_role + proteksi super admin
-│  │  └─ workspace_settings.rs # get/update settings + katalog & toggle fitur
+│  │  ├─ workspace_settings.rs # get/update settings + katalog & toggle fitur
+│  │  ├─ shortlinks.rs       # asset/draft/publish/deactivate, resolve/follow, UTM, helper murni
+│  │  ├─ qr.rs               # generator QR SVG/PNG + normalisasi warna/URL publik
+│  │  └─ traffic.rs          # parsing UA/referrer, hash IP, pencatatan event
 │  ├─ support/               # AppError + render error JSON/validasi
 │  ├─ models/                # Model ORM + factory (User, Project)
 │  ├─ http/handlers/         # Thin handlers
@@ -46,7 +50,9 @@ nurali/
 │  │  ├─ roles.rs            # index/store/update/destroy role (Inertia)
 │  │  ├─ people_users.rs     # index/store/update user workspace (Inertia)
 │  │  ├─ settings.rs         # index/tab/update settings + update feature (Inertia)
-│  │  └─ api/                # handler JSON /api/v1 (projects, roles, workspace_users, workspace_settings)
+│  │  ├─ links.rs            # katalog/editor Short Links + QR (Inertia)
+│  │  ├─ redirect_links.rs   # /s/{slug} & /r/{slug} native redirect + interstitial
+│  │  └─ api/                # handler JSON /api/v1 (projects, roles, workspace_users, workspace_settings, assets, public_links)
 │  ├─ http/middleware/       # HandleInertiaRequests, security headers (Referrer/Permissions/XCTO/XFO)
 │  ├─ http/middleware/       # HandleInertiaRequests (shared props)
 │  ├─ routes/                # web.rs, api.rs (prefix /api/v1), channels.rs
@@ -56,14 +62,15 @@ nurali/
 │  ├─ migrations/            # users, workspaces, roles, memberships, projects, api_tokens, ...
 │  └─ seeders/mod.rs         # role bawaan + workspace demo + token demo
 ├─ resources/js/
-│  ├─ types/                 # mirror DTO Rust (project, auth, role, workspaceUser, settings)
-│  ├─ schemas/               # validasi form (project, role, workspaceUser, settings)
+│  ├─ types/                 # mirror DTO Rust (project, auth, role, workspaceUser, settings, shortlink)
+│  ├─ schemas/               # validasi form (project, role, workspaceUser, settings, shortlink)
 │  ├─ lib/                   # helper murni (format.ts, access.ts)
 │  ├─ components/ui/         # komponen murni (Button, Field, Badge, EmptyState)
 │  ├─ components/projects/   # ProjectCard, ProjectForm
 │  ├─ components/people/     # RoleCard, RoleForm, UserCard, UserForm
-│  ├─ layouts/               # WorkspaceLayout (navigasi Projects/Users/Roles/Settings)
-│  └─ pages/                 # Projects/Index, People/Users, People/Roles, Settings/Index, Auth/Login, Error
+│  ├─ components/links/      # katalog, create form, editor, distribusi/QR, badge, copy
+│  ├─ layouts/               # WorkspaceLayout (navigasi Projects/Links/Users/Roles/Settings)
+│  └─ pages/                 # Projects/Index, Links/Index, People/Users, People/Roles, Settings/Index, Auth/Login, Error
 ├─ database/migrations/ + seeders/
 ├─ ci/runner/                # self-hosted GitHub Actions runner (Dockerfile, compose.yaml, entrypoint)
 ├─ tests/                    # feature test: auth, projects, roles, workspace_users, workspace_settings, hardening
@@ -116,11 +123,26 @@ Modul **People** melengkapi fondasi Phase 0: pengelolaan peran dan anggota works
   - Toggle butuh izin `features`; `randomSvg`, `planner`, `googleSignIn` hanya boleh diubah `super_admin`. Mengaktifkan `googleSignIn` mensyaratkan OAuth workspace terkonfigurasi.
   - Override disimpan di `workspace_features`; halaman Settings menampilkan tab General (form + kartu integrasi Google) dan Features (toggle, `planner` disembunyikan, badge Experimental/Super admin).
 
+## Vertical Slice 4: Short Links (Pilot Phase 1)
+
+- **Katalog & editor**: web `/links` dan `/links/{id}` (Inertia) dengan katalog, form buat tautan, editor draft (target, slug, judul, mode timer/instant/manual, status 301/302/307, password, expiry, fallback, batas klik, UTM, tampilan interstitial, pass-query, open-in-new-tab, branding), tombol Simpan Draft / Publish / Nonaktifkan, serta panel QR (SVG/PNG).
+- **API aset (Bearer token)**: `GET/POST /api/v1/assets`, `GET /api/v1/assets/{asset}`, `PUT /api/v1/assets/{asset}/draft`, `POST /api/v1/assets/{asset}/publish`, `POST /api/v1/assets/{asset}/deactivate`, `GET /api/v1/assets/{asset}/analytics`, `GET /api/v1/assets/{asset}/qr`.
+  - Izin terpisah: `create`, `edit` (content_editor hanya miliknya), `publish` (publish/deactivate; content_editor hanya miliknya), `responses` (analytics). Project scope divalidasi; aset workspace lain → `404 NOT_FOUND`.
+  - Draft revision optimistik (`expected_revision`; konflik → `409 CONFLICT`). Publish membuat versi aktif baru (`asset_published_versions`), men-supersede versi lama, menolak slug tidak valid/kolisi. Draft-only tidak pernah bisa diakses publik.
+  - Link setting: URL tujuan dinormalisasi (`https://` untuk host tanpa skema) dan ditolak jika userinfo/host kosong (`422 UNSAFE_URL`); password (bcrypt atas digest SHA-256 ber-prefix) tidak pernah diekspos; expiry eksklusif; fallback tervalidasi; UTM merge mempertahankan key tujuan.
+- **Publik (anonim, no-store)**:
+  - `GET /api/v1/public/links/{slug}` → metadata `PublicLinkDto` (`available`, `unavailable_reason`, target hanya untuk link tersedia & tidak protected, fallback tervalidasi).
+  - `POST /api/v1/public/links/{slug}/unlock` (cek password, rate limit 10/menit/IP, tanpa menambah klik) dan `POST /api/v1/public/links/{slug}/resolve` (follow: verifikasi password, konsumsi kuota klik atomik, merge UTM, teruskan query kecuali `pwd`/`password`, fallback untuk error lifecycle/kuota, catat event redirect).
+  - Native `GET /s/{slug}` & `GET /r/{slug}`: redirect instant untuk link publik tak terproteksi, atau HTML interstitial aman (password gate, countdown timer pause/resume/skip, manual button, open-in-new-tab, tema, branding).
+- **QR**: `GET /api/v1/assets/{asset}/qr` (auth + project access) dan `GET /api/v1/public/qr/{slug}` (hanya Published), plus `GET /links/{id}/qr` (session web). Mendukung `format=svg|png`, `size` (PNG cap 2048), `fg`, `bg` (termasuk `transparent`), warna invalid fallback, `nosniff`.
+- **Traffic & analytics**: event `view`/`redirect` disimpan di `traffic_events` (channel dari referrer, device/browser/OS dari User-Agent, IP hash 16 hex). `GET /api/v1/assets/{asset}/analytics` (izin `responses` + project access) mengembalikan summary (views, clicks, redirects, CTR, unique visitors), breakdown devices/channels, timeline 366 hari, dan 50 event terbaru.
+
 ## Production Hardening
 
 - **Security headers** global: `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: geolocation=(), microphone=(), camera=(self)`.
 - **Login rate limit**: 5 percobaan/menit per kombinasi `email + IP` (framework rate limiter; `429` saat terlampaui).
 - **CORS**: `/api/*` default mengizinkan semua origin untuk klien non-browser; set `CORS_ALLOWED_ORIGINS` (dipisah koma) untuk membatasi origin browser yang diizinkan.
+- **Bootstrap produksi**: `db:seed production --force` (`database/seeders/production.rs`) hanya membuat role bawaan, satu workspace, dan satu `super_admin` aktif dari env `BOOTSTRAP_ADMIN_EMAIL`/`BOOTSTRAP_ADMIN_PASSWORD` (opsional `BOOTSTRAP_ADMIN_NAME`, `BOOTSTRAP_WORKSPACE_NAME`, `BOOTSTRAP_WORKSPACE_SLUG`); idempoten, tanpa workspace/proyek/user/token demo. Seeder default tetap untuk demo/staging saja. Detail di `DEPLOYMENT.md`.
 - **Deploy**: lihat `DEPLOYMENT.md`, `Dockerfile`, `docker-compose.yml`, `.env.production.example`, dan `ci/runner/` untuk self-hosted GitHub Actions runner di server `152.118.116.155`.
 
 ## Menjalankan Lokal
@@ -172,7 +194,7 @@ curl.exe -X POST http://localhost:8000/api/v1/workspace/roles `
 ## Verifikasi
 
 ```powershell
-cargo test                 # 85 feature test (auth, projects, roles, workspace_users, workspace_settings, hardening)
+cargo test                 # 126 feature test (auth, bootstrap, projects, roles, workspace_users, workspace_settings, shortlinks, hardening)
 cargo clippy --all-targets
 cargo fmt --check
 npm run types:check
@@ -185,4 +207,5 @@ npm run build
 - Tabel `api_tokens` adalah scaffolding slice untuk bearer token stateless; saat fase identity/mobile dirancang, tabel ini dapat direkonsiliasi dengan model sesi/token resmi.
 - Konteks workspace pada sesi web saat ini diambil dari keanggotaan aktif pertama pengguna; pemilih workspace, undangan, reset password, rate limit login, dan audit belum termasuk slice ini.
 - Validasi API memakai `422 VALIDATION_ERROR` (konvensi Laravel Rust) untuk semua kegagalan validasi, termasuk kasus password user yang di fixture lama tercatat `400`; status finalnya perlu diputuskan di fase parity. Body JSON malformed pada route API ditangani framework dengan status `400` dan body `{ "message": ... }` tanpa field `code: "INVALID_REQUEST"`.
-- Belum ada fitur di luar Projects, Roles, dan Workspace Users. Menunggu arahan modul berikutnya (mis. shortlinks sebagai pilot Phase 1, master data, atau identity/invitations).
+- Shortlinks: pencatatan traffic berjalan sinkron di database (belum ada antrean async 5000 event/drop counter), body JSON malformed pada `unlock`/`resolve` memakai bentuk error 400 framework (tanpa `code: "INVALID_JSON"`), dan kegagalan rate limiter dipetakan ke 500. Helper murni (`merge_utm`, `validate_destination`, `categorize_referrer`, QR, dsb.) tersedia publik di `app::services::shortlinks` untuk parity test lanjutan.
+- Belum ada fitur di luar Projects, Roles, Workspace Users, Settings/Features, dan Short Links. Modul berikutnya sesuai blueprint: Master Data (Phase 2), Pages/Submissions, Reports.

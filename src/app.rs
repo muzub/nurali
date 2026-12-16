@@ -20,6 +20,7 @@ pub fn configure() -> ApplicationBuilder {
                 .web(routes::web::routes)
                 .api(routes::api::routes)
                 .routes(routes::health::routes)
+                .routes(routes::public_links::routes)
                 .api_prefix("/api/v1")
                 .channels(routes::channels::routes);
         })

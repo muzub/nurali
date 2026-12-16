@@ -29,6 +29,39 @@ pub enum AppError {
     #[error("Workspace not found.")]
     #[status(404)]
     WorkspaceNotFound,
+    #[error("Asset not found.")]
+    #[status(404)]
+    AssetNotFound,
+    #[error("Link not found.")]
+    #[status(404)]
+    LinkNotFound,
+    #[error("Invalid password.")]
+    #[status(401)]
+    InvalidPassword,
+    #[error("Too many requests.")]
+    #[status(429)]
+    RateLimited,
+    #[error("short link is inactive or its published version changed")]
+    #[status(410)]
+    LinkUnavailable,
+    #[error("short link has expired")]
+    #[status(410)]
+    LinkExpired,
+    #[error("short link click limit reached")]
+    #[status(410)]
+    LinkLimitReached,
+    #[error("{0}")]
+    #[status(422)]
+    UnsafeUrl(String),
+    #[error("draft revision conflict")]
+    #[status(409)]
+    Conflict,
+    #[error("invalid JSON body")]
+    #[status(400)]
+    InvalidJson,
+    #[error("Failed to generate QR code.")]
+    #[status(500)]
+    QrError,
     #[error("Internal server error.")]
     #[status(500)]
     Internal(String),
@@ -45,6 +78,16 @@ impl AppError {
             Self::RoleNotFound => "ROLE_NOT_FOUND",
             Self::WorkspaceUserNotFound => "WORKSPACE_USER_NOT_FOUND",
             Self::WorkspaceNotFound => "WORKSPACE_NOT_FOUND",
+            Self::AssetNotFound | Self::LinkNotFound => "NOT_FOUND",
+            Self::InvalidPassword => "INVALID_PASSWORD",
+            Self::RateLimited => "RATE_LIMITED",
+            Self::LinkUnavailable => "LINK_UNAVAILABLE",
+            Self::LinkExpired => "LINK_EXPIRED",
+            Self::LinkLimitReached => "LINK_LIMIT_REACHED",
+            Self::UnsafeUrl(_) => "UNSAFE_URL",
+            Self::Conflict => "CONFLICT",
+            Self::InvalidJson => "INVALID_JSON",
+            Self::QrError => "QR_ERROR",
             Self::Internal(_) => "INTERNAL_ERROR",
         }
     }
@@ -67,7 +110,7 @@ pub fn web_validation(error: AppError) -> laravel::Error {
 }
 
 pub fn render_invalid_input(error: &InvalidInput, request: &Request, status: StatusCode) -> Option<Response> {
-    if !request.expects_json() {
+    if !request.expects_json() && !is_public_native_path(request) {
         return None;
     }
 
@@ -89,7 +132,10 @@ pub fn render_invalid_input(error: &InvalidInput, request: &Request, status: Sta
 }
 
 pub fn respond_unauthenticated(response: Response, error: &laravel::Error, request: &Request) -> Response {
-    if request.expects_json() && error.status() == StatusCode::UNAUTHORIZED {
+    if request.expects_json()
+        && error.status() == StatusCode::UNAUTHORIZED
+        && error.downcast_ref::<AppError>().is_none()
+    {
         let body = serde_json::json!({
             "code": "UNAUTHORIZED",
             "message": "Unauthenticated.",
@@ -103,7 +149,7 @@ pub fn respond_unauthenticated(response: Response, error: &laravel::Error, reque
 }
 
 pub fn render_app_error(error: &AppError, request: &Request, status: StatusCode) -> Option<Response> {
-    if !request.expects_json() {
+    if !request.expects_json() && !is_public_native_path(request) {
         return None;
     }
 
@@ -118,6 +164,11 @@ pub fn render_app_error(error: &AppError, request: &Request, status: StatusCode)
     }
 
     Some((status, Json(body)).into_response())
+}
+
+fn is_public_native_path(request: &Request) -> bool {
+    let path = request.path();
+    path == "/s" || path.starts_with("/s/") || path == "/r" || path.starts_with("/r/")
 }
 
 fn request_id(request: &Request) -> String {

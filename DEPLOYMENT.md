@@ -111,16 +111,29 @@ docker compose --env-file .env.production run --rm app ./nuralink migrate:status
 - Migrasi bersifat **forward-only** (tidak ada rollback). Jangan edit/rename file migrasi yang sudah pernah jalan di produksi; tambahkan migrasi baru. Untuk rolling deploy dengan dua versi hidup bersamaan, rancang migrasi secara kompatibel mundur (tambah kolom nullable dulu, isi data, baru hapus kolom di rilis berikutnya).
 - `migrate:fresh` menghapus semua tabel — jangan pernah dijalankan di produksi.
 
-## 6. Seeding: hanya untuk demo/non-produksi
+## 6. Seeding: produksi vs demo
 
-Seeder default (`./nuralink db:seed --force`) membuat role bawaan **sekaligus data demo**: workspace `PSB FEB UI`, proyek contoh, akun `admin@nuralink.test` dan `editor@nuralink.test` dengan password `password`, serta token API demo `nuralink-demo-token`. **Jangan jalankan seeder demo di produksi.**
+Seeder default (`./nuralink db:seed --force`) hanya untuk **staging/demo**: ia membuat role bawaan sekaligus data demo (workspace `PSB FEB UI`, proyek contoh, akun `admin@nuralink.test` dan `editor@nuralink.test` dengan password `password`, serta token API demo `nuralink-demo-token`). **Jangan jalankan seeder default di produksi.**
+
+Untuk produksi gunakan seeder `production` yang hanya membuat role bawaan, satu workspace, dan satu akun `super_admin` aktif tanpa data demo. Seeder ini idempoten (aman dijalankan ulang; user yang sudah ada dipromosikan menjadi `super_admin` aktif dan password yang sudah ada tidak ditimpa).
+
+```bash
+# Wajib: BOOTSTRAP_ADMIN_EMAIL dan BOOTSTRAP_ADMIN_PASSWORD (8-72 byte).
+# Opsional: BOOTSTRAP_WORKSPACE_NAME (default "Nuralink"), BOOTSTRAP_WORKSPACE_SLUG
+# (diturunkan dari nama workspace), BOOTSTRAP_ADMIN_NAME (default "Super Admin").
+docker compose --env-file .env.production run --rm \
+  -e BOOTSTRAP_ADMIN_EMAIL=admin@domain-anda \
+  -e BOOTSTRAP_ADMIN_PASSWORD='password-awal-yang-kuat' \
+  -e BOOTSTRAP_WORKSPACE_NAME='Nuralink' \
+  app ./nuralink db:seed production --force
+```
+
+Setelah bootstrap, hapus/rahasilkan variabel `BOOTSTRAP_ADMIN_PASSWORD` dari shell/secret, lalu login dan segera ganti password bila perlu. Database hasil `migrate --force` tetap kosong sampai seeder `production` dijalankan; role bawaan + workspace + super_admin adalah data minimum agar aplikasi dapat digunakan.
 
 ```bash
 # Hanya untuk staging/demo, bukan produksi:
 docker compose --env-file .env.production run --rm app ./nuralink db:seed --force
 ```
-
-Catatan penting untuk produksi: saat ini belum ada seeder/command khusus produksi yang terpisah dari data demo. Database baru hasil `migrate --force` sudah berisi skema, tetapi role bawaan (`super_admin`, `admin`, `content_editor`, `data_analyst`, `field_staff`), workspace, user admin, dan password belum terisi. Sampai tersedia bootstrap produksi khusus, siapkan data awal tersebut lewat SQL/prosedur internal (role + `role_permissions`, workspace, user + `password_credentials` hash bcrypt, membership) atau minta pengembangan menambahkan seeder produksi tanpa data demo. Jangan mengandalkan akun demo untuk produksi.
 
 ## 7. Health check `/up`
 

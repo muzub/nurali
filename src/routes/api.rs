@@ -3,7 +3,7 @@ use laravel::prelude::*;
 use serde_json::json;
 
 use crate::auth::ApiTokens;
-use crate::http::handlers::api::{projects, roles, workspace_settings, workspace_users};
+use crate::http::handlers::api::{assets, projects, public_links, roles, workspace_settings, workspace_users};
 
 pub fn routes(route: &mut Router) {
     route.get("/version", async || Json(json!({ "laravel": laravel::VERSION })));
@@ -30,5 +30,19 @@ pub fn routes(route: &mut Router) {
         route.patch("/workspace/settings", workspace_settings::update);
         route.get("/workspace/features", workspace_settings::features);
         route.patch("/workspace/features/{key}", workspace_settings::update_feature);
+
+        route.get("/assets", assets::index);
+        route.post("/assets", assets::store);
+        route.get("/assets/{asset}", assets::show);
+        route.put("/assets/{asset}/draft", assets::update_draft);
+        route.post("/assets/{asset}/publish", assets::publish);
+        route.post("/assets/{asset}/deactivate", assets::deactivate);
+        route.get("/assets/{asset}/analytics", assets::analytics);
+        route.get("/assets/{asset}/qr", assets::qr);
     });
+
+    route.get("/public/links/{slug}", public_links::show);
+    route.post("/public/links/{slug}/unlock", public_links::unlock);
+    route.post("/public/links/{slug}/resolve", public_links::resolve);
+    route.get("/public/qr/{slug}", public_links::qr);
 }
