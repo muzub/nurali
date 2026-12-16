@@ -5,7 +5,8 @@ use serde_json::json;
 
 use crate::auth::ApiTokens;
 use crate::http::handlers::api::{
-    assets, master_data, projects, public_links, roles, workspace_settings, workspace_users,
+    assets, master_data, pages, projects, public_links, public_pages, roles, submissions, workspace_settings,
+    workspace_users,
 };
 
 pub fn routes(route: &mut Router) {
@@ -43,6 +44,20 @@ pub fn routes(route: &mut Router) {
         route.get("/assets/{asset}/analytics", assets::analytics);
         route.get("/assets/{asset}/qr", assets::qr);
 
+        route.get("/pages", pages::index);
+        route.post("/pages", pages::store);
+        route.get("/pages/{page}", pages::show);
+        route.put("/pages/{page}/draft", pages::update_draft);
+        route.post("/pages/{page}/publish", pages::publish);
+        route.post("/pages/{page}/deactivate", pages::deactivate);
+
+        route.get("/assets/{asset}/submissions", submissions::index);
+        route.get("/assets/{asset}/submissions/{submission}", submissions::show);
+        route.patch(
+            "/assets/{asset}/submissions/{submission}/status",
+            submissions::update_status,
+        );
+
         route.get("/datasets", master_data::index);
         route.get("/datasets/page-links", master_data::page_links);
         route
@@ -72,4 +87,8 @@ pub fn routes(route: &mut Router) {
     route.post("/public/links/{slug}/unlock", public_links::unlock);
     route.post("/public/links/{slug}/resolve", public_links::resolve);
     route.get("/public/qr/{slug}", public_links::qr);
+
+    route.get("/public/pages/{slug}", public_pages::show);
+    route.post("/public/pages/{slug}/unlock", public_pages::unlock);
+    route.post("/public/pages/{slug}/submit", public_pages::submit);
 }

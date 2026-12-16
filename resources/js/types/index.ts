@@ -10,6 +10,23 @@ export type {
     OptionList,
     OptionListPublication,
 } from './masterData';
+export type {
+    Choice,
+    PageAbilities,
+    PageAsset,
+    PageDetail,
+    PageDraft,
+    PageField,
+    PageSettings,
+    PagesIndexProps,
+    PublicPage,
+    PublicPageSettings,
+    ResponseAbilities,
+    ResponsesIndexProps,
+    Submission,
+    SubmissionAnswer,
+    SubmissionPagination,
+} from './pages';
 export type { Project, ProjectAbilities, ProjectsIndexProps } from './project';
 export type { PermissionDto, Role, RoleAbilities, RoleListDto, RolesIndexProps } from './role';
 export type { FeatureFlag, SettingsAbilities, SettingsIndexProps, WorkspaceSettings } from './settings';

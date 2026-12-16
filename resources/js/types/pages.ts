@@ -1,0 +1,164 @@
+// Mirrors the page, public page, and response DTOs in `src/dto/` (backend).
+import type { Project } from './project';
+
+export interface PageAsset {
+    id: string;
+    workspace_id: string;
+    project_id?: string | null;
+    owner_id: string;
+    type: string;
+    title: string;
+    description: string;
+    slug: string;
+    status: 'Draft' | 'Published' | 'Inactive';
+    color: string;
+    revision: number;
+    clicks: number;
+    views: number;
+    created_at: string;
+    updated_at: string;
+}
+
+export interface Choice {
+    id: string;
+    label: string;
+}
+
+export interface PageField {
+    id: string;
+    type: string;
+    label: string;
+    required: boolean;
+    description: string;
+    placeholder: string;
+    options: Choice[];
+    sensitive: boolean;
+    default_value: string;
+}
+
+export interface PageSettings {
+    locale: string;
+    collect_responses: boolean;
+    allow_manual: boolean;
+    receipt: boolean;
+    approval: boolean;
+    protected: boolean;
+    password_set: boolean;
+    start_at?: string | null;
+    end_at?: string | null;
+    unique_key: boolean;
+    unique_field_id?: string | null;
+    ticket: boolean;
+    show_tracking_stages: boolean;
+    result_mode: string;
+}
+
+export interface PageDraft {
+    asset_id: string;
+    fields: PageField[];
+    settings: PageSettings;
+    revision: number;
+    updated_by?: string | null;
+    updated_at: string;
+}
+
+export interface PageDetail {
+    asset: PageAsset;
+    draft: PageDraft;
+}
+
+export interface PageAbilities {
+    create: boolean;
+    edit: boolean;
+    publish: boolean;
+}
+
+export interface PagesIndexProps {
+    pages: PageAsset[];
+    selected: PageDetail | null;
+    projects: Project[];
+    abilities: PageAbilities;
+    [key: string]: unknown;
+}
+
+export interface SubmissionAnswer {
+    field_id: string;
+    type: string;
+    label: string;
+    value: unknown;
+    pin_protected?: boolean;
+    sensitive?: boolean;
+}
+
+export interface Submission {
+    id: string;
+    asset_id: string;
+    workspace_id: string;
+    project_id: string;
+    version: number;
+    status: string;
+    review_stage: string;
+    review_revision: number;
+    review_reason?: string;
+    receipt_number: string;
+    idempotency_key?: string;
+    unique_key_value?: string;
+    answers: Record<string, SubmissionAnswer>;
+    client_ip: string;
+    user_agent: string;
+    is_sample: boolean;
+    created_at: string;
+    updated_at: string;
+}
+
+export interface SubmissionPagination {
+    page: number;
+    limit: number;
+    total: number;
+    total_pages: number;
+}
+
+export interface ResponseAbilities {
+    review: boolean;
+    decide: boolean;
+}
+
+export interface ResponsesIndexProps {
+    pages: PageAsset[];
+    selected_page_id: string | null;
+    submissions: Submission[];
+    pagination: SubmissionPagination;
+    selected: Submission | null;
+    abilities: ResponseAbilities;
+    [key: string]: unknown;
+}
+
+export interface PublicPageSettings {
+    locale: string;
+    collect_responses: boolean;
+    allow_manual: boolean;
+    receipt: boolean;
+    approval: boolean;
+    protected: boolean;
+    password_set: boolean;
+    start_at?: string | null;
+    end_at?: string | null;
+    unique_key: boolean;
+    unique_field_id?: string | null;
+    ticket: boolean;
+    show_tracking_stages: boolean;
+    result_mode: string;
+}
+
+export interface PublicPage {
+    asset_id: string;
+    type: string;
+    title: string;
+    description: string;
+    slug: string;
+    version: number;
+    color: string;
+    locked: boolean;
+    fields?: PageField[] | null;
+    settings: PublicPageSettings;
+}

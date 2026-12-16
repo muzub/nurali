@@ -33,7 +33,8 @@ nurali/
 │  │  ├─ workspace_users.rs  # WorkspaceUserDto, request/input user workspace
 │  │  ├─ workspace_settings.rs # WorkspaceSettingsDto, FeatureDto, request settings/feature
 │  │  ├─ shortlinks.rs       # AssetDto, LinkSettingsDto, PublicLinkDto, analytics DTOs
-│  │  └─ master_data.rs      # DatasetDto/Version, ImportPreview, OptionList, LookupResult
+│  │  ├─ master_data.rs      # DatasetDto/Version, ImportPreview, OptionList, LookupResult
+│  │  └─ pages.rs            # FieldDto/Settings, PageDraft/Detail, Submission, Receipt, Review
 │  ├─ services/              # Business logic transport-agnostic
 │  │  ├─ projects.rs         # list/get/create/update/set_archived/abilities
 │  │  ├─ roles.rs            # list/create/update/delete role + aturan eskalasi
@@ -43,7 +44,8 @@ nurali/
 │  │  ├─ qr.rs               # generator QR SVG/PNG + normalisasi warna/URL publik
 │  │  ├─ traffic.rs          # parsing UA/referrer, hash IP, pencatatan event
 │  │  ├─ master_data.rs      # dataset berversi, option list + publikasi, lookup, abilities
-│  │  └─ master_data/        # parser delimited + validasi dataset (helper publik)
+│  │  ├─ master_data/        # parser delimited + validasi dataset (helper publik)
+│  │  └─ pages.rs            # form builder, publikasi halaman, unlock/submit publik, review submission
 │  ├─ support/               # AppError + render error JSON/validasi
 │  ├─ models/                # Model ORM + factory (User, Project)
 │  ├─ http/handlers/         # Thin handlers
@@ -55,8 +57,11 @@ nurali/
 │  │  ├─ settings.rs         # index/tab/update settings + update feature (Inertia)
 │  │  ├─ links.rs            # katalog/editor Short Links + QR (Inertia)
 │  │  ├─ master_data.rs      # halaman Master Data + mutasi dataset/option list (Inertia)
+│  │  ├─ pages.rs            # halaman Pages: katalog, form builder, publish/deactivate
+│  │  ├─ responses.rs        # halaman Responses: daftar submission + aksi review
+│  │  ├─ public_pages.rs     # render Inertia /p/{slug}
 │  │  ├─ redirect_links.rs   # /s/{slug} & /r/{slug} native redirect + interstitial
-│  │  └─ api/                # handler JSON /api/v1 (projects, roles, workspace_users, workspace_settings, assets, public_links, master_data)
+│  │  └─ api/                # handler JSON /api/v1 (projects, ..., pages, submissions, public_pages)
 │  ├─ http/middleware/       # HandleInertiaRequests, security headers (Referrer/Permissions/XCTO/XFO)
 │  ├─ http/middleware/       # HandleInertiaRequests (shared props)
 │  ├─ routes/                # web.rs, api.rs (prefix /api/v1), channels.rs
@@ -66,16 +71,18 @@ nurali/
 │  ├─ migrations/            # users, workspaces, roles, memberships, projects, api_tokens, ...
 │  └─ seeders/mod.rs         # role bawaan + workspace demo + token demo
 ├─ resources/js/
-│  ├─ types/                 # mirror DTO Rust (project, auth, role, workspaceUser, settings, shortlink, masterData)
-│  ├─ schemas/               # validasi form (project, role, workspaceUser, settings, shortlink, masterData)
+│  ├─ types/                 # mirror DTO Rust (project, auth, role, workspaceUser, settings, shortlink, masterData, pages)
+│  ├─ schemas/               # validasi form (project, role, workspaceUser, settings, shortlink, masterData, pages, publicPage, responses)
 │  ├─ lib/                   # helper murni (format, access, masterCsv, optionCatalog)
 │  ├─ components/ui/         # komponen murni (Button, Field, Badge, EmptyState)
 │  ├─ components/projects/   # ProjectCard, ProjectForm
 │  ├─ components/people/     # RoleCard, RoleForm, UserCard, UserForm
 │  ├─ components/links/      # katalog, create form, editor, distribusi/QR, badge, copy
 │  ├─ components/master/     # katalog dataset, editor tabel, impor CSV, option list + publikasi
-│  ├─ layouts/               # WorkspaceLayout (navigasi Projects/Links/Master Data/Users/Roles/Settings)
-│  └─ pages/                 # Projects/Index, Links/Index, MasterData/Index, People/Users, People/Roles, Settings/Index, Auth/Login, Error
+│  ├─ components/pages/      # katalog page, form builder field, panel settings, field form publik
+│  ├─ components/responses/  # daftar submission, badge status/stage, detail jawaban + aksi review
+│  ├─ layouts/               # WorkspaceLayout (navigasi Projects/Pages/Links/Master Data/Responses/Users/Roles/Settings)
+│  └─ pages/                 # Projects/Index, Pages/Index, Pages/Public, Links/Index, MasterData/Index, Responses/Index, People/Users, People/Roles, Settings/Index, Auth/Login, Error
 ├─ database/migrations/ + seeders/
 ├─ ci/runner/                # self-hosted GitHub Actions runner (Dockerfile, compose.yaml, entrypoint)
 ├─ tests/                    # feature test: auth, projects, roles, workspace_users, workspace_settings, hardening
@@ -153,6 +160,15 @@ Modul **People** melengkapi fondasi Phase 0: pengelolaan peran dan anggota works
 - **Operator lookup**: `GET /api/v1/datasets/{id}/lookup?key=&key_column=&version=` → `{found, key, dataset_id, version, data?}`; versi nonpositif default 1, key kosong → `found:false`, pencocokan case-fold trim exact, `key_column` diabaikan (legacy quirk).
 - **Belum termasuk slice ini**: public page lookup/OTP (bergantung modul Pages/Submissions), usage check `DATASET_IN_USE` saat arsip, `MEMBER_PROFILE_OPTION_LIST_IN_USE`, dan `page-links` masih mengembalikan `{}`.
 
+## Vertical Slice 6: Pages (Form Builder) & Submissions
+
+- **Pages berversi**: web `/pages` & `/pages/{id}` (Inertia) dengan katalog, pembuatan halaman, form builder (15 tipe field: `short`, `paragraph`, `dropdown`, `choice`, `checkboxes`, `date`, `email`, `number`, `phone`, `rating`, `pin`, `heading`, `markdown`, `break`, `terms`), pengaturan halaman (locale, collect responses, receipt, approval, allow manual, jadwal `start_at`/`end_at`, proteksi password, unique key, tiket, tracking stage, result mode), simpan draft dengan `expected_revision` (409 `REVISION_CONFLICT`), publish, dan deactivate.
+- **API Pages (Bearer)**: `GET/POST /api/v1/pages`, `GET /api/v1/pages/{page}`, `PUT /api/v1/pages/{page}/draft`, `POST /api/v1/pages/{page}/publish`, `POST /api/v1/pages/{page}/deactivate`. Izin: `create` (buat), `edit` (draft; content_editor hanya miliknya), `publish` (publish/deactivate). Validasi field & settings → `422 VALIDATION_FAILED` dengan `field_errors`; isolasi workspace → `404 PAGE_NOT_FOUND`; project scope → `403`.
+- **Publik**: `GET /p/{slug}` (Inertia fetch API), `GET /api/v1/public/pages/{slug}`, `POST /api/v1/public/pages/{slug}/unlock` (rate limit 5/menit/IP; password diverifikasi terhadap hash; token HMAC-like `v1.{asset}.{version}.{expiry}.{sha256}`), `POST /api/v1/public/pages/{slug}/submit` (rate limit 20/menit/IP, `Idempotency-Key` replay 201 / konflik 409 `IDEMPOTENCY_CONFLICT`, optimistic `expected_version` → 409 `SUBMISSION_CONFLICT`, unique key → 409 `UNIQUE_KEY_DUPLICATE`).
+  - Submit memvalidasi jawaban per field (required, email, phone, number, date, opsi dropdown/choice/checkboxes, rating 1–5, terms, PIN di-hash), menyimpan `answers` + fingerprint + receipt `RC-{tahun}-{20 hex}`; dukungan tiket (`ticket_token`), redaksi otomatis PIN/sensitive untuk operator tanpa izin `sensitive`.
+- **Submissions/Responses**: web `/responses` (filter halaman, pagination, detail jawaban, aksi review `start`/`approve`/`reject`/`reopen` dengan `expected_revision`, alasan wajib saat reject, konfirmasi dampak reopen); API `GET /api/v1/assets/{asset}/submissions`, `GET .../submissions/{submission}`, `PATCH .../submissions/{submission}/status` (izin `responses`; approve/reject butuh `approve`; error `REVIEW_CONFLICT`/`INVALID_REVIEW`/`REJECTION_BASIS_REQUIRED`/`REOPEN_IMPACT_REQUIRED`).
+- **Belum termasuk slice ini**: branching/conditional logic, lampiran file, notes endpoint, OTP/Google sign-in, Turnstile, officer assignment/SLA, aksi anonymize/sample, dan status kustom.
+
 ## Production Hardening
 
 - **Security headers** global: `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: geolocation=(), microphone=(), camera=(self)`.
@@ -210,7 +226,7 @@ curl.exe -X POST http://localhost:8000/api/v1/workspace/roles `
 ## Verifikasi
 
 ```powershell
-cargo test                 # 164 feature test (auth, bootstrap, projects, roles, workspace_users, workspace_settings, shortlinks, master_data, hardening)
+cargo test                 # 190 feature test (auth, bootstrap, projects, roles, workspace_users, workspace_settings, shortlinks, master_data, pages, submissions, hardening)
 cargo clippy --all-targets
 cargo fmt --check
 npm run types:check
@@ -224,4 +240,6 @@ npm run build
 - Konteks workspace pada sesi web saat ini diambil dari keanggotaan aktif pertama pengguna; pemilih workspace, undangan, reset password, rate limit login, dan audit belum termasuk slice ini.
 - Validasi API memakai `422 VALIDATION_ERROR` (konvensi Laravel Rust) untuk semua kegagalan validasi, termasuk kasus password user yang di fixture lama tercatat `400`; status finalnya perlu diputuskan di fase parity. Body JSON malformed pada route API ditangani framework dengan status `400` dan body `{ "message": ... }` tanpa field `code: "INVALID_REQUEST"`.
 - Shortlinks: pencatatan traffic berjalan sinkron di database (belum ada antrean async 5000 event/drop counter), body JSON malformed pada `unlock`/`resolve` memakai bentuk error 400 framework (tanpa `code: "INVALID_JSON"`), dan kegagalan rate limiter dipetakan ke 500. Helper murni (`merge_utm`, `validate_destination`, `categorize_referrer`, QR, dsb.) tersedia publik di `app::services::shortlinks` untuk parity test lanjutan.
-- Belum ada fitur di luar Projects, Roles, Workspace Users, Settings/Features, dan Short Links. Modul berikutnya sesuai blueprint: Master Data (Phase 2), Pages/Submissions, Reports.
+- Master Data: `DATASET_IN_USE` saat arsip dan `MEMBER_PROFILE_OPTION_LIST_IN_USE` belum dicek (bergantung modul pages/member profile), `page-links` masih `{}`, public lookup/OTP belum ada, validasi option list memakai `422 VALIDATION_FAILED`, dan urutan option list memakai `lower(name)` lalu `id`.
+- Pages/Submissions: tanpa branching/conditional logic, lampiran file, notes, OTP/Google sign-in, Turnstile, officer assignment/SLA, aksi anonymize/sample, dan status kustom; review hanya `start`/`approve`/`reject`/`reopen`. Belum ada template/branching/readiness publish, slug draft dinormalisasi dan validasi ketat saat publish (`422 VALIDATION_FAILED`, bukan `400 INVALID_INPUT`), feature flag `pages` belum mengecek `workspace_features`, unlock stateless via body `unlock_token` (bukan cookie), `tracking_token` tidak ada, PIN di-hash SHA-256 deterministik, detail submission dikembalikan langsung tanpa notes/timeline, dan `client_ip`/`user_agent`/`idempotency_key`/`unique_key_value` masih dikembalikan (belum dibersihkan).
+- Belum ada fitur di luar Projects, Roles, Workspace Users, Settings/Features, Short Links, Master Data, serta Pages/Submissions. Modul berikutnya sesuai blueprint: Reports/Exports, Documents, Notifications, Microsites.

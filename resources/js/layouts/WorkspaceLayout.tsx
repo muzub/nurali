@@ -44,9 +44,11 @@ export default function WorkspaceLayout({ title, description, actions, children 
     const url = page.url;
     const canManagePeople = hasPermission(user, 'users');
     const canViewSettings = hasPermission(user, 'settings') || canManagePeople;
+    const canViewPages = hasPermission(user, 'create') || hasPermission(user, 'edit');
     const canViewLinks =
         hasPermission(user, 'create') || hasPermission(user, 'edit') || hasPermission(user, 'responses');
     const canViewMasterData = hasPermission(user, 'master');
+    const canViewResponses = hasPermission(user, 'responses');
 
     return (
         <div className="min-h-screen bg-canvas font-sans text-ink">
@@ -73,6 +75,11 @@ export default function WorkspaceLayout({ title, description, actions, children 
                             <NavLink href="/projects" active={isActive(url, '/projects')}>
                                 Projects
                             </NavLink>
+                            {canViewPages ? (
+                                <NavLink href="/pages" active={isActive(url, '/pages')}>
+                                    Pages
+                                </NavLink>
+                            ) : null}
                             {canViewLinks ? (
                                 <NavLink href="/links" active={isActive(url, '/links')}>
                                     Links
@@ -81,6 +88,11 @@ export default function WorkspaceLayout({ title, description, actions, children 
                             {canViewMasterData ? (
                                 <NavLink href="/master-data" active={isActive(url, '/master-data')}>
                                     Master Data
+                                </NavLink>
+                            ) : null}
+                            {canViewResponses ? (
+                                <NavLink href="/responses" active={isActive(url, '/responses')}>
+                                    Responses
                                 </NavLink>
                             ) : null}
                             {canManagePeople ? (

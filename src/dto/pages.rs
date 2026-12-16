@@ -1,0 +1,370 @@
+use std::collections::BTreeMap;
+
+use laravel::str::Uuid;
+use laravel::time::Timestamp;
+use serde::{Deserialize, Serialize};
+
+use crate::dto::shortlinks::AssetDto;
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ChoiceDto {
+    pub id: String,
+    pub label: String,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct FieldDto {
+    pub id: String,
+    #[serde(rename = "type")]
+    pub field_type: String,
+    pub label: String,
+    #[serde(default)]
+    pub required: bool,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub placeholder: String,
+    #[serde(default)]
+    pub options: Vec<ChoiceDto>,
+    #[serde(default)]
+    pub sensitive: bool,
+    #[serde(default)]
+    pub default_value: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct PageSettingsDto {
+    pub locale: String,
+    pub collect_responses: bool,
+    pub allow_manual: bool,
+    pub receipt: bool,
+    pub approval: bool,
+    pub protected: bool,
+    pub password_set: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub end_at: Option<String>,
+    pub unique_key: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unique_field_id: Option<String>,
+    pub ticket: bool,
+    pub show_tracking_stages: bool,
+    pub result_mode: String,
+}
+
+#[derive(Debug, Clone, Default, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct PageSettingsInput {
+    pub locale: Option<String>,
+    pub collect_responses: Option<bool>,
+    pub allow_manual: Option<bool>,
+    pub receipt: Option<bool>,
+    pub approval: Option<bool>,
+    pub protected: Option<bool>,
+    pub password: Option<String>,
+    pub start_at: Option<String>,
+    pub end_at: Option<String>,
+    pub unique_key: Option<bool>,
+    pub unique_field_id: Option<String>,
+    pub ticket: Option<bool>,
+    pub show_tracking_stages: Option<bool>,
+    pub result_mode: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct PageDraftDto {
+    pub asset_id: Uuid,
+    pub fields: Vec<FieldDto>,
+    pub settings: PageSettingsDto,
+    pub revision: i32,
+    pub updated_by: Option<Uuid>,
+    pub updated_at: Timestamp,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct PageDetailDto {
+    pub asset: AssetDto,
+    pub draft: PageDraftDto,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct PageListDto {
+    pub pages: Vec<AssetDto>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct PageInitialDraft {
+    pub fields: Option<Vec<FieldDto>>,
+    pub settings: Option<PageSettingsInput>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct CreatePageRequest {
+    pub project_id: Option<Uuid>,
+    pub title: Option<String>,
+    pub description: Option<String>,
+    pub slug: Option<String>,
+    pub initial_draft: Option<PageInitialDraft>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct UpdatePageDraftRequest {
+    pub expected_revision: Option<i64>,
+    pub title: Option<String>,
+    pub description: Option<String>,
+    pub slug: Option<String>,
+    pub fields: Option<Vec<FieldDto>>,
+    pub settings: Option<PageSettingsInput>,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct PageInitialDraftInput {
+    pub fields: Option<Vec<FieldDto>>,
+    pub settings: Option<PageSettingsInput>,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct CreatePageInput {
+    pub project_id: Option<Uuid>,
+    pub title: Option<String>,
+    pub description: Option<String>,
+    pub slug: Option<String>,
+    pub initial_draft: Option<PageInitialDraftInput>,
+}
+
+impl From<PageInitialDraft> for PageInitialDraftInput {
+    fn from(value: PageInitialDraft) -> Self {
+        Self {
+            fields: value.fields,
+            settings: value.settings,
+        }
+    }
+}
+
+impl From<CreatePageRequest> for CreatePageInput {
+    fn from(value: CreatePageRequest) -> Self {
+        Self {
+            project_id: value.project_id,
+            title: value.title,
+            description: value.description,
+            slug: value.slug,
+            initial_draft: value.initial_draft.map(PageInitialDraftInput::from),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct UpdatePageDraftInput {
+    pub expected_revision: Option<i64>,
+    pub title: Option<String>,
+    pub description: Option<String>,
+    pub slug: Option<String>,
+    pub fields: Option<Vec<FieldDto>>,
+    pub settings: Option<PageSettingsInput>,
+}
+
+impl From<UpdatePageDraftRequest> for UpdatePageDraftInput {
+    fn from(value: UpdatePageDraftRequest) -> Self {
+        Self {
+            expected_revision: value.expected_revision,
+            title: value.title,
+            description: value.description,
+            slug: value.slug,
+            fields: value.fields,
+            settings: value.settings,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct PublicPageSettingsDto {
+    pub locale: String,
+    pub collect_responses: bool,
+    pub allow_manual: bool,
+    pub receipt: bool,
+    pub approval: bool,
+    pub protected: bool,
+    pub password_set: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub end_at: Option<String>,
+    pub unique_key: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unique_field_id: Option<String>,
+    pub ticket: bool,
+    pub show_tracking_stages: bool,
+    pub result_mode: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct PublicPageDto {
+    pub asset_id: Uuid,
+    #[serde(rename = "type")]
+    pub asset_type: String,
+    pub title: String,
+    pub description: String,
+    pub slug: String,
+    pub version: i32,
+    pub color: String,
+    pub locked: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fields: Option<Vec<FieldDto>>,
+    pub settings: PublicPageSettingsDto,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct UnlockPageRequest {
+    #[serde(default)]
+    pub password: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct UnlockPageResponse {
+    pub page: PublicPageDto,
+    pub unlock_token: String,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+pub struct SubmitRequest {
+    pub expected_version: Option<i32>,
+    #[serde(default)]
+    pub answers: BTreeMap<String, serde_json::Value>,
+    pub unlock_token: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ReceiptDto {
+    pub submission_id: Uuid,
+    pub receipt_number: String,
+    pub submitted_at: Timestamp,
+    pub status: String,
+    pub status_label: String,
+    pub status_category: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ticket_token: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tracking_token: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct SubmitResponseDto {
+    pub success: bool,
+    pub receipt: ReceiptDto,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct SubmissionAnswerDto {
+    pub field_id: String,
+    #[serde(rename = "type")]
+    pub field_type: String,
+    pub label: String,
+    pub value: serde_json::Value,
+    #[serde(default)]
+    pub pin_protected: bool,
+    #[serde(default)]
+    pub sensitive: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct SubmissionDto {
+    pub id: Uuid,
+    pub asset_id: Uuid,
+    pub workspace_id: Uuid,
+    pub project_id: Uuid,
+    pub version: i32,
+    pub status: String,
+    pub review_stage: String,
+    pub review_revision: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub review_reason: Option<String>,
+    pub receipt_number: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub idempotency_key: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unique_key_value: Option<String>,
+    pub answers: BTreeMap<String, SubmissionAnswerDto>,
+    pub client_ip: String,
+    pub user_agent: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub assigned_officer_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub assigned_officer_name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub assigned_officer_email: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sla_status: Option<String>,
+    pub is_sample: bool,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub anonymized_at: Option<Timestamp>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct SubmissionListDto {
+    pub submissions: Vec<SubmissionDto>,
+    pub page: i64,
+    pub limit: i64,
+    pub total: i64,
+    pub total_pages: i64,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct ReviewActionRequest {
+    pub action: Option<String>,
+    pub expected_revision: Option<i64>,
+    pub reason: Option<String>,
+    pub acknowledge_impact: Option<bool>,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct ReviewActionInput {
+    pub action: Option<String>,
+    pub expected_revision: Option<i64>,
+    pub reason: Option<String>,
+    pub acknowledge_impact: Option<bool>,
+}
+
+impl From<ReviewActionRequest> for ReviewActionInput {
+    fn from(value: ReviewActionRequest) -> Self {
+        Self {
+            action: value.action,
+            expected_revision: value.expected_revision,
+            reason: value.reason,
+            acknowledge_impact: value.acknowledge_impact,
+        }
+    }
+}
+
+#[laravel::query]
+pub struct SubmissionListQuery {
+    pub page: Option<i64>,
+    pub limit: Option<i64>,
+    pub status: Option<String>,
+}
+
+#[laravel::query]
+pub struct ResponsesPageQuery {
+    pub page: Option<String>,
+    pub submission: Option<String>,
+    pub page_no: Option<i64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct PageAbilitiesDto {
+    pub create: bool,
+    pub edit: bool,
+    pub publish: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ResponseAbilitiesDto {
+    pub review: bool,
+    pub decide: bool,
+}

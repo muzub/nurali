@@ -2,7 +2,9 @@ use laravel::auth::{Authenticate, RedirectIfAuthenticated};
 use laravel::http::middleware::LimitBody;
 use laravel::prelude::*;
 
-use crate::http::handlers::{auth, links, master_data, people_users, project_archives, projects, roles, settings};
+use crate::http::handlers::{
+    auth, links, master_data, pages, people_users, project_archives, projects, public_pages, responses, roles, settings,
+};
 
 pub fn routes(route: &mut Router) {
     route.redirect("/", "/projects");
@@ -43,6 +45,16 @@ pub fn routes(route: &mut Router) {
         route.post("/links/{link}/deactivate", links::deactivate);
         route.get("/links/{link}/qr", links::qr);
 
+        route.get("/pages", pages::index);
+        route.post("/pages", pages::store);
+        route.get("/pages/{page}", pages::show);
+        route.put("/pages/{page}/draft", pages::update_draft);
+        route.post("/pages/{page}/publish", pages::publish);
+        route.post("/pages/{page}/deactivate", pages::deactivate);
+
+        route.get("/responses", responses::index);
+        route.patch("/responses/{submission}/status", responses::update_status);
+
         route.get("/master-data", master_data::index);
         route
             .post("/master-data/datasets", master_data::store_dataset)
@@ -65,6 +77,8 @@ pub fn routes(route: &mut Router) {
             master_data::destroy_option_list,
         );
     });
+
+    route.get("/p/{slug}", public_pages::show);
 
     route.fallback(async || laravel::abort(404));
 }

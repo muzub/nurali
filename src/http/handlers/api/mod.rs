@@ -1,7 +1,10 @@
 pub mod assets;
 pub mod master_data;
+pub mod pages;
 pub mod projects;
 pub mod public_links;
+pub mod public_pages;
 pub mod roles;
+pub mod submissions;
 pub mod workspace_settings;
 pub mod workspace_users;

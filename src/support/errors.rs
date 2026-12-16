@@ -101,6 +101,48 @@ pub enum AppError {
     #[error("Failed to perform dataset lookup")]
     #[status(500)]
     LookupFailed,
+    #[error("Page not found.")]
+    #[status(404)]
+    PageNotFound,
+    #[error("form is outside its schedule")]
+    #[status(403)]
+    ScheduleClosed,
+    #[error("form is not accepting responses")]
+    #[status(403)]
+    FormClosed,
+    #[error("page is locked")]
+    #[status(403)]
+    PageLocked,
+    #[error("Invalid password.")]
+    #[status(403)]
+    PageInvalidPassword,
+    #[error("submission conflict")]
+    #[status(409)]
+    SubmissionConflict,
+    #[error("idempotency conflict")]
+    #[status(409)]
+    IdempotencyConflict,
+    #[error("a response with this unique key already exists")]
+    #[status(409)]
+    UniqueKeyDuplicate,
+    #[error("revision conflict")]
+    #[status(409)]
+    RevisionConflict,
+    #[error("Submission not found.")]
+    #[status(404)]
+    SubmissionNotFound,
+    #[error("review conflict")]
+    #[status(409)]
+    ReviewConflict,
+    #[error("invalid review action")]
+    #[status(422)]
+    InvalidReview,
+    #[error("rejection reason is required")]
+    #[status(422)]
+    RejectionBasisRequired,
+    #[error("acknowledge the impact before reopening")]
+    #[status(422)]
+    ReopenImpactRequired,
     #[error("Internal server error.")]
     #[status(500)]
     Internal(String),
@@ -140,6 +182,20 @@ impl AppError {
             Self::InvalidPublication => "INVALID_PUBLICATION",
             Self::DatasetInUse => "DATASET_IN_USE",
             Self::LookupFailed => "LOOKUP_FAILED",
+            Self::PageNotFound => "PAGE_NOT_FOUND",
+            Self::ScheduleClosed => "SCHEDULE_CLOSED",
+            Self::FormClosed => "FORM_CLOSED",
+            Self::PageLocked => "PAGE_LOCKED",
+            Self::PageInvalidPassword => "INVALID_PASSWORD",
+            Self::SubmissionConflict => "SUBMISSION_CONFLICT",
+            Self::IdempotencyConflict => "IDEMPOTENCY_CONFLICT",
+            Self::UniqueKeyDuplicate => "UNIQUE_KEY_DUPLICATE",
+            Self::RevisionConflict => "REVISION_CONFLICT",
+            Self::SubmissionNotFound => "NOT_FOUND",
+            Self::ReviewConflict => "REVIEW_CONFLICT",
+            Self::InvalidReview => "INVALID_REVIEW",
+            Self::RejectionBasisRequired => "REJECTION_BASIS_REQUIRED",
+            Self::ReopenImpactRequired => "REOPEN_IMPACT_REQUIRED",
             Self::Internal(_) => "INTERNAL_ERROR",
         }
     }
