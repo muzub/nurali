@@ -39,7 +39,8 @@ nurali/
 │  │  ├─ message_templates.rs # TemplateDto/Group, MessageTemplatesDocument, Save request
 │  │  ├─ invitations.rs      # InvitationDto, Create/Resend response, PublicInvitation, Accept
 │  │  ├─ documents.rs        # DocumentSettingsDto, DocumentTemplateDto, blocks/conditions, requests
-│  │  └─ document_issuance.rs # SubmissionDocumentsView, IssuedDocument, IssueRequest/Response
+│  │  ├─ document_issuance.rs # SubmissionDocumentsView, IssuedDocument, IssueRequest/Response
+│  │  └─ audit.rs            # AuditEventDto, AuditListDto (events + audit alias), AuditQuery
 │  ├─ services/              # Business logic transport-agnostic
 │  │  ├─ projects.rs         # list/get/create/update/set_archived/abilities
 │  │  ├─ roles.rs            # list/create/update/delete role + aturan eskalasi
@@ -55,7 +56,8 @@ nurali/
 │  │  ├─ message_templates.rs # katalog grup, template bawaan, validasi, render single-pass/HTML/Telegram, load/save revision
 │  │  ├─ invitations.rs      # undangan staf (list/create/resend/revoke), token hash, aktivasi publik (accept)
 │  │  ├─ documents.rs        # settings dokumen, template CRUD, validasi blok/kondisi, rekomendasi, number pattern
-│  │  └─ document_issuance.rs # view dokumen submission, preview/issue print, replay issue_key, riwayat issued_documents
+│  │  ├─ document_issuance.rs # view dokumen submission, preview/issue print, replay issue_key, riwayat issued_documents
+│  │  └─ audit.rs            # redaksi metadata sensitif, rekam event, daftar event workspace (paging/isolasi)
 │  ├─ support/               # AppError + render error JSON/validasi
 │  ├─ models/                # Model ORM + factory (User, Project)
 │  ├─ http/handlers/         # Thin handlers
@@ -75,7 +77,7 @@ nurali/
 │  │  ├─ documents.rs        # halaman /documents (studio template) + tab Settings documents
 │  │  ├─ document_issuance.rs # JSON sesi GET/POST /responses/{asset}/{submission}/documents
 │  │  ├─ redirect_links.rs   # /s/{slug} & /r/{slug} native redirect + interstitial
-│  │  └─ api/                # handler JSON /api/v1 (projects, ..., invitations, documents, document_issuance)
+│  │  └─ api/                # handler JSON /api/v1 (projects, ..., invitations, documents, document_issuance, audit)
 │  ├─ http/middleware/       # HandleInertiaRequests, security headers (Referrer/Permissions/XCTO/XFO)
 │  ├─ http/middleware/       # HandleInertiaRequests (shared props)
 │  ├─ routes/                # web.rs, api.rs (prefix /api/v1), channels.rs
@@ -85,9 +87,9 @@ nurali/
 │  ├─ migrations/            # users, workspaces, roles, memberships, projects, api_tokens, ...
 │  └─ seeders/mod.rs         # role bawaan + workspace demo + token demo
 ├─ resources/js/
-│  ├─ types/                 # mirror DTO Rust (project, auth, role, workspaceUser, settings, shortlink, masterData, pages, reports, messageTemplates, invitations, documents, documentIssuance)
+│  ├─ types/                 # mirror DTO Rust (project, auth, role, workspaceUser, settings, shortlink, masterData, pages, reports, messageTemplates, invitations, documents, documentIssuance, audit)
 │  ├─ schemas/               # validasi form (project, role, workspaceUser, settings, shortlink, masterData, pages, publicPage, responses, invitations)
-│  ├─ lib/                   # helper murni (format, access, masterCsv, optionCatalog, reportExport, messageTemplates, documents, documentIssuance, documentPrint)
+│  ├─ lib/                   # helper murni (format, access, masterCsv, optionCatalog, reportExport, messageTemplates, documents, documentIssuance, documentPrint, audit)
 │  ├─ components/ui/         # komponen murni (Button, Field, Badge, EmptyState)
 │  ├─ components/projects/   # ProjectCard, ProjectForm
 │  ├─ components/people/     # RoleCard, RoleForm, UserCard, UserForm
@@ -96,7 +98,7 @@ nurali/
 │  ├─ components/pages/      # katalog page, form builder field, panel settings, field form publik
 │  ├─ components/responses/  # daftar submission, badge status/stage, detail jawaban + aksi review
 │  ├─ components/reports/    # form buat export, daftar job export, badge, catatan akses
-│  ├─ components/settings/   # editor message templates (katalog grup, placeholder, preview, validasi)
+│  ├─ components/settings/   # editor message templates, panel document settings, audit log panel
 │  ├─ components/invitations/ # form undangan, kartu undangan, kartu tautan terbaru
 │  ├─ components/documents/  # katalog template, editor template/block/letterhead/condition, modal issue + paper preview
 │  ├─ layouts/               # WorkspaceLayout (navigasi Projects/Pages/Documents/Links/Master Data/Responses/Reports/Users/Invitations/Roles/Settings)
@@ -244,6 +246,14 @@ Modul **People** melengkapi fondasi Phase 0: pengelolaan peran dan anggota works
 - **Helper murni** (`app::services::document_issuance`): `deterministic_issue_id`, `format_document_date`, `format_field_answer`, `build_condition_answers`, `build_safe_condition_answers`, `redacted_document_metadata`.
 - **Belum termasuk slice ini**: DOCX (`403 FORMAT_DISABLED`), file/media/gambar nyata, PDF server, timeline/audit `document_issued`, dan public supporting DOCX.
 
+## Vertical Slice 12: Workspace Audit Trail
+
+- **Penyimpanan & redaksi**: tabel `audit_events` (`workspace_id`, `user_id`, `action`, `target_type`, `target_id`, `metadata` jsonb, `created_at`); `redact_metadata` mengganti seluruh value untuk key yang case-insensitive mengandung `pass`, `pwd`, `token`, `secret`, `nik`, `ktp`, `credential`, `pin`, `auth`, `cvv`, `card`, `api_key`, `apikey`, atau `private_key` dengan `"[REDACTED]"` (rekursif pada object/array; teks scalar tidak dipindai).
+- **API**: `GET /api/v1/workspace/audit?limit=&offset=` (Bearer, butuh izin `settings`) → `{events, audit}` (dua alias identik, array). `limit` valid 1–200 selain itu 50; `offset` ≥0 selain itu 0; filter workspace sebelum offset, urutan `created_at DESC, id DESC`; join nama/email aktor.
+- **Hook audit best-effort** (tidak menggagalkan aksi utama): `settings_updated`, `feature_toggled`, `invitation_created`/`resend`/`revoked`/`accepted`, `document_settings_updated`, `document_template_created`/`updated`/`deleted`, dan `document_issued` (dicatat setelah commit untuk transaksi issuance/accept).
+- **Web**: tab **Audit** di Settings (`GET /settings/audit`, prop `audit_events` 100 event terbaru di semua tab Settings; pengguna `users`-only mendapat array kosong) dengan ringkasan total/cocok/aksi unik, pencarian + filter aksi + reset, daftar event (waktu, label aksi, pengguna, target, detail metadata), pagination 20 per halaman, dan ekspor CSV client-side seluruh event termuat (`nuralink-audit-log-YYYY-MM-DD.csv`).
+- **Belum termasuk slice ini**: endpoint/CLI pembersihan retensi audit, audit atomik dalam transaksi yang sama untuk semua aksi, pengujian metadata tersimpan rusak (kolom jsonb selalu valid; jalur parse error → `500 INTERNAL_ERROR` tetap ada), dan hook pada modul lain selain yang tercantum.
+
 ## Production Hardening
 
 - **Security headers** global: `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: geolocation=(), microphone=(), camera=(self)`.
@@ -301,7 +311,7 @@ curl.exe -X POST http://localhost:8000/api/v1/workspace/roles `
 ## Verifikasi
 
 ```powershell
-cargo test                 # 345 feature test (auth, bootstrap, projects, roles, workspace_users, invitations, workspace_settings, shortlinks, master_data, pages, submissions, reports, message_templates, documents, document_issuance, hardening)
+cargo test                 # 363 feature test (auth, bootstrap, projects, roles, workspace_users, invitations, workspace_settings, shortlinks, master_data, pages, submissions, reports, message_templates, documents, document_issuance, audit, hardening)
 cargo clippy --all-targets
 cargo fmt --check
 npm run types:check
@@ -322,4 +332,5 @@ npm run build
 - Invitations: token undangan mentah dikembalikan sekali di respons create/resend API (dan flash `invite_url` web) karena belum ada delivery email; resend merotasi token/expiry pada baris yang sama; pending expired boleh di-resend; duplikat pending hanya dicek yang belum expired; proyek archived diizinkan; accept tidak auto-login; GET publik tanpa rate limit; web memetakan error validasi undangan ke field `general`.
 - Document Studio (Settings & Templates): tanpa file library/media (referensi gambar hanya format UUID), tanpa HR presets/FEB-UI JPEG, tanpa issuance/print/DOCX/download, tanpa usage tracking/audit; `DELETE` API mewajibkan `expected_revision`; input JSON menerima alias camelCase; web Settings memakai fallback default untuk pengguna tanpa izin baca dokumen.
 - Document Issuance (Print): hanya format `print` (tanpa DOCX/media/PDF server/timeline/audit/public supporting DOCX), rate limit 30/user/menit di service, `LETTER_NUMBER_IN_USE` tanpa field `attempts`, digest metadata disimpan di DB tetapi diredaksi dari DTO/riwayat, replay memakai digest serialisasi struct, `issued_at` memakai jam aplikasi, tanggal default & hitungan tahun mengikuti zona workspace, aturan `hr-single-participant` belum ada, workflow category belum dicek, dan lock registrasi mengandalkan unique index + retry.
-- Belum ada fitur di luar Projects, Roles, Workspace Users, Invitations, Settings/Features, Short Links, Master Data, Pages/Submissions, Reports/Exports, Message Templates, Document Studio (Settings/Templates/Issuance Print). Modul berikutnya sesuai blueprint: Document DOCX/Print lengkap, Notifications (outbox/queues/channels), Microsites, File library/uploads, Backup, Identity Google/Sessions.
+- Audit Trail: hook best-effort (gagal insert audit tidak menggagalkan aksi), `document_issued`/`invitation_accepted` dicatat setelah commit, metadata jsonb selalu valid (fixture malformed metadata tidak dapat disuntik tanpa mengubah skema; jalur parse error tetap → 500 `INTERNAL_ERROR`), metadata beberapa hook kosong `{}`, belum ada retensi/cleanup, dan CSV diekspor di client (`nuralink-audit-log-YYYY-MM-DD.csv`).
+- Belum ada fitur di luar Projects, Roles, Workspace Users, Invitations, Settings/Features, Short Links, Master Data, Pages/Submissions, Reports/Exports, Message Templates, Document Studio (Settings/Templates/Issuance Print), dan Audit Trail. Modul berikutnya sesuai blueprint: Document DOCX/Print lengkap, Notifications (outbox/queues/channels), Microsites, File library/uploads, Backup, Identity Google/Sessions.

@@ -1,3 +1,4 @@
+export type { AuditEvent, AuditIndexProps } from './audit';
 export type { AuthUser, SharedPageProps } from './auth';
 export type {
     AcceptInvitationResult,

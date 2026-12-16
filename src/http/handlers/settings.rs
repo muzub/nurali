@@ -9,7 +9,7 @@ use crate::dto::workspace_settings::{
 };
 use crate::http::handlers::document_support;
 use crate::http::handlers::message_templates_support::decode_save_request;
-use crate::services::{documents, message_templates, roles as role_service, workspace_settings};
+use crate::services::{audit, documents, message_templates, roles as role_service, workspace_settings};
 use crate::support::AppError;
 use crate::support::errors::web_validation;
 
@@ -25,6 +25,7 @@ pub async fn tab(
         "general" | "features" => render_settings(principal, &tab).await,
         "templates" | "message-templates" => render_settings(principal, "templates").await,
         "documents" | "document-studio" => render_settings(principal, "documents").await,
+        "audit" => render_settings(principal, "audit").await,
         _ => Err(laravel::abort(404)),
     }
 }
@@ -111,6 +112,11 @@ async fn render_settings(principal: Principal, tab: &str) -> laravel::Result<Pag
         Vec::new()
     };
     let abilities = workspace_settings::abilities(&auth);
+    let audit_events = match audit::list_events(&auth, Some("100"), Some("0")).await {
+        Ok(response) => response.events,
+        Err(AppError::Forbidden) => Vec::new(),
+        Err(error) => return Err(error.into()),
+    };
 
     Ok(inertia::render(
         "Settings/Index",
@@ -121,6 +127,7 @@ async fn render_settings(principal: Principal, tab: &str) -> laravel::Result<Pag
             document_settings,
             roles,
             abilities,
+            audit_events,
             tab => tab.to_owned(),
         },
     ))

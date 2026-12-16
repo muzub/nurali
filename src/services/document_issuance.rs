@@ -15,6 +15,7 @@ use crate::dto::document_issuance::{
 use crate::dto::documents::{DocumentBlockDto, DocumentSettingsDto, DocumentTemplateDto, FieldRowDto};
 use crate::dto::pages::{FieldDto, SubmissionAnswerDto};
 use crate::dto::shortlinks::AssetDto;
+use crate::services::audit;
 use crate::services::documents;
 use crate::services::shortlinks as shortlink_service;
 use crate::support::AppError;
@@ -1493,6 +1494,14 @@ pub async fn issue_submission_document(
         match outcome {
             RecordOutcome::Inserted(row) => {
                 let record = issued_document_to_dto(*row)?;
+                let _ = audit::record_for(
+                    auth,
+                    "document_issued",
+                    "issued_document",
+                    &record.id.to_string(),
+                    json!({ "letter_number": &record.letter_number, "format": "print" }),
+                )
+                .await;
                 return Ok(IssueResponseDto {
                     settings_revision,
                     record: Some(record),

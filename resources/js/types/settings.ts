@@ -1,3 +1,4 @@
+import type { AuditEvent } from './audit';
 import type { DocumentSettings } from './documents';
 import type { MessageTemplatesDocument } from './messageTemplates';
 import type { Role } from './role';
@@ -38,5 +39,6 @@ export interface SettingsIndexProps {
     tab?: string;
     message_templates?: MessageTemplatesDocument;
     document_settings?: DocumentSettings;
+    audit_events?: AuditEvent[];
     [key: string]: unknown;
 }

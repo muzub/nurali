@@ -5,7 +5,7 @@ use laravel::str::Uuid;
 use laravel::time::Timestamp;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::auth::{
     AuthUser, PERM_APPROVE, PERM_CREATE, PERM_DELETE_OTHERS, PERM_DELETE_OWN, PERM_EDIT, PERM_RESPONSES, PERM_SETTINGS,
@@ -18,6 +18,7 @@ use crate::dto::documents::{
 };
 use crate::dto::pages::FieldDto;
 use crate::dto::shortlinks::AssetDto;
+use crate::services::audit;
 use crate::services::shortlinks as shortlink_service;
 use crate::support::AppError;
 
@@ -622,6 +623,14 @@ pub async fn update_document_settings(
     if updated.is_none() {
         return Err(AppError::RevisionConflict);
     }
+    let _ = audit::record_for(
+        auth,
+        "document_settings_updated",
+        "workspace",
+        &workspace_id.to_string(),
+        json!({}),
+    )
+    .await;
     Ok(settings)
 }
 
@@ -1474,6 +1483,14 @@ pub async fn create_template(
     let template = load_template_dto(workspace_id, template_id)
         .await?
         .ok_or_else(|| AppError::Internal("document template missing after insert".to_owned()))?;
+    let _ = audit::record_for(
+        auth,
+        "document_template_created",
+        "document_template",
+        &template.id.to_string(),
+        json!({ "name": &template.name }),
+    )
+    .await;
     Ok(DocumentTemplateResponse { template })
 }
 
@@ -1586,6 +1603,14 @@ pub async fn update_template(
     let template = load_template_dto(workspace_id, template_id)
         .await?
         .ok_or(AppError::DocumentTemplateNotFound)?;
+    let _ = audit::record_for(
+        auth,
+        "document_template_updated",
+        "document_template",
+        &template.id.to_string(),
+        json!({ "name": &template.name }),
+    )
+    .await;
     Ok(DocumentTemplateResponse { template })
 }
 
@@ -1650,6 +1675,14 @@ async fn delete_template_internal(
     .await?;
     outcome?;
 
+    let _ = audit::record_for(
+        auth,
+        "document_template_deleted",
+        "document_template",
+        &template_id.to_string(),
+        json!({ "name": &existing.name }),
+    )
+    .await;
     Ok((existing.asset_id, DeleteDocumentTemplateResponse { deleted: true }))
 }
 

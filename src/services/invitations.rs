@@ -9,6 +9,7 @@ use crate::dto::invitations::{
     AcceptInvitationRequest, AcceptInvitationResponse, CreateInvitationRequest, CreateInvitationResponse,
     InvitationAbilitiesDto, InvitationDto, InvitationListDto, PublicInvitationDto,
 };
+use crate::services::audit;
 use crate::services::workspace_users::{DEFAULT_USER_COLOR, can_assign_role, find_role_permissions};
 use crate::support::AppError;
 
@@ -60,7 +61,10 @@ struct PublicInvitationRow {
 }
 
 enum AcceptOutcome {
-    Accepted(AcceptInvitationResponse),
+    Accepted {
+        response: AcceptInvitationResponse,
+        invitation_id: Uuid,
+    },
     Rejected(AppError),
 }
 
@@ -189,6 +193,14 @@ pub async fn create_invitation(
     let invitation = load_invitation(workspace_id, invitation_id)
         .await?
         .ok_or(AppError::InvitationNotFound)?;
+    let _ = audit::record_for(
+        auth,
+        "invitation_created",
+        "invitation",
+        &invitation.id.to_string(),
+        serde_json::json!({ "email": email, "role_id": role_id }),
+    )
+    .await;
 
     Ok(CreateInvitationResponse { invitation, token })
 }
@@ -230,6 +242,14 @@ pub async fn resend_invitation(auth: &AuthUser, invitation_id: Uuid) -> Result<C
     let invitation = load_invitation(workspace_id, invitation_id)
         .await?
         .ok_or(AppError::InvitationNotFound)?;
+    let _ = audit::record_for(
+        auth,
+        "invitation_resent",
+        "invitation",
+        &invitation.id.to_string(),
+        serde_json::json!({}),
+    )
+    .await;
 
     Ok(CreateInvitationResponse { invitation, token })
 }
@@ -264,6 +284,15 @@ pub async fn revoke_invitation(auth: &AuthUser, invitation_id: Uuid) -> Result<(
     if updated.is_none() {
         return Err(AppError::InvitationNotPending);
     }
+
+    let _ = audit::record_for(
+        auth,
+        "invitation_revoked",
+        "invitation",
+        &invitation_id.to_string(),
+        serde_json::json!({}),
+    )
+    .await;
 
     Ok(())
 }
@@ -474,20 +503,37 @@ pub async fn accept_invitation(
         .update()
         .await?;
 
-        Ok(AcceptOutcome::Accepted(AcceptInvitationResponse {
-            accepted: true,
-            user_id,
-            workspace_id,
-            email,
-            name: user_name,
-            role_id: invitation.role_id,
-            workspace_name: invitation.workspace_name,
-        }))
+        Ok(AcceptOutcome::Accepted {
+            response: AcceptInvitationResponse {
+                accepted: true,
+                user_id,
+                workspace_id,
+                email,
+                name: user_name,
+                role_id: invitation.role_id,
+                workspace_name: invitation.workspace_name,
+            },
+            invitation_id,
+        })
     })
     .await?;
 
     match outcome {
-        AcceptOutcome::Accepted(response) => Ok(response),
+        AcceptOutcome::Accepted {
+            response,
+            invitation_id,
+        } => {
+            let _ = audit::record_event(
+                response.workspace_id,
+                Some(response.user_id),
+                "invitation_accepted",
+                "invitation",
+                &invitation_id.to_string(),
+                serde_json::json!({ "email": &response.email, "role_id": &response.role_id }),
+            )
+            .await;
+            Ok(response)
+        }
         AcceptOutcome::Rejected(error) => Err(error),
     }
 }

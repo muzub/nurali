@@ -10,6 +10,7 @@ use crate::dto::workspace_settings::{
     FeatureDto, FeatureListDto, SetFeatureInput, UpdateWorkspaceSettingsInput, WorkspaceSettingsAbilitiesDto,
     WorkspaceSettingsDto,
 };
+use crate::services::audit;
 use crate::support::AppError;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -208,7 +209,16 @@ pub async fn update(auth: &AuthUser, input: UpdateWorkspaceSettingsInput) -> Res
     .update()
     .await?;
 
-    get(auth).await
+    let updated = get(auth).await?;
+    let _ = audit::record_for(
+        auth,
+        "settings_updated",
+        "workspace",
+        &workspace_id.to_string(),
+        serde_json::json!({ "name": &updated.name }),
+    )
+    .await;
+    Ok(updated)
 }
 
 pub async fn list_features(auth: &AuthUser) -> Result<FeatureListDto, AppError> {
@@ -287,6 +297,14 @@ pub async fn set_feature(auth: &AuthUser, key: &str, input: SetFeatureInput) -> 
     .insert()
     .await?;
 
+    let _ = audit::record_for(
+        auth,
+        "feature_toggled",
+        "feature",
+        definition.key,
+        serde_json::json!({ "enabled": enabled }),
+    )
+    .await;
     Ok(feature_to_dto(definition, enabled))
 }
 

@@ -1,3 +1,4 @@
+pub mod audit;
 pub mod auth;
 pub mod document_issuance;
 pub mod documents;

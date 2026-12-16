@@ -5,8 +5,8 @@ use serde_json::json;
 
 use crate::auth::ApiTokens;
 use crate::http::handlers::api::{
-    assets, document_issuance, documents, invitations, master_data, message_templates, pages, projects, public_links,
-    public_pages, reports, roles, submissions, workspace_settings, workspace_users,
+    assets, audit, document_issuance, documents, invitations, master_data, message_templates, pages, projects,
+    public_links, public_pages, reports, roles, submissions, workspace_settings, workspace_users,
 };
 
 pub fn routes(route: &mut Router) {
@@ -37,6 +37,7 @@ pub fn routes(route: &mut Router) {
 
         route.get("/workspace/settings", workspace_settings::show);
         route.patch("/workspace/settings", workspace_settings::update);
+        route.get("/workspace/audit", audit::index);
         route.get("/workspace/features", workspace_settings::features);
         route.patch("/workspace/features/{key}", workspace_settings::update_feature);
         route.get("/workspace/message-templates", message_templates::index);

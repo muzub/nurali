@@ -1,6 +1,7 @@
 import { Head, router, useForm } from '@inertiajs/react';
 import { useEffect, useState, type FormEvent } from 'react';
 
+import AuditLogPanel from '../../components/settings/AuditLogPanel';
 import DocumentSettingsPanel from '../../components/settings/DocumentSettingsPanel';
 import MessageTemplateSettings from '../../components/settings/MessageTemplateSettings';
 import Badge from '../../components/ui/Badge';
@@ -18,7 +19,7 @@ import {
 } from '../../schemas/settings';
 import type { DocumentSettings, FeatureFlag, MessageTemplatesDocument, SettingsIndexProps } from '../../types';
 
-type SettingsTab = 'general' | 'features' | 'templates' | 'documents';
+type SettingsTab = 'general' | 'features' | 'templates' | 'documents' | 'audit';
 
 const EMPTY_MESSAGE_TEMPLATES: MessageTemplatesDocument = {
     revision: 0,
@@ -35,6 +36,10 @@ function settingsTabFromProp(tab: string | undefined): SettingsTab {
 
     if (tab === 'templates') {
         return 'templates';
+    }
+
+    if (tab === 'audit') {
+        return 'audit';
     }
 
     return tab === 'features' ? 'features' : 'general';
@@ -68,6 +73,7 @@ export default function Settings({
     tab,
     message_templates,
     document_settings,
+    audit_events,
 }: SettingsIndexProps) {
     const [activeTab, setActiveTab] = useState<SettingsTab>(() => settingsTabFromProp(tab));
 
@@ -88,7 +94,7 @@ export default function Settings({
 
             <WorkspaceLayout
                 title="Settings"
-                description="Kelola identitas workspace, zona waktu, role default, modul fitur yang aktif, template pesan, dan pengaturan dokumen."
+                description="Kelola identitas workspace, zona waktu, role default, modul fitur yang aktif, template pesan, pengaturan dokumen, dan log audit."
             >
                 <section
                     aria-label="Informasi workspace"
@@ -173,6 +179,21 @@ export default function Settings({
                     >
                         Documents
                     </button>
+                    <button
+                        type="button"
+                        role="tab"
+                        id="settings-tab-audit"
+                        aria-selected={activeTab === 'audit'}
+                        aria-controls="settings-panel-audit"
+                        onClick={() => setActiveTab('audit')}
+                        className={`${tabClasses} ${
+                            activeTab === 'audit'
+                                ? 'border-primary bg-primary text-white shadow-sm'
+                                : 'border-line bg-white text-ink hover:border-focus hover:bg-canvas'
+                        }`}
+                    >
+                        Audit
+                    </button>
                 </div>
 
                 {activeTab === 'general' ? (
@@ -205,12 +226,16 @@ export default function Settings({
                             canEdit={abilities.update_settings}
                         />
                     </div>
-                ) : (
+                ) : activeTab === 'documents' ? (
                     <div id="settings-panel-documents" role="tabpanel" aria-labelledby="settings-tab-documents">
                         <DocumentSettingsPanel
                             settings={document_settings ?? EMPTY_DOCUMENT_SETTINGS}
                             canEdit={abilities.update_settings}
                         />
+                    </div>
+                ) : (
+                    <div id="settings-panel-audit" role="tabpanel" aria-labelledby="settings-tab-audit">
+                        <AuditLogPanel events={audit_events ?? []} />
                     </div>
                 )}
             </WorkspaceLayout>

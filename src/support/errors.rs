@@ -236,6 +236,9 @@ pub enum AppError {
     #[error("issuance inputs or render changed")]
     #[status(409)]
     IssuanceInputsChanged,
+    #[error("An internal error occurred")]
+    #[status(500)]
+    InternalError,
     #[error("Internal server error.")]
     #[status(500)]
     Internal(String),
@@ -320,7 +323,7 @@ impl AppError {
             Self::SubmissionRejected => "SUBMISSION_REJECTED",
             Self::ApprovalRequired => "APPROVAL_REQUIRED",
             Self::IssuanceInputsChanged => "ISSUANCE_INPUTS_CHANGED",
-            Self::Internal(_) => "INTERNAL_ERROR",
+            Self::InternalError | Self::Internal(_) => "INTERNAL_ERROR",
         }
     }
 }

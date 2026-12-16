@@ -1,4 +1,5 @@
 pub mod assets;
+pub mod audit;
 pub mod document_issuance;
 pub mod documents;
 pub mod invitations;
