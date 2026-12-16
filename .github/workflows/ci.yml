@@ -18,6 +18,11 @@ jobs:
         name: Rust
         runs-on: [self-hosted, linux, x64, nuralink]
         timeout-minutes: 30
+        # Rust tests share the single CI PostgreSQL database, so serialize them
+        # across workflow runs while Frontend jobs can run on other runners.
+        concurrency:
+            group: nuralink-ci-rust-db
+            cancel-in-progress: false
         env:
             CARGO_TERM_COLOR: always
             CARGO_TARGET_DIR: /home/feb/nuralink-runner/cargo-target

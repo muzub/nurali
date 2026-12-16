@@ -1,17 +1,26 @@
-# Self-hosted GitHub Actions runner for muzub/nurali on 152.118.116.155 (user feb).
+# Self-hosted GitHub Actions runners for muzub/nurali on 152.118.116.155 (user feb).
 #
 #   cp .env.example .env   # fill RUNNER_TOKEN with a fresh registration token
 #   docker compose up -d --build
+#
+# Four runners share the `nuralink` label. Each keeps its own work directory and
+# runner-home volume so concurrent jobs never overwrite each other; the Cargo
+# target cache is shared to keep Rust builds fast (Rust test jobs are serialized
+# by the workflow because they share the CI PostgreSQL database).
 #
 # Host networking lets the jobs reach the dedicated CI PostgreSQL container
 # (`nuralink-ci-postgres`, 127.0.0.1:55433). No Docker socket is mounted.
 name: nuralink-ci-runner
 
+x-runner: &runner
+    image: nuralink-ci-runner:local
+    build: .
+    restart: unless-stopped
+    network_mode: host
+
 services:
     runner:
-        build: .
-        restart: unless-stopped
-        network_mode: host
+        <<: *runner
         environment:
             RUNNER_URL: ${RUNNER_URL:-}
             RUNNER_TOKEN: ${RUNNER_TOKEN:-}
@@ -23,5 +32,47 @@ services:
             - ${RUNNER_WORK_ROOT:-/home/feb/nuralink-runner}:${RUNNER_WORK_ROOT:-/home/feb/nuralink-runner}
             - runner-home:/home/runner
 
+    runner-2:
+        <<: *runner
+        environment:
+            RUNNER_URL: ${RUNNER_URL:-}
+            RUNNER_TOKEN: ${RUNNER_TOKEN:-}
+            RUNNER_NAME: ${RUNNER_NAME_2:-nuralink-feb-2}
+            RUNNER_LABELS: ${RUNNER_LABELS:-nuralink}
+            RUNNER_WORKDIR: ${RUNNER_WORK_ROOT_2:-/home/feb/nuralink-runner-2}/_work
+        volumes:
+            - ${RUNNER_WORK_ROOT_2:-/home/feb/nuralink-runner-2}:${RUNNER_WORK_ROOT_2:-/home/feb/nuralink-runner-2}
+            - ${CARGO_CACHE_ROOT:-/home/feb/nuralink-runner}/cargo-target:${CARGO_CACHE_ROOT:-/home/feb/nuralink-runner}/cargo-target
+            - runner-home-2:/home/runner
+
+    runner-3:
+        <<: *runner
+        environment:
+            RUNNER_URL: ${RUNNER_URL:-}
+            RUNNER_TOKEN: ${RUNNER_TOKEN:-}
+            RUNNER_NAME: ${RUNNER_NAME_3:-nuralink-feb-3}
+            RUNNER_LABELS: ${RUNNER_LABELS:-nuralink}
+            RUNNER_WORKDIR: ${RUNNER_WORK_ROOT_3:-/home/feb/nuralink-runner-3}/_work
+        volumes:
+            - ${RUNNER_WORK_ROOT_3:-/home/feb/nuralink-runner-3}:${RUNNER_WORK_ROOT_3:-/home/feb/nuralink-runner-3}
+            - ${CARGO_CACHE_ROOT:-/home/feb/nuralink-runner}/cargo-target:${CARGO_CACHE_ROOT:-/home/feb/nuralink-runner}/cargo-target
+            - runner-home-3:/home/runner
+
+    runner-4:
+        <<: *runner
+        environment:
+            RUNNER_URL: ${RUNNER_URL:-}
+            RUNNER_TOKEN: ${RUNNER_TOKEN:-}
+            RUNNER_NAME: ${RUNNER_NAME_4:-nuralink-feb-4}
+            RUNNER_LABELS: ${RUNNER_LABELS:-nuralink}
+            RUNNER_WORKDIR: ${RUNNER_WORK_ROOT_4:-/home/feb/nuralink-runner-4}/_work
+        volumes:
+            - ${RUNNER_WORK_ROOT_4:-/home/feb/nuralink-runner-4}:${RUNNER_WORK_ROOT_4:-/home/feb/nuralink-runner-4}
+            - ${CARGO_CACHE_ROOT:-/home/feb/nuralink-runner}/cargo-target:${CARGO_CACHE_ROOT:-/home/feb/nuralink-runner}/cargo-target
+            - runner-home-4:/home/runner
+
 volumes:
     runner-home:
+    runner-home-2:
+    runner-home-3:
+    runner-home-4:
