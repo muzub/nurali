@@ -10,6 +10,7 @@ export type {
     OptionList,
     OptionListPublication,
 } from './masterData';
+export type { MessageTemplate, MessageTemplateGroup, MessageTemplatesDocument } from './messageTemplates';
 export type {
     Choice,
     PageAbilities,

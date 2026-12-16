@@ -15,6 +15,7 @@ storage/logs/*
 !storage/logs/.gitignore
 storage/app/*
 !storage/app/.gitignore
+uploads
 fixtures
 domains
 tests

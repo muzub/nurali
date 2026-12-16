@@ -34,9 +34,11 @@ pub fn routes(route: &mut Router) {
         route.patch("/people/users/{user}", people_users::update);
 
         route.get("/settings", settings::index);
+        route.get("/settings/message-templates", settings::message_templates_tab);
         route.get("/settings/{tab}", settings::tab);
         route.patch("/settings", settings::update);
         route.patch("/settings/features/{key}", settings::update_feature);
+        route.put("/settings/message-templates", settings::update_message_templates);
 
         route.get("/links", links::index);
         route.post("/links", links::store);

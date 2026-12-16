@@ -62,6 +62,15 @@ pub enum AppError {
     #[error("invalid JSON body")]
     #[status(400)]
     InvalidJson,
+    #[error("{0}")]
+    #[status(400)]
+    InvalidRequest(String),
+    #[error("Message templates could not be loaded")]
+    #[status(503)]
+    TemplatesUnavailable,
+    #[error("Message templates could not be saved")]
+    #[status(409)]
+    TemplatesNotSaved,
     #[error("Failed to generate QR code.")]
     #[status(500)]
     QrError,
@@ -199,6 +208,9 @@ impl AppError {
             Self::UnsafeUrl(_) => "UNSAFE_URL",
             Self::Conflict => "CONFLICT",
             Self::InvalidJson => "INVALID_JSON",
+            Self::InvalidRequest(_) => "INVALID_REQUEST",
+            Self::TemplatesUnavailable => "TEMPLATES_UNAVAILABLE",
+            Self::TemplatesNotSaved => "TEMPLATES_NOT_SAVED",
             Self::QrError => "QR_ERROR",
             Self::ParseFailed(_) => "PARSE_FAILED",
             Self::DatasetNotFound => "NOT_FOUND",
@@ -259,6 +271,10 @@ pub fn web_validation(error: AppError) -> laravel::Error {
             .with("expected_updated_at", "Reload the option list before editing.")
             .into(),
         AppError::ParseFailed(message) => InvalidInput::new().with("general", message).into(),
+        AppError::InvalidRequest(message) => InvalidInput::new().with("general", message).into(),
+        AppError::TemplatesNotSaved => InvalidInput::new()
+            .with("general", "Message templates changed elsewhere. Reload before saving.")
+            .into(),
         AppError::InvalidBody => InvalidInput::new().with("general", "Failed to parse JSON body").into(),
         AppError::UnsupportedFormat => InvalidInput::new().with("format", "unsupported export format").into(),
         AppError::ExportDisabled => InvalidInput::new()

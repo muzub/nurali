@@ -35,7 +35,8 @@ nurali/
 │  │  ├─ shortlinks.rs       # AssetDto, LinkSettingsDto, PublicLinkDto, analytics DTOs
 │  │  ├─ master_data.rs      # DatasetDto/Version, ImportPreview, OptionList, LookupResult
 │  │  ├─ pages.rs            # FieldDto/Settings, PageDraft/Detail, Submission, Receipt, Review
-│  │  └─ reports.rs          # ExportJobDto/Request, ReportAbilities, ReportDownloadDto
+│  │  ├─ reports.rs          # ExportJobDto/Request, ReportAbilities, ReportDownloadDto
+│  │  └─ message_templates.rs # TemplateDto/Group, MessageTemplatesDocument, Save request
 │  ├─ services/              # Business logic transport-agnostic
 │  │  ├─ projects.rs         # list/get/create/update/set_archived/abilities
 │  │  ├─ roles.rs            # list/create/update/delete role + aturan eskalasi
@@ -47,7 +48,8 @@ nurali/
 │  │  ├─ master_data.rs      # dataset berversi, option list + publikasi, lookup, abilities
 │  │  ├─ master_data/        # parser delimited + validasi dataset (helper publik)
 │  │  ├─ pages.rs            # form builder, publikasi halaman, unlock/submit publik, review submission
-│  │  └─ reports.rs          # export jobs (CSV/XLSX/PDF/ZIP), snapshot field, direct submissions export, download
+│  │  ├─ reports.rs          # export jobs (CSV/XLSX/PDF/ZIP), snapshot field, direct submissions export, download
+│  │  └─ message_templates.rs # katalog grup, template bawaan, validasi, render single-pass/HTML/Telegram, load/save revision
 │  ├─ support/               # AppError + render error JSON/validasi
 │  ├─ models/                # Model ORM + factory (User, Project)
 │  ├─ http/handlers/         # Thin handlers
@@ -56,7 +58,7 @@ nurali/
 │  │  ├─ project_archives.rs # archive/restore (Inertia)
 │  │  ├─ roles.rs            # index/store/update/destroy role (Inertia)
 │  │  ├─ people_users.rs     # index/store/update user workspace (Inertia)
-│  │  ├─ settings.rs         # index/tab/update settings + update feature (Inertia)
+│  │  ├─ settings.rs         # index/tab/update settings + update feature + message templates (Inertia)
 │  │  ├─ links.rs            # katalog/editor Short Links + QR (Inertia)
 │  │  ├─ master_data.rs      # halaman Master Data + mutasi dataset/option list (Inertia)
 │  │  ├─ pages.rs            # halaman Pages: katalog, form builder, publish/deactivate
@@ -64,7 +66,7 @@ nurali/
 │  │  ├─ public_pages.rs     # render Inertia /p/{slug}
 │  │  ├─ reports.rs          # halaman Reports + buat export + download (Inertia/session)
 │  │  ├─ redirect_links.rs   # /s/{slug} & /r/{slug} native redirect + interstitial
-│  │  └─ api/                # handler JSON /api/v1 (projects, ..., pages, submissions, public_pages, reports)
+│  │  └─ api/                # handler JSON /api/v1 (projects, ..., pages, submissions, public_pages, reports, message_templates)
 │  ├─ http/middleware/       # HandleInertiaRequests, security headers (Referrer/Permissions/XCTO/XFO)
 │  ├─ http/middleware/       # HandleInertiaRequests (shared props)
 │  ├─ routes/                # web.rs, api.rs (prefix /api/v1), channels.rs
@@ -74,9 +76,9 @@ nurali/
 │  ├─ migrations/            # users, workspaces, roles, memberships, projects, api_tokens, ...
 │  └─ seeders/mod.rs         # role bawaan + workspace demo + token demo
 ├─ resources/js/
-│  ├─ types/                 # mirror DTO Rust (project, auth, role, workspaceUser, settings, shortlink, masterData, pages, reports)
+│  ├─ types/                 # mirror DTO Rust (project, auth, role, workspaceUser, settings, shortlink, masterData, pages, reports, messageTemplates)
 │  ├─ schemas/               # validasi form (project, role, workspaceUser, settings, shortlink, masterData, pages, publicPage, responses)
-│  ├─ lib/                   # helper murni (format, access, masterCsv, optionCatalog, reportExport)
+│  ├─ lib/                   # helper murni (format, access, masterCsv, optionCatalog, reportExport, messageTemplates)
 │  ├─ components/ui/         # komponen murni (Button, Field, Badge, EmptyState)
 │  ├─ components/projects/   # ProjectCard, ProjectForm
 │  ├─ components/people/     # RoleCard, RoleForm, UserCard, UserForm
@@ -85,6 +87,7 @@ nurali/
 │  ├─ components/pages/      # katalog page, form builder field, panel settings, field form publik
 │  ├─ components/responses/  # daftar submission, badge status/stage, detail jawaban + aksi review
 │  ├─ components/reports/    # form buat export, daftar job export, badge, catatan akses
+│  ├─ components/settings/   # editor message templates (katalog grup, placeholder, preview, validasi)
 │  ├─ layouts/               # WorkspaceLayout (navigasi Projects/Pages/Links/Master Data/Responses/Reports/Users/Roles/Settings)
 │  └─ pages/                 # Projects/Index, Pages/Index, Pages/Public, Links/Index, MasterData/Index, Responses/Index, Reports/Index, People/Users, People/Roles, Settings/Index, Auth/Login, Error
 ├─ database/migrations/ + seeders/
@@ -184,6 +187,16 @@ Modul **People** melengkapi fondasi Phase 0: pengelolaan peran dan anggota works
 - **Helper murni**: `sanitize_csv_cell`, `archive_name`, `unique_export_headers` tersedia publik di `app::services::reports`; frontend `lib/reportExport.ts` (`formatBytes`, `exportFormatLabel`, `fitDashboardImage`).
 - **Belum termasuk slice ini**: worker async/lease/recovery/cleanup artefak (generate inline), arsip lampiran ZIP, query/dashboard response analytics, filtered response export (`/response-analytics/export`), laporan bersama publik (`/api/v1/public/reports/...`), dan feature gate `reports`.
 
+## Vertical Slice 8: Message Templates
+
+- **Dokumen template workspace**: `GET/PUT /api/v1/workspace/message-templates` (Bearer; GET tanpa izin tambahan, PUT butuh `settings`) dan web tab ketiga **Templates** di Settings (`GET /settings/templates`, `PUT /settings/message-templates` session). Respons membawa `{revision, groups, templates}`; revisi 0 memuat template bawaan.
+- **Katalog 13 grup** (3 selectable: `discussion_reply`, `officer_whatsapp`, `respondent_whatsapp`; 10 otomatis: `respondent_confirmation`, `officer_notification`, `channel_whatsapp`, `channel_telegram`, `respondent_receipt`, `draft_resume`, `discussion_link`, `discussion_message`, `clarification_dispatched`, `clarification_replied`) dengan channel, variabel, dan token wajib.
+- **Validasi ketat**: body request hanya `{revision, templates}` (field tak dikenal/JSON rusak/body >1 MiB → `400 INVALID_REQUEST`), ≤100 template, ID `[a-zA-Z0-9._-]{1,80}` unik, ID bawaan tidak boleh pindah grup, grup otomatis wajib tepat satu entri dengan id == group.id, nama ≤100 byte, body ≤5000 byte, subject ≤200 byte tanpa CR/LF (wajib nonblank hanya untuk email; wajib kosong untuk channel lain), body Telegram ≤4096 code point, placeholder `{{key}}` hanya variabel grup dan token wajib harus muncul di body.
+- **Revision optimistic**: update atomik `message_templates->>'revision'` = revisi yang dikirim lalu naik +1; revisi usang → `409 TEMPLATES_NOT_SAVED` (web dipetakan ke error form `general` dengan pesan muat ulang).
+- **Rendering murni** (`app::services::message_templates`): `render_template` single-pass (token hasil jawaban tidak di-expand ulang), `render_subject` (CR/LF → spasi), `render_body` (footer peringatan untuk `respondent_whatsapp` dan tautan pribadi `discussion_link`/`discussion_message`/`draft_resume`), `html_escape`/`render_email_html` (`white-space:pre-wrap`), `render_telegram` (pemotongan `response_details` bertahap hingga ≤4096 code point dengan `response_url` utuh).
+- **Frontend**: tab Templates dengan katalog grup, editor nama/subject/body, chip variabel, token wajib, preview sample, tambah/hapus template untuk grup pilihan, pulihkan bawaan, validasi client, simpan dengan revisi, dan mode read-only tanpa izin settings.
+- **Belum termasuk slice ini**: pengiriman email/outbox/SMTP/Telegram/WhatsApp nyata, antrean notifikasi (`email_queue` worker), integrasi template ke alur submission/review (modul notifikasi penuh), dan audit `message_templates_updated`.
+
 ## Production Hardening
 
 - **Security headers** global: `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: geolocation=(), microphone=(), camera=(self)`.
@@ -241,7 +254,7 @@ curl.exe -X POST http://localhost:8000/api/v1/workspace/roles `
 ## Verifikasi
 
 ```powershell
-cargo test                 # 215 feature test (auth, bootstrap, projects, roles, workspace_users, workspace_settings, shortlinks, master_data, pages, submissions, reports, hardening)
+cargo test                 # 251 feature test (auth, bootstrap, projects, roles, workspace_users, workspace_settings, shortlinks, master_data, pages, submissions, reports, message_templates, hardening)
 cargo clippy --all-targets
 cargo fmt --check
 npm run types:check
@@ -258,4 +271,5 @@ npm run build
 - Master Data: `DATASET_IN_USE` saat arsip dan `MEMBER_PROFILE_OPTION_LIST_IN_USE` belum dicek (bergantung modul pages/member profile), `page-links` masih `{}`, public lookup/OTP belum ada, validasi option list memakai `422 VALIDATION_FAILED`, dan urutan option list memakai `lower(name)` lalu `id`.
 - Pages/Submissions: tanpa branching/conditional logic, lampiran file, notes, OTP/Google sign-in, Turnstile, officer assignment/SLA, aksi anonymize/sample, dan status kustom; review hanya `start`/`approve`/`reject`/`reopen`. Belum ada template/branching/readiness publish, slug draft dinormalisasi dan validasi ketat saat publish (`422 VALIDATION_FAILED`, bukan `400 INVALID_INPUT`), feature flag `pages` belum mengecek `workspace_features`, unlock stateless via body `unlock_token` (bukan cookie), `tracking_token` tidak ada, PIN di-hash SHA-256 deterministik, detail submission dikembalikan langsung tanpa notes/timeline, dan `client_ip`/`user_agent`/`idempotency_key`/`unique_key_value` masih dikembalikan (belum dibersihkan).
 - Reports/Exports: generate sinkron inline (tanpa worker async/lease/recovery/cleanup) sehingga POST langsung mengembalikan status final; `export_jobs` belum punya `lease_token`/FK `project_id` dan DTO job tidak memuat field filter/snapshot; tanggal tidak valid diabaikan (bukan reset CSV); ZIP selalu failed (belum ada lampiran); feature `reports` belum di-gate; malformed JSON `POST /exports` fallback ke CSV tanpa filter; direct CSV memakai label draft (fallback published), kolom officer/SLA kosong, batas cell budget belum penuh; web download error dirender default framework; dan endpoint response-analytics export/dashboard/shared report belum ada.
-- Belum ada fitur di luar Projects, Roles, Workspace Users, Settings/Features, Short Links, Master Data, Pages/Submissions, dan Reports/Exports. Modul berikutnya sesuai blueprint: Notifications, Documents (Document Studio), Microsites, File library/uploads, Backup.
+- Message Templates: belum ada pengiriman/outbox/SMTP/Telegram/WhatsApp, antrean `email_queue`, penerapan template ke alur submission/review, maupun audit; katalog berisi 13 grup (3 pilihan + 10 otomatis), teks footer peringatan berbahasa Indonesia, alias tab `message-templates` didukung, `GET /settings/templates` memakai otorisasi halaman Settings (editor 403, user `users`-only read-only), dan validasi panjang di frontend memakai code point (backend byte).
+- Belum ada fitur di luar Projects, Roles, Workspace Users, Settings/Features, Short Links, Master Data, Pages/Submissions, Reports/Exports, dan Message Templates. Modul berikutnya sesuai blueprint: Notifications (outbox/queues/channels), Documents (Document Studio), Microsites, File library/uploads, Backup.

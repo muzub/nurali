@@ -3,6 +3,7 @@ pub mod auth;
 pub mod links;
 pub mod master_data;
 pub mod master_data_support;
+pub mod message_templates_support;
 pub mod pages;
 pub mod people_users;
 pub mod project_archives;

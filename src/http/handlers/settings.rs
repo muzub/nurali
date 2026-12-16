@@ -1,4 +1,5 @@
 use laravel::auth::Authenticated;
+use laravel::axum::body::Bytes;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 
@@ -6,7 +7,8 @@ use crate::auth::{PERM_USERS, Principal};
 use crate::dto::workspace_settings::{
     SetFeatureInput, UpdateFeatureRequest, UpdateWorkspaceSettingsInput, UpdateWorkspaceSettingsRequest,
 };
-use crate::services::{roles as role_service, workspace_settings};
+use crate::http::handlers::message_templates_support::decode_save_request;
+use crate::services::{message_templates, roles as role_service, workspace_settings};
 use crate::support::errors::web_validation;
 
 pub async fn index(Authenticated(principal): Authenticated<Principal>) -> laravel::Result<Page> {
@@ -19,8 +21,13 @@ pub async fn tab(
 ) -> laravel::Result<Page> {
     match tab.as_str() {
         "general" | "features" => render_settings(principal, &tab).await,
+        "templates" | "message-templates" => render_settings(principal, "templates").await,
         _ => Err(laravel::abort(404)),
     }
+}
+
+pub async fn message_templates_tab(Authenticated(principal): Authenticated<Principal>) -> laravel::Result<Page> {
+    render_settings(principal, "templates").await
 }
 
 pub async fn update(
@@ -52,10 +59,25 @@ pub async fn update_feature(
     Ok(redirect!(index))
 }
 
+pub async fn update_message_templates(
+    Authenticated(principal): Authenticated<Principal>,
+    body: Bytes,
+) -> laravel::Result<Redirect> {
+    let auth = principal.auth_user();
+    message_templates::ensure_save_permission(&auth).map_err(web_validation)?;
+    let request = decode_save_request(body.as_ref()).map_err(web_validation)?;
+    message_templates::save(&auth, request).await.map_err(web_validation)?;
+
+    inertia::flash("toast", "Message templates saved.")?;
+
+    Ok(Redirect::to("/settings/templates"))
+}
+
 async fn render_settings(principal: Principal, tab: &str) -> laravel::Result<Page> {
     let auth = principal.auth_user();
     let settings = workspace_settings::get(&auth).await?;
     let feature_list = workspace_settings::list_features(&auth).await?;
+    let templates = message_templates::load(&auth).await?;
     let roles = if auth.has_permission(PERM_USERS) {
         role_service::list(&auth).await?.roles
     } else {
@@ -68,6 +90,7 @@ async fn render_settings(principal: Principal, tab: &str) -> laravel::Result<Pag
         props! {
             settings,
             features => feature_list.features,
+            message_templates => templates,
             roles,
             abilities,
             tab => tab.to_owned(),

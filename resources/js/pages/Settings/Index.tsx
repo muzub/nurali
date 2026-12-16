@@ -1,6 +1,7 @@
 import { Head, router, useForm } from '@inertiajs/react';
 import { useEffect, useState, type FormEvent } from 'react';
 
+import MessageTemplateSettings from '../../components/settings/MessageTemplateSettings';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import EmptyState from '../../components/ui/EmptyState';
@@ -13,9 +14,23 @@ import {
     type SettingsFormErrors,
     type SettingsFormValues,
 } from '../../schemas/settings';
-import type { FeatureFlag, SettingsIndexProps } from '../../types';
+import type { FeatureFlag, MessageTemplatesDocument, SettingsIndexProps } from '../../types';
 
-type SettingsTab = 'general' | 'features';
+type SettingsTab = 'general' | 'features' | 'templates';
+
+const EMPTY_MESSAGE_TEMPLATES: MessageTemplatesDocument = {
+    revision: 0,
+    groups: [],
+    templates: [],
+};
+
+function settingsTabFromProp(tab: string | undefined): SettingsTab {
+    if (tab === 'templates') {
+        return 'templates';
+    }
+
+    return tab === 'features' ? 'features' : 'general';
+}
 
 const selectClasses =
     'h-10 w-full rounded-lg border border-line bg-white px-3 text-sm text-ink transition-colors focus:border-focus focus:outline-2 focus:outline-offset-0 focus:outline-focus/40 disabled:bg-canvas';
@@ -37,8 +52,12 @@ function firstErrorMessage(errors: Record<string, string>): string {
     return message ?? 'Gagal memperbarui fitur. Silakan coba lagi.';
 }
 
-export default function Settings({ settings, features, roles, abilities, tab }: SettingsIndexProps) {
-    const [activeTab, setActiveTab] = useState<SettingsTab>(() => (tab === 'features' ? 'features' : 'general'));
+export default function Settings({ settings, features, roles, abilities, tab, message_templates }: SettingsIndexProps) {
+    const [activeTab, setActiveTab] = useState<SettingsTab>(() => settingsTabFromProp(tab));
+
+    useEffect(() => {
+        setActiveTab(settingsTabFromProp(tab));
+    }, [tab]);
 
     const googleOAuthConfigured =
         settings.google_oauth_client_secret_set &&
@@ -53,7 +72,7 @@ export default function Settings({ settings, features, roles, abilities, tab }: 
 
             <WorkspaceLayout
                 title="Settings"
-                description="Kelola identitas workspace, zona waktu, role default, dan modul fitur yang aktif."
+                description="Kelola identitas workspace, zona waktu, role default, modul fitur yang aktif, dan template pesan."
             >
                 <section
                     aria-label="Informasi workspace"
@@ -108,6 +127,21 @@ export default function Settings({ settings, features, roles, abilities, tab }: 
                     >
                         Features
                     </button>
+                    <button
+                        type="button"
+                        role="tab"
+                        id="settings-tab-templates"
+                        aria-selected={activeTab === 'templates'}
+                        aria-controls="settings-panel-templates"
+                        onClick={() => setActiveTab('templates')}
+                        className={`${tabClasses} ${
+                            activeTab === 'templates'
+                                ? 'border-primary bg-primary text-white shadow-sm'
+                                : 'border-line bg-white text-ink hover:border-focus hover:bg-canvas'
+                        }`}
+                    >
+                        Templates
+                    </button>
                 </div>
 
                 {activeTab === 'general' ? (
@@ -120,7 +154,7 @@ export default function Settings({ settings, features, roles, abilities, tab }: 
                         <GeneralTab settings={settings} roles={roles} canEdit={abilities.update_settings} />
                         <GoogleIntegrationCard settings={settings} configured={googleOAuthConfigured} />
                     </div>
-                ) : (
+                ) : activeTab === 'features' ? (
                     <div
                         id="settings-panel-features"
                         role="tabpanel"
@@ -131,6 +165,13 @@ export default function Settings({ settings, features, roles, abilities, tab }: 
                             features={features}
                             canUpdate={abilities.update_features}
                             googleOAuthConfigured={googleOAuthConfigured}
+                        />
+                    </div>
+                ) : (
+                    <div id="settings-panel-templates" role="tabpanel" aria-labelledby="settings-tab-templates">
+                        <MessageTemplateSettings
+                            document={message_templates ?? EMPTY_MESSAGE_TEMPLATES}
+                            canEdit={abilities.update_settings}
                         />
                     </div>
                 )}

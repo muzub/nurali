@@ -1,3 +1,4 @@
+import type { MessageTemplatesDocument } from './messageTemplates';
 import type { Role } from './role';
 
 // Mirrors the settings DTOs in `src/dto/` (backend).
@@ -34,5 +35,6 @@ export interface SettingsIndexProps {
     roles: Role[];
     abilities: SettingsAbilities;
     tab?: string;
+    message_templates?: MessageTemplatesDocument;
     [key: string]: unknown;
 }
