@@ -133,6 +133,31 @@ pub async fn create_page_api(app: &Application, token: &str, body: serde_json::V
     response.json()
 }
 
+pub fn document_draft_fields() -> serde_json::Value {
+    serde_json::json!([
+        { "id": "x", "type": "short", "label": "Kode" },
+        { "id": "s", "type": "short", "label": "Rahasia", "sensitive": true },
+        { "id": "h", "type": "heading", "label": "Bagian" },
+        { "id": "m", "type": "markdown", "label": "Catatan" },
+        { "id": "b", "type": "break", "label": "" },
+        { "id": "p", "type": "pin", "label": "PIN" },
+        { "id": "d", "type": "date", "label": "Tanggal" },
+        { "id": "n", "type": "number", "label": "Jumlah" }
+    ])
+}
+
+pub async fn create_document_page(app: &Application, token: &str, title: &str, project_id: Option<&str>) -> String {
+    let mut body = serde_json::json!({
+        "title": title,
+        "initial_draft": { "fields": document_draft_fields() }
+    });
+    if let Some(project_id) = project_id {
+        body["project_id"] = serde_json::Value::String(project_id.to_owned());
+    }
+    let created = create_page_api(app, token, body).await;
+    created["asset"]["id"].as_str().expect("page id").to_owned()
+}
+
 pub async fn create_published_page(app: &Application, body: serde_json::Value) -> (String, String) {
     let created = create_page_api(app, app::seeders::DEMO_API_TOKEN, body).await;
     let asset_id = created["asset"]["id"].as_str().expect("asset id").to_owned();

@@ -37,7 +37,8 @@ nurali/
 │  │  ├─ pages.rs            # FieldDto/Settings, PageDraft/Detail, Submission, Receipt, Review
 │  │  ├─ reports.rs          # ExportJobDto/Request, ReportAbilities, ReportDownloadDto
 │  │  ├─ message_templates.rs # TemplateDto/Group, MessageTemplatesDocument, Save request
-│  │  └─ invitations.rs      # InvitationDto, Create/Resend response, PublicInvitation, Accept
+│  │  ├─ invitations.rs      # InvitationDto, Create/Resend response, PublicInvitation, Accept
+│  │  └─ documents.rs        # DocumentSettingsDto, DocumentTemplateDto, blocks/conditions, requests
 │  ├─ services/              # Business logic transport-agnostic
 │  │  ├─ projects.rs         # list/get/create/update/set_archived/abilities
 │  │  ├─ roles.rs            # list/create/update/delete role + aturan eskalasi
@@ -51,7 +52,8 @@ nurali/
 │  │  ├─ pages.rs            # form builder, publikasi halaman, unlock/submit publik, review submission
 │  │  ├─ reports.rs          # export jobs (CSV/XLSX/PDF/ZIP), snapshot field, direct submissions export, download
 │  │  ├─ message_templates.rs # katalog grup, template bawaan, validasi, render single-pass/HTML/Telegram, load/save revision
-│  │  └─ invitations.rs      # undangan staf (list/create/resend/revoke), token hash, aktivasi publik (accept)
+│  │  ├─ invitations.rs      # undangan staf (list/create/resend/revoke), token hash, aktivasi publik (accept)
+│  │  └─ documents.rs        # settings dokumen, template CRUD, validasi blok/kondisi, rekomendasi, number pattern
 │  ├─ support/               # AppError + render error JSON/validasi
 │  ├─ models/                # Model ORM + factory (User, Project)
 │  ├─ http/handlers/         # Thin handlers
@@ -68,8 +70,9 @@ nurali/
 │  │  ├─ public_pages.rs     # render Inertia /p/{slug}
 │  │  ├─ reports.rs          # halaman Reports + buat export + download (Inertia/session)
 │  │  ├─ invitations.rs      # halaman People/Invitations + aktivasi publik /activate/{token}
+│  │  ├─ documents.rs        # halaman /documents (studio template) + tab Settings documents
 │  │  ├─ redirect_links.rs   # /s/{slug} & /r/{slug} native redirect + interstitial
-│  │  └─ api/                # handler JSON /api/v1 (projects, ..., reports, message_templates, invitations)
+│  │  └─ api/                # handler JSON /api/v1 (projects, ..., reports, message_templates, invitations, documents)
 │  ├─ http/middleware/       # HandleInertiaRequests, security headers (Referrer/Permissions/XCTO/XFO)
 │  ├─ http/middleware/       # HandleInertiaRequests (shared props)
 │  ├─ routes/                # web.rs, api.rs (prefix /api/v1), channels.rs
@@ -79,9 +82,9 @@ nurali/
 │  ├─ migrations/            # users, workspaces, roles, memberships, projects, api_tokens, ...
 │  └─ seeders/mod.rs         # role bawaan + workspace demo + token demo
 ├─ resources/js/
-│  ├─ types/                 # mirror DTO Rust (project, auth, role, workspaceUser, settings, shortlink, masterData, pages, reports, messageTemplates, invitations)
+│  ├─ types/                 # mirror DTO Rust (project, auth, role, workspaceUser, settings, shortlink, masterData, pages, reports, messageTemplates, invitations, documents)
 │  ├─ schemas/               # validasi form (project, role, workspaceUser, settings, shortlink, masterData, pages, publicPage, responses, invitations)
-│  ├─ lib/                   # helper murni (format, access, masterCsv, optionCatalog, reportExport, messageTemplates)
+│  ├─ lib/                   # helper murni (format, access, masterCsv, optionCatalog, reportExport, messageTemplates, documents)
 │  ├─ components/ui/         # komponen murni (Button, Field, Badge, EmptyState)
 │  ├─ components/projects/   # ProjectCard, ProjectForm
 │  ├─ components/people/     # RoleCard, RoleForm, UserCard, UserForm
@@ -92,8 +95,9 @@ nurali/
 │  ├─ components/reports/    # form buat export, daftar job export, badge, catatan akses
 │  ├─ components/settings/   # editor message templates (katalog grup, placeholder, preview, validasi)
 │  ├─ components/invitations/ # form undangan, kartu undangan, kartu tautan terbaru
-│  ├─ layouts/               # WorkspaceLayout (navigasi Projects/Pages/Links/Master Data/Responses/Reports/Users/Invitations/Roles/Settings)
-│  └─ pages/                 # Projects/Index, Pages/Index, Pages/Public, Links/Index, MasterData/Index, Responses/Index, Reports/Index, People/Users, People/Invitations, Invitations/Activate, People/Roles, Settings/Index, Auth/Login, Error
+│  ├─ components/documents/  # katalog template, editor template, block builder, letterhead & condition editor
+│  ├─ layouts/               # WorkspaceLayout (navigasi Projects/Pages/Documents/Links/Master Data/Responses/Reports/Users/Invitations/Roles/Settings)
+│  └─ pages/                 # Projects/Index, Pages/Index, Pages/Public, Documents/Index, Links/Index, MasterData/Index, Responses/Index, Reports/Index, People/Users, People/Invitations, Invitations/Activate, People/Roles, Settings/Index, Auth/Login, Error
 ├─ database/migrations/ + seeders/
 ├─ ci/runner/                # self-hosted GitHub Actions runner (Dockerfile, compose.yaml, entrypoint)
 ├─ tests/                    # feature test: auth, projects, roles, workspace_users, workspace_settings, hardening
@@ -211,6 +215,18 @@ Modul **People** melengkapi fondasi Phase 0: pengelolaan peran dan anggota works
   - Web publik `/activate/{token}` (Inertia `Invitations/Activate`) fetch API publik, form akun baru/akun existing, halaman sukses dengan tautan masuk; tidak auto-login (pengguna diarahkan ke `/login`).
 - **Belum termasuk slice ini**: pengiriman email/outbox undangan, auto-login setelah accept, session/CSRF refresh, undangan multi-workspace lanjutan, dan audit.
 
+## Vertical Slice 10: Document Studio (Settings & Templates)
+
+- **Settings dokumen workspace**: API `GET/PUT /api/v1/workspace/document-settings` (Bearer) dan web tab **Documents** di Settings (`GET /settings/documents`, `PUT /settings/documents`). Prop `document_settings` juga disertakan di semua tab Settings.
+  - Field: `revision`, `default_city`, `default_number_pattern`, `default_date_locale` (`en`/`id`), `footer_template`, `default_page_size` (`A4`/`F4`), `default_font_family` (`Times New Roman`/`Arial`), `default_font_size_pt` (11/12), `default_margins_mm` (default 20/20/20/25; tiap 5–60), `default_letterhead` (layout `left`/`center`/`dual`/`none`/`header`/`banner`, logo size, border, baris teks, banner FEB UI/logo kiri dengan batas ukuran), `default_signatories` (≤20, ID unik, role+name wajib, maksimal satu default), dan flag kebijakan (`require_approved_before_issue`, `require_letter_number`, `allow_print_export`, `allow_docx_export`, `allow_docx_preview_when_disabled`; minimal satu ekspor aktif).
+  - Validasi/normalisasi → `400 INVALID_INPUT`; `expected_revision` wajib (absen/null → `400 INVALID_INPUT`); revisi usang → `409 REVISION_CONFLICT`; izin baca `edit`/`approve`/`responses`/`settings`, tulis `settings`; feature `documentStudio` eksplisit false → `403 FEATURE_DISABLED`. Web Settings fallback ke default untuk pengguna tanpa izin baca dokumen.
+- **Template dokumen per halaman**: API `GET/POST /api/v1/document-templates`, `GET/PUT/DELETE /api/v1/document-templates/{id}`; web `/documents?asset_id=` dengan pemilih halaman, katalog template, editor metadata + block builder 9 tipe (`title_number`, `letter_meta`, `paragraph`, `grid_table`, `field_table`, `signature`, `image`, `tembusan`, `spacer`), editor kondisi per block/row, pilihan letterhead `workspace`/`custom`, `required_fields`, `match_rule`, tombol naik/turun/duplikat/hapus block, dan simpan dengan `expected_revision`.
+  - Validasi: nama ≤200, purpose `""`/`supporting`/`reference` (dua terakhir nonaktif & bukan default), priority 0→100 (1–10000), ≤60 block, grid 2–6 kolom dengan baris rapi ≤100 baris & sel ≤500 byte, field_table ≤50 baris, image width 10–160 mm, spacer 2–60 mm, tembusan ≤30 item, kondisi `equals`/`not_equals`/`contains`/`is_empty`/`is_not_empty` (nilai ≤500 byte; field sensitive/PIN/content ditolak; field stale diizinkan), normalisasi default dari settings. Pelanggaran → `400 INVALID_INPUT`; JSON rusak/id invalid → `400 INVALID_ID`/`INVALID_INPUT`.
+  - Revisi optimistik: create revision 1; update revision +1 (stale → `409 REVISION_CONFLICT`); `is_default=true` menurunkan default lain di halaman yang sama (revision mereka naik); delete soft-delete (`deleted_at`/`deleted_by`, default/active false) butuh `deleteOwn`/`deleteOthers` + aturan owner/admin.
+  - Izin baca `edit`/`approve`/`responses`; create/update `edit` atau `create`; project scope divalidasi (403), isolasi workspace (404), feature gate `documentStudio`.
+- **Helper murni** (`app::services::documents`): `default_settings`, `normalize_letterhead`, `normalize_and_validate_settings`, `normalize_condition`, `normalize_and_validate_template`, `evaluate_condition`, `template_rule_matches`, `select_recommended_template`, `format_number_pattern`, `substitute_placeholders`.
+- **Belum termasuk slice ini**: file library/media (validasi scan/file dan streaming aset hanya format UUID), presets HR, FEB-UI JPEG, issuance/print/DOCX/download, usage tracking file, dan audit.
+
 ## Production Hardening
 
 - **Security headers** global: `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: geolocation=(), microphone=(), camera=(self)`.
@@ -268,7 +284,7 @@ curl.exe -X POST http://localhost:8000/api/v1/workspace/roles `
 ## Verifikasi
 
 ```powershell
-cargo test                 # 281 feature test (auth, bootstrap, projects, roles, workspace_users, invitations, workspace_settings, shortlinks, master_data, pages, submissions, reports, message_templates, hardening)
+cargo test                 # 321 feature test (auth, bootstrap, projects, roles, workspace_users, invitations, workspace_settings, shortlinks, master_data, pages, submissions, reports, message_templates, documents, hardening)
 cargo clippy --all-targets
 cargo fmt --check
 npm run types:check
@@ -287,4 +303,5 @@ npm run build
 - Reports/Exports: generate sinkron inline (tanpa worker async/lease/recovery/cleanup) sehingga POST langsung mengembalikan status final; `export_jobs` belum punya `lease_token`/FK `project_id` dan DTO job tidak memuat field filter/snapshot; tanggal tidak valid diabaikan (bukan reset CSV); ZIP selalu failed (belum ada lampiran); feature `reports` belum di-gate; malformed JSON `POST /exports` fallback ke CSV tanpa filter; direct CSV memakai label draft (fallback published), kolom officer/SLA kosong, batas cell budget belum penuh; web download error dirender default framework; dan endpoint response-analytics export/dashboard/shared report belum ada.
 - Message Templates: belum ada pengiriman/outbox/SMTP/Telegram/WhatsApp, antrean `email_queue`, penerapan template ke alur submission/review, maupun audit; katalog berisi 13 grup (3 pilihan + 10 otomatis), teks footer peringatan berbahasa Indonesia, alias tab `message-templates` didukung, `GET /settings/templates` memakai otorisasi halaman Settings (editor 403, user `users`-only read-only), dan validasi panjang di frontend memakai code point (backend byte).
 - Invitations: token undangan mentah dikembalikan sekali di respons create/resend API (dan flash `invite_url` web) karena belum ada delivery email; resend merotasi token/expiry pada baris yang sama; pending expired boleh di-resend; duplikat pending hanya dicek yang belum expired; proyek archived diizinkan; accept tidak auto-login; GET publik tanpa rate limit; web memetakan error validasi undangan ke field `general`.
-- Belum ada fitur di luar Projects, Roles, Workspace Users, Invitations, Settings/Features, Short Links, Master Data, Pages/Submissions, Reports/Exports, dan Message Templates. Modul berikutnya sesuai blueprint: Notifications (outbox/queues/channels), Documents (Document Studio), Microsites, File library/uploads, Backup, Identity Google/Sessions.
+- Document Studio (Settings & Templates): tanpa file library/media (referensi gambar hanya format UUID), tanpa HR presets/FEB-UI JPEG, tanpa issuance/print/DOCX/download, tanpa usage tracking/audit; `DELETE` API mewajibkan `expected_revision`; input JSON menerima alias camelCase; web Settings memakai fallback default untuk pengguna tanpa izin baca dokumen.
+- Belum ada fitur di luar Projects, Roles, Workspace Users, Invitations, Settings/Features, Short Links, Master Data, Pages/Submissions, Reports/Exports, Message Templates, dan Document Studio (Settings & Templates). Modul berikutnya sesuai blueprint: Document Issuance/Print/DOCX, Notifications (outbox/queues/channels), Microsites, File library/uploads, Backup, Identity Google/Sessions.

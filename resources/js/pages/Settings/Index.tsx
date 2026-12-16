@@ -1,12 +1,14 @@
 import { Head, router, useForm } from '@inertiajs/react';
 import { useEffect, useState, type FormEvent } from 'react';
 
+import DocumentSettingsPanel from '../../components/settings/DocumentSettingsPanel';
 import MessageTemplateSettings from '../../components/settings/MessageTemplateSettings';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import EmptyState from '../../components/ui/EmptyState';
 import { FieldShell, TextField } from '../../components/ui/Field';
 import WorkspaceLayout from '../../layouts/WorkspaceLayout';
+import { defaultDocumentSettings } from '../../lib/documents';
 import { formatDate } from '../../lib/format';
 import {
     WORKSPACE_TIMEZONES,
@@ -14,9 +16,9 @@ import {
     type SettingsFormErrors,
     type SettingsFormValues,
 } from '../../schemas/settings';
-import type { FeatureFlag, MessageTemplatesDocument, SettingsIndexProps } from '../../types';
+import type { DocumentSettings, FeatureFlag, MessageTemplatesDocument, SettingsIndexProps } from '../../types';
 
-type SettingsTab = 'general' | 'features' | 'templates';
+type SettingsTab = 'general' | 'features' | 'templates' | 'documents';
 
 const EMPTY_MESSAGE_TEMPLATES: MessageTemplatesDocument = {
     revision: 0,
@@ -24,7 +26,13 @@ const EMPTY_MESSAGE_TEMPLATES: MessageTemplatesDocument = {
     templates: [],
 };
 
+const EMPTY_DOCUMENT_SETTINGS: DocumentSettings = defaultDocumentSettings();
+
 function settingsTabFromProp(tab: string | undefined): SettingsTab {
+    if (tab === 'documents' || tab === 'document-studio') {
+        return 'documents';
+    }
+
     if (tab === 'templates') {
         return 'templates';
     }
@@ -52,7 +60,15 @@ function firstErrorMessage(errors: Record<string, string>): string {
     return message ?? 'Gagal memperbarui fitur. Silakan coba lagi.';
 }
 
-export default function Settings({ settings, features, roles, abilities, tab, message_templates }: SettingsIndexProps) {
+export default function Settings({
+    settings,
+    features,
+    roles,
+    abilities,
+    tab,
+    message_templates,
+    document_settings,
+}: SettingsIndexProps) {
     const [activeTab, setActiveTab] = useState<SettingsTab>(() => settingsTabFromProp(tab));
 
     useEffect(() => {
@@ -72,7 +88,7 @@ export default function Settings({ settings, features, roles, abilities, tab, me
 
             <WorkspaceLayout
                 title="Settings"
-                description="Kelola identitas workspace, zona waktu, role default, modul fitur yang aktif, dan template pesan."
+                description="Kelola identitas workspace, zona waktu, role default, modul fitur yang aktif, template pesan, dan pengaturan dokumen."
             >
                 <section
                     aria-label="Informasi workspace"
@@ -142,6 +158,21 @@ export default function Settings({ settings, features, roles, abilities, tab, me
                     >
                         Templates
                     </button>
+                    <button
+                        type="button"
+                        role="tab"
+                        id="settings-tab-documents"
+                        aria-selected={activeTab === 'documents'}
+                        aria-controls="settings-panel-documents"
+                        onClick={() => setActiveTab('documents')}
+                        className={`${tabClasses} ${
+                            activeTab === 'documents'
+                                ? 'border-primary bg-primary text-white shadow-sm'
+                                : 'border-line bg-white text-ink hover:border-focus hover:bg-canvas'
+                        }`}
+                    >
+                        Documents
+                    </button>
                 </div>
 
                 {activeTab === 'general' ? (
@@ -167,10 +198,17 @@ export default function Settings({ settings, features, roles, abilities, tab, me
                             googleOAuthConfigured={googleOAuthConfigured}
                         />
                     </div>
-                ) : (
+                ) : activeTab === 'templates' ? (
                     <div id="settings-panel-templates" role="tabpanel" aria-labelledby="settings-tab-templates">
                         <MessageTemplateSettings
                             document={message_templates ?? EMPTY_MESSAGE_TEMPLATES}
+                            canEdit={abilities.update_settings}
+                        />
+                    </div>
+                ) : (
+                    <div id="settings-panel-documents" role="tabpanel" aria-labelledby="settings-tab-documents">
+                        <DocumentSettingsPanel
+                            settings={document_settings ?? EMPTY_DOCUMENT_SETTINGS}
                             canEdit={abilities.update_settings}
                         />
                     </div>

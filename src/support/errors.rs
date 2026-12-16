@@ -200,6 +200,15 @@ pub enum AppError {
     #[error("invitation auth required")]
     #[status(401)]
     InvitationAuthRequired,
+    #[error("{0}")]
+    #[status(400)]
+    InvalidInput(String),
+    #[error("Document Studio is disabled")]
+    #[status(403)]
+    FeatureDisabled,
+    #[error("document template not found")]
+    #[status(404)]
+    DocumentTemplateNotFound,
     #[error("Internal server error.")]
     #[status(500)]
     Internal(String),
@@ -272,6 +281,9 @@ impl AppError {
             Self::AcceptFailed(_) => "ACCEPT_FAILED",
             Self::InvitationTokenRequired => "INVALID_TOKEN",
             Self::InvitationAuthRequired => "INVITATION_AUTH_REQUIRED",
+            Self::InvalidInput(_) => "INVALID_INPUT",
+            Self::FeatureDisabled => "FEATURE_DISABLED",
+            Self::DocumentTemplateNotFound => "NOT_FOUND",
             Self::Internal(_) => "INTERNAL_ERROR",
         }
     }
@@ -317,6 +329,14 @@ pub fn web_validation(error: AppError) -> laravel::Error {
             .with("general", "Invitation token is required")
             .into(),
         AppError::InvalidId => InvalidInput::new().with("general", "Invalid identifier.").into(),
+        AppError::InvalidInput(message) => InvalidInput::new().with("general", message).into(),
+        AppError::RevisionConflict => InvalidInput::new().with("general", "revision conflict").into(),
+        AppError::FeatureDisabled => InvalidInput::new()
+            .with("general", "Document Studio is disabled")
+            .into(),
+        AppError::DocumentTemplateNotFound => InvalidInput::new()
+            .with("general", "document template not found")
+            .into(),
         AppError::ExportTooLarge => InvalidInput::new().with("general", "export too large").into(),
         error => error.into(),
     }

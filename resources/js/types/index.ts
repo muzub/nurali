@@ -7,6 +7,18 @@ export type {
     PublicInvitation,
 } from './invitations';
 export type {
+    DocumentAbilities,
+    DocumentBlock,
+    DocumentSettings,
+    DocumentTemplate,
+    DocumentsIndexProps,
+    FieldCondition,
+    FieldRow,
+    Letterhead,
+    MarginsMm,
+    SignatoryPreset,
+} from './documents';
+export type {
     DataRow,
     Dataset,
     DatasetDetail,

@@ -3,8 +3,8 @@ use laravel::http::middleware::LimitBody;
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    auth, invitations, links, master_data, pages, people_users, project_archives, projects, public_pages, reports,
-    responses, roles, settings,
+    auth, documents, invitations, links, master_data, pages, people_users, project_archives, projects, public_pages,
+    reports, responses, roles, settings,
 };
 
 pub fn routes(route: &mut Router) {
@@ -40,10 +40,18 @@ pub fn routes(route: &mut Router) {
 
         route.get("/settings", settings::index);
         route.get("/settings/message-templates", settings::message_templates_tab);
+        route.get("/settings/documents", settings::documents_tab);
+        route.get("/settings/document-studio", settings::documents_tab);
         route.get("/settings/{tab}", settings::tab);
         route.patch("/settings", settings::update);
         route.patch("/settings/features/{key}", settings::update_feature);
         route.put("/settings/message-templates", settings::update_message_templates);
+        route.put("/settings/documents", settings::update_document_settings);
+
+        route.get("/documents", documents::index);
+        route.post("/documents/templates", documents::store_template);
+        route.put("/documents/templates/{id}", documents::update_template);
+        route.delete("/documents/templates/{id}", documents::destroy_template);
 
         route.get("/links", links::index);
         route.post("/links", links::store);

@@ -45,6 +45,8 @@ export default function WorkspaceLayout({ title, description, actions, children 
     const canManagePeople = hasPermission(user, 'users');
     const canViewSettings = hasPermission(user, 'settings') || canManagePeople;
     const canViewPages = hasPermission(user, 'create') || hasPermission(user, 'edit');
+    const canViewDocuments =
+        hasPermission(user, 'edit') || hasPermission(user, 'approve') || hasPermission(user, 'responses');
     const canViewLinks =
         hasPermission(user, 'create') || hasPermission(user, 'edit') || hasPermission(user, 'responses');
     const canViewMasterData = hasPermission(user, 'master');
@@ -79,6 +81,11 @@ export default function WorkspaceLayout({ title, description, actions, children 
                             {canViewPages ? (
                                 <NavLink href="/pages" active={isActive(url, '/pages')}>
                                     Pages
+                                </NavLink>
+                            ) : null}
+                            {canViewDocuments ? (
+                                <NavLink href="/documents" active={isActive(url, '/documents')}>
+                                    Documents
                                 </NavLink>
                             ) : null}
                             {canViewLinks ? (

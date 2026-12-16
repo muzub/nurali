@@ -1,3 +1,4 @@
+import type { DocumentSettings } from './documents';
 import type { MessageTemplatesDocument } from './messageTemplates';
 import type { Role } from './role';
 
@@ -36,5 +37,6 @@ export interface SettingsIndexProps {
     abilities: SettingsAbilities;
     tab?: string;
     message_templates?: MessageTemplatesDocument;
+    document_settings?: DocumentSettings;
     [key: string]: unknown;
 }
