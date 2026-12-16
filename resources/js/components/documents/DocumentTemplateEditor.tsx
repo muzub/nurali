@@ -2,6 +2,13 @@ import { router, useForm } from '@inertiajs/react';
 import { useEffect, useState, type FormEvent } from 'react';
 
 import {
+    downloadBinaryResponse,
+    isJsonResponse,
+    parseErrorResponse,
+    parseIssueError,
+    readJson,
+} from '../../lib/documentIssuance';
+import {
     DOCUMENT_DATE_LOCALES,
     DOCUMENT_FONT_FAMILIES,
     DOCUMENT_FONT_SIZES,
@@ -52,6 +59,8 @@ const MARGIN_FIELDS = [
     { key: 'left', label: 'Margin kiri (mm)' },
 ] as const;
 
+const DOCX_ACCEPT_HEADER = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document, application/json';
+
 export default function DocumentTemplateEditor({
     mode,
     assetId,
@@ -68,9 +77,12 @@ export default function DocumentTemplateEditor({
     const [clientErrors, setClientErrors] = useState<Record<string, string>>({});
     const [actionError, setActionError] = useState<string | null>(null);
     const [serverConflict, setServerConflict] = useState(false);
+    const [previewingWord, setPreviewingWord] = useState(false);
+    const [previewError, setPreviewError] = useState<string | null>(null);
 
     useEffect(() => {
         setClientErrors({});
+        setPreviewError(null);
     }, [form.data]);
 
     const editable = mode !== 'view' && canEdit;
@@ -113,6 +125,7 @@ export default function DocumentTemplateEditor({
 
         setActionError(null);
         setServerConflict(false);
+        setPreviewError(null);
 
         const nextErrors = validateDocumentTemplateForm(form.data);
         setClientErrors(nextErrors);
@@ -165,10 +178,77 @@ export default function DocumentTemplateEditor({
         handleSave();
     }
 
+    async function handlePreviewWord() {
+        if (!editable || busy || previewingWord) {
+            return;
+        }
+
+        setPreviewError(null);
+
+        const storedTemplate = mode === 'edit' && template ? template : null;
+
+        if (!storedTemplate) {
+            const nextErrors = validateDocumentTemplateForm(form.data);
+            const firstError = firstDocumentError(nextErrors);
+
+            if (firstError) {
+                setPreviewError(firstError);
+                return;
+            }
+        }
+
+        setPreviewingWord(true);
+
+        try {
+            const payload = storedTemplate
+                ? { template_id: storedTemplate.id }
+                : {
+                      template: buildDocumentTemplatePayload(form.data, { assetId }),
+                      asset_id: assetId,
+                  };
+
+            const response = await fetch('/documents/preview-docx', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    Accept: DOCX_ACCEPT_HEADER,
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(payload),
+            });
+
+            if (!response.ok) {
+                const apiError = await parseErrorResponse(response, 'Gagal membuat pratinjau Word.');
+                const firstFieldError = Object.values(apiError.fieldErrors)[0];
+                setPreviewError(firstFieldError ?? apiError.message);
+                return;
+            }
+
+            if (isJsonResponse(response)) {
+                const body = await readJson(response);
+                const apiError = parseIssueError(
+                    response.status,
+                    body,
+                    'Respons server tidak valid. Silakan coba lagi.',
+                );
+                const firstFieldError = Object.values(apiError.fieldErrors)[0];
+                setPreviewError(firstFieldError ?? apiError.message);
+                return;
+            }
+
+            await downloadBinaryResponse(response, 'document_preview.docx');
+        } catch {
+            setPreviewError('Gagal membuat pratinjau Word. Periksa koneksi lalu coba lagi.');
+        } finally {
+            setPreviewingWord(false);
+        }
+    }
+
     function handleReload() {
         setActionError(null);
         setServerConflict(false);
         setClientErrors({});
+        setPreviewError(null);
         form.clearErrors();
         router.reload({
             onSuccess: () => {
@@ -537,14 +617,28 @@ export default function DocumentTemplateEditor({
                 <section aria-label="Aksi template" className={documentCardClasses}>
                     <div className="flex flex-col gap-3">
                         <DocumentErrorBanner message={generalMessage} conflict={conflict} onReload={handleReload} />
+                        <DocumentErrorBanner message={previewError} />
 
                         {editable ? (
                             <div className="flex flex-wrap items-center gap-2">
-                                <Button type="submit" disabled={busy}>
+                                <Button type="submit" disabled={busy || previewingWord}>
                                     {busy ? 'Menyimpan…' : 'Simpan template'}
                                 </Button>
+                                <Button
+                                    type="button"
+                                    variant="secondary"
+                                    onClick={() => void handlePreviewWord()}
+                                    disabled={busy || previewingWord}
+                                >
+                                    {previewingWord ? 'Menyiapkan Word…' : 'Pratinjau Word'}
+                                </Button>
                                 {onCancel ? (
-                                    <Button type="button" variant="secondary" onClick={onCancel} disabled={busy}>
+                                    <Button
+                                        type="button"
+                                        variant="secondary"
+                                        onClick={onCancel}
+                                        disabled={busy || previewingWord}
+                                    >
                                         Batal
                                     </Button>
                                 ) : null}
@@ -558,9 +652,10 @@ export default function DocumentTemplateEditor({
                         )}
 
                         {editable ? (
-                            <p className="text-xs text-muted">
-                                Template disimpan dengan pengecekan revisi. Jika terjadi konflik, muat ulang halaman
-                                sebelum menyimpan ulang.
+                            <p className="text-xs leading-relaxed text-muted">
+                                Pratinjau Word mengunduh berkas .docx tanpa menyimpan perubahan. Pada mode edit,
+                                pratinjau memakai versi template yang sudah tersimpan. Template disimpan dengan
+                                pengecekan revisi; jika terjadi konflik, muat ulang halaman sebelum menyimpan ulang.
                             </p>
                         ) : null}
                     </div>

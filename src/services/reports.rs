@@ -1173,7 +1173,7 @@ fn crc32(data: &[u8]) -> u32 {
     !crc
 }
 
-fn build_zip(entries: &[(&str, Vec<u8>)]) -> Vec<u8> {
+pub(crate) fn build_zip(entries: &[(&str, Vec<u8>)]) -> Vec<u8> {
     let mut output = Vec::new();
     let mut offsets = Vec::with_capacity(entries.len());
     for (name, data) in entries {

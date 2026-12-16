@@ -1,5 +1,7 @@
 #![allow(dead_code)]
 
+use std::collections::BTreeMap;
+
 use app::auth::{NuralinkUsers, Principal};
 use app::seeders;
 use laravel::db;
@@ -316,4 +318,70 @@ pub fn parse_csv(text: &str) -> Vec<Vec<String>> {
     }
 
     rows
+}
+
+pub const DOCX_CONTENT_TYPE: &str = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+/// Parses the uncompressed entries of a DOCX/zip archive built by the app's stored-zip writer.
+pub fn zip_stored_entries(bytes: &[u8]) -> BTreeMap<String, Vec<u8>> {
+    let mut entries = BTreeMap::new();
+    let mut offset = 0usize;
+    while offset + 30 <= bytes.len() && bytes[offset..offset + 4] == [0x50, 0x4b, 0x03, 0x04] {
+        let flags = u16::from_le_bytes([bytes[offset + 6], bytes[offset + 7]]);
+        let method = u16::from_le_bytes([bytes[offset + 8], bytes[offset + 9]]);
+        assert_eq!(method, 0, "stored zip entries are uncompressed");
+        assert_eq!(flags & 0x08, 0, "stored zip entries do not use data descriptors");
+        let compressed_size = u32::from_le_bytes([
+            bytes[offset + 18],
+            bytes[offset + 19],
+            bytes[offset + 20],
+            bytes[offset + 21],
+        ]) as usize;
+        let name_len = u16::from_le_bytes([bytes[offset + 26], bytes[offset + 27]]) as usize;
+        let extra_len = u16::from_le_bytes([bytes[offset + 28], bytes[offset + 29]]) as usize;
+        let name_start = offset + 30;
+        let name_end = name_start + name_len;
+        let data_start = name_end + extra_len;
+        let data_end = data_start + compressed_size;
+        assert!(data_end <= bytes.len(), "zip entry lies within the archive");
+        let name = String::from_utf8(bytes[name_start..name_end].to_vec()).expect("zip entry name is UTF-8");
+        entries.insert(name, bytes[data_start..data_end].to_vec());
+        offset = data_end;
+    }
+    entries
+}
+
+/// Extracts the `word/document.xml` body from the lossy text rendering of a DOCX response.
+pub fn docx_document_xml(text: &str) -> String {
+    let chunk = text
+        .split("<?xml")
+        .find(|chunk| chunk.contains("<w:document") && chunk.contains("</w:document>"))
+        .expect("docx contains word/document.xml");
+    let end = chunk.find("</w:document>").expect("document xml closes") + "</w:document>".len();
+    format!("<?xml{}", &chunk[..end])
+}
+
+pub fn docx_document_xml_from_response(response: &laravel::testing::TestResponse) -> String {
+    docx_document_xml(&response.text())
+}
+
+pub fn assert_docx_download(response: &laravel::testing::TestResponse, expected_file_name: &str) {
+    response
+        .assert_ok()
+        .assert_header("content-type", DOCX_CONTENT_TYPE)
+        .assert_header(
+            "content-disposition",
+            &format!("attachment; filename=\"{expected_file_name}\""),
+        )
+        .assert_header("x-content-type-options", "nosniff")
+        .assert_header("cache-control", "private, no-store");
+    let text = response.text();
+    assert!(
+        text.as_bytes().starts_with(&[0x50, 0x4b, 0x03, 0x04]),
+        "expected DOCX zip magic, got {:?}",
+        text.as_bytes().get(..4)
+    );
+    for entry in ["[Content_Types].xml", "_rels/.rels", "word/document.xml"] {
+        assert!(text.contains(entry), "DOCX response is missing {entry}");
+    }
 }

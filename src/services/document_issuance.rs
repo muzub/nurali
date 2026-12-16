@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
 use crate::auth::{AuthUser, PERM_APPROVE, PERM_RESPONSES, PERM_SENSITIVE};
+pub use crate::dto::document_issuance::DocxIssueDownloadDto;
 use crate::dto::document_issuance::{
     IssueDocumentRequest, IssueResponseDto, IssuedDocumentDto, SubmissionDocumentsViewDto,
     redacted_document_metadata as redact_metadata_value,
@@ -16,6 +17,8 @@ use crate::dto::documents::{DocumentBlockDto, DocumentSettingsDto, DocumentTempl
 use crate::dto::pages::{FieldDto, SubmissionAnswerDto};
 use crate::dto::shortlinks::AssetDto;
 use crate::services::audit;
+use crate::services::document_docx;
+pub use crate::services::document_docx::{docx_substitute_placeholders, mm_to_twips, render_docx, sanitize_xml_string};
 use crate::services::documents;
 use crate::services::shortlinks as shortlink_service;
 use crate::support::AppError;
@@ -170,6 +173,26 @@ struct RenderedIssuance {
 enum RecordOutcome {
     Inserted(Box<IssuedDocumentRow>),
     UniqueConflict,
+}
+
+#[derive(Clone, Copy)]
+enum IssuanceFormat {
+    Print,
+    Docx,
+}
+
+impl IssuanceFormat {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Print => "print",
+            Self::Docx => "docx",
+        }
+    }
+}
+
+enum IssuedDocumentPayload {
+    Print(Box<IssueResponseDto>),
+    Docx(DocxIssueDownloadDto),
 }
 
 fn sha256_hex(bytes: &[u8]) -> String {
@@ -1075,6 +1098,31 @@ pub async fn issue_submission_document(
     submission_id: Uuid,
     request: IssueDocumentRequest,
 ) -> Result<IssueResponseDto, AppError> {
+    match issue_submission_document_core(auth, asset_id, submission_id, request, IssuanceFormat::Print).await? {
+        IssuedDocumentPayload::Print(response) => Ok(*response),
+        IssuedDocumentPayload::Docx(_) => Err(AppError::FormatDisabled),
+    }
+}
+
+pub async fn issue_submission_document_docx(
+    auth: &AuthUser,
+    asset_id: Uuid,
+    submission_id: Uuid,
+    request: IssueDocumentRequest,
+) -> Result<DocxIssueDownloadDto, AppError> {
+    match issue_submission_document_core(auth, asset_id, submission_id, request, IssuanceFormat::Docx).await? {
+        IssuedDocumentPayload::Docx(download) => Ok(download),
+        IssuedDocumentPayload::Print(_) => Err(AppError::FormatDisabled),
+    }
+}
+
+async fn issue_submission_document_core(
+    auth: &AuthUser,
+    asset_id: Uuid,
+    submission_id: Uuid,
+    request: IssueDocumentRequest,
+    expected_format: IssuanceFormat,
+) -> Result<IssuedDocumentPayload, AppError> {
     let workspace_id = auth.workspace_id;
     ensure_feature_enabled(workspace_id).await?;
     if !(auth.has_permission(PERM_RESPONSES) && auth.has_permission(PERM_APPROVE)) {
@@ -1085,15 +1133,17 @@ pub async fn issue_submission_document(
     if explicit_template_id.is_none() && request.template.is_some() && recording {
         return Err(invalid_input(INLINE_RECORD_ERROR));
     }
-    let format = request
+    let requested_format = request
         .format
         .as_deref()
         .map(str::trim)
         .unwrap_or_default()
         .to_ascii_lowercase();
-    if format != "print" {
-        return Err(AppError::FormatDisabled);
-    }
+    let format = match (requested_format.as_str(), expected_format) {
+        ("print", IssuanceFormat::Print) => IssuanceFormat::Print,
+        ("docx", IssuanceFormat::Docx) => IssuanceFormat::Docx,
+        _ => return Err(AppError::FormatDisabled),
+    };
     enforce_issue_rate_limit(auth).await?;
 
     let app_now = laravel::now();
@@ -1109,6 +1159,16 @@ pub async fn issue_submission_document(
         && expected != context.settings.revision
     {
         return Err(AppError::RevisionConflict);
+    }
+    if matches!(format, IssuanceFormat::Docx) {
+        let allowed = if recording {
+            context.settings.allow_docx_export
+        } else {
+            context.settings.allow_docx_export || context.settings.allow_docx_preview_when_disabled
+        };
+        if !allowed {
+            return Err(AppError::FormatDisabled);
+        }
     }
 
     let request_digest = if recording {
@@ -1200,24 +1260,47 @@ pub async fn issue_submission_document(
             .get("render_sha256")
             .and_then(Value::as_str)
             .unwrap_or_default();
-        if stored_render != rendered.render_sha256 {
-            return Err(AppError::IssuanceInputsChanged);
-        }
-        validate_required_fields(&template, &rendered.variables)?;
         let settings_revision = metadata
             .get("document_settings_revision")
             .and_then(Value::as_i64)
             .unwrap_or(context.settings.revision);
-        let record = issued_document_to_dto(existing)?;
-        return Ok(IssueResponseDto {
-            settings_revision,
-            record: Some(record),
-            template: rendered.template,
-            rendered_blocks: rendered.rendered_blocks,
-            variables: rendered.variables,
-            footer_text: rendered.footer_text,
-            matched_auto,
-        });
+        match format {
+            IssuanceFormat::Print => {
+                if stored_render != rendered.render_sha256 {
+                    return Err(AppError::IssuanceInputsChanged);
+                }
+                validate_required_fields(&template, &rendered.variables)?;
+                let record = issued_document_to_dto(existing)?;
+                return Ok(IssuedDocumentPayload::Print(Box::new(IssueResponseDto {
+                    settings_revision,
+                    record: Some(record),
+                    template: rendered.template,
+                    rendered_blocks: rendered.rendered_blocks,
+                    variables: rendered.variables,
+                    footer_text: rendered.footer_text,
+                    matched_auto,
+                })));
+            }
+            IssuanceFormat::Docx => {
+                let docx_bytes = document_docx::render_prepared_docx(
+                    &rendered.template,
+                    &rendered.rendered_blocks,
+                    &rendered.variables,
+                )?;
+                let render_digest = sha256_hex(&docx_bytes);
+                if stored_render != render_digest {
+                    return Err(AppError::IssuanceInputsChanged);
+                }
+                validate_required_fields(&template, &rendered.variables)?;
+                let file_name = document_docx::docx_issue_file_name(&template.name, &context.submission.receipt_number);
+                return Ok(IssuedDocumentPayload::Docx(DocxIssueDownloadDto {
+                    file_name,
+                    bytes: docx_bytes,
+                    record_id: Some(existing.id),
+                    settings_revision,
+                }));
+            }
+        }
     }
 
     let verified_rows = validate_verified_rows(&visible_blocks, request.verified_rows.as_deref(), recording)?;
@@ -1309,15 +1392,31 @@ pub async fn issue_submission_document(
             request_signer_nip,
             matched_auto,
         })?;
-        return Ok(IssueResponseDto {
-            settings_revision: context.settings.revision,
-            record: None,
-            template: rendered.template,
-            rendered_blocks: rendered.rendered_blocks,
-            variables: rendered.variables,
-            footer_text: rendered.footer_text,
-            matched_auto,
-        });
+        return match format {
+            IssuanceFormat::Print => Ok(IssuedDocumentPayload::Print(Box::new(IssueResponseDto {
+                settings_revision: context.settings.revision,
+                record: None,
+                template: rendered.template,
+                rendered_blocks: rendered.rendered_blocks,
+                variables: rendered.variables,
+                footer_text: rendered.footer_text,
+                matched_auto,
+            }))),
+            IssuanceFormat::Docx => {
+                let bytes = document_docx::render_prepared_docx(
+                    &rendered.template,
+                    &rendered.rendered_blocks,
+                    &rendered.variables,
+                )?;
+                let file_name = document_docx::docx_issue_file_name(&template.name, &context.submission.receipt_number);
+                Ok(IssuedDocumentPayload::Docx(DocxIssueDownloadDto {
+                    file_name,
+                    bytes,
+                    record_id: None,
+                    settings_revision: context.settings.revision,
+                }))
+            }
+        };
     }
 
     let manual_candidate = if auto {
@@ -1339,7 +1438,7 @@ pub async fn issue_submission_document(
     let issued_by = Some(auth.id);
     let issued_by_name = load_issuer_name(auth.id).await?;
     let request_digest = request_digest.unwrap_or_default();
-    let format_literal = "print".to_owned();
+    let format_literal = format.as_str().to_owned();
 
     for attempt in 0..max_attempts {
         let letter_number = if auto {
@@ -1379,11 +1478,22 @@ pub async fn issue_submission_document(
             matched_auto,
         })?;
         validate_required_fields(&template, &rendered.variables)?;
-        let render_sha256 = rendered.render_sha256.clone();
+        let (render_sha256, docx_bytes) = match format {
+            IssuanceFormat::Print => (rendered.render_sha256.clone(), None),
+            IssuanceFormat::Docx => {
+                let bytes = document_docx::render_prepared_docx(
+                    &rendered.template,
+                    &rendered.rendered_blocks,
+                    &rendered.variables,
+                )?;
+                let digest = sha256_hex(&bytes);
+                (digest, Some(bytes))
+            }
+        };
         let record_id = deterministic_id.unwrap_or_else(laravel::str::uuid7);
         let metadata = json!({
             "request_sha256": request_digest,
-            "render_sha256": render_sha256,
+            "render_sha256": &render_sha256,
             "page_size": template.page_size,
             "template_revision": template.revision,
             "document_settings_revision": context.settings.revision,
@@ -1393,6 +1503,7 @@ pub async fn issue_submission_document(
             "signature_image_confirmed": request.confirm_signature_image.unwrap_or(false),
         });
         let metadata_text = serde_json::to_string(&metadata).map_err(|error| AppError::Internal(error.to_string()))?;
+        let issue_file_name = document_docx::docx_issue_file_name(&template.name, &context.submission.receipt_number);
         let document_template_id = Some(template.id);
         let template_name = template.name.clone();
         let settings_revision = context.settings.revision;
@@ -1499,18 +1610,31 @@ pub async fn issue_submission_document(
                     "document_issued",
                     "issued_document",
                     &record.id.to_string(),
-                    json!({ "letter_number": &record.letter_number, "format": "print" }),
+                    json!({ "letter_number": &record.letter_number, "format": format_literal }),
                 )
                 .await;
-                return Ok(IssueResponseDto {
-                    settings_revision,
-                    record: Some(record),
-                    template: rendered.template,
-                    rendered_blocks: rendered.rendered_blocks,
-                    variables: rendered.variables,
-                    footer_text: rendered.footer_text,
-                    matched_auto,
-                });
+                return match format {
+                    IssuanceFormat::Print => Ok(IssuedDocumentPayload::Print(Box::new(IssueResponseDto {
+                        settings_revision,
+                        record: Some(record),
+                        template: rendered.template,
+                        rendered_blocks: rendered.rendered_blocks,
+                        variables: rendered.variables,
+                        footer_text: rendered.footer_text,
+                        matched_auto,
+                    }))),
+                    IssuanceFormat::Docx => {
+                        let bytes = docx_bytes
+                            .ok_or_else(|| AppError::Internal("docx bytes missing after rendering".to_owned()))?;
+                        let record_id = Some(record.id);
+                        Ok(IssuedDocumentPayload::Docx(DocxIssueDownloadDto {
+                            file_name: issue_file_name,
+                            bytes,
+                            record_id,
+                            settings_revision,
+                        }))
+                    }
+                };
             }
             RecordOutcome::UniqueConflict => {
                 if let Some(id) = deterministic_id
@@ -1535,16 +1659,31 @@ pub async fn issue_submission_document(
                         .get("document_settings_revision")
                         .and_then(Value::as_i64)
                         .unwrap_or(settings_revision);
-                    let record = issued_document_to_dto(existing)?;
-                    return Ok(IssueResponseDto {
-                        settings_revision: stored_settings_revision,
-                        record: Some(record),
-                        template: rendered.template,
-                        rendered_blocks: rendered.rendered_blocks,
-                        variables: rendered.variables,
-                        footer_text: rendered.footer_text,
-                        matched_auto,
-                    });
+                    return match format {
+                        IssuanceFormat::Print => {
+                            let record = issued_document_to_dto(existing)?;
+                            Ok(IssuedDocumentPayload::Print(Box::new(IssueResponseDto {
+                                settings_revision: stored_settings_revision,
+                                record: Some(record),
+                                template: rendered.template,
+                                rendered_blocks: rendered.rendered_blocks,
+                                variables: rendered.variables,
+                                footer_text: rendered.footer_text,
+                                matched_auto,
+                            })))
+                        }
+                        IssuanceFormat::Docx => {
+                            let bytes = docx_bytes
+                                .ok_or_else(|| AppError::Internal("docx bytes missing after rendering".to_owned()))?;
+                            let record_id = Some(existing.id);
+                            Ok(IssuedDocumentPayload::Docx(DocxIssueDownloadDto {
+                                file_name: issue_file_name,
+                                bytes,
+                                record_id,
+                                settings_revision: stored_settings_revision,
+                            }))
+                        }
+                    };
                 }
                 if letter_number_exists(workspace_id, &letter_number).await? {
                     if auto && attempt + 1 < max_attempts {

@@ -4,9 +4,12 @@ import type { FormEvent, KeyboardEvent as ReactKeyboardEvent } from 'react';
 
 import {
     blockedReasonMessage,
+    downloadBinaryResponse,
     generateIssueKey,
+    isJsonResponse,
     isRecord,
     issueFormatLabel,
+    parseErrorResponse,
     parseIssueError,
     parseVerifiedRows,
     readJson,
@@ -28,6 +31,23 @@ import EmptyState from '../ui/EmptyState';
 import { FieldShell, TextareaField, TextField } from '../ui/Field';
 import DocumentPaperPreview from './DocumentPaperPreview';
 import { DocumentCheckbox, DocumentSection, documentCardClasses, documentSelectClasses } from './shared';
+
+type IssueDocumentFormat = 'print' | 'docx';
+
+const DOCX_ACCEPT_HEADER = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document, application/json';
+
+const FORMAT_OPTIONS: ReadonlyArray<{ value: IssueDocumentFormat; label: string; description: string }> = [
+    {
+        value: 'print',
+        label: 'Cetak / Print',
+        description: 'Tampilkan pratinjau kertas di layar lalu cetak dari browser.',
+    },
+    {
+        value: 'docx',
+        label: 'Word (.docx)',
+        description: 'Mengunduh berkas Word (.docx) sesuai template dan pengaturan.',
+    },
+];
 
 interface IssueFormValues {
     templateId: string;
@@ -123,6 +143,7 @@ export default function DocumentIssueModal({
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [reloadToken, setReloadToken] = useState(0);
+    const [format, setFormat] = useState<IssueDocumentFormat>('print');
 
     const [form, setForm] = useState<IssueFormValues>(emptyFormValues);
     const [signatoryPresetId, setSignatoryPresetId] = useState('');
@@ -155,6 +176,7 @@ export default function DocumentIssueModal({
         setLoading(true);
         setLoadError(null);
         setView(null);
+        setFormat('print');
         setForm(emptyFormValues());
         setSignatoryPresetId('');
         setSettingsRevision(0);
@@ -334,6 +356,20 @@ export default function DocumentIssueModal({
         }
     }
 
+    function handleFormatChange(nextFormat: IssueDocumentFormat) {
+        if (busy || nextFormat === format) {
+            return;
+        }
+
+        setFormat(nextFormat);
+        setClientErrors({});
+        setServerErrors({});
+        setPreviewError(null);
+        setIssueError(null);
+        setErrorReload(false);
+        setPrintError(null);
+    }
+
     function handleTemplateChange(value: string) {
         updateForm({ templateId: value, confirmSignatureImage: false });
     }
@@ -362,7 +398,7 @@ export default function DocumentIssueModal({
 
     function buildBasePayload(recordIssuance: boolean): IssueDocumentRequest {
         const payload: IssueDocumentRequest = {
-            format: 'print',
+            format,
             record_issuance: recordIssuance,
             template_id: form.templateId || null,
             auto_letter_number: form.autoLetterNumber,
@@ -472,17 +508,45 @@ export default function DocumentIssueModal({
         }
 
         setPreviewLoading(true);
+        const isDocx = format === 'docx';
 
         try {
             const response = await fetch(basePath, {
                 method: 'POST',
                 credentials: 'same-origin',
                 headers: {
-                    Accept: 'application/json',
+                    Accept: isDocx ? DOCX_ACCEPT_HEADER : 'application/json',
                     'Content-Type': 'application/json',
                 },
                 body: JSON.stringify(buildBasePayload(false)),
             });
+
+            if (isDocx) {
+                if (!response.ok) {
+                    const apiError = await parseErrorResponse(response, 'Gagal membuat pratinjau Word.');
+                    setPreviewError(apiError.message);
+                    setErrorReload(apiError.reloadRecommended);
+                    setServerErrors(apiError.fieldErrors);
+                    return;
+                }
+
+                if (isJsonResponse(response)) {
+                    const body = await readJson(response);
+                    const apiError = parseIssueError(
+                        response.status,
+                        body,
+                        'Respons server tidak valid. Silakan coba lagi.',
+                    );
+                    setPreviewError(apiError.message);
+                    setErrorReload(apiError.reloadRecommended);
+                    setServerErrors(apiError.fieldErrors);
+                    return;
+                }
+
+                await downloadBinaryResponse(response, 'preview.docx');
+                return;
+            }
+
             const body = await readJson(response);
 
             if (!response.ok) {
@@ -505,7 +569,11 @@ export default function DocumentIssueModal({
                 setSettingsRevision(body.settings_revision);
             }
         } catch {
-            setPreviewError('Tidak dapat terhubung ke server. Periksa koneksi lalu coba lagi.');
+            setPreviewError(
+                isDocx
+                    ? 'Gagal membuat pratinjau Word. Periksa koneksi lalu coba lagi.'
+                    : 'Tidak dapat terhubung ke server. Periksa koneksi lalu coba lagi.',
+            );
         } finally {
             setPreviewLoading(false);
         }
@@ -576,6 +644,7 @@ export default function DocumentIssueModal({
         }
 
         setIssueLoading(true);
+        const isDocx = format === 'docx';
 
         try {
             const basePayload = buildBasePayload(true);
@@ -594,11 +663,52 @@ export default function DocumentIssueModal({
                 method: 'POST',
                 credentials: 'same-origin',
                 headers: {
-                    Accept: 'application/json',
+                    Accept: isDocx ? DOCX_ACCEPT_HEADER : 'application/json',
                     'Content-Type': 'application/json',
                 },
                 body: JSON.stringify(payload),
             });
+
+            if (isDocx) {
+                if (!response.ok) {
+                    const apiError = await parseErrorResponse(response, 'Gagal menerbitkan dokumen Word.');
+                    setIssueError(apiError.message);
+                    setErrorReload(apiError.reloadRecommended);
+                    setServerErrors(apiError.fieldErrors);
+                    return;
+                }
+
+                if (isJsonResponse(response)) {
+                    const body = await readJson(response);
+                    const apiError = parseIssueError(
+                        response.status,
+                        body,
+                        'Respons server tidak valid. Silakan coba lagi.',
+                    );
+                    setIssueError(apiError.message);
+                    setErrorReload(apiError.reloadRecommended);
+                    setServerErrors(apiError.fieldErrors);
+                    return;
+                }
+
+                const { fileName, recordId } = await downloadBinaryResponse(response, 'document.docx');
+                const issuedNumber = !form.autoLetterNumber ? form.letterNumber.trim() : suggestedLetterNumber;
+                const details = [
+                    issuedNumber !== '' ? `nomor ${issuedNumber}` : null,
+                    recordId !== null ? `ID rekaman ${recordId}` : null,
+                ].filter((part): part is string => part !== null);
+
+                setSuccessMessage(
+                    `Dokumen Word diunduh: ${fileName}${details.length > 0 ? ` (${details.join(' · ')})` : ''}`,
+                );
+                issueKeyRef.current = null;
+                lastIssuePayloadRef.current = null;
+                setClientErrors({});
+                setServerErrors({});
+                void refreshView();
+                return;
+            }
+
             const body = await readJson(response);
 
             if (!response.ok) {
@@ -633,7 +743,11 @@ export default function DocumentIssueModal({
             setServerErrors({});
             void refreshView();
         } catch {
-            setIssueError('Tidak dapat terhubung ke server. Periksa koneksi lalu coba lagi.');
+            setIssueError(
+                isDocx
+                    ? 'Gagal mengunduh dokumen Word. Periksa koneksi lalu coba lagi.'
+                    : 'Tidak dapat terhubung ke server. Periksa koneksi lalu coba lagi.',
+            );
         } finally {
             setIssueLoading(false);
         }
@@ -776,6 +890,71 @@ export default function DocumentIssueModal({
                             {!blocked && templates.length > 0 ? (
                                 <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
                                     <form onSubmit={handleFormSubmit} className="flex min-w-0 flex-col gap-5">
+                                        <DocumentSection
+                                            title="Format dokumen"
+                                            description="Pilih keluaran yang diinginkan. Word mengunduh berkas .docx; Cetak menampilkan pratinjau kertas untuk dicetak."
+                                        >
+                                            <div className="flex flex-col gap-3">
+                                                <fieldset>
+                                                    <legend className="sr-only">Format dokumen</legend>
+                                                    <div className="grid gap-3 sm:grid-cols-2">
+                                                        {FORMAT_OPTIONS.map((option) => (
+                                                            <label
+                                                                key={option.value}
+                                                                htmlFor={`issue-format-${option.value}`}
+                                                                className={`flex items-start gap-2.5 rounded-xl border px-3 py-2.5 transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus ${
+                                                                    format === option.value
+                                                                        ? 'border-primary bg-primary/5'
+                                                                        : 'border-line bg-canvas/50 hover:border-focus'
+                                                                } ${
+                                                                    busy
+                                                                        ? 'cursor-not-allowed opacity-60'
+                                                                        : 'cursor-pointer'
+                                                                }`}
+                                                            >
+                                                                <input
+                                                                    id={`issue-format-${option.value}`}
+                                                                    type="radio"
+                                                                    name="issue-format"
+                                                                    value={option.value}
+                                                                    checked={format === option.value}
+                                                                    onChange={() => handleFormatChange(option.value)}
+                                                                    disabled={busy}
+                                                                    className="mt-0.5 h-4 w-4 shrink-0 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                                                                />
+                                                                <span className="flex min-w-0 flex-col">
+                                                                    <span className="text-sm font-medium text-ink">
+                                                                        {option.label}
+                                                                    </span>
+                                                                    <span className="text-xs leading-relaxed text-muted">
+                                                                        {option.description}
+                                                                    </span>
+                                                                </span>
+                                                            </label>
+                                                        ))}
+                                                    </div>
+                                                </fieldset>
+
+                                                {format === 'docx' ? (
+                                                    <div className="flex flex-col gap-1.5 rounded-xl border border-line/70 bg-canvas/50 px-3 py-2.5 text-xs text-muted">
+                                                        <p className="leading-relaxed">
+                                                            DOCX mengikuti template &amp; pengaturan (A4/F4, font,
+                                                            margin); gambar tanda tangan/gambar hanya placeholder teks
+                                                            (belum ada file library).
+                                                        </p>
+                                                        {view.settings.allow_docx_export === false ? (
+                                                            <p className="leading-relaxed text-amber-700">
+                                                                Ekspor Word dinonaktifkan untuk halaman ini.
+                                                                {view.settings.allow_docx_preview_when_disabled
+                                                                    ? ' Pratinjau Word masih diizinkan.'
+                                                                    : ' Pratinjau dan ekspor Word akan ditolak server.'}
+                                                            </p>
+                                                        ) : null}
+                                                    </div>
+                                                ) : null}
+                                            </div>
+                                        </DocumentSection>
+
                                         <DocumentSection
                                             title="Template"
                                             description="Pilih template dokumen yang akan digunakan untuk submisi ini."
@@ -1078,16 +1257,35 @@ export default function DocumentIssueModal({
                                                     onClick={() => void handlePreview()}
                                                     disabled={busy}
                                                 >
-                                                    {previewLoading ? 'Memuat pratinjau…' : 'Pratinjau'}
+                                                    {previewLoading
+                                                        ? format === 'docx'
+                                                            ? 'Menyiapkan Word…'
+                                                            : 'Memuat pratinjau…'
+                                                        : format === 'docx'
+                                                          ? 'Pratinjau Word'
+                                                          : 'Pratinjau'}
                                                 </Button>
                                                 <Button
                                                     type="button"
                                                     onClick={() => void handleIssue()}
                                                     disabled={busy}
                                                 >
-                                                    {issueLoading ? 'Menerbitkan…' : 'Terbitkan & Catat'}
+                                                    {issueLoading
+                                                        ? format === 'docx'
+                                                            ? 'Menerbitkan Word…'
+                                                            : 'Menerbitkan…'
+                                                        : format === 'docx'
+                                                          ? 'Terbitkan & Unduh Word'
+                                                          : 'Terbitkan & Catat'}
                                                 </Button>
                                             </div>
+                                            {format === 'docx' ? (
+                                                <p className="text-[11px] leading-relaxed text-muted">
+                                                    Pratinjau Word mengunduh file .docx tanpa mencatat riwayat.
+                                                    Terbitkan &amp; Unduh Word mencatat dokumen ke riwayat lalu
+                                                    mengunduh file .docx.
+                                                </p>
+                                            ) : null}
                                         </div>
                                     </form>
 
@@ -1102,23 +1300,31 @@ export default function DocumentIssueModal({
                                                     {previewResponse
                                                         ? previewStale
                                                             ? 'Klik Pratinjau untuk memperbarui tampilan.'
-                                                            : 'Tampilan cetak terakhir.'
-                                                        : 'Belum ada pratinjau.'}
+                                                            : format === 'docx'
+                                                              ? 'Tampilan cetak terakhir (mode Word tidak memperbaruinya).'
+                                                              : 'Tampilan cetak terakhir.'
+                                                        : format === 'docx'
+                                                          ? 'Mode Word: berkas .docx diunduh lewat tombol Pratinjau Word.'
+                                                          : 'Belum ada pratinjau.'}
                                                 </p>
                                             </div>
                                             <div className="flex flex-wrap items-center gap-2">
-                                                {previewStale && previewResponse ? (
-                                                    <Badge tone="warning">Pratinjau perlu diperbarui</Badge>
+                                                {format === 'print' ? (
+                                                    <>
+                                                        {previewStale && previewResponse ? (
+                                                            <Badge tone="warning">Pratinjau perlu diperbarui</Badge>
+                                                        ) : null}
+                                                        <Button
+                                                            type="button"
+                                                            variant="secondary"
+                                                            size="sm"
+                                                            onClick={handlePrint}
+                                                            disabled={!previewResponse}
+                                                        >
+                                                            Cetak
+                                                        </Button>
+                                                    </>
                                                 ) : null}
-                                                <Button
-                                                    type="button"
-                                                    variant="secondary"
-                                                    size="sm"
-                                                    onClick={handlePrint}
-                                                    disabled={!previewResponse}
-                                                >
-                                                    Cetak
-                                                </Button>
                                             </div>
                                         </div>
 
@@ -1135,8 +1341,14 @@ export default function DocumentIssueModal({
                                             <DocumentPaperPreview response={previewResponse} />
                                         ) : (
                                             <div className="flex min-h-48 flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-line bg-canvas/50 px-4 py-8 text-center text-xs text-muted">
-                                                <p className="font-medium text-ink/75">Belum ada pratinjau</p>
-                                                <p>Isi form lalu klik Pratinjau untuk melihat tampilan dokumen.</p>
+                                                <p className="font-medium text-ink/75">
+                                                    {format === 'docx' ? 'Pratinjau Word' : 'Belum ada pratinjau'}
+                                                </p>
+                                                <p>
+                                                    {format === 'docx'
+                                                        ? 'Klik Pratinjau Word untuk mengunduh berkas .docx. Pratinjau kertas tidak berubah dalam mode Word.'
+                                                        : 'Isi form lalu klik Pratinjau untuk melihat tampilan dokumen.'}
+                                                </p>
                                             </div>
                                         )}
                                     </section>

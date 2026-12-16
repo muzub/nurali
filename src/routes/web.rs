@@ -49,6 +49,7 @@ pub fn routes(route: &mut Router) {
         route.put("/settings/documents", settings::update_document_settings);
 
         route.get("/documents", documents::index);
+        route.post("/documents/preview-docx", documents::preview_docx);
         route.post("/documents/templates", documents::store_template);
         route.put("/documents/templates/{id}", documents::update_template);
         route.delete("/documents/templates/{id}", documents::destroy_template);

@@ -5,6 +5,7 @@ use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize, Serializer};
 use serde_json::Value;
 
+pub use crate::dto::documents::PreviewDocxRequest;
 use crate::dto::documents::{DocumentBlockDto, DocumentSettingsDto, DocumentTemplateDto, DocumentTemplateInput};
 
 pub fn redacted_document_metadata(metadata: &Value) -> Value {
@@ -101,6 +102,15 @@ pub struct IssueDocumentRequest {
     pub signer_title: Option<String>,
     #[serde(default, alias = "confirmSignatureImage")]
     pub confirm_signature_image: Option<bool>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct DocxIssueDownloadDto {
+    pub file_name: String,
+    pub bytes: Vec<u8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub record_id: Option<Uuid>,
+    pub settings_revision: i64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

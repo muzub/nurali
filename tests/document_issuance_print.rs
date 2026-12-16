@@ -72,7 +72,7 @@ async fn document_issue_checks_permissions_formats_bodies_and_inline_templates(
     .assert_forbidden()
     .assert_json_path("code", "FORBIDDEN");
 
-    for format in ["docx", "", "pdf"] {
+    for format in ["", "pdf"] {
         issue_document_request(
             &app,
             DEMO_API_TOKEN,
@@ -88,6 +88,30 @@ async fn document_issue_checks_permissions_formats_bodies_and_inline_templates(
         .assert_forbidden()
         .assert_json_path("code", "FORMAT_DISABLED");
     }
+    // DOCX is now a supported issuance format; preview returns a binary Word download.
+    let docx_preview = issue_document_request(
+        &app,
+        DEMO_API_TOKEN,
+        &asset_id,
+        &submission_id,
+        json!({
+            "template_id": template_id,
+            "format": " DOCX ",
+            "record_issuance": false
+        }),
+    )
+    .await;
+    docx_preview
+        .assert_ok()
+        .assert_header(
+            "content-type",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        )
+        .assert_header("x-content-type-options", "nosniff")
+        .assert_header("cache-control", "private, no-store")
+        .assert_header_missing("x-document-record-id");
+    assert!(docx_preview.text().as_bytes().starts_with(&[0x50, 0x4b, 0x03, 0x04]));
+    app.assert_database_count("issued_documents", 0).await;
     issue_document_request(
         &app,
         DEMO_API_TOKEN,

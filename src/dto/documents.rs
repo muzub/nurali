@@ -334,6 +334,22 @@ pub struct DocumentTemplateInput {
     pub blocks: Option<Vec<DocumentBlockDto>>,
 }
 
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+pub struct PreviewDocxRequest {
+    #[serde(default, alias = "templateId")]
+    pub template_id: Option<Uuid>,
+    #[serde(default)]
+    pub template: Option<DocumentTemplateInput>,
+    #[serde(default, alias = "assetId")]
+    pub asset_id: Option<Uuid>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DocxPreviewDownloadDto {
+    pub file_name: String,
+    pub bytes: Vec<u8>,
+}
+
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct CreateDocumentTemplateRequest {
     #[serde(flatten)]

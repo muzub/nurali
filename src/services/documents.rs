@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use laravel::db;
+use laravel::rate_limit::{self, Limit};
 use laravel::str::Uuid;
 use laravel::time::Timestamp;
 use serde::Serialize;
@@ -13,12 +14,14 @@ use crate::auth::{
 };
 use crate::dto::documents::{
     DeleteDocumentTemplateResponse, DocumentBlockDto, DocumentSettingsDto, DocumentSettingsInput, DocumentTemplateDto,
-    DocumentTemplateInput, DocumentTemplateListResponse, DocumentTemplateResponse, FieldConditionDto, LetterheadDto,
-    MarginsMm, SignatoryPresetDto, UpdateDocumentSettingsRequest, UpdateDocumentTemplateRequest,
+    DocumentTemplateInput, DocumentTemplateListResponse, DocumentTemplateResponse, DocxPreviewDownloadDto,
+    FieldConditionDto, LetterheadDto, MarginsMm, PreviewDocxRequest, SignatoryPresetDto, UpdateDocumentSettingsRequest,
+    UpdateDocumentTemplateRequest,
 };
 use crate::dto::pages::FieldDto;
 use crate::dto::shortlinks::AssetDto;
 use crate::services::audit;
+use crate::services::document_docx;
 use crate::services::shortlinks as shortlink_service;
 use crate::support::AppError;
 
@@ -35,6 +38,7 @@ const MAX_FIELD_ROWS: usize = 50;
 const MAX_GRID_ROWS: usize = 100;
 const MAX_GRID_CELL_BYTES: usize = 500;
 const MAX_TEMBUSAN_ITEMS: usize = 30;
+const DOCX_PREVIEW_RATE_LIMIT_PER_MINUTE: u32 = 20;
 const BLOCK_TYPES: &[&str] = &[
     "title_number",
     "letter_meta",
@@ -1742,4 +1746,87 @@ pub async fn list_templates_for_web(
     asset_id: Option<&str>,
 ) -> Result<DocumentTemplateListResponse, AppError> {
     list_templates(auth, asset_id, false).await
+}
+
+async fn enforce_docx_preview_rate_limit(auth: &AuthUser) -> Result<(), AppError> {
+    let key = format!("docx-preview:{}", auth.id);
+    match rate_limit::attempt(&key, Limit::per_minute(DOCX_PREVIEW_RATE_LIMIT_PER_MINUTE)).await {
+        Ok(Ok(_)) => Ok(()),
+        Ok(Err(_)) => Err(AppError::RateLimited),
+        Err(error) => Err(AppError::from(error)),
+    }
+}
+
+async fn load_workspace_name(workspace_id: Uuid) -> Result<String, AppError> {
+    let name: Option<String> = db::query!("SELECT name FROM workspaces WHERE id = {workspace_id}")
+        .select_one_as::<String>()
+        .await?;
+    name.ok_or(AppError::WorkspaceNotFound)
+}
+
+pub async fn preview_docx(auth: &AuthUser, request: PreviewDocxRequest) -> Result<DocxPreviewDownloadDto, AppError> {
+    let workspace_id = auth.workspace_id;
+    ensure_feature_enabled(workspace_id).await?;
+    if !(auth.has_permission(PERM_EDIT) || auth.has_permission(PERM_APPROVE)) {
+        return Err(AppError::Forbidden);
+    }
+    enforce_docx_preview_rate_limit(auth).await?;
+
+    let inline_template = request.template;
+    let template_id = request.template_id.filter(|id| *id != Uuid::nil());
+    if inline_template.is_none() && template_id.is_none() {
+        return Err(invalid_input("template or template_id is required"));
+    }
+
+    let workspace_settings = load_workspace_settings(workspace_id).await?;
+    if !workspace_settings.allow_docx_export && !workspace_settings.allow_docx_preview_when_disabled {
+        return Err(AppError::FormatDisabled);
+    }
+
+    let template = if let Some(input) = inline_template {
+        let requested_asset_id = request.asset_id.filter(|id| *id != Uuid::nil());
+        let (settings, draft_fields, asset_id) = match requested_asset_id {
+            Some(asset_id) => {
+                let asset = load_page_asset(workspace_id, asset_id).await?;
+                ensure_project_access(auth, asset.project_id)?;
+                let draft_fields = load_draft_fields(asset_id).await?;
+                (workspace_settings, draft_fields, asset_id)
+            }
+            None => (default_settings(), Vec::new(), Uuid::nil()),
+        };
+        let mut normalized = normalize_and_validate_template(input, &settings, asset_id, &draft_fields)?;
+        normalized.workspace_id = workspace_id;
+        normalized
+    } else {
+        let template_id = template_id.ok_or_else(|| invalid_input("template or template_id is required"))?;
+        let template = load_template_dto(workspace_id, template_id)
+            .await?
+            .ok_or(AppError::DocumentTemplateNotFound)?;
+        if template.purpose.trim().eq_ignore_ascii_case("reference") {
+            return Err(AppError::DocumentTemplateNotFound);
+        }
+        if let Some(asset_id) = request.asset_id.filter(|id| *id != Uuid::nil())
+            && asset_id != template.asset_id
+        {
+            return Err(AppError::DocumentTemplateNotFound);
+        }
+        let asset = load_template_page(workspace_id, template.asset_id).await?;
+        ensure_project_access(auth, asset.project_id)?;
+        template
+    };
+
+    let workspace_name = load_workspace_name(workspace_id).await?;
+    let blocks = document_docx::prepare_preview_blocks(&template.blocks, &workspace_name);
+    let mut variables = BTreeMap::new();
+    variables.insert("workspace_name".to_owned(), workspace_name);
+    let bytes = document_docx::render_prepared_docx(&template, &blocks, &variables)?;
+    let file_name = document_docx::docx_preview_file_name(&template.name);
+    Ok(DocxPreviewDownloadDto { file_name, bytes })
+}
+
+pub async fn preview_docx_template(
+    auth: &AuthUser,
+    request: PreviewDocxRequest,
+) -> Result<DocxPreviewDownloadDto, AppError> {
+    preview_docx(auth, request).await
 }

@@ -52,6 +52,20 @@ pub async fn index(
     ))
 }
 
+pub async fn preview_docx(
+    Authenticated(principal): Authenticated<Principal>,
+    body: Bytes,
+) -> laravel::Result<Response> {
+    let auth = principal.auth_user();
+    let request = document_support::decode_preview_docx_request(body.as_ref())?;
+    let download = documents::preview_docx(&auth, request).await?;
+    Ok(document_support::docx_file_response(
+        &download.file_name,
+        download.bytes,
+        None,
+    ))
+}
+
 pub async fn store_template(
     Authenticated(principal): Authenticated<Principal>,
     body: Bytes,

@@ -46,6 +46,7 @@ pub fn routes(route: &mut Router) {
         route.get("/workspace/document-settings", documents::settings_show);
         route.put("/workspace/document-settings", documents::settings_update);
         route.get("/document-templates", documents::index);
+        route.post("/document-templates/preview-docx", documents::preview_docx);
         route.post("/document-templates", documents::store);
         route.get("/document-templates/{id}", documents::show);
         route.put("/document-templates/{id}", documents::update);
