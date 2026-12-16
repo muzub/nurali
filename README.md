@@ -36,7 +36,8 @@ nurali/
 │  │  ├─ master_data.rs      # DatasetDto/Version, ImportPreview, OptionList, LookupResult
 │  │  ├─ pages.rs            # FieldDto/Settings, PageDraft/Detail, Submission, Receipt, Review
 │  │  ├─ reports.rs          # ExportJobDto/Request, ReportAbilities, ReportDownloadDto
-│  │  └─ message_templates.rs # TemplateDto/Group, MessageTemplatesDocument, Save request
+│  │  ├─ message_templates.rs # TemplateDto/Group, MessageTemplatesDocument, Save request
+│  │  └─ invitations.rs      # InvitationDto, Create/Resend response, PublicInvitation, Accept
 │  ├─ services/              # Business logic transport-agnostic
 │  │  ├─ projects.rs         # list/get/create/update/set_archived/abilities
 │  │  ├─ roles.rs            # list/create/update/delete role + aturan eskalasi
@@ -49,7 +50,8 @@ nurali/
 │  │  ├─ master_data/        # parser delimited + validasi dataset (helper publik)
 │  │  ├─ pages.rs            # form builder, publikasi halaman, unlock/submit publik, review submission
 │  │  ├─ reports.rs          # export jobs (CSV/XLSX/PDF/ZIP), snapshot field, direct submissions export, download
-│  │  └─ message_templates.rs # katalog grup, template bawaan, validasi, render single-pass/HTML/Telegram, load/save revision
+│  │  ├─ message_templates.rs # katalog grup, template bawaan, validasi, render single-pass/HTML/Telegram, load/save revision
+│  │  └─ invitations.rs      # undangan staf (list/create/resend/revoke), token hash, aktivasi publik (accept)
 │  ├─ support/               # AppError + render error JSON/validasi
 │  ├─ models/                # Model ORM + factory (User, Project)
 │  ├─ http/handlers/         # Thin handlers
@@ -65,8 +67,9 @@ nurali/
 │  │  ├─ responses.rs        # halaman Responses: daftar submission + aksi review
 │  │  ├─ public_pages.rs     # render Inertia /p/{slug}
 │  │  ├─ reports.rs          # halaman Reports + buat export + download (Inertia/session)
+│  │  ├─ invitations.rs      # halaman People/Invitations + aktivasi publik /activate/{token}
 │  │  ├─ redirect_links.rs   # /s/{slug} & /r/{slug} native redirect + interstitial
-│  │  └─ api/                # handler JSON /api/v1 (projects, ..., pages, submissions, public_pages, reports, message_templates)
+│  │  └─ api/                # handler JSON /api/v1 (projects, ..., reports, message_templates, invitations)
 │  ├─ http/middleware/       # HandleInertiaRequests, security headers (Referrer/Permissions/XCTO/XFO)
 │  ├─ http/middleware/       # HandleInertiaRequests (shared props)
 │  ├─ routes/                # web.rs, api.rs (prefix /api/v1), channels.rs
@@ -76,8 +79,8 @@ nurali/
 │  ├─ migrations/            # users, workspaces, roles, memberships, projects, api_tokens, ...
 │  └─ seeders/mod.rs         # role bawaan + workspace demo + token demo
 ├─ resources/js/
-│  ├─ types/                 # mirror DTO Rust (project, auth, role, workspaceUser, settings, shortlink, masterData, pages, reports, messageTemplates)
-│  ├─ schemas/               # validasi form (project, role, workspaceUser, settings, shortlink, masterData, pages, publicPage, responses)
+│  ├─ types/                 # mirror DTO Rust (project, auth, role, workspaceUser, settings, shortlink, masterData, pages, reports, messageTemplates, invitations)
+│  ├─ schemas/               # validasi form (project, role, workspaceUser, settings, shortlink, masterData, pages, publicPage, responses, invitations)
 │  ├─ lib/                   # helper murni (format, access, masterCsv, optionCatalog, reportExport, messageTemplates)
 │  ├─ components/ui/         # komponen murni (Button, Field, Badge, EmptyState)
 │  ├─ components/projects/   # ProjectCard, ProjectForm
@@ -88,8 +91,9 @@ nurali/
 │  ├─ components/responses/  # daftar submission, badge status/stage, detail jawaban + aksi review
 │  ├─ components/reports/    # form buat export, daftar job export, badge, catatan akses
 │  ├─ components/settings/   # editor message templates (katalog grup, placeholder, preview, validasi)
-│  ├─ layouts/               # WorkspaceLayout (navigasi Projects/Pages/Links/Master Data/Responses/Reports/Users/Roles/Settings)
-│  └─ pages/                 # Projects/Index, Pages/Index, Pages/Public, Links/Index, MasterData/Index, Responses/Index, Reports/Index, People/Users, People/Roles, Settings/Index, Auth/Login, Error
+│  ├─ components/invitations/ # form undangan, kartu undangan, kartu tautan terbaru
+│  ├─ layouts/               # WorkspaceLayout (navigasi Projects/Pages/Links/Master Data/Responses/Reports/Users/Invitations/Roles/Settings)
+│  └─ pages/                 # Projects/Index, Pages/Index, Pages/Public, Links/Index, MasterData/Index, Responses/Index, Reports/Index, People/Users, People/Invitations, Invitations/Activate, People/Roles, Settings/Index, Auth/Login, Error
 ├─ database/migrations/ + seeders/
 ├─ ci/runner/                # self-hosted GitHub Actions runner (Dockerfile, compose.yaml, entrypoint)
 ├─ tests/                    # feature test: auth, projects, roles, workspace_users, workspace_settings, hardening
@@ -197,6 +201,16 @@ Modul **People** melengkapi fondasi Phase 0: pengelolaan peran dan anggota works
 - **Frontend**: tab Templates dengan katalog grup, editor nama/subject/body, chip variabel, token wajib, preview sample, tambah/hapus template untuk grup pilihan, pulihkan bawaan, validasi client, simpan dengan revisi, dan mode read-only tanpa izin settings.
 - **Belum termasuk slice ini**: pengiriman email/outbox/SMTP/Telegram/WhatsApp nyata, antrean notifikasi (`email_queue` worker), integrasi template ke alur submission/review (modul notifikasi penuh), dan audit `message_templates_updated`.
 
+## Vertical Slice 9: Invitations
+
+- **Undangan staf**: API `GET/POST /api/v1/workspace/invitations` (butuh izin `users`), `POST /api/v1/workspace/invitations/{id}/resend`, `DELETE /api/v1/workspace/invitations/{id}`; web `/people/invitations` (katalog pending, form email/role/proyek, kirim ulang, cabut, kartu tautan undangan terbaru dari flash `invite_url`).
+  - Tabel `workspace_invitations` menyimpan `token_hash` SHA-256 (token mentah 64 hex hanya dikembalikan sekali saat create/resend karena belum ada delivery email), `role_id`, `project_ids`, `status` (`pending`/`accepted`/`revoked`), `expires_at` (24 jam), `invited_by`, `accepted_user_id`.
+  - Validasi: email valid (lowercase/trim), default role `content_editor`, role harus ada dan boleh diberikan sesuai delegasi `workspace_users` (eskalasi → 403), proyek harus milik workspace, tolak email yang sudah menjadi anggota atau undangan pending duplikat (`400 INVALID_INVITATION`); JSON rusak → `400 INVALID_REQUEST`; ID invalid → `400 INVALID_ID`; undangan bukan pending → `409 INVITATION_NOT_PENDING`; isolasi workspace → `404 INVITATION_NOT_FOUND`.
+  - Resend merotasi `token_hash` dan memperpanjang expiry 24 jam pada baris yang sama; revoke mengubah status menjadi `revoked`.
+- **Aktivasi publik**: `GET /api/v1/public/invitations/{token}` → `PublicInvitationDto {existing_account, valid, email, workspace_name, role_name, expires_at}`; `POST /api/v1/public/invitations/{token}/accept` (rate limit 10/menit/IP) body `{name?, password}` → akun baru dibuat (user + credential bcrypt + membership + project assignments) atau akun existing wajib verifikasi password (`401 INVITATION_AUTH_REQUIRED`) lalu ditambahkan ke workspace; atomic lock `SELECT … FOR UPDATE`; password 8–72 byte; token tidak ada/expired/revoked/accepted → `404 INVITATION_NOT_FOUND`/`400 ACCEPT_FAILED` (pesan `"invitation has already been accepted"`).
+  - Web publik `/activate/{token}` (Inertia `Invitations/Activate`) fetch API publik, form akun baru/akun existing, halaman sukses dengan tautan masuk; tidak auto-login (pengguna diarahkan ke `/login`).
+- **Belum termasuk slice ini**: pengiriman email/outbox undangan, auto-login setelah accept, session/CSRF refresh, undangan multi-workspace lanjutan, dan audit.
+
 ## Production Hardening
 
 - **Security headers** global: `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: geolocation=(), microphone=(), camera=(self)`.
@@ -254,7 +268,7 @@ curl.exe -X POST http://localhost:8000/api/v1/workspace/roles `
 ## Verifikasi
 
 ```powershell
-cargo test                 # 251 feature test (auth, bootstrap, projects, roles, workspace_users, workspace_settings, shortlinks, master_data, pages, submissions, reports, message_templates, hardening)
+cargo test                 # 281 feature test (auth, bootstrap, projects, roles, workspace_users, invitations, workspace_settings, shortlinks, master_data, pages, submissions, reports, message_templates, hardening)
 cargo clippy --all-targets
 cargo fmt --check
 npm run types:check
@@ -272,4 +286,5 @@ npm run build
 - Pages/Submissions: tanpa branching/conditional logic, lampiran file, notes, OTP/Google sign-in, Turnstile, officer assignment/SLA, aksi anonymize/sample, dan status kustom; review hanya `start`/`approve`/`reject`/`reopen`. Belum ada template/branching/readiness publish, slug draft dinormalisasi dan validasi ketat saat publish (`422 VALIDATION_FAILED`, bukan `400 INVALID_INPUT`), feature flag `pages` belum mengecek `workspace_features`, unlock stateless via body `unlock_token` (bukan cookie), `tracking_token` tidak ada, PIN di-hash SHA-256 deterministik, detail submission dikembalikan langsung tanpa notes/timeline, dan `client_ip`/`user_agent`/`idempotency_key`/`unique_key_value` masih dikembalikan (belum dibersihkan).
 - Reports/Exports: generate sinkron inline (tanpa worker async/lease/recovery/cleanup) sehingga POST langsung mengembalikan status final; `export_jobs` belum punya `lease_token`/FK `project_id` dan DTO job tidak memuat field filter/snapshot; tanggal tidak valid diabaikan (bukan reset CSV); ZIP selalu failed (belum ada lampiran); feature `reports` belum di-gate; malformed JSON `POST /exports` fallback ke CSV tanpa filter; direct CSV memakai label draft (fallback published), kolom officer/SLA kosong, batas cell budget belum penuh; web download error dirender default framework; dan endpoint response-analytics export/dashboard/shared report belum ada.
 - Message Templates: belum ada pengiriman/outbox/SMTP/Telegram/WhatsApp, antrean `email_queue`, penerapan template ke alur submission/review, maupun audit; katalog berisi 13 grup (3 pilihan + 10 otomatis), teks footer peringatan berbahasa Indonesia, alias tab `message-templates` didukung, `GET /settings/templates` memakai otorisasi halaman Settings (editor 403, user `users`-only read-only), dan validasi panjang di frontend memakai code point (backend byte).
-- Belum ada fitur di luar Projects, Roles, Workspace Users, Settings/Features, Short Links, Master Data, Pages/Submissions, Reports/Exports, dan Message Templates. Modul berikutnya sesuai blueprint: Notifications (outbox/queues/channels), Documents (Document Studio), Microsites, File library/uploads, Backup.
+- Invitations: token undangan mentah dikembalikan sekali di respons create/resend API (dan flash `invite_url` web) karena belum ada delivery email; resend merotasi token/expiry pada baris yang sama; pending expired boleh di-resend; duplikat pending hanya dicek yang belum expired; proyek archived diizinkan; accept tidak auto-login; GET publik tanpa rate limit; web memetakan error validasi undangan ke field `general`.
+- Belum ada fitur di luar Projects, Roles, Workspace Users, Invitations, Settings/Features, Short Links, Master Data, Pages/Submissions, Reports/Exports, dan Message Templates. Modul berikutnya sesuai blueprint: Notifications (outbox/queues/channels), Documents (Document Studio), Microsites, File library/uploads, Backup, Identity Google/Sessions.

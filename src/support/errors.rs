@@ -182,6 +182,24 @@ pub enum AppError {
     #[error("Export job not found.")]
     #[status(404)]
     ExportJobNotFound,
+    #[error("{0}")]
+    #[status(400)]
+    AcceptFailed(String),
+    #[error("invitation not found")]
+    #[status(404)]
+    InvitationNotFound,
+    #[error("This invitation is no longer pending. Refresh to see the current invitations.")]
+    #[status(409)]
+    InvitationNotPending,
+    #[error("{0}")]
+    #[status(400)]
+    InvalidInvitation(String),
+    #[error("Invitation token is required")]
+    #[status(400)]
+    InvitationTokenRequired,
+    #[error("invitation auth required")]
+    #[status(401)]
+    InvitationAuthRequired,
     #[error("Internal server error.")]
     #[status(500)]
     Internal(String),
@@ -248,6 +266,12 @@ impl AppError {
             Self::ExportDownloadForbidden => "FORBIDDEN",
             Self::ExportFileNotFound => "NOT_FOUND",
             Self::ExportJobNotFound => "NOT_FOUND",
+            Self::InvalidInvitation(_) => "INVALID_INVITATION",
+            Self::InvitationNotFound => "INVITATION_NOT_FOUND",
+            Self::InvitationNotPending => "INVITATION_NOT_PENDING",
+            Self::AcceptFailed(_) => "ACCEPT_FAILED",
+            Self::InvitationTokenRequired => "INVALID_TOKEN",
+            Self::InvitationAuthRequired => "INVITATION_AUTH_REQUIRED",
             Self::Internal(_) => "INTERNAL_ERROR",
         }
     }
@@ -281,6 +305,18 @@ pub fn web_validation(error: AppError) -> laravel::Error {
             .with("general", "Export is disabled for this published report")
             .into(),
         AppError::ExportQueueFull => InvalidInput::new().with("general", "export queue full").into(),
+        AppError::InvalidInvitation(message) => InvalidInput::new().with("general", message).into(),
+        AppError::AcceptFailed(message) => InvalidInput::new().with("general", message).into(),
+        AppError::InvitationNotPending => InvalidInput::new()
+            .with(
+                "general",
+                "This invitation is no longer pending. Refresh to see the current invitations.",
+            )
+            .into(),
+        AppError::InvitationTokenRequired => InvalidInput::new()
+            .with("general", "Invitation token is required")
+            .into(),
+        AppError::InvalidId => InvalidInput::new().with("general", "Invalid identifier.").into(),
         AppError::ExportTooLarge => InvalidInput::new().with("general", "export too large").into(),
         error => error.into(),
     }

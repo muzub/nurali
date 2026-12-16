@@ -5,8 +5,8 @@ use serde_json::json;
 
 use crate::auth::ApiTokens;
 use crate::http::handlers::api::{
-    assets, master_data, message_templates, pages, projects, public_links, public_pages, reports, roles, submissions,
-    workspace_settings, workspace_users,
+    assets, invitations, master_data, message_templates, pages, projects, public_links, public_pages, reports, roles,
+    submissions, workspace_settings, workspace_users,
 };
 
 pub fn routes(route: &mut Router) {
@@ -29,6 +29,11 @@ pub fn routes(route: &mut Router) {
         route.post("/workspace/users", workspace_users::store);
         route.patch("/workspace/users/{user}", workspace_users::update);
         route.post("/workspace/users/{user}/password", workspace_users::set_password);
+
+        route.get("/workspace/invitations", invitations::index);
+        route.post("/workspace/invitations", invitations::store);
+        route.post("/workspace/invitations/{invitation}/resend", invitations::resend);
+        route.delete("/workspace/invitations/{invitation}", invitations::destroy);
 
         route.get("/workspace/settings", workspace_settings::show);
         route.patch("/workspace/settings", workspace_settings::update);
@@ -99,4 +104,7 @@ pub fn routes(route: &mut Router) {
     route.get("/public/pages/{slug}", public_pages::show);
     route.post("/public/pages/{slug}/unlock", public_pages::unlock);
     route.post("/public/pages/{slug}/submit", public_pages::submit);
+
+    route.get("/public/invitations/{token}", invitations::public_show);
+    route.post("/public/invitations/{token}/accept", invitations::public_accept);
 }

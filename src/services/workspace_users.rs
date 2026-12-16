@@ -380,7 +380,7 @@ async fn build_user_dto(workspace_id: Uuid, row: MemberRow) -> Result<WorkspaceU
     })
 }
 
-async fn find_role_permissions(workspace_id: Uuid, role_id: &str) -> Result<Option<Vec<String>>, AppError> {
+pub(crate) async fn find_role_permissions(workspace_id: Uuid, role_id: &str) -> Result<Option<Vec<String>>, AppError> {
     let found: Option<String> = db::query!(
         "SELECT id FROM roles
          WHERE id = {role_id} AND (workspace_id IS NULL OR workspace_id = {workspace_id})"
@@ -399,7 +399,7 @@ async fn find_role_permissions(workspace_id: Uuid, role_id: &str) -> Result<Opti
     Ok(Some(permissions))
 }
 
-fn can_assign_role(auth: &AuthUser, role_id: &str, role_permissions: &[String]) -> Result<(), AppError> {
+pub(crate) fn can_assign_role(auth: &AuthUser, role_id: &str, role_permissions: &[String]) -> Result<(), AppError> {
     if role_id == ROLE_SUPER_ADMIN {
         if auth.role_id != ROLE_SUPER_ADMIN {
             return Err(AppError::Forbidden);

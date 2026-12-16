@@ -3,8 +3,8 @@ use laravel::http::middleware::LimitBody;
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    auth, links, master_data, pages, people_users, project_archives, projects, public_pages, reports, responses, roles,
-    settings,
+    auth, invitations, links, master_data, pages, people_users, project_archives, projects, public_pages, reports,
+    responses, roles, settings,
 };
 
 pub fn routes(route: &mut Router) {
@@ -32,6 +32,11 @@ pub fn routes(route: &mut Router) {
         route.get("/people/users", people_users::index);
         route.post("/people/users", people_users::store);
         route.patch("/people/users/{user}", people_users::update);
+
+        route.get("/people/invitations", invitations::index);
+        route.post("/people/invitations", invitations::store);
+        route.post("/people/invitations/{invitation}/resend", invitations::resend);
+        route.delete("/people/invitations/{invitation}", invitations::destroy);
 
         route.get("/settings", settings::index);
         route.get("/settings/message-templates", settings::message_templates_tab);
@@ -86,6 +91,7 @@ pub fn routes(route: &mut Router) {
     });
 
     route.get("/p/{slug}", public_pages::show);
+    route.get("/activate/{token}", invitations::activate);
 
     route.fallback(async || laravel::abort(404));
 }

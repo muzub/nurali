@@ -1,5 +1,6 @@
 pub mod api;
 pub mod auth;
+pub mod invitations;
 pub mod links;
 pub mod master_data;
 pub mod master_data_support;

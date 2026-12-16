@@ -1,4 +1,5 @@
 pub mod assets;
+pub mod invitations;
 pub mod master_data;
 pub mod message_templates;
 pub mod pages;

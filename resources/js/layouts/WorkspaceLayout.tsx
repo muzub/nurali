@@ -106,6 +106,9 @@ export default function WorkspaceLayout({ title, description, actions, children 
                                     <NavLink href="/people/users" active={isActive(url, '/people/users')}>
                                         Users
                                     </NavLink>
+                                    <NavLink href="/people/invitations" active={isActive(url, '/people/invitations')}>
+                                        Invitations
+                                    </NavLink>
                                     <NavLink href="/people/roles" active={isActive(url, '/people/roles')}>
                                         Roles
                                     </NavLink>
