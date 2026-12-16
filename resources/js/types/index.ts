@@ -1,4 +1,15 @@
 export type { AuthUser, SharedPageProps } from './auth';
+export type {
+    DataRow,
+    Dataset,
+    DatasetDetail,
+    DatasetVersion,
+    ImportPreview,
+    MasterDataAbilities,
+    MasterDataIndexProps,
+    OptionList,
+    OptionListPublication,
+} from './masterData';
 export type { Project, ProjectAbilities, ProjectsIndexProps } from './project';
 export type { PermissionDto, Role, RoleAbilities, RoleListDto, RolesIndexProps } from './role';
 export type { FeatureFlag, SettingsAbilities, SettingsIndexProps, WorkspaceSettings } from './settings';

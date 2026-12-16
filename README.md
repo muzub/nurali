@@ -32,7 +32,8 @@ nurali/
 │  │  ├─ roles.rs            # RoleDto, PermissionDto, RoleListDto, request role
 │  │  ├─ workspace_users.rs  # WorkspaceUserDto, request/input user workspace
 │  │  ├─ workspace_settings.rs # WorkspaceSettingsDto, FeatureDto, request settings/feature
-│  │  └─ shortlinks.rs       # AssetDto, LinkSettingsDto, PublicLinkDto, analytics DTOs
+│  │  ├─ shortlinks.rs       # AssetDto, LinkSettingsDto, PublicLinkDto, analytics DTOs
+│  │  └─ master_data.rs      # DatasetDto/Version, ImportPreview, OptionList, LookupResult
 │  ├─ services/              # Business logic transport-agnostic
 │  │  ├─ projects.rs         # list/get/create/update/set_archived/abilities
 │  │  ├─ roles.rs            # list/create/update/delete role + aturan eskalasi
@@ -40,7 +41,9 @@ nurali/
 │  │  ├─ workspace_settings.rs # get/update settings + katalog & toggle fitur
 │  │  ├─ shortlinks.rs       # asset/draft/publish/deactivate, resolve/follow, UTM, helper murni
 │  │  ├─ qr.rs               # generator QR SVG/PNG + normalisasi warna/URL publik
-│  │  └─ traffic.rs          # parsing UA/referrer, hash IP, pencatatan event
+│  │  ├─ traffic.rs          # parsing UA/referrer, hash IP, pencatatan event
+│  │  ├─ master_data.rs      # dataset berversi, option list + publikasi, lookup, abilities
+│  │  └─ master_data/        # parser delimited + validasi dataset (helper publik)
 │  ├─ support/               # AppError + render error JSON/validasi
 │  ├─ models/                # Model ORM + factory (User, Project)
 │  ├─ http/handlers/         # Thin handlers
@@ -51,8 +54,9 @@ nurali/
 │  │  ├─ people_users.rs     # index/store/update user workspace (Inertia)
 │  │  ├─ settings.rs         # index/tab/update settings + update feature (Inertia)
 │  │  ├─ links.rs            # katalog/editor Short Links + QR (Inertia)
+│  │  ├─ master_data.rs      # halaman Master Data + mutasi dataset/option list (Inertia)
 │  │  ├─ redirect_links.rs   # /s/{slug} & /r/{slug} native redirect + interstitial
-│  │  └─ api/                # handler JSON /api/v1 (projects, roles, workspace_users, workspace_settings, assets, public_links)
+│  │  └─ api/                # handler JSON /api/v1 (projects, roles, workspace_users, workspace_settings, assets, public_links, master_data)
 │  ├─ http/middleware/       # HandleInertiaRequests, security headers (Referrer/Permissions/XCTO/XFO)
 │  ├─ http/middleware/       # HandleInertiaRequests (shared props)
 │  ├─ routes/                # web.rs, api.rs (prefix /api/v1), channels.rs
@@ -62,15 +66,16 @@ nurali/
 │  ├─ migrations/            # users, workspaces, roles, memberships, projects, api_tokens, ...
 │  └─ seeders/mod.rs         # role bawaan + workspace demo + token demo
 ├─ resources/js/
-│  ├─ types/                 # mirror DTO Rust (project, auth, role, workspaceUser, settings, shortlink)
-│  ├─ schemas/               # validasi form (project, role, workspaceUser, settings, shortlink)
-│  ├─ lib/                   # helper murni (format.ts, access.ts)
+│  ├─ types/                 # mirror DTO Rust (project, auth, role, workspaceUser, settings, shortlink, masterData)
+│  ├─ schemas/               # validasi form (project, role, workspaceUser, settings, shortlink, masterData)
+│  ├─ lib/                   # helper murni (format, access, masterCsv, optionCatalog)
 │  ├─ components/ui/         # komponen murni (Button, Field, Badge, EmptyState)
 │  ├─ components/projects/   # ProjectCard, ProjectForm
 │  ├─ components/people/     # RoleCard, RoleForm, UserCard, UserForm
 │  ├─ components/links/      # katalog, create form, editor, distribusi/QR, badge, copy
-│  ├─ layouts/               # WorkspaceLayout (navigasi Projects/Links/Users/Roles/Settings)
-│  └─ pages/                 # Projects/Index, Links/Index, People/Users, People/Roles, Settings/Index, Auth/Login, Error
+│  ├─ components/master/     # katalog dataset, editor tabel, impor CSV, option list + publikasi
+│  ├─ layouts/               # WorkspaceLayout (navigasi Projects/Links/Master Data/Users/Roles/Settings)
+│  └─ pages/                 # Projects/Index, Links/Index, MasterData/Index, People/Users, People/Roles, Settings/Index, Auth/Login, Error
 ├─ database/migrations/ + seeders/
 ├─ ci/runner/                # self-hosted GitHub Actions runner (Dockerfile, compose.yaml, entrypoint)
 ├─ tests/                    # feature test: auth, projects, roles, workspace_users, workspace_settings, hardening
@@ -137,6 +142,17 @@ Modul **People** melengkapi fondasi Phase 0: pengelolaan peran dan anggota works
 - **QR**: `GET /api/v1/assets/{asset}/qr` (auth + project access) dan `GET /api/v1/public/qr/{slug}` (hanya Published), plus `GET /links/{id}/qr` (session web). Mendukung `format=svg|png`, `size` (PNG cap 2048), `fg`, `bg` (termasuk `transparent`), warna invalid fallback, `nosniff`.
 - **Traffic & analytics**: event `view`/`redirect` disimpan di `traffic_events` (channel dari referrer, device/browser/OS dari User-Agent, IP hash 16 hex). `GET /api/v1/assets/{asset}/analytics` (izin `responses` + project access) mengembalikan summary (views, clicks, redirects, CTR, unique visitors), breakdown devices/channels, timeline 366 hari, dan 50 event terbaru.
 
+## Vertical Slice 5: Master Data
+
+- **Dataset berversi**: API `GET/POST /api/v1/datasets`, `GET/PUT/DELETE /api/v1/datasets/{dataset}`, `GET /api/v1/datasets/page-links`, `GET /api/v1/datasets/{dataset}/lookup`; web `/master-data` (tab Datasets) dengan katalog, editor tabel (pagination 25 baris), tambah/hapus kolom & baris, impor CSV/TSV + preview/diagnostik, simpan dengan `expected_version` (409 `VERSION_CONFLICT` bila usang), dan arsip.
+  - Izin: `master` untuk list/get/create/lookup, `edit` untuk update, `deleteOwn` untuk arsip; feature `master` workspace harus aktif (default ON; bisa dimatikan lewat `workspace_features` → 403).
+  - Validasi: judul nonblank, 1–100 kolom unik (≤200 byte), `key_column` harus ada di kolom, 1–10.000 baris, key tidak blank/duplikat, total ≤5 MiB → `422 VALIDATION_FAILED`. Snapshot versi immutable (`dataset_versions` + `dataset_rows`); update menaikkan versi dan baris response diurutkan `key_value` ASC.
+  - `project_id` opsional (default proyek pertama yang ditugaskan atau zero UUID sentinel); akses proyek divalidasi (403) dan isolasi workspace (404 `NOT_FOUND`).
+- **Import preview**: `POST /api/v1/datasets/preview` + helper publik `parse_delimited`/`validate_dataset_parts` (deteksi delimiter tab/koma/titik-koma, kutip ganda + newline + `""`, BOM, leading zero, header heuristik, deteksi kolom kunci, duplikat & blank key, batas 5 MiB / 100 kolom / 10.001 record, header terlarang). Frontend memakai parser TS (`lib/masterCsv.ts`) untuk preview sebelum simpan.
+- **Option list & publikasi**: API `GET/POST /api/v1/option-lists`, `PUT/DELETE /api/v1/option-lists/{id}`, `PUT /api/v1/option-lists/{id}/publication`; web `/master-data?tab=options` dengan katalog, create/edit (`expected_updated_at`; 400 `INVALID_VERSION`, 409 `VERSION_CONFLICT`), publish (official, ≤20 alias, grant proyek, parent mapping; 422 `INVALID_PUBLICATION`, 409 `PUBLICATION_CONFLICT`, 409 `OFFICIAL_LIST_EXISTS`/`OFFICIAL_OPTION_LIST_EXISTS`), dan delete.
+- **Operator lookup**: `GET /api/v1/datasets/{id}/lookup?key=&key_column=&version=` → `{found, key, dataset_id, version, data?}`; versi nonpositif default 1, key kosong → `found:false`, pencocokan case-fold trim exact, `key_column` diabaikan (legacy quirk).
+- **Belum termasuk slice ini**: public page lookup/OTP (bergantung modul Pages/Submissions), usage check `DATASET_IN_USE` saat arsip, `MEMBER_PROFILE_OPTION_LIST_IN_USE`, dan `page-links` masih mengembalikan `{}`.
+
 ## Production Hardening
 
 - **Security headers** global: `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: geolocation=(), microphone=(), camera=(self)`.
@@ -194,7 +210,7 @@ curl.exe -X POST http://localhost:8000/api/v1/workspace/roles `
 ## Verifikasi
 
 ```powershell
-cargo test                 # 126 feature test (auth, bootstrap, projects, roles, workspace_users, workspace_settings, shortlinks, hardening)
+cargo test                 # 164 feature test (auth, bootstrap, projects, roles, workspace_users, workspace_settings, shortlinks, master_data, hardening)
 cargo clippy --all-targets
 cargo fmt --check
 npm run types:check

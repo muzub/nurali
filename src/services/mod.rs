@@ -1,3 +1,4 @@
+pub mod master_data;
 pub mod projects;
 pub mod qr;
 pub mod roles;

@@ -1,4 +1,5 @@
 pub mod auth;
+pub mod master_data;
 pub mod projects;
 pub mod roles;
 pub mod shortlinks;

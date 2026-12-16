@@ -1,7 +1,8 @@
 use laravel::auth::{Authenticate, RedirectIfAuthenticated};
+use laravel::http::middleware::LimitBody;
 use laravel::prelude::*;
 
-use crate::http::handlers::{auth, links, people_users, project_archives, projects, roles, settings};
+use crate::http::handlers::{auth, links, master_data, people_users, project_archives, projects, roles, settings};
 
 pub fn routes(route: &mut Router) {
     route.redirect("/", "/projects");
@@ -41,6 +42,28 @@ pub fn routes(route: &mut Router) {
         route.post("/links/{link}/publish", links::publish);
         route.post("/links/{link}/deactivate", links::deactivate);
         route.get("/links/{link}/qr", links::qr);
+
+        route.get("/master-data", master_data::index);
+        route
+            .post("/master-data/datasets", master_data::store_dataset)
+            .middleware(LimitBody::megabytes(16));
+        route
+            .put("/master-data/datasets/{dataset}", master_data::update_dataset)
+            .middleware(LimitBody::megabytes(16));
+        route.delete("/master-data/datasets/{dataset}", master_data::destroy_dataset);
+        route.post("/master-data/option-lists", master_data::store_option_list);
+        route.put(
+            "/master-data/option-lists/{option_list}",
+            master_data::update_option_list,
+        );
+        route.put(
+            "/master-data/option-lists/{option_list}/publication",
+            master_data::publish_option_list,
+        );
+        route.delete(
+            "/master-data/option-lists/{option_list}",
+            master_data::destroy_option_list,
+        );
     });
 
     route.fallback(async || laravel::abort(404));

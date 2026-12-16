@@ -1,6 +1,8 @@
 pub mod api;
 pub mod auth;
 pub mod links;
+pub mod master_data;
+pub mod master_data_support;
 pub mod people_users;
 pub mod project_archives;
 pub mod projects;

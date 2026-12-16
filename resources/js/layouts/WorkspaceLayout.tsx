@@ -46,6 +46,7 @@ export default function WorkspaceLayout({ title, description, actions, children 
     const canViewSettings = hasPermission(user, 'settings') || canManagePeople;
     const canViewLinks =
         hasPermission(user, 'create') || hasPermission(user, 'edit') || hasPermission(user, 'responses');
+    const canViewMasterData = hasPermission(user, 'master');
 
     return (
         <div className="min-h-screen bg-canvas font-sans text-ink">
@@ -75,6 +76,11 @@ export default function WorkspaceLayout({ title, description, actions, children 
                             {canViewLinks ? (
                                 <NavLink href="/links" active={isActive(url, '/links')}>
                                     Links
+                                </NavLink>
+                            ) : null}
+                            {canViewMasterData ? (
+                                <NavLink href="/master-data" active={isActive(url, '/master-data')}>
+                                    Master Data
                                 </NavLink>
                             ) : null}
                             {canManagePeople ? (

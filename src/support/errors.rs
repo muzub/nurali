@@ -8,6 +8,9 @@ pub enum AppError {
     #[error("{message}")]
     #[status(422)]
     Validation { field: &'static str, message: String },
+    #[error("{message}")]
+    #[status(422)]
+    ValidationFailed { field: &'static str, message: String },
     #[error("Invalid identifier.")]
     #[status(400)]
     InvalidId,
@@ -62,6 +65,42 @@ pub enum AppError {
     #[error("Failed to generate QR code.")]
     #[status(500)]
     QrError,
+    #[error("{0}")]
+    #[status(400)]
+    ParseFailed(String),
+    #[error("Dataset not found.")]
+    #[status(404)]
+    DatasetNotFound,
+    #[error("Option list not found.")]
+    #[status(404)]
+    OptionListNotFound,
+    #[error("version conflict")]
+    #[status(409)]
+    VersionConflict,
+    #[error("Reload the option list before editing.")]
+    #[status(400)]
+    InvalidVersion,
+    #[error("Failed to parse JSON body")]
+    #[status(400)]
+    InvalidBody,
+    #[error("official list exists")]
+    #[status(409)]
+    OfficialListExists,
+    #[error("official option list exists")]
+    #[status(409)]
+    OfficialOptionListExists,
+    #[error("publication conflict")]
+    #[status(409)]
+    PublicationConflict,
+    #[error("invalid publication")]
+    #[status(422)]
+    InvalidPublication,
+    #[error("dataset is in use")]
+    #[status(409)]
+    DatasetInUse,
+    #[error("Failed to perform dataset lookup")]
+    #[status(500)]
+    LookupFailed,
     #[error("Internal server error.")]
     #[status(500)]
     Internal(String),
@@ -71,6 +110,7 @@ impl AppError {
     pub fn code(&self) -> &'static str {
         match self {
             Self::Validation { .. } => "VALIDATION_ERROR",
+            Self::ValidationFailed { .. } => "VALIDATION_FAILED",
             Self::InvalidId => "INVALID_ID",
             Self::Unauthorized => "UNAUTHORIZED",
             Self::Forbidden => "FORBIDDEN",
@@ -88,6 +128,18 @@ impl AppError {
             Self::Conflict => "CONFLICT",
             Self::InvalidJson => "INVALID_JSON",
             Self::QrError => "QR_ERROR",
+            Self::ParseFailed(_) => "PARSE_FAILED",
+            Self::DatasetNotFound => "NOT_FOUND",
+            Self::OptionListNotFound => "NOT_FOUND",
+            Self::VersionConflict => "VERSION_CONFLICT",
+            Self::InvalidVersion => "INVALID_VERSION",
+            Self::InvalidBody => "INVALID_BODY",
+            Self::OfficialListExists => "OFFICIAL_LIST_EXISTS",
+            Self::OfficialOptionListExists => "OFFICIAL_OPTION_LIST_EXISTS",
+            Self::PublicationConflict => "PUBLICATION_CONFLICT",
+            Self::InvalidPublication => "INVALID_PUBLICATION",
+            Self::DatasetInUse => "DATASET_IN_USE",
+            Self::LookupFailed => "LOOKUP_FAILED",
             Self::Internal(_) => "INTERNAL_ERROR",
         }
     }
@@ -105,6 +157,13 @@ impl From<laravel::Error> for AppError {
 pub fn web_validation(error: AppError) -> laravel::Error {
     match error {
         AppError::Validation { field, message } => InvalidInput::new().with(field, message).into(),
+        AppError::ValidationFailed { field, message } => InvalidInput::new().with(field, message).into(),
+        AppError::InvalidPublication => InvalidInput::new().with("publication", "invalid publication").into(),
+        AppError::InvalidVersion => InvalidInput::new()
+            .with("expected_updated_at", "Reload the option list before editing.")
+            .into(),
+        AppError::ParseFailed(message) => InvalidInput::new().with("general", message).into(),
+        AppError::InvalidBody => InvalidInput::new().with("general", "Failed to parse JSON body").into(),
         error => error.into(),
     }
 }
@@ -159,7 +218,7 @@ pub fn render_app_error(error: &AppError, request: &Request, status: StatusCode)
         "request_id": request_id(request),
     });
 
-    if let AppError::Validation { field, message } = error {
+    if let AppError::Validation { field, message } | AppError::ValidationFailed { field, message } = error {
         body["field_errors"] = serde_json::json!({ *field: message });
     }
 

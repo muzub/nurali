@@ -99,6 +99,19 @@ pub async fn create_workspace(name: &str, slug: &str) -> laravel::Result<Uuid> {
     Ok(workspace_id)
 }
 
+pub async fn set_feature_enabled(workspace_id: Uuid, feature_key: &str, enabled: bool) -> laravel::Result<()> {
+    db::query!(
+        "INSERT INTO workspace_features (workspace_id, feature_key, is_enabled, updated_at)
+         VALUES ({workspace_id}, {feature_key}, {enabled}, now())
+         ON CONFLICT (workspace_id, feature_key)
+         DO UPDATE SET is_enabled = EXCLUDED.is_enabled, updated_at = now()"
+    )
+    .insert()
+    .await?;
+
+    Ok(())
+}
+
 pub async fn create_api_token(user_id: Uuid, workspace_id: Uuid, token: &str) -> laravel::Result<()> {
     let token_id = laravel::str::uuid7();
     let token_hash = hex::encode(Sha256::digest(token.as_bytes()));

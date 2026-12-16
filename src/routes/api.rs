@@ -1,9 +1,12 @@
 use laravel::auth::Authenticate;
+use laravel::http::middleware::LimitBody;
 use laravel::prelude::*;
 use serde_json::json;
 
 use crate::auth::ApiTokens;
-use crate::http::handlers::api::{assets, projects, public_links, roles, workspace_settings, workspace_users};
+use crate::http::handlers::api::{
+    assets, master_data, projects, public_links, roles, workspace_settings, workspace_users,
+};
 
 pub fn routes(route: &mut Router) {
     route.get("/version", async || Json(json!({ "laravel": laravel::VERSION })));
@@ -39,6 +42,30 @@ pub fn routes(route: &mut Router) {
         route.post("/assets/{asset}/deactivate", assets::deactivate);
         route.get("/assets/{asset}/analytics", assets::analytics);
         route.get("/assets/{asset}/qr", assets::qr);
+
+        route.get("/datasets", master_data::index);
+        route.get("/datasets/page-links", master_data::page_links);
+        route
+            .post("/datasets", master_data::store)
+            .middleware(LimitBody::megabytes(16));
+        route
+            .post("/datasets/preview", master_data::preview)
+            .middleware(LimitBody::megabytes(8));
+        route.get("/datasets/{dataset}", master_data::show);
+        route
+            .put("/datasets/{dataset}", master_data::update)
+            .middleware(LimitBody::megabytes(16));
+        route.delete("/datasets/{dataset}", master_data::destroy);
+        route.get("/datasets/{dataset}/lookup", master_data::lookup);
+
+        route.get("/option-lists", master_data::option_lists);
+        route.post("/option-lists", master_data::store_option_list);
+        route.put("/option-lists/{option_list}", master_data::update_option_list);
+        route.put(
+            "/option-lists/{option_list}/publication",
+            master_data::publish_option_list,
+        );
+        route.delete("/option-lists/{option_list}", master_data::destroy_option_list);
     });
 
     route.get("/public/links/{slug}", public_links::show);
