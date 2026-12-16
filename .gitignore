@@ -18,4 +18,5 @@
 /public/hot
 /storage/framework/sessions/
 /target
+/uploads
 Thumbs.db

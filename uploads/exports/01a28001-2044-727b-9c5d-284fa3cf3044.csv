@@ -1,2 +1,0 @@
-Receipt Number,Submission Date,Status,Name,Email,PIN,Tags,'=Formula
-RC-2026-01A280011FE1732C9B2D,2026-12-16T17:58:06.974368Z,pending,Alice,,,"c1, c2",'=SUM(A1)
