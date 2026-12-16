@@ -143,6 +143,36 @@ pub enum AppError {
     #[error("acknowledge the impact before reopening")]
     #[status(422)]
     ReopenImpactRequired,
+    #[error("unsupported export format")]
+    #[status(400)]
+    UnsupportedFormat,
+    #[error("export queue full")]
+    #[status(429)]
+    ExportQueueFull,
+    #[error("Export is disabled for this published report")]
+    #[status(403)]
+    ExportDisabled,
+    #[error("export too large")]
+    #[status(422)]
+    ExportTooLarge,
+    #[error("Export download token has expired")]
+    #[status(410)]
+    TokenExpired,
+    #[error("Download token is required")]
+    #[status(400)]
+    InvalidToken,
+    #[error("Failed to export submissions")]
+    #[status(500)]
+    ExportFailed,
+    #[error("You are not authorized to download this export")]
+    #[status(403)]
+    ExportDownloadForbidden,
+    #[error("Export file not found")]
+    #[status(404)]
+    ExportFileNotFound,
+    #[error("Export job not found.")]
+    #[status(404)]
+    ExportJobNotFound,
     #[error("Internal server error.")]
     #[status(500)]
     Internal(String),
@@ -196,6 +226,16 @@ impl AppError {
             Self::InvalidReview => "INVALID_REVIEW",
             Self::RejectionBasisRequired => "REJECTION_BASIS_REQUIRED",
             Self::ReopenImpactRequired => "REOPEN_IMPACT_REQUIRED",
+            Self::UnsupportedFormat => "UNSUPPORTED_FORMAT",
+            Self::ExportQueueFull => "EXPORT_QUEUE_FULL",
+            Self::ExportDisabled => "EXPORT_DISABLED",
+            Self::ExportTooLarge => "EXPORT_TOO_LARGE",
+            Self::TokenExpired => "TOKEN_EXPIRED",
+            Self::InvalidToken => "INVALID_TOKEN",
+            Self::ExportFailed => "EXPORT_FAILED",
+            Self::ExportDownloadForbidden => "FORBIDDEN",
+            Self::ExportFileNotFound => "NOT_FOUND",
+            Self::ExportJobNotFound => "NOT_FOUND",
             Self::Internal(_) => "INTERNAL_ERROR",
         }
     }
@@ -220,6 +260,12 @@ pub fn web_validation(error: AppError) -> laravel::Error {
             .into(),
         AppError::ParseFailed(message) => InvalidInput::new().with("general", message).into(),
         AppError::InvalidBody => InvalidInput::new().with("general", "Failed to parse JSON body").into(),
+        AppError::UnsupportedFormat => InvalidInput::new().with("format", "unsupported export format").into(),
+        AppError::ExportDisabled => InvalidInput::new()
+            .with("general", "Export is disabled for this published report")
+            .into(),
+        AppError::ExportQueueFull => InvalidInput::new().with("general", "export queue full").into(),
+        AppError::ExportTooLarge => InvalidInput::new().with("general", "export too large").into(),
         error => error.into(),
     }
 }

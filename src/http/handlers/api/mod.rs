@@ -4,6 +4,7 @@ pub mod pages;
 pub mod projects;
 pub mod public_links;
 pub mod public_pages;
+pub mod reports;
 pub mod roles;
 pub mod submissions;
 pub mod workspace_settings;

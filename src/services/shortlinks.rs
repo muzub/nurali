@@ -79,7 +79,7 @@ impl Default for StoredLinkSettings {
 }
 
 #[derive(db::FromRow)]
-struct AssetRow {
+pub(crate) struct AssetRow {
     id: Uuid,
     workspace_id: Uuid,
     project_id: Option<Uuid>,

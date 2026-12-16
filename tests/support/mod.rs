@@ -126,3 +126,72 @@ pub async fn create_api_token(user_id: Uuid, workspace_id: Uuid, token: &str) ->
 
     Ok(())
 }
+
+pub async fn create_page_api(app: &Application, token: &str, body: serde_json::Value) -> serde_json::Value {
+    let response = app.post("/api/v1/pages").token(token).json(body).await;
+    response.assert_created();
+    response.json()
+}
+
+pub async fn create_published_page(app: &Application, body: serde_json::Value) -> (String, String) {
+    let created = create_page_api(app, app::seeders::DEMO_API_TOKEN, body).await;
+    let asset_id = created["asset"]["id"].as_str().expect("asset id").to_owned();
+    let published = app
+        .post(format!("/api/v1/pages/{asset_id}/publish"))
+        .token(app::seeders::DEMO_API_TOKEN)
+        .await;
+    published.assert_ok();
+    let slug = published.json()["asset"]["slug"].as_str().expect("slug").to_owned();
+    (asset_id, slug)
+}
+
+pub async fn submit_public_page(app: &Application, slug: &str, answers: serde_json::Value) -> serde_json::Value {
+    let response = app
+        .post(format!("/api/v1/public/pages/{slug}/submit"))
+        .json(serde_json::json!({ "answers": answers }))
+        .await;
+    response.assert_created().assert_json_path("success", true);
+    response.json()["receipt"].clone()
+}
+
+pub fn parse_csv(text: &str) -> Vec<Vec<String>> {
+    let mut rows = Vec::new();
+    let mut row = Vec::new();
+    let mut cell = String::new();
+    let mut in_quotes = false;
+    let mut chars = text.chars().peekable();
+
+    while let Some(character) = chars.next() {
+        if in_quotes {
+            if character == '"' {
+                if chars.peek() == Some(&'"') {
+                    chars.next();
+                    cell.push('"');
+                } else {
+                    in_quotes = false;
+                }
+            } else {
+                cell.push(character);
+            }
+            continue;
+        }
+
+        match character {
+            '"' => in_quotes = true,
+            ',' => row.push(std::mem::take(&mut cell)),
+            '\n' => {
+                row.push(std::mem::take(&mut cell));
+                rows.push(std::mem::take(&mut row));
+            }
+            '\r' => {}
+            other => cell.push(other),
+        }
+    }
+
+    if !cell.is_empty() || !row.is_empty() {
+        row.push(cell);
+        rows.push(row);
+    }
+
+    rows
+}

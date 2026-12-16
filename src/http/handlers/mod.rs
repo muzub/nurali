@@ -9,6 +9,8 @@ pub mod project_archives;
 pub mod projects;
 pub mod public_pages;
 pub mod redirect_links;
+pub mod report_support;
+pub mod reports;
 pub mod responses;
 pub mod roles;
 pub mod settings;
