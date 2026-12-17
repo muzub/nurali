@@ -26,7 +26,10 @@ jobs:
             cancel-in-progress: false
         env:
             CARGO_TERM_COLOR: always
-            CARGO_TARGET_DIR: /home/feb/nuralink-runner/cargo-target
+            # Per-runner target cache (outside the checkout): target artifacts embed
+            # CARGO_MANIFEST_DIR, so a cache shared across runners with different
+            # workspace paths lets tests resolve files from another runner's checkout.
+            CARGO_TARGET_DIR: ${{ github.workspace }}/../cargo-target
             DATABASE_URL: postgres://postgres:postgres@127.0.0.1:55433/nuralink_ci
         steps:
             - uses: actions/checkout@v7
