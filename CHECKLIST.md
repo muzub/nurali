@@ -36,7 +36,7 @@ Status per **17 Desember 2026**.
 - [x] Rate limit publik: login, unlock/submit halaman, unlock/resolve link, metadata link/halaman, QR publik, redirect `/s`/`/r`, undangan, redirect Google
 - [x] Error internal tidak bocor (`500 INTERNAL_ERROR` generik + log); redaksi metadata sensitif
 - [x] Docker multi-stage non-root, healthcheck `/up`, volume `nuralink_uploads`, `POSTGRES_PASSWORD` wajib, port `127.0.0.1:8000`, `no-new-privileges`, `cap_drop: ALL`, `tmpfs /tmp`
-- [x] Service `worker` (`./nuralink queue:work --sleep=3 --tries=3`) di `docker-compose.yml` + dokumentasi
+- [x] Service `worker` (`./nuralink queue:work --sleep=3`, healthcheck HTTP dinonaktifkan) di `docker-compose.yml` + dokumentasi
 - [x] CI self-hosted 4 runner di `152.118.116.155` (label `nuralink`), concurrency DB, skip PR fork
 - [x] 100 fixture acceptance tersedia di `fixtures/`; sebagian besar belum dijadikan test parity penuh
 - [ ] Endpoint bootstrap publik `/api/v1/auth/bootstrap` (saat ini bootstrap lewat seeder produksi)

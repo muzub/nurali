@@ -76,7 +76,10 @@ services:
         depends_on:
             db:
                 condition: service_healthy
-        command: ['./nuralink', 'queue:work', '--sleep=3', '--tries=3']
+        command: ['./nuralink', 'queue:work', '--sleep=3']
+        # Worker tidak melayani HTTP, jadi healthcheck /up dari image tidak berlaku.
+        healthcheck:
+            disable: true
         volumes:
             - nuralink_uploads:/app/uploads
         restart: unless-stopped
