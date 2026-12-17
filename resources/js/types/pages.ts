@@ -44,6 +44,8 @@ export interface PageSettings {
     approval: boolean;
     protected: boolean;
     password_set: boolean;
+    checkin_pin_set: boolean;
+    pin_expires?: string | null;
     start_at?: string | null;
     end_at?: string | null;
     unique_key: boolean;
@@ -107,6 +109,9 @@ export interface Submission {
     client_ip: string;
     user_agent: string;
     is_sample: boolean;
+    has_ticket: boolean;
+    checked_in_at?: string | null;
+    ticket_revoked_at?: string | null;
     created_at: string;
     updated_at: string;
 }

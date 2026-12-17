@@ -1,4 +1,5 @@
 import type { Choice, PageDetail, PageField, PageSettings } from '../types/pages';
+import { CHECKIN_PIN_PATTERN } from './checkin';
 
 export const MAX_PAGE_FIELDS = 200;
 
@@ -160,6 +161,8 @@ export type PageSettingsFormValues = {
     approval: boolean;
     protected: boolean;
     password: string;
+    checkin_pin: string;
+    pin_expires: string;
     start_at: string;
     end_at: string;
     unique_key: boolean;
@@ -187,6 +190,68 @@ export type PageCreateFormValues = {
 };
 
 export type PageCreateErrors = Partial<Record<'title' | 'description' | 'slug' | 'project_id' | 'form', string>>;
+
+const LOCAL_DATETIME_PATTERN = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/;
+
+function padTwo(value: number): string {
+    return String(value).padStart(2, '0');
+}
+
+export function isValidLocalDateTimeInput(raw: string): boolean {
+    const trimmed = raw.trim();
+    const match = LOCAL_DATETIME_PATTERN.exec(trimmed);
+
+    if (!match) {
+        return false;
+    }
+
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    const day = Number(match[3]);
+    const hour = Number(match[4]);
+    const minute = Number(match[5]);
+    const second = match[6] === undefined ? 0 : Number(match[6]);
+
+    if (month < 1 || month > 12 || day < 1) {
+        return false;
+    }
+
+    const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+
+    if (day > daysInMonth || hour > 23 || minute > 59 || second > 59) {
+        return false;
+    }
+
+    return !Number.isNaN(new Date(trimmed).getTime());
+}
+
+// Saved RFC3339 instants are shown in the browser's local timezone for `datetime-local` inputs.
+export function isoToLocalDateTimeInput(value: string | null | undefined): string {
+    if (typeof value !== 'string' || value.trim() === '') {
+        return '';
+    }
+
+    const date = new Date(value);
+
+    if (Number.isNaN(date.getTime())) {
+        return '';
+    }
+
+    return `${date.getFullYear()}-${padTwo(date.getMonth() + 1)}-${padTwo(date.getDate())}T${padTwo(date.getHours())}:${padTwo(date.getMinutes())}`;
+}
+
+// Local `datetime-local` values are converted back to a UTC RFC3339 instant (null = cleared).
+export function localDateTimeInputToIso(value: string): string | null {
+    const trimmed = value.trim();
+
+    if (trimmed === '' || !isValidLocalDateTimeInput(trimmed)) {
+        return null;
+    }
+
+    const date = new Date(trimmed);
+
+    return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
 
 export function pageEditorValuesFromDetail(detail: PageDetail): PageEditorFormValues {
     const { draft } = detail;
@@ -219,6 +284,8 @@ export function pageEditorValuesFromDetail(detail: PageDetail): PageEditorFormVa
             approval: Boolean(settings.approval),
             protected: Boolean(settings.protected),
             password: '',
+            checkin_pin: '',
+            pin_expires: isoToLocalDateTimeInput(settings.pin_expires),
             start_at: settings.start_at ?? '',
             end_at: settings.end_at ?? '',
             unique_key: Boolean(settings.unique_key),
@@ -386,6 +453,18 @@ export function validatePageEditorForm(values: PageEditorFormValues, opts: { pas
         }
     }
 
+    const checkinPin = (settings.checkin_pin ?? '').trim();
+
+    if (checkinPin !== '' && !CHECKIN_PIN_PATTERN.test(checkinPin)) {
+        errors.checkin_pin = 'PIN check-in harus 4–6 digit angka.';
+    }
+
+    const pinExpiresRaw = (settings.pin_expires ?? '').trim();
+
+    if (pinExpiresRaw !== '' && !isValidLocalDateTimeInput(pinExpiresRaw)) {
+        errors.pin_expires = 'Kedaluwarsa PIN harus berupa tanggal dan waktu yang valid.';
+    }
+
     const startRaw = settings.start_at.trim();
     const endRaw = settings.end_at.trim();
     let startTimestamp: number | null = null;
@@ -440,6 +519,7 @@ export function buildDraftPayload(values: PageEditorFormValues, expectedRevision
     const startAt = settings.start_at.trim();
     const endAt = settings.end_at.trim();
     const password = settings.password;
+    const checkinPin = (settings.checkin_pin ?? '').trim();
 
     return {
         expected_revision: expectedRevision,
@@ -470,6 +550,8 @@ export function buildDraftPayload(values: PageEditorFormValues, expectedRevision
             approval: settings.approval,
             protected: settings.protected,
             ...(settings.protected && password.length > 0 ? { password } : {}),
+            ...(checkinPin !== '' ? { checkin_pin: checkinPin } : {}),
+            pin_expires: localDateTimeInputToIso(settings.pin_expires ?? ''),
             start_at: startAt !== '' ? startAt : null,
             end_at: endAt !== '' ? endAt : null,
             unique_key: settings.unique_key,
@@ -575,6 +657,8 @@ export function normalizePageServerErrors(
         'description',
         'slug',
         'password',
+        'checkin_pin',
+        'pin_expires',
         'start_at',
         'end_at',
         'unique_field_id',

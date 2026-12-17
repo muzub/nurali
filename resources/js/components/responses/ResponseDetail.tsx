@@ -1,19 +1,34 @@
 import { router } from '@inertiajs/react';
 import { useState } from 'react';
 
-import { formatDate } from '../../lib/format';
+import { formatDate, formatDateTime } from '../../lib/format';
+import { httpExceptionMessage } from '../../schemas/checkin';
 import { formatSubmissionAnswer, resolveReviewErrors } from '../../schemas/responses';
 import type { ResponseAbilities, Submission } from '../../types';
 import DocumentIssueModal from '../documents/DocumentIssueModal';
 import Badge from '../ui/Badge';
 import Button from '../ui/Button';
-import { ReviewStageBadge, SubmissionStatusBadge } from './SubmissionBadges';
+import { ReviewStageBadge, SubmissionStatusBadge, TicketBadges } from './SubmissionBadges';
 
 type ReviewAction = 'start' | 'approve' | 'reject' | 'reopen';
 
 const textareaClasses = 'input-field min-h-[92px] py-2.5 leading-relaxed';
 
 const cardClasses = 'rounded-3xl border border-black/5 bg-white p-6 shadow-card';
+
+function firstErrorText(errors: Record<string, string | undefined> | null | undefined, fallback: string): string {
+    if (!errors) {
+        return fallback;
+    }
+
+    for (const value of Object.values(errors)) {
+        if (typeof value === 'string' && value.trim() !== '') {
+            return value.trim();
+        }
+    }
+
+    return fallback;
+}
 
 interface ResponseDetailProps {
     submission: Submission;
@@ -29,8 +44,11 @@ export default function ResponseDetail({ submission, abilities, assetId, pageTit
     const [actionError, setActionError] = useState<string | null>(null);
     const [conflict, setConflict] = useState(false);
     const [issueOpen, setIssueOpen] = useState(false);
+    const [confirmingRevoke, setConfirmingRevoke] = useState(false);
+    const [revoking, setRevoking] = useState(false);
+    const [revokeError, setRevokeError] = useState<string | null>(null);
 
-    const busy = pendingAction !== null;
+    const busy = pendingAction !== null || revoking;
     const stage = (submission.review_stage || '').trim().toLowerCase();
     const isFinalStage = stage === 'approved' || stage === 'rejected' || stage === 'reviewed';
     const answers = Object.values(submission.answers ?? {});
@@ -39,6 +57,12 @@ export default function ResponseDetail({ submission, abilities, assetId, pageTit
     const reviewReason = (submission.review_reason ?? '').trim();
     const reasonId = `review-reason-${submission.id}`;
     const ackId = `review-reopen-ack-${submission.id}`;
+    const checkedInAt = typeof submission.checked_in_at === 'string' ? submission.checked_in_at.trim() : '';
+    const ticketRevokedAt = typeof submission.ticket_revoked_at === 'string' ? submission.ticket_revoked_at.trim() : '';
+    const hasTicket = Boolean(submission.has_ticket);
+    const hasTicketActivity = hasTicket || checkedInAt !== '' || ticketRevokedAt !== '';
+    const hasActiveTicket = hasTicket && ticketRevokedAt === '';
+    const canRevokeTicket = canReview && canDecide && hasActiveTicket;
 
     function handleReasonChange(value: string) {
         setReason(value);
@@ -106,6 +130,49 @@ export default function ResponseDetail({ submission, abilities, assetId, pageTit
         });
     }
 
+    function revokeTicket() {
+        if (busy) {
+            return;
+        }
+
+        setRevokeError(null);
+        setRevoking(true);
+        router.post(
+            `/responses/${encodeURIComponent(assetId)}/${encodeURIComponent(submission.id)}/ticket/revoke`,
+            {},
+            {
+                preserveScroll: true,
+                onStart: () => setRevoking(true),
+                onSuccess: () => {
+                    setConfirmingRevoke(false);
+                    setRevokeError(null);
+                },
+                onError: (errors) => {
+                    setRevokeError(firstErrorText(errors, 'Gagal mencabut tiket. Coba lagi beberapa saat lagi.'));
+                },
+                onHttpException: (response) => {
+                    setRevokeError(
+                        httpExceptionMessage(response, 'Gagal mencabut tiket. Coba lagi beberapa saat lagi.'),
+                    );
+                    return false;
+                },
+                onNetworkError: () => {
+                    setRevokeError('Tidak dapat terhubung ke server. Periksa koneksi lalu coba lagi.');
+                },
+                onFinish: () => setRevoking(false),
+            },
+        );
+    }
+
+    function cancelRevoke() {
+        if (revoking) {
+            return;
+        }
+
+        setConfirmingRevoke(false);
+        setRevokeError(null);
+    }
+
     return (
         <div className="flex min-w-0 flex-col gap-4">
             <section aria-label="Detail respons" className={cardClasses}>
@@ -122,10 +189,11 @@ export default function ResponseDetail({ submission, abilities, assetId, pageTit
                             · Versi form v{submission.version}
                         </p>
                     </div>
-                    <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+                    <div className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1.5">
                         <SubmissionStatusBadge status={submission.status} />
                         <ReviewStageBadge stage={submission.review_stage} />
                         {submission.is_sample ? <Badge tone="warning">Sampel</Badge> : null}
+                        <TicketBadges submission={submission} />
                     </div>
                 </div>
 
@@ -353,6 +421,114 @@ export default function ResponseDetail({ submission, abilities, assetId, pageTit
                     ) : null}
                 </div>
             </section>
+
+            {hasTicketActivity ? (
+                <section aria-label="Tiket dan check-in" className={cardClasses}>
+                    <div className="mb-3">
+                        <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                            Tiket &amp; check-in
+                        </h2>
+                        <p className="mt-1 text-xs leading-relaxed text-muted">
+                            Status tiket peserta untuk check-in di lokasi.
+                        </p>
+                    </div>
+
+                    <div className="flex flex-col gap-3">
+                        <div className="flex flex-wrap items-center gap-2">
+                            <TicketBadges submission={submission} />
+                        </div>
+
+                        {checkedInAt !== '' || ticketRevokedAt !== '' ? (
+                            <dl className="flex flex-col gap-2 rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2.5 text-xs">
+                                {checkedInAt !== '' ? (
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <dt className="font-medium text-muted">Waktu check-in</dt>
+                                        <dd className="text-ink">
+                                            <time dateTime={checkedInAt} title={checkedInAt}>
+                                                {formatDateTime(checkedInAt) || checkedInAt}
+                                            </time>
+                                        </dd>
+                                    </div>
+                                ) : null}
+                                {ticketRevokedAt !== '' ? (
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <dt className="font-medium text-muted">Waktu pencabutan tiket</dt>
+                                        <dd className="text-ink">
+                                            <time dateTime={ticketRevokedAt} title={ticketRevokedAt}>
+                                                {formatDateTime(ticketRevokedAt) || ticketRevokedAt}
+                                            </time>
+                                        </dd>
+                                    </div>
+                                ) : null}
+                            </dl>
+                        ) : null}
+
+                        {revokeError ? (
+                            <div
+                                role="alert"
+                                className="flex flex-col gap-2 rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800"
+                            >
+                                <p className="leading-relaxed">{revokeError}</p>
+                            </div>
+                        ) : null}
+
+                        {canRevokeTicket ? (
+                            confirmingRevoke ? (
+                                <div
+                                    role="alertdialog"
+                                    aria-label="Konfirmasi cabut tiket"
+                                    className="flex flex-col gap-2 rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-3 text-xs text-rose-900"
+                                >
+                                    <p className="leading-relaxed">
+                                        Cabut tiket pengajuan ini? Tiket tidak bisa dipakai check-in lagi.
+                                    </p>
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <Button
+                                            type="button"
+                                            variant="danger"
+                                            size="sm"
+                                            onClick={revokeTicket}
+                                            disabled={busy}
+                                            aria-busy={revoking || undefined}
+                                        >
+                                            {revoking ? 'Mencabut…' : 'Ya, cabut tiket'}
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="sm"
+                                            onClick={cancelRevoke}
+                                            disabled={busy}
+                                        >
+                                            Batal
+                                        </Button>
+                                    </div>
+                                </div>
+                            ) : (
+                                <div>
+                                    <Button
+                                        type="button"
+                                        variant="danger"
+                                        size="sm"
+                                        onClick={() => {
+                                            setRevokeError(null);
+                                            setConfirmingRevoke(true);
+                                        }}
+                                        disabled={busy}
+                                    >
+                                        Cabut tiket
+                                    </Button>
+                                </div>
+                            )
+                        ) : hasActiveTicket ? (
+                            <p className="text-xs leading-relaxed text-muted">
+                                Pencabutan tiket membutuhkan izin <span className="font-mono">responses</span> dan{' '}
+                                <span className="font-mono">approve</span>.
+                            </p>
+                        ) : null}
+                    </div>
+                </section>
+            ) : null}
 
             {canDecide ? (
                 <section aria-label="Dokumen respons" className={cardClasses}>

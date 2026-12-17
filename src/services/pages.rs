@@ -59,6 +59,8 @@ pub struct StoredPageSettings {
     pub ticket: bool,
     pub show_tracking_stages: bool,
     pub result_mode: String,
+    pub checkin_pin_hash: Option<String>,
+    pub pin_expires: Option<String>,
 }
 
 pub type StoredSettings = StoredPageSettings;
@@ -80,6 +82,8 @@ impl Default for StoredPageSettings {
             ticket: false,
             show_tracking_stages: false,
             result_mode: "personal".to_owned(),
+            checkin_pin_hash: None,
+            pin_expires: None,
         }
     }
 }
@@ -176,6 +180,9 @@ struct SubmissionRow {
     is_sample: bool,
     created_at: Timestamp,
     updated_at: Timestamp,
+    has_ticket: bool,
+    checked_in_at: Option<Timestamp>,
+    ticket_revoked_at: Option<Timestamp>,
     anonymized_at: Option<Timestamp>,
 }
 
@@ -348,6 +355,20 @@ fn normalize_basic_settings(settings: &mut StoredPageSettings) {
     if !settings.protected {
         settings.password_hash = None;
     }
+    if settings
+        .checkin_pin_hash
+        .as_deref()
+        .is_some_and(|value| value.trim().is_empty())
+    {
+        settings.checkin_pin_hash = None;
+    }
+    if settings
+        .pin_expires
+        .as_deref()
+        .is_some_and(|value| value.trim().is_empty())
+    {
+        settings.pin_expires = None;
+    }
 }
 
 fn password_required_error() -> AppError {
@@ -434,6 +455,27 @@ pub async fn prepare_settings(
             } else {
                 "personal".to_owned()
             };
+        }
+        if let Some(raw) = input.checkin_pin.as_deref() {
+            let trimmed = raw.trim();
+            if !trimmed.is_empty() {
+                if !crate::services::checkin::checkin_pin_format_valid(trimmed) {
+                    return Err(field_validation("checkin_pin", "Check-in PIN must be 4 to 6 digits."));
+                }
+                let hashed = hash::make(&crate::services::checkin::checkin_pin_input(trimmed)).await?;
+                settings.checkin_pin_hash = Some(hashed.into_string());
+            }
+        }
+        if let Some(raw) = input.pin_expires.as_ref() {
+            let trimmed = raw.as_deref().map(str::trim).unwrap_or_default();
+            if trimmed.is_empty() {
+                settings.pin_expires = None;
+            } else {
+                trimmed
+                    .parse::<Timestamp>()
+                    .map_err(|_| field_validation("pin_expires", "PIN expiry must be a valid RFC3339 timestamp."))?;
+                settings.pin_expires = Some(trimmed.to_owned());
+            }
         }
     }
 
@@ -566,6 +608,11 @@ fn settings_to_dto(settings: &StoredPageSettings) -> PageSettingsDto {
         ticket: settings.ticket,
         show_tracking_stages: settings.show_tracking_stages,
         result_mode: settings.result_mode.clone(),
+        checkin_pin_set: settings
+            .checkin_pin_hash
+            .as_deref()
+            .is_some_and(|value| !value.trim().is_empty()),
+        pin_expires: settings.pin_expires.clone(),
     }
 }
 
@@ -1508,7 +1555,7 @@ fn unique_key_candidate(
     if normalized.is_empty() { None } else { Some(normalized) }
 }
 
-fn status_label(status: &str) -> String {
+pub(crate) fn status_label(status: &str) -> String {
     match status {
         "approved" => "Approved".to_owned(),
         "rejected" => "Rejected".to_owned(),
@@ -1517,7 +1564,7 @@ fn status_label(status: &str) -> String {
     }
 }
 
-fn status_category(status: &str) -> String {
+pub(crate) fn status_category(status: &str) -> String {
     match status {
         "approved" | "rejected" | "pending" => status.to_owned(),
         _ => "pending".to_owned(),
@@ -1647,6 +1694,7 @@ pub async fn submit_page(
     }
 
     let ticket_token = settings.ticket.then(generate_ticket_token);
+    let ticket_hash = ticket_token.as_deref().map(crate::services::checkin::hash_ticket_token);
     let idempotency_value = key.map(str::to_owned);
     let answers_json = to_json_value(&answers_stored)?;
     let submission_id = laravel::str::uuid7();
@@ -1660,10 +1708,10 @@ pub async fn submit_page(
             "INSERT INTO submissions
              (id, workspace_id, project_id, asset_id, version, status, review_stage, review_revision, review_reason,
               receipt_number, idempotency_key, fingerprint, unique_key_value, answers, client_ip, user_agent,
-              ticket_token, is_sample, created_at, updated_at)
+              ticket_token, ticket_hash, is_sample, created_at, updated_at)
              VALUES ({submission_id}, {workspace_id}, {project_id}, {asset_id}, {version}, 'pending', 'received', 1, '',
                      {receipt_number}, {idempotency_value}, {fingerprint}, {unique_key_value}, {answers_json},
-                     {client_ip}, {user_agent}, {ticket_token}, false, now(), now())
+                     {client_ip}, {user_agent}, {ticket_token}, {ticket_hash}, false, now(), now())
              RETURNING created_at"
         )
         .insert_returning_as::<CreatedAtRow>()
@@ -1764,6 +1812,9 @@ fn submission_row_to_dto(row: SubmissionRow, auth: &AuthUser) -> Result<Submissi
         is_sample: row.is_sample,
         created_at: row.created_at,
         updated_at: row.updated_at,
+        has_ticket: row.has_ticket,
+        checked_in_at: row.checked_in_at,
+        ticket_revoked_at: row.ticket_revoked_at,
         anonymized_at: row.anonymized_at,
     })
 }
@@ -1776,7 +1827,9 @@ async fn load_submission_row(
     let row: Option<SubmissionRow> = db::query!(
         "SELECT id, asset_id, workspace_id, project_id, version, status, review_stage, review_revision, review_reason,
                 receipt_number, idempotency_key, unique_key_value, answers::text AS answers, client_ip, user_agent,
-                is_sample, created_at, updated_at, anonymized_at
+                is_sample, created_at, updated_at,
+                (ticket_token IS NOT NULL AND ticket_token <> '') AS has_ticket,
+                checked_in_at, ticket_revoked_at, anonymized_at
          FROM submissions
          WHERE id = {submission_id} AND asset_id = {asset_id} AND workspace_id = {workspace_id}"
     )
@@ -1817,7 +1870,9 @@ pub async fn list_submissions(
     let rows = db::query!(
         "SELECT id, asset_id, workspace_id, project_id, version, status, review_stage, review_revision, review_reason,
                 receipt_number, idempotency_key, unique_key_value, answers::text AS answers, client_ip, user_agent,
-                is_sample, created_at, updated_at, anonymized_at
+                is_sample, created_at, updated_at,
+                (ticket_token IS NOT NULL AND ticket_token <> '') AS has_ticket,
+                checked_in_at, ticket_revoked_at, anonymized_at
          FROM submissions
          WHERE asset_id = {asset_id} AND workspace_id = {workspace_id}
          ORDER BY created_at DESC, id DESC"

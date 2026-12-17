@@ -2,6 +2,7 @@ import { Head } from '@inertiajs/react';
 import { useEffect, useState, type FormEvent } from 'react';
 
 import PublicFormField from '../../components/pages/PublicFormField';
+import PublicVerifyPanel from '../../components/pages/PublicVerifyPanel';
 import Button from '../../components/ui/Button';
 import { formatDate } from '../../lib/format';
 import {
@@ -626,6 +627,8 @@ export default function Public({ slug }: PublicPageProps) {
                                     ) : null}
                                 </form>
                             )}
+
+                            <PublicVerifyPanel key={slug} slug={slug} />
                         </>
                     ) : null}
 

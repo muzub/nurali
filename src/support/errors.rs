@@ -1,6 +1,7 @@
 use laravel::errors::Status;
 use laravel::http::{IntoResponse, Request, Response, StatusCode};
 use laravel::prelude::*;
+use laravel::str::Uuid;
 use laravel::validation::InvalidInput;
 
 #[derive(Debug, thiserror::Error, Status)]
@@ -47,6 +48,9 @@ pub enum AppError {
     #[error("Too many requests.")]
     #[status(429)]
     RateLimited,
+    #[error("Rate limit is unavailable")]
+    #[status(503)]
+    RateLimitUnavailable,
     #[error("short link is inactive or its published version changed")]
     #[status(410)]
     LinkUnavailable,
@@ -146,6 +150,53 @@ pub enum AppError {
     #[error("Submission not found.")]
     #[status(404)]
     SubmissionNotFound,
+    #[error("Receipt not found")]
+    #[status(404)]
+    ReceiptNotFound,
+    #[error("Ticket not found")]
+    #[status(404)]
+    TicketNotFound,
+    #[error("Ticket has been revoked")]
+    #[status(410)]
+    TicketRevoked,
+    #[error("Ticket has already been revoked")]
+    #[status(409)]
+    TicketAlreadyRevoked,
+    #[error("Ticket belongs to a different event")]
+    #[status(409)]
+    TicketEventMismatch {
+        actual_asset_id: Uuid,
+        event_title: Option<String>,
+    },
+    #[error("The staff PIN is invalid or expired")]
+    #[status(403)]
+    CheckinPinInvalid,
+    #[error("Check-in is not available for this event")]
+    #[status(403)]
+    CheckinDisabled,
+    #[error("The registration is not eligible for check-in under its original form policy")]
+    #[status(409)]
+    NotApproved,
+    #[error("This registration has already been checked in")]
+    #[status(409)]
+    AlreadyCheckedIn,
+    #[error(
+        "The original form version does not contain a verifiable ticket policy. Ask an administrator to review the registration."
+    )]
+    #[status(409)]
+    TicketPolicyUnavailable,
+    #[error("A submission UUID or ticket token is required")]
+    #[status(400)]
+    InvalidTicket,
+    #[error("Submission not found for this event")]
+    #[status(404)]
+    CheckinSubmissionNotFound,
+    #[error("Failed to revoke ticket")]
+    #[status(500)]
+    TicketRevokeFailed,
+    #[error("Check-in failed")]
+    #[status(500)]
+    CheckinFailed,
     #[error("review conflict")]
     #[status(409)]
     ReviewConflict,
@@ -293,6 +344,7 @@ impl AppError {
             Self::InvalidPassword => "INVALID_PASSWORD",
             Self::InvalidCredentials => "INVALID_CREDENTIALS",
             Self::RateLimited => "RATE_LIMITED",
+            Self::RateLimitUnavailable => "RATE_LIMIT_UNAVAILABLE",
             Self::LinkUnavailable => "LINK_UNAVAILABLE",
             Self::LinkExpired => "LINK_EXPIRED",
             Self::LinkLimitReached => "LINK_LIMIT_REACHED",
@@ -325,7 +377,19 @@ impl AppError {
             Self::IdempotencyConflict => "IDEMPOTENCY_CONFLICT",
             Self::UniqueKeyDuplicate => "UNIQUE_KEY_DUPLICATE",
             Self::RevisionConflict => "REVISION_CONFLICT",
-            Self::SubmissionNotFound => "NOT_FOUND",
+            Self::SubmissionNotFound | Self::CheckinSubmissionNotFound => "NOT_FOUND",
+            Self::ReceiptNotFound => "RECEIPT_NOT_FOUND",
+            Self::TicketNotFound => "TICKET_NOT_FOUND",
+            Self::TicketRevoked | Self::TicketAlreadyRevoked => "TICKET_REVOKED",
+            Self::TicketEventMismatch { .. } => "TICKET_EVENT_MISMATCH",
+            Self::CheckinPinInvalid => "CHECKIN_PIN_INVALID",
+            Self::CheckinDisabled => "CHECKIN_DISABLED",
+            Self::NotApproved => "NOT_APPROVED",
+            Self::AlreadyCheckedIn => "ALREADY_CHECKED_IN",
+            Self::TicketPolicyUnavailable => "TICKET_POLICY_UNAVAILABLE",
+            Self::InvalidTicket => "INVALID_TICKET",
+            Self::TicketRevokeFailed => "TICKET_REVOKE_FAILED",
+            Self::CheckinFailed => "CHECKIN_FAILED",
             Self::ReviewConflict => "REVIEW_CONFLICT",
             Self::InvalidReview => "INVALID_REVIEW",
             Self::RejectionBasisRequired => "REJECTION_BASIS_REQUIRED",
@@ -534,9 +598,26 @@ pub fn render_app_error(error: &AppError, request: &Request, status: StatusCode)
         body["field_errors"] = serde_json::Value::Object(errors);
     }
 
+    if let AppError::TicketEventMismatch {
+        actual_asset_id,
+        event_title,
+    } = error
+    {
+        body["actual_asset_id"] = serde_json::Value::String(actual_asset_id.to_string());
+        if let Some(title) = event_title {
+            body["event_title"] = serde_json::Value::String(title.clone());
+        }
+    }
+
     let response = (status, Json(body)).into_response();
     if matches!(error, AppError::MaintenanceActive | AppError::MaintenanceUnavailable) {
         return Some(response.with_header("retry-after", "30"));
+    }
+    if matches!(error, AppError::RateLimited) {
+        return Some(response.with_header("retry-after", "60"));
+    }
+    if matches!(error, AppError::RateLimitUnavailable) {
+        return Some(response.with_header("retry-after", "15"));
     }
     Some(response)
 }

@@ -5,8 +5,8 @@ use serde_json::json;
 
 use crate::auth::ApiTokens;
 use crate::http::handlers::api::{
-    api_tokens, assets, audit, auth_security, backups, document_issuance, documents, google_auth, invitations, library,
-    master_data, message_templates, microsites, notifications, operations, pages, projects, public_links,
+    api_tokens, assets, audit, auth_security, backups, checkin, document_issuance, documents, google_auth, invitations,
+    library, master_data, message_templates, microsites, notifications, operations, pages, projects, public_links,
     public_microsites, public_pages, reports, roles, sample_data, submissions, workspace_settings, workspace_users,
 };
 
@@ -126,6 +126,15 @@ pub fn routes(route: &mut Router) {
             "/assets/{asset}/submissions/{submission}/documents",
             document_issuance::store,
         );
+        route.post(
+            "/assets/{asset}/submissions/{submission}/ticket/revoke",
+            checkin::revoke_ticket,
+        );
+        route.post(
+            "/assets/{asset}/submissions/{submission}/checkin",
+            checkin::check_in_submission,
+        );
+        route.post("/assets/{asset}/tickets/checkin", checkin::check_in_ticket);
 
         route.post("/assets/{asset}/exports", reports::create_export_job);
         route.get("/assets/{asset}/exports", reports::index);
@@ -173,6 +182,8 @@ pub fn routes(route: &mut Router) {
     route.get("/public/pages/{slug}", public_pages::show);
     route.post("/public/pages/{slug}/unlock", public_pages::unlock);
     route.post("/public/pages/{slug}/submit", public_pages::submit);
+    route.get("/public/pages/{slug}/receipts/{receipt}", checkin::public_receipt);
+    route.get("/public/pages/{slug}/tickets/{token}", checkin::public_ticket);
 
     route.get("/public/microsites/{slug}", public_microsites::show);
 

@@ -1,3 +1,5 @@
+import { formatDateTime } from '../../lib/format';
+import type { Submission } from '../../types';
 import Badge from '../ui/Badge';
 
 type Tone = 'neutral' | 'success' | 'info' | 'warning';
@@ -60,5 +62,46 @@ export function ReviewStageBadge({ stage }: { stage: string }) {
         <span title={stage.trim() || undefined}>
             <Badge tone={stageTone(lowered)}>{label}</Badge>
         </span>
+    );
+}
+
+function trimmedTime(value: string | null | undefined): string {
+    return typeof value === 'string' ? value.trim() : '';
+}
+
+function TicketTimestampBadge({ label, at, tone }: { label: string; at: string; tone: 'success' | 'danger' }) {
+    const formatted = formatDateTime(at);
+
+    return (
+        <span className="inline-flex flex-wrap items-center gap-1.5">
+            <Badge tone={tone}>{label}</Badge>
+            <time dateTime={at} title={at} className="text-[11px] text-muted">
+                {formatted || at}
+            </time>
+        </span>
+    );
+}
+
+export function TicketBadges({
+    submission,
+}: {
+    submission: Pick<Submission, 'has_ticket' | 'checked_in_at' | 'ticket_revoked_at'>;
+}) {
+    const checkedInAt = trimmedTime(submission.checked_in_at);
+    const revokedAt = trimmedTime(submission.ticket_revoked_at);
+    const active = Boolean(submission.has_ticket) && checkedInAt === '' && revokedAt === '';
+
+    if (checkedInAt === '' && revokedAt === '' && !active) {
+        return null;
+    }
+
+    return (
+        <>
+            {checkedInAt !== '' ? (
+                <TicketTimestampBadge tone="success" label="Sudah check-in" at={checkedInAt} />
+            ) : null}
+            {revokedAt !== '' ? <TicketTimestampBadge tone="danger" label="Tiket dicabut" at={revokedAt} /> : null}
+            {active ? <Badge tone="primary">Tiket aktif</Badge> : null}
+        </>
     );
 }

@@ -51,6 +51,7 @@ export default function PageEditor({ detail, abilities }: PageEditorProps) {
     const canPublish = abilities.publish;
     const busy = form.processing || busyAction !== null;
     const passwordSet = draft.settings.password_set;
+    const checkinPinSet = Boolean(draft.settings.checkin_pin_set);
     const published = asset.status === 'Published';
     const title = asset.title.trim() || asset.slug.trim() || 'Halaman';
     const updatedAt = formatDate(draft.updated_at || asset.updated_at) || '—';
@@ -87,7 +88,7 @@ export default function PageEditor({ detail, abilities }: PageEditorProps) {
                 form.clearErrors();
                 form.setData((previous) => ({
                     ...previous,
-                    settings: { ...previous.settings, password: '' },
+                    settings: { ...previous.settings, password: '', checkin_pin: '' },
                 }));
                 setClientErrors({});
                 setPublishErrors({});
@@ -151,7 +152,7 @@ export default function PageEditor({ detail, abilities }: PageEditorProps) {
                 form.clearErrors();
                 form.setData((previous) => ({
                     ...previous,
-                    settings: { ...previous.settings, password: '' },
+                    settings: { ...previous.settings, password: '', checkin_pin: '' },
                 }));
                 setClientErrors({});
                 setPublishErrors({});
@@ -359,6 +360,7 @@ export default function PageEditor({ detail, abilities }: PageEditorProps) {
                     errors={errors}
                     disabled={!editable || busy}
                     passwordSet={passwordSet}
+                    checkinPinSet={checkinPinSet}
                     onChange={(patch) =>
                         form.setData((previous) => ({
                             ...previous,

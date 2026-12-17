@@ -6,6 +6,15 @@ use serde::{Deserialize, Serialize};
 
 use crate::dto::shortlinks::AssetDto;
 
+/// Distinguishes an omitted field (`None`, keep the stored value) from an explicit JSON
+/// `null` (`Some(None)`, clear the stored value).
+fn deserialize_present_nullable_string<'de, D>(deserializer: D) -> Result<Option<Option<String>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    Option::<String>::deserialize(deserializer).map(Some)
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ChoiceDto {
     pub id: String,
@@ -51,6 +60,10 @@ pub struct PageSettingsDto {
     pub ticket: bool,
     pub show_tracking_stages: bool,
     pub result_mode: String,
+    #[serde(default)]
+    pub checkin_pin_set: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pin_expires: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize, PartialEq, Eq)]
@@ -70,6 +83,9 @@ pub struct PageSettingsInput {
     pub ticket: Option<bool>,
     pub show_tracking_stages: Option<bool>,
     pub result_mode: Option<String>,
+    pub checkin_pin: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_present_nullable_string")]
+    pub pin_expires: Option<Option<String>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -301,6 +317,12 @@ pub struct SubmissionDto {
     pub is_sample: bool,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+    #[serde(default)]
+    pub has_ticket: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub checked_in_at: Option<Timestamp>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ticket_revoked_at: Option<Timestamp>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub anonymized_at: Option<Timestamp>,
 }

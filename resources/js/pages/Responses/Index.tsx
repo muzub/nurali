@@ -1,11 +1,13 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 
 import ResponseDetail from '../../components/responses/ResponseDetail';
 import ResponsesList from '../../components/responses/ResponsesList';
+import { buttonClasses } from '../../components/ui/Button';
 import EmptyState from '../../components/ui/EmptyState';
 import { FieldShell } from '../../components/ui/Field';
 import WorkspaceLayout from '../../layouts/WorkspaceLayout';
-import type { ResponsesIndexProps } from '../../types';
+import { hasPermission } from '../../lib/access';
+import type { ResponsesIndexProps, SharedPageProps } from '../../types';
 
 const selectClasses = 'select-field h-11';
 
@@ -17,6 +19,8 @@ export default function Index({
     selected,
     abilities,
 }: ResponsesIndexProps) {
+    const inertiaPage = usePage<SharedPageProps>();
+    const canCheckin = hasPermission(inertiaPage.props.auth?.user ?? null, 'checkin');
     const selectedPage = pages.find((page) => page.id === selected_page_id) ?? null;
     const missingSelectedPage = selected_page_id !== null && selectedPage === null;
 
@@ -36,6 +40,13 @@ export default function Index({
             <WorkspaceLayout
                 title="Responses"
                 description="Tinjau jawaban formulir yang masuk, periksa detail respons, dan kelola tahap review."
+                actions={
+                    canCheckin ? (
+                        <Link href="/check-in" className={buttonClasses('secondary', 'sm')}>
+                            Buka Check-in
+                        </Link>
+                    ) : undefined
+                }
             >
                 <section
                     aria-label="Filter halaman"

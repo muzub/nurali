@@ -3,6 +3,7 @@ pub mod api_tokens_support;
 pub mod auth;
 pub mod backup_support;
 pub mod backups;
+pub mod checkin;
 pub mod document_issuance;
 pub mod document_support;
 pub mod documents;

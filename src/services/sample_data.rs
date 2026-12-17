@@ -1959,6 +1959,8 @@ fn sample_page_settings(
         ticket,
         show_tracking_stages,
         result_mode: result_mode.to_owned(),
+        checkin_pin_hash: None,
+        pin_expires: None,
     }
 }
 

@@ -1,6 +1,7 @@
 import { isUniqueFieldCandidate, type PageEditorErrors, type PageSettingsFormValues } from '../../schemas/pages';
 import type { PageField } from '../../types';
 import ToggleField from '../links/ToggleField';
+import Badge from '../ui/Badge';
 import { FieldShell, TextField } from '../ui/Field';
 import { pageCardClasses, pageSelectClasses } from './shared';
 
@@ -10,6 +11,7 @@ interface PageSettingsPanelProps {
     errors: PageEditorErrors;
     disabled: boolean;
     passwordSet: boolean;
+    checkinPinSet: boolean;
     onChange: (patch: Partial<PageSettingsFormValues>) => void;
 }
 
@@ -19,8 +21,12 @@ export default function PageSettingsPanel({
     errors,
     disabled,
     passwordSet,
+    checkinPinSet,
     onChange,
 }: PageSettingsPanelProps) {
+    const checkinPinId = 'page-setting-checkin-pin';
+    const checkinPinErrorId = `${checkinPinId}-error`;
+    const checkinPinHintId = `${checkinPinId}-hint`;
     const uniqueCandidates = fields.filter((field) => field.id.trim() !== '' && isUniqueFieldCandidate(field.type));
     const candidateIds = uniqueCandidates.map((field) => field.id);
     const missingUniqueField = settings.unique_field_id !== '' && !candidateIds.includes(settings.unique_field_id);
@@ -199,23 +205,90 @@ export default function PageSettingsPanel({
                     </FieldShell>
                 </div>
 
-                <div className="grid gap-3 md:grid-cols-2">
-                    <ToggleField
-                        id="page-setting-ticket"
-                        label="Terbitkan tiket"
-                        description="Buat token tiket setelah jawaban terkirim."
-                        checked={settings.ticket}
-                        onChange={(checked) => onChange({ ticket: checked })}
-                        disabled={disabled}
-                    />
-                    <ToggleField
-                        id="page-setting-show-tracking-stages"
-                        label="Tampilkan tahap pelacakan"
-                        description="Tampilkan progres tahap kepada pengisi atau petugas."
-                        checked={settings.show_tracking_stages}
-                        onChange={(checked) => onChange({ show_tracking_stages: checked })}
-                        disabled={disabled}
-                    />
+                <div className="flex flex-col gap-3 border-t border-black/5 pt-4">
+                    <div>
+                        <h3 className="font-display text-[15px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                            Tiket &amp; check-in
+                        </h3>
+                        <p className="mt-0.5 text-xs leading-relaxed text-muted">
+                            Terbitkan tiket untuk peserta dan atur PIN petugas untuk check-in di lokasi.
+                        </p>
+                    </div>
+
+                    <div className="grid gap-3 md:grid-cols-2">
+                        <ToggleField
+                            id="page-setting-ticket"
+                            label="Terbitkan tiket"
+                            description="Buat token tiket setelah jawaban terkirim."
+                            checked={settings.ticket}
+                            onChange={(checked) => onChange({ ticket: checked })}
+                            disabled={disabled}
+                        />
+                        <ToggleField
+                            id="page-setting-show-tracking-stages"
+                            label="Tampilkan tahap pelacakan"
+                            description="Tampilkan progres tahap kepada pengisi atau petugas."
+                            checked={settings.show_tracking_stages}
+                            onChange={(checked) => onChange({ show_tracking_stages: checked })}
+                            disabled={disabled}
+                        />
+                    </div>
+
+                    <div className="grid gap-4 md:grid-cols-2 md:items-start">
+                        <div className="flex flex-col gap-1.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <label htmlFor={checkinPinId} className="field-label">
+                                    PIN check-in petugas
+                                </label>
+                                <Badge tone={checkinPinSet ? 'success' : 'neutral'}>
+                                    {checkinPinSet ? 'PIN tersimpan' : 'Belum diisi'}
+                                </Badge>
+                            </div>
+                            <input
+                                id={checkinPinId}
+                                type="password"
+                                inputMode="numeric"
+                                pattern="[0-9]*"
+                                maxLength={6}
+                                autoComplete="off"
+                                spellCheck={false}
+                                placeholder={
+                                    checkinPinSet ? 'Tersimpan — kosongkan untuk mempertahankan' : 'Belum diisi'
+                                }
+                                value={settings.checkin_pin}
+                                onChange={(event) => onChange({ checkin_pin: event.target.value })}
+                                aria-invalid={errors.checkin_pin ? true : undefined}
+                                aria-describedby={errors.checkin_pin ? checkinPinErrorId : checkinPinHintId}
+                                disabled={disabled}
+                                className="input-field h-11"
+                            />
+                            {errors.checkin_pin ? (
+                                <p
+                                    id={checkinPinErrorId}
+                                    role="alert"
+                                    className="text-[13px] leading-snug text-rose-700"
+                                >
+                                    {errors.checkin_pin}
+                                </p>
+                            ) : (
+                                <p id={checkinPinHintId} className="text-[13px] leading-snug text-muted">
+                                    4–6 digit angka. Dipakai petugas untuk check-in tiket.
+                                </p>
+                            )}
+                        </div>
+
+                        <TextField
+                            id="page-setting-pin-expires"
+                            label="Kedaluwarsa PIN (opsional)"
+                            type="datetime-local"
+                            value={settings.pin_expires}
+                            onChange={(event) => onChange({ pin_expires: event.target.value })}
+                            error={errors.pin_expires}
+                            hint="PIN hanya valid sebelum waktu ini (UTC ditampilkan sesuai waktu lokal)."
+                            autoComplete="off"
+                            disabled={disabled}
+                        />
+                    </div>
                 </div>
             </div>
         </section>

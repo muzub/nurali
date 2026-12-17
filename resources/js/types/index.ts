@@ -3,6 +3,14 @@ export type { AuditEvent, AuditIndexProps } from './audit';
 export type { AuthUser, GoogleAuthShared, SharedPageProps } from './auth';
 export type { BackupArchive, BackupCounts, BackupSummary } from './backup';
 export type {
+    CheckinEvent,
+    CheckinIndexProps,
+    CheckinRequest,
+    PublicReceiptVerification,
+    PublicTicketVerification,
+    PublicVerificationKind,
+} from './checkin';
+export type {
     AcceptInvitationResult,
     Invitation,
     InvitationAbilities,

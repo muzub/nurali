@@ -493,6 +493,19 @@ pub async fn set_feature(auth: &AuthUser, key: &str, input: SetFeatureInput) -> 
     Ok(feature_to_dto(definition, enabled))
 }
 
+pub async fn is_feature_enabled(workspace_id: Uuid, key: &str) -> Result<bool, AppError> {
+    let enabled: Option<bool> = db::query!(
+        "SELECT is_enabled FROM workspace_features
+         WHERE workspace_id = {workspace_id} AND feature_key = {key}"
+    )
+    .scalar::<bool>()
+    .await?;
+    if let Some(enabled) = enabled {
+        return Ok(enabled);
+    }
+    Ok(find_feature(key).is_some_and(|definition| definition.default_enabled))
+}
+
 pub fn abilities(auth: &AuthUser) -> WorkspaceSettingsAbilitiesDto {
     WorkspaceSettingsAbilitiesDto {
         update_settings: auth.has_permission(PERM_SETTINGS),
