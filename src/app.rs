@@ -2,6 +2,7 @@ use laravel::foundation::ApplicationBuilder;
 use laravel::{Application, inertia};
 
 use crate::auth::NuralinkUsers;
+use crate::config::trusted_hosts::TrustedHosts;
 use crate::config::trusted_proxies::TrustedProxies;
 use crate::http::middleware::{HandleInertiaRequests, apply_security_headers};
 use crate::routes;
@@ -31,6 +32,16 @@ pub fn configure() -> ApplicationBuilder {
                 && let Err(error) = middleware.try_trust_proxies(proxies.iter().map(String::as_str))
             {
                 tracing::warn!(%error, "TRUSTED_PROXIES ignored");
+            }
+            let extra_hosts = &config.section::<TrustedHosts>().hosts;
+            if !extra_hosts.is_empty() {
+                let mut trusted = extra_hosts.clone();
+                if let Ok(url) = url::Url::parse(&config.app.url)
+                    && let Some(host) = url.host_str()
+                {
+                    trusted.push(host.to_owned());
+                }
+                middleware.trust_hosts(trusted);
             }
             middleware.append(apply_security_headers);
             middleware.web(|web| {

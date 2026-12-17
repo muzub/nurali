@@ -164,6 +164,8 @@ Penting:
 - Framework otomatis menambahkan `X-Frame-Options: SAMEORIGIN` dan `X-Content-Type-Options: nosniff` pada semua respons (termasuk error/static). Aplikasi juga mengirim `Referrer-Policy`, `Permissions-Policy`, `Content-Security-Policy` berbasis nonce saat `APP_DEBUG=false`, dan `Strict-Transport-Security` untuk request HTTPS (termasuk via `X-Forwarded-Proto` dari proxy tepercaya).
 - **Proxy tepercaya**: isi `TRUSTED_PROXIES` di `.env.production` dengan IP/CIDR reverse proxy seperti yang terlihat oleh container app (mis. gateway jaringan Docker `172.16.0.0/12` atau IP container proxy; `127.0.0.1` bila proxy di host dan app memakai network host), atau `*` bila port app hanya di-bind ke `127.0.0.1` dan tidak bisa diakses langsung. Tanpa itu, `request.ip()` melihat IP proxy (rate limit per IP bisa salah bucket) dan `X-Forwarded-Proto: https` diabaikan sehingga HSTS tidak terkirim. Nilai tidak valid hanya di-log dan diabaikan (tidak panic).
 
+- **Host tepercaya tambahan**: `TrustHosts` default menerima host `APP_URL` (dan subdomainnya). Bila app juga diakses lewat hostname lain yang langsung ke server/NPM (mis. `nurali.152.118.116.155.nip.io`), isi `TRUSTED_HOSTS` di `.env.production` (dipisah koma; mis. `TRUSTED_HOSTS=nurali.152.118.116.155.nip.io`). Nilai ini ditambahkan ke host `APP_URL`, bukan menggantikannya.
+
 Contoh Caddy (TLS otomatis Let's Encrypt):
 
 ```caddyfile
