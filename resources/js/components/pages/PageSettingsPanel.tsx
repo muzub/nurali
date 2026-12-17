@@ -9,7 +9,7 @@ import {
 import type { PageField } from '../../types';
 import ToggleField from '../links/ToggleField';
 import Badge from '../ui/Badge';
-import { FieldShell, TextField } from '../ui/Field';
+import { FieldShell, TextField, TextareaField } from '../ui/Field';
 import { pageCardClasses, pageSelectClasses } from './shared';
 
 interface PageSettingsPanelProps {
@@ -322,6 +322,43 @@ export default function PageSettingsPanel({
                             hint="PIN hanya valid sebelum waktu ini (UTC ditampilkan sesuai waktu lokal)."
                             autoComplete="off"
                             disabled={disabled}
+                        />
+                    </div>
+                </div>
+
+                <div className="flex flex-col gap-3 border-t border-black/5 pt-4">
+                    <div>
+                        <h3 className="font-display text-[15px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                            Akses pengunjung
+                        </h3>
+                        <p className="mt-0.5 text-xs leading-relaxed text-muted">
+                            Batasi siapa yang dapat melihat dan mengisi formulir di halaman publik.
+                        </p>
+                    </div>
+
+                    <div className="grid gap-4 md:grid-cols-2 md:items-start">
+                        <ToggleField
+                            id="page-setting-require-ui-sign-in"
+                            label="Wajib masuk dengan Google"
+                            description="Pengunjung halaman publik harus masuk dengan akun Google sebelum melihat dan mengisi formulir."
+                            checked={settings.require_ui_sign_in}
+                            onChange={(checked) => onChange({ require_ui_sign_in: checked })}
+                            disabled={disabled}
+                        />
+                        <TextareaField
+                            id="page-setting-google-allowed-domains"
+                            label="Domain Google yang diizinkan (opsional)"
+                            placeholder="ui.ac.id, example.com"
+                            value={settings.google_allowed_domains}
+                            onChange={(event) => onChange({ google_allowed_domains: event.target.value })}
+                            error={errors.google_allowed_domains}
+                            hint="Pisahkan dengan koma. Kosongkan untuk memakai domain Google workspace (default ui.ac.id). Gunakan * untuk mengizinkan semua domain."
+                            rows={2}
+                            autoComplete="off"
+                            autoCapitalize="off"
+                            spellCheck={false}
+                            disabled={disabled}
+                            className="font-mono"
                         />
                     </div>
                 </div>

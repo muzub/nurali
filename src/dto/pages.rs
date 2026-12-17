@@ -94,6 +94,10 @@ pub struct PageSettingsDto {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pin_expires: Option<String>,
     pub shared_report: SharedReportSettingsDto,
+    #[serde(default)]
+    pub require_ui_sign_in: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub google_allowed_domains: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize, PartialEq, Eq)]
@@ -117,6 +121,9 @@ pub struct PageSettingsInput {
     #[serde(default, deserialize_with = "deserialize_present_nullable_string")]
     pub pin_expires: Option<Option<String>>,
     pub shared_report: Option<SharedReportSettingsInput>,
+    pub require_ui_sign_in: Option<bool>,
+    #[serde(default, deserialize_with = "deserialize_present_nullable_string")]
+    pub google_allowed_domains: Option<Option<String>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -262,6 +269,14 @@ pub struct PublicPageDto {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fields: Option<Vec<FieldDto>>,
     pub settings: PublicPageSettingsDto,
+    #[serde(default)]
+    pub require_ui_sign_in: bool,
+    #[serde(default)]
+    pub visitor_signed_in: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub visitor_email: Option<String>,
+    #[serde(default)]
+    pub visitor_sign_in_configured: bool,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]

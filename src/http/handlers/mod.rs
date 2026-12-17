@@ -36,3 +36,4 @@ pub mod sample_data_support;
 pub mod settings;
 pub mod shared_reports_public;
 pub mod shortlink_support;
+pub mod visitor_auth;

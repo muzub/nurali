@@ -141,6 +141,9 @@ pub enum AppError {
     #[error("Invalid password.")]
     #[status(403)]
     PageInvalidPassword,
+    #[error("Sign in with Google to continue.")]
+    #[status(403)]
+    VisitorSignInRequired,
     #[error("submission conflict")]
     #[status(409)]
     SubmissionConflict,
@@ -447,6 +450,7 @@ impl AppError {
             Self::FormClosed => "FORM_CLOSED",
             Self::PageLocked => "PAGE_LOCKED",
             Self::PageInvalidPassword => "INVALID_PASSWORD",
+            Self::VisitorSignInRequired => "VISITOR_SIGN_IN_REQUIRED",
             Self::SubmissionConflict => "SUBMISSION_CONFLICT",
             Self::IdempotencyConflict => "IDEMPOTENCY_CONFLICT",
             Self::UniqueKeyDuplicate => "UNIQUE_KEY_DUPLICATE",

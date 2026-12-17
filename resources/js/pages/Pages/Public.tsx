@@ -3,9 +3,11 @@ import { useEffect, useState, type FormEvent } from 'react';
 
 import PublicFormField from '../../components/pages/PublicFormField';
 import PublicVerifyPanel from '../../components/pages/PublicVerifyPanel';
-import Button from '../../components/ui/Button';
+import Button, { buttonClasses } from '../../components/ui/Button';
 import { formatDate } from '../../lib/format';
 import {
+    VISITOR_SESSION_EXPIRED_MESSAGE,
+    VISITOR_SIGN_IN_REQUIRED_CODE,
     buildInitialAnswers,
     buildPublicAnswersPayload,
     createIdempotencyKey,
@@ -14,6 +16,7 @@ import {
     parseSubmitResponse,
     parseUnlockResponse,
     validatePublicAnswers,
+    visitorSignInErrorMessage,
     type ParsedApiError,
     type PublicAnswerValue,
     type PublicAnswers,
@@ -36,6 +39,10 @@ async function readJson(response: Response): Promise<unknown> {
 }
 
 function mapUnlockError(status: number, err: ParsedApiError): string {
+    if (err.code === VISITOR_SIGN_IN_REQUIRED_CODE) {
+        return VISITOR_SESSION_EXPIRED_MESSAGE;
+    }
+
     if (err.code === 'INVALID_PASSWORD') {
         return 'Password salah. Silakan coba lagi.';
     }
@@ -86,6 +93,26 @@ export default function Public({ slug }: PublicPageProps) {
     const [submitting, setSubmitting] = useState(false);
     const [submitted, setSubmitted] = useState<PublicReceipt | null>(null);
     const [idempotencyKey, setIdempotencyKey] = useState('');
+    const [visitorError, setVisitorError] = useState<string | null>(null);
+    const [reloadKey, setReloadKey] = useState(0);
+
+    useEffect(() => {
+        if (typeof window === 'undefined') {
+            return;
+        }
+
+        const params = new URLSearchParams(window.location.search);
+
+        setVisitorError(visitorSignInErrorMessage(params.get('visitor_error')));
+
+        if (params.has('visitor_error')) {
+            params.delete('visitor_error');
+            const query = params.toString();
+            const nextUrl = `${window.location.pathname}${query !== '' ? `?${query}` : ''}${window.location.hash}`;
+
+            window.history.replaceState(window.history.state, '', nextUrl);
+        }
+    }, [slug]);
 
     useEffect(() => {
         let cancelled = false;
@@ -109,7 +136,7 @@ export default function Public({ slug }: PublicPageProps) {
                 const response = await fetch(`/api/v1/public/pages/${encodeURIComponent(slug)}`, {
                     method: 'GET',
                     headers: { Accept: 'application/json' },
-                    credentials: 'omit',
+                    credentials: 'same-origin',
                     cache: 'no-store',
                 });
                 const body = await readJson(response);
@@ -125,7 +152,11 @@ export default function Public({ slug }: PublicPageProps) {
 
                 if (response.status === 403) {
                     const err = parseApiError(body);
-                    setUnavailable(err.message.trim() || 'Halaman ini tidak tersedia untuk umum.');
+                    setUnavailable(
+                        err.code === VISITOR_SIGN_IN_REQUIRED_CODE
+                            ? 'Masuk dengan Google diperlukan untuk membuka halaman ini. Muat ulang halaman setelah masuk.'
+                            : err.message.trim() || 'Halaman ini tidak tersedia untuk umum.',
+                    );
                     return;
                 }
 
@@ -164,7 +195,7 @@ export default function Public({ slug }: PublicPageProps) {
         return () => {
             cancelled = true;
         };
-    }, [slug]);
+    }, [slug, reloadKey]);
 
     async function unlockPage() {
         if (unlocking) {
@@ -183,7 +214,7 @@ export default function Public({ slug }: PublicPageProps) {
             const response = await fetch(`/api/v1/public/pages/${encodeURIComponent(slug)}/unlock`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-                credentials: 'omit',
+                credentials: 'same-origin',
                 body: JSON.stringify({ password }),
             });
             const body = await readJson(response);
@@ -210,6 +241,14 @@ export default function Public({ slug }: PublicPageProps) {
             }
 
             const err = parseApiError(body);
+
+            if (err.code === VISITOR_SIGN_IN_REQUIRED_CODE) {
+                setGateError(null);
+                setVisitorError(VISITOR_SESSION_EXPIRED_MESSAGE);
+                setReloadKey((current) => current + 1);
+                return;
+            }
+
             setGateError(mapUnlockError(response.status, err));
         } catch {
             setGateError('Tidak dapat terhubung ke server. Periksa koneksi lalu coba lagi.');
@@ -272,7 +311,7 @@ export default function Public({ slug }: PublicPageProps) {
                     Accept: 'application/json',
                     'Idempotency-Key': key,
                 },
-                credentials: 'omit',
+                credentials: 'same-origin',
                 body: JSON.stringify({
                     expected_version: currentPage.version,
                     answers: buildPublicAnswersPayload(fields, answers),
@@ -297,6 +336,12 @@ export default function Public({ slug }: PublicPageProps) {
             }
 
             const err = parseApiError(body);
+
+            if (err.code === VISITOR_SIGN_IN_REQUIRED_CODE) {
+                setVisitorError(VISITOR_SESSION_EXPIRED_MESSAGE);
+                setReloadKey((current) => current + 1);
+                return;
+            }
 
             if (response.status === 422 && err.code === 'VALIDATION_FAILED') {
                 setFieldErrors(err.field_errors);
@@ -393,6 +438,11 @@ export default function Public({ slug }: PublicPageProps) {
     const accent = page && /^#[0-9a-fA-F]{6}$/.test(page.color) ? page.color : '#0f7a4f';
     const fields = page?.fields ?? [];
     const locked = Boolean(page && page.locked && !unlockToken);
+    const visitorGate = Boolean(page && page.require_ui_sign_in && !page.visitor_signed_in);
+    const visitorEmail =
+        page?.visitor_signed_in === true && typeof page.visitor_email === 'string' ? page.visitor_email.trim() : '';
+    const visitorSignInConfigured = page?.visitor_sign_in_configured !== false;
+    const visitorSignInHref = `/auth/google/visitor/redirect?slug=${encodeURIComponent(slug)}&next=${encodeURIComponent(`/p/${slug}`)}`;
 
     return (
         <>
@@ -427,6 +477,31 @@ export default function Public({ slug }: PublicPageProps) {
 
                     {!loading && !unavailable && page ? (
                         <>
+                            {visitorEmail !== '' ? (
+                                <div className="flex justify-end">
+                                    <span
+                                        title={`Masuk sebagai ${visitorEmail}`}
+                                        className="inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700 ring-1 ring-emerald-200/70"
+                                    >
+                                        <svg
+                                            viewBox="0 0 24 24"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            strokeWidth="2.2"
+                                            className="h-3.5 w-3.5 shrink-0"
+                                            aria-hidden="true"
+                                        >
+                                            <path
+                                                d="m5 12.5 4.2 4.2L19 7"
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                            />
+                                        </svg>
+                                        <span className="truncate">Masuk sebagai {visitorEmail}</span>
+                                    </span>
+                                </div>
+                            ) : null}
+
                             {!submitted ? (
                                 <header className="flex flex-col gap-2 rounded-[28px] border border-black/5 bg-white p-6 shadow-float sm:p-8">
                                     <h1 className="font-display text-[28px] leading-tight font-semibold tracking-[-0.03em] break-words text-ink sm:text-[34px]">
@@ -440,7 +515,88 @@ export default function Public({ slug }: PublicPageProps) {
                                 </header>
                             ) : null}
 
-                            {locked ? (
+                            {visitorGate ? (
+                                <div className="flex flex-col gap-3">
+                                    {visitorError ? (
+                                        <div
+                                            role="alert"
+                                            className="rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-[13px] leading-relaxed text-rose-800"
+                                        >
+                                            {visitorError}
+                                        </div>
+                                    ) : null}
+
+                                    <section
+                                        aria-labelledby="public-visitor-gate-heading"
+                                        className="flex flex-col gap-5 rounded-[28px] border border-black/5 bg-white p-6 shadow-float sm:p-8"
+                                    >
+                                        <div className="flex items-start gap-3">
+                                            <span
+                                                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-black/5 bg-white shadow-card"
+                                                aria-hidden="true"
+                                            >
+                                                <GoogleGlyph className="h-6 w-6" />
+                                            </span>
+                                            <div className="min-w-0">
+                                                <h2
+                                                    id="public-visitor-gate-heading"
+                                                    className="font-display text-[20px] leading-tight font-semibold tracking-[-0.02em] text-ink sm:text-[22px]"
+                                                >
+                                                    Masuk dengan Google diperlukan
+                                                </h2>
+                                                <p className="mt-1 text-sm leading-relaxed text-muted">
+                                                    Formulir ini hanya dapat diakses dengan akun Google yang diizinkan
+                                                    workspace. Masuk untuk melihat dan mengisi formulir.
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        {!visitorSignInConfigured ? (
+                                            <div
+                                                id="public-visitor-gate-warning"
+                                                className="flex items-start gap-2.5 rounded-2xl border border-amber-200/70 bg-amber-50 px-3.5 py-2.5 text-[13px] leading-relaxed text-amber-800"
+                                            >
+                                                <svg
+                                                    viewBox="0 0 24 24"
+                                                    fill="none"
+                                                    stroke="currentColor"
+                                                    strokeWidth="1.8"
+                                                    strokeLinecap="round"
+                                                    strokeLinejoin="round"
+                                                    className="mt-0.5 h-4 w-4 shrink-0"
+                                                    aria-hidden="true"
+                                                >
+                                                    <path d="M12 4.5 3.8 18.2a1 1 0 0 0 .86 1.5h14.68a1 1 0 0 0 .86-1.5L12 4.5Z" />
+                                                    <path d="M12 9.5v4.2M12 16.6v.3" />
+                                                </svg>
+                                                <p>
+                                                    Login Google belum dikonfigurasi untuk workspace ini. Hubungi admin.
+                                                </p>
+                                            </div>
+                                        ) : null}
+
+                                        <div>
+                                            {visitorSignInConfigured ? (
+                                                <a
+                                                    href={visitorSignInHref}
+                                                    className={buttonClasses('primary', 'md', 'h-12 w-full sm:w-auto')}
+                                                >
+                                                    Masuk dengan Google
+                                                </a>
+                                            ) : (
+                                                <button
+                                                    type="button"
+                                                    disabled
+                                                    aria-describedby="public-visitor-gate-warning"
+                                                    className={buttonClasses('primary', 'md', 'h-12 w-full sm:w-auto')}
+                                                >
+                                                    Masuk dengan Google
+                                                </button>
+                                            )}
+                                        </div>
+                                    </section>
+                                </div>
+                            ) : locked ? (
                                 <section
                                     aria-label="Halaman dilindungi password"
                                     className="flex flex-col gap-4 rounded-[28px] border border-black/5 bg-white p-6 shadow-float sm:p-8"
@@ -628,7 +784,7 @@ export default function Public({ slug }: PublicPageProps) {
                                 </form>
                             )}
 
-                            <PublicVerifyPanel key={slug} slug={slug} />
+                            {!visitorGate ? <PublicVerifyPanel key={slug} slug={slug} /> : null}
                         </>
                     ) : null}
 
@@ -636,5 +792,28 @@ export default function Public({ slug }: PublicPageProps) {
                 </main>
             </div>
         </>
+    );
+}
+
+function GoogleGlyph({ className = '' }: { className?: string }) {
+    return (
+        <svg viewBox="0 0 48 48" className={className} aria-hidden="true" focusable="false">
+            <path
+                fill="#EA4335"
+                d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z"
+            />
+            <path
+                fill="#4285F4"
+                d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65Z"
+            />
+            <path
+                fill="#FBBC05"
+                d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19Z"
+            />
+            <path
+                fill="#34A853"
+                d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48Z"
+            />
+        </svg>
     );
 }

@@ -18,6 +18,7 @@ use crate::dto::pages::{
 };
 use crate::dto::shortlinks::AssetDto;
 use crate::services::notifications;
+use crate::services::visitor_sessions;
 use crate::support::AppError;
 
 const ALLOWED_FIELD_TYPES: &[&str] = &[
@@ -74,6 +75,8 @@ pub struct StoredPageSettings {
     pub checkin_pin_hash: Option<String>,
     pub pin_expires: Option<String>,
     pub shared_report: StoredSharedReportSettings,
+    pub require_ui_sign_in: bool,
+    pub google_allowed_domains: Option<String>,
 }
 
 pub type StoredSettings = StoredPageSettings;
@@ -98,6 +101,8 @@ impl Default for StoredPageSettings {
             checkin_pin_hash: None,
             pin_expires: None,
             shared_report: StoredSharedReportSettings::default(),
+            require_ui_sign_in: false,
+            google_allowed_domains: None,
         }
     }
 }
@@ -383,7 +388,64 @@ fn normalize_basic_settings(settings: &mut StoredPageSettings) {
     {
         settings.pin_expires = None;
     }
+    settings.google_allowed_domains = settings
+        .google_allowed_domains
+        .take()
+        .map(|value| value.trim().to_owned())
+        .filter(|value| !value.is_empty());
     normalize_shared_report_settings(&mut settings.shared_report);
+}
+
+fn google_allowed_domains_error() -> AppError {
+    AppError::Validation {
+        field: "google_allowed_domains",
+        message: "Google allowed domains are invalid.".to_owned(),
+    }
+}
+
+fn validate_google_allowed_domain_entry(entry: &str) -> Result<(), AppError> {
+    if entry == "*" {
+        return Ok(());
+    }
+    if entry.len() > 253
+        || !entry.contains('.')
+        || entry.chars().any(|character| {
+            !(character.is_ascii_lowercase() || character.is_ascii_digit() || matches!(character, '.' | '-'))
+        })
+    {
+        return Err(google_allowed_domains_error());
+    }
+    for label in entry.split('.') {
+        if label.is_empty() || label.len() > 63 || label.starts_with('-') || label.ends_with('-') {
+            return Err(google_allowed_domains_error());
+        }
+    }
+    Ok(())
+}
+
+pub fn normalize_google_allowed_domains(raw: &str) -> Result<Option<String>, AppError> {
+    let mut normalized: Vec<String> = Vec::new();
+    for part in raw.split(',') {
+        let entry = part.trim().to_ascii_lowercase();
+        if entry.is_empty() {
+            continue;
+        }
+        validate_google_allowed_domain_entry(&entry)?;
+        if !normalized.contains(&entry) {
+            normalized.push(entry);
+        }
+    }
+    if normalized.is_empty() {
+        return Ok(None);
+    }
+    if normalized.len() > 20 {
+        return Err(google_allowed_domains_error());
+    }
+    let joined = normalized.join(",");
+    if joined.len() > 1000 {
+        return Err(google_allowed_domains_error());
+    }
+    Ok(Some(joined))
 }
 
 fn normalize_shared_report_settings(settings: &mut StoredSharedReportSettings) {
@@ -632,6 +694,15 @@ pub async fn prepare_settings(
         if let Some(shared_input) = input.shared_report.as_ref() {
             apply_shared_report_input(&mut settings.shared_report, shared_input).await?;
         }
+        if let Some(value) = input.require_ui_sign_in {
+            settings.require_ui_sign_in = value;
+        }
+        if let Some(raw) = input.google_allowed_domains.as_ref() {
+            settings.google_allowed_domains = match raw.as_deref() {
+                Some(value) => normalize_google_allowed_domains(value)?,
+                None => None,
+            };
+        }
     }
 
     let start = match settings.start_at.as_deref() {
@@ -784,6 +855,8 @@ fn settings_to_dto(settings: &StoredPageSettings) -> PageSettingsDto {
             .is_some_and(|value| !value.trim().is_empty()),
         pin_expires: settings.pin_expires.clone(),
         shared_report: shared_report_dto(&settings.shared_report),
+        require_ui_sign_in: settings.require_ui_sign_in,
+        google_allowed_domains: settings.google_allowed_domains.clone(),
     }
 }
 
@@ -1304,6 +1377,53 @@ fn check_schedule(settings: &StoredPageSettings) -> Result<(), AppError> {
     Ok(())
 }
 
+async fn find_public_page_row(slug: &str) -> Result<Option<PublicPageRow>, AppError> {
+    let slug = slug.trim();
+    let row: Option<PublicPageRow> = db::query!(
+        "SELECT v.asset_id, a.workspace_id, a.project_id, a.owner_id, v.version, v.slug,
+                v.fields_snapshot::text AS fields_snapshot, v.settings_snapshot::text AS settings_snapshot,
+                v.title, v.description, a.color
+         FROM asset_published_versions v
+         JOIN assets a ON a.id = v.asset_id
+         WHERE v.slug = {slug} AND v.status = 'active' AND a.deleted_at IS NULL AND a.type = 'page'
+           AND a.status = 'Published'
+         ORDER BY v.published_at DESC, v.id DESC
+         LIMIT 1"
+    )
+    .select_one_as::<PublicPageRow>()
+    .await?;
+    Ok(row)
+}
+
+#[derive(Debug, Clone)]
+pub struct VisitorPageContext {
+    pub workspace_id: Uuid,
+    pub slug: String,
+    pub title: String,
+    pub require_ui_sign_in: bool,
+    pub google_allowed_domains: Option<String>,
+    pub settings: StoredPageSettings,
+}
+
+pub async fn visitor_page_context(slug: &str) -> Result<Option<VisitorPageContext>, AppError> {
+    let slug = slug.trim();
+    if slug.is_empty() {
+        return Ok(None);
+    }
+    let Some(row) = find_public_page_row(slug).await? else {
+        return Ok(None);
+    };
+    let settings = parse_json_column::<StoredPageSettings>(&row.settings_snapshot, "page settings snapshot")?;
+    Ok(Some(VisitorPageContext {
+        workspace_id: row.workspace_id,
+        slug: row.slug,
+        title: row.title,
+        require_ui_sign_in: settings.require_ui_sign_in,
+        google_allowed_domains: settings.google_allowed_domains.clone(),
+        settings,
+    }))
+}
+
 #[allow(clippy::type_complexity)]
 pub async fn load_public_page(
     slug: &str,
@@ -1321,21 +1441,7 @@ pub async fn load_public_page(
     ),
     AppError,
 > {
-    let slug = slug.trim();
-    let row: Option<PublicPageRow> = db::query!(
-        "SELECT v.asset_id, a.workspace_id, a.project_id, a.owner_id, v.version, v.slug,
-                v.fields_snapshot::text AS fields_snapshot, v.settings_snapshot::text AS settings_snapshot,
-                v.title, v.description, a.color
-         FROM asset_published_versions v
-         JOIN assets a ON a.id = v.asset_id
-         WHERE v.slug = {slug} AND v.status = 'active' AND a.deleted_at IS NULL AND a.type = 'page'
-           AND a.status = 'Published'
-         ORDER BY v.published_at DESC, v.id DESC
-         LIMIT 1"
-    )
-    .select_one_as::<PublicPageRow>()
-    .await?;
-    let row = row.ok_or(AppError::PageNotFound)?;
+    let row = find_public_page_row(slug).await?.ok_or(AppError::PageNotFound)?;
     let settings = parse_json_column::<StoredPageSettings>(&row.settings_snapshot, "page settings snapshot")?;
     let fields = parse_json_column::<Vec<FieldDto>>(&row.fields_snapshot, "page fields snapshot")?;
     check_schedule(&settings)?;
@@ -1354,6 +1460,10 @@ pub async fn load_public_page(
         locked,
         fields: public_fields,
         settings: public_settings,
+        require_ui_sign_in: settings.require_ui_sign_in,
+        visitor_signed_in: false,
+        visitor_email: None,
+        visitor_sign_in_configured: false,
     };
     let project_id = row.project_id.unwrap_or(Uuid::nil());
     Ok((
@@ -1369,9 +1479,38 @@ pub async fn load_public_page(
     ))
 }
 
-pub async fn public_page(slug: &str) -> Result<PublicPageDto, AppError> {
-    let (page, _, _, _, _, _, _, _, _) = load_public_page(slug).await?;
+pub async fn public_page_for_visitor(slug: &str, visitor_token: Option<&str>) -> Result<PublicPageDto, AppError> {
+    let (mut page, settings, fields, _asset_id, workspace_id, _project_id, _owner, _version, _title) =
+        load_public_page(slug).await?;
+    page.require_ui_sign_in = settings.require_ui_sign_in;
+    if settings.require_ui_sign_in {
+        page.visitor_sign_in_configured = visitor_sessions::visitor_sign_in_available(workspace_id).await;
+        match visitor_sessions::resolve_visitor_allowed(&settings, workspace_id, visitor_token).await? {
+            Some(visitor) => {
+                page.visitor_signed_in = true;
+                page.visitor_email = Some(visitor.email);
+                page.fields = if settings.protected { None } else { Some(fields) };
+            }
+            None => {
+                page.visitor_signed_in = false;
+                page.visitor_email = None;
+                page.fields = None;
+            }
+        }
+    } else {
+        // Sign-in configuration is only reported while the Google gate is active, avoiding a
+        // provider lookup on every ordinary page view.
+        page.visitor_sign_in_configured = false;
+        if let Some(visitor) = visitor_sessions::visitor_for_page(workspace_id, visitor_token).await? {
+            page.visitor_signed_in = true;
+            page.visitor_email = Some(visitor.email);
+        }
+    }
     Ok(page)
+}
+
+pub async fn public_page(slug: &str) -> Result<PublicPageDto, AppError> {
+    public_page_for_visitor(slug, None).await
 }
 
 fn app_key() -> String {
@@ -1411,9 +1550,30 @@ pub fn verify_unlock_token(token: &str, asset_id: Uuid, version: i32) -> bool {
     expected == parts[4]
 }
 
-pub async fn unlock_page(slug: &str, password: Option<&str>) -> Result<UnlockPageResponse, AppError> {
-    let (mut page, settings, fields, asset_id, _workspace_id, _project_id, _owner, version, _title) =
+pub async fn unlock_page_with_visitor(
+    slug: &str,
+    password: Option<&str>,
+    visitor_token: Option<&str>,
+) -> Result<UnlockPageResponse, AppError> {
+    let (mut page, settings, fields, asset_id, workspace_id, _project_id, _owner, version, _title) =
         load_public_page(slug).await?;
+    let visitor = if settings.require_ui_sign_in {
+        match visitor_sessions::resolve_visitor_allowed(&settings, workspace_id, visitor_token).await? {
+            Some(visitor) => Some(visitor),
+            None => return Err(AppError::VisitorSignInRequired),
+        }
+    } else {
+        visitor_sessions::visitor_for_page(workspace_id, visitor_token).await?
+    };
+    if settings.require_ui_sign_in {
+        page.require_ui_sign_in = true;
+        page.visitor_sign_in_configured = visitor_sessions::visitor_sign_in_available(workspace_id).await;
+    }
+    if let Some(visitor) = visitor {
+        page.visitor_signed_in = true;
+        page.visitor_email = Some(visitor.email);
+    }
+
     if !settings.protected {
         page.locked = false;
         page.fields = Some(fields);
@@ -1439,6 +1599,10 @@ pub async fn unlock_page(slug: &str, password: Option<&str>) -> Result<UnlockPag
     page.locked = false;
     page.fields = Some(fields);
     Ok(UnlockPageResponse { page, unlock_token })
+}
+
+pub async fn unlock_page(slug: &str, password: Option<&str>) -> Result<UnlockPageResponse, AppError> {
+    unlock_page_with_visitor(slug, password, None).await
 }
 
 fn valid_email(value: &str) -> bool {
@@ -1805,14 +1969,22 @@ async fn find_replay(asset_id: Uuid, idempotency: &str) -> Result<Option<ReplayR
     Ok(existing)
 }
 
-pub async fn submit_page(
+pub async fn submit_page_with_visitor(
     slug: &str,
     request: SubmitRequest,
     idempotency_key: Option<&str>,
     ctx: SubmissionContext,
+    visitor_token: Option<&str>,
 ) -> Result<SubmitResponseDto, AppError> {
     let (public_page, settings, fields, asset_id, workspace_id, project_id, _owner, version, title) =
         load_public_page(slug).await?;
+    if settings.require_ui_sign_in
+        && visitor_sessions::resolve_visitor_allowed(&settings, workspace_id, visitor_token)
+            .await?
+            .is_none()
+    {
+        return Err(AppError::VisitorSignInRequired);
+    }
     if !settings.collect_responses {
         return Err(AppError::FormClosed);
     }
@@ -1948,6 +2120,15 @@ pub async fn submit_page(
         success: true,
         receipt: receipt_from_parts(submission_id, receipt_number, submitted_at, "pending", ticket_token),
     })
+}
+
+pub async fn submit_page(
+    slug: &str,
+    request: SubmitRequest,
+    idempotency_key: Option<&str>,
+    ctx: SubmissionContext,
+) -> Result<SubmitResponseDto, AppError> {
+    submit_page_with_visitor(slug, request, idempotency_key, ctx, None).await
 }
 
 fn submission_row_to_dto(row: SubmissionRow, auth: &AuthUser) -> Result<SubmissionDto, AppError> {

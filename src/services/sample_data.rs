@@ -1962,6 +1962,8 @@ fn sample_page_settings(
         checkin_pin_hash: None,
         pin_expires: None,
         shared_report: Default::default(),
+        require_ui_sign_in: false,
+        google_allowed_domains: None,
     }
 }
 

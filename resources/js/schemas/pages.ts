@@ -2,6 +2,8 @@ import type { Choice, PageDetail, PageField, PageSettings, SharedReportSettings 
 import { CHECKIN_PIN_PATTERN } from './checkin';
 
 export const MAX_PAGE_FIELDS = 200;
+export const MAX_GOOGLE_ALLOWED_DOMAINS = 20;
+export const MAX_GOOGLE_ALLOWED_DOMAINS_LENGTH = 1000;
 
 export const PAGE_REVISION_CONFLICT_MESSAGE = 'Halaman berubah di tempat lain. Muat ulang sebelum menyimpan.';
 
@@ -185,6 +187,63 @@ export function sharedReportVisibleFieldIds(fields: PageField[]): string[] {
     return fields.filter(isSharedReportSelectableField).map((field) => field.id.trim());
 }
 
+function isValidGoogleAllowedDomainEntry(entry: string): boolean {
+    if (entry === '*') {
+        return true;
+    }
+
+    if (entry.length > 253 || !entry.includes('.') || /\s/.test(entry) || entry.includes('@')) {
+        return false;
+    }
+
+    return entry
+        .split('.')
+        .every(
+            (label) =>
+                label.length > 0 &&
+                label.length <= 63 &&
+                !label.startsWith('-') &&
+                !label.endsWith('-') &&
+                /^[a-z0-9-]+$/.test(label),
+        );
+}
+
+export interface ParsedGoogleAllowedDomains {
+    entries: string[];
+    invalidEntries: string[];
+    normalized: string;
+}
+
+// Trims, lowercases, drops empties and dedupes comma-separated Google allowed-domain entries.
+export function parseGoogleAllowedDomains(raw: string | null | undefined): ParsedGoogleAllowedDomains {
+    const entries: string[] = [];
+    const invalidEntries: string[] = [];
+    const seen = new Set<string>();
+
+    if (typeof raw === 'string') {
+        for (const part of raw.split(',')) {
+            const entry = part.trim().toLowerCase();
+
+            if (entry === '' || seen.has(entry)) {
+                continue;
+            }
+
+            seen.add(entry);
+            entries.push(entry);
+
+            if (!isValidGoogleAllowedDomainEntry(entry)) {
+                invalidEntries.push(entry);
+            }
+        }
+    }
+
+    return { entries, invalidEntries, normalized: entries.join(',') };
+}
+
+export function normalizeGoogleAllowedDomains(raw: string | null | undefined): string {
+    return parseGoogleAllowedDomains(raw).normalized;
+}
+
 export type PageSettingsFormValues = {
     locale: string;
     collect_responses: boolean;
@@ -202,6 +261,8 @@ export type PageSettingsFormValues = {
     ticket: boolean;
     show_tracking_stages: boolean;
     result_mode: string;
+    require_ui_sign_in: boolean;
+    google_allowed_domains: string;
     shared_report: SharedReportSettingsFormValues;
 };
 
@@ -352,6 +413,9 @@ export function pageEditorValuesFromDetail(detail: PageDetail): PageEditorFormVa
             ticket: Boolean(settings.ticket),
             show_tracking_stages: Boolean(settings.show_tracking_stages),
             result_mode: settings.result_mode || 'personal',
+            require_ui_sign_in: Boolean(settings.require_ui_sign_in),
+            google_allowed_domains:
+                typeof settings.google_allowed_domains === 'string' ? settings.google_allowed_domains : '',
             shared_report: sharedReportValuesFromSettings(settings.shared_report),
         },
     };
@@ -572,6 +636,18 @@ export function validatePageEditorForm(
         errors.shared_report = sharedReportError;
     }
 
+    const googleAllowedDomains = parseGoogleAllowedDomains(settings.google_allowed_domains ?? '');
+
+    if (googleAllowedDomains.invalidEntries.length > 0) {
+        const preview = googleAllowedDomains.invalidEntries.slice(0, 3).join(', ');
+        const suffix = googleAllowedDomains.invalidEntries.length > 3 ? ', …' : '';
+        errors.google_allowed_domains = `Domain Google tidak valid: ${preview}${suffix}. Gunakan domain seperti ui.ac.id atau * untuk mengizinkan semua domain.`;
+    } else if (googleAllowedDomains.entries.length > MAX_GOOGLE_ALLOWED_DOMAINS) {
+        errors.google_allowed_domains = `Maksimal ${MAX_GOOGLE_ALLOWED_DOMAINS} domain Google yang diizinkan.`;
+    } else if (googleAllowedDomains.normalized.length > MAX_GOOGLE_ALLOWED_DOMAINS_LENGTH) {
+        errors.google_allowed_domains = `Daftar domain Google maksimal ${MAX_GOOGLE_ALLOWED_DOMAINS_LENGTH} karakter.`;
+    }
+
     return errors;
 }
 
@@ -687,6 +763,8 @@ export function buildDraftPayload(values: PageEditorFormValues, expectedRevision
             ticket: settings.ticket,
             show_tracking_stages: settings.show_tracking_stages,
             result_mode: settings.result_mode,
+            require_ui_sign_in: Boolean(settings.require_ui_sign_in),
+            google_allowed_domains: normalizeGoogleAllowedDomains(settings.google_allowed_domains ?? '') || null,
             shared_report: {
                 enabled: Boolean(sharedReport?.enabled),
                 id_scoped: Boolean(sharedReport?.id_scoped),
@@ -800,6 +878,7 @@ export function normalizePageServerErrors(
         'start_at',
         'end_at',
         'unique_field_id',
+        'google_allowed_domains',
         'fields',
     ]);
 

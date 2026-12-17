@@ -26,5 +26,6 @@ pub mod sample_data;
 pub mod shared_reports;
 pub mod shortlinks;
 pub mod traffic;
+pub mod visitor_sessions;
 pub mod workspace_settings;
 pub mod workspace_users;

@@ -5,7 +5,7 @@ use laravel::prelude::*;
 use crate::http::handlers::{
     analytics, auth, backups, checkin, document_issuance, documents, google_auth, invitations, library, links,
     master_data, microsites, operations, pages, people_users, project_archives, projects, public_microsites,
-    public_pages, reports, responses, roles, settings, shared_reports_public,
+    public_pages, reports, responses, roles, settings, shared_reports_public, visitor_auth,
 };
 
 pub fn routes(route: &mut Router) {
@@ -149,6 +149,9 @@ pub fn routes(route: &mut Router) {
             master_data::destroy_option_list,
         );
     });
+
+    route.get("/auth/google/visitor/redirect", visitor_auth::redirect);
+    route.get("/auth/google/visitor/callback", visitor_auth::callback);
 
     route.get("/p/{slug}", public_pages::show);
     route.get("/m/{slug}", public_microsites::show);

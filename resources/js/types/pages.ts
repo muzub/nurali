@@ -75,6 +75,8 @@ export interface PageSettings {
     ticket: boolean;
     show_tracking_stages: boolean;
     result_mode: string;
+    require_ui_sign_in: boolean;
+    google_allowed_domains?: string | null;
     shared_report: SharedReportSettings;
 }
 
@@ -189,4 +191,8 @@ export interface PublicPage {
     locked: boolean;
     fields?: PageField[] | null;
     settings: PublicPageSettings;
+    require_ui_sign_in?: boolean;
+    visitor_signed_in?: boolean;
+    visitor_email?: string | null;
+    visitor_sign_in_configured?: boolean;
 }

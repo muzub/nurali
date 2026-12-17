@@ -36,6 +36,40 @@ struct GoogleProviderRow {
     google_oauth_redirect_uri: String,
 }
 
+impl GoogleProviderRow {
+    fn into_provider_parts(self) -> Option<(Uuid, String, Credentials)> {
+        let secret = match crypt::decrypt_string(&self.google_oauth_client_secret_enc) {
+            Ok(secret) if !secret.trim().is_empty() => secret,
+            Ok(_) => {
+                tracing::warn!(workspace_id = %self.id, "google oauth client secret is empty; skipping workspace");
+                return None;
+            }
+            Err(error) => {
+                tracing::warn!(
+                    workspace_id = %self.id,
+                    %error,
+                    "google oauth client secret could not be decrypted; skipping workspace"
+                );
+                return None;
+            }
+        };
+        let allowed_domain = if self.google_auth_allowed_domain.trim().is_empty() {
+            DEFAULT_ALLOWED_DOMAIN.to_owned()
+        } else {
+            self.google_auth_allowed_domain.trim().to_owned()
+        };
+        Some((
+            self.id,
+            allowed_domain,
+            Credentials {
+                client_id: self.google_oauth_client_id.trim().to_owned(),
+                client_secret: secret,
+                redirect: Some(self.google_oauth_redirect_uri.trim().to_owned()),
+            },
+        ))
+    }
+}
+
 struct ResolvedGoogleProvider {
     workspace_id: Option<Uuid>,
     allowed_domain: String,
@@ -70,6 +104,43 @@ pub async fn resolve_provider() -> Result<Option<GoogleProvider>, AppError> {
     }))
 }
 
+pub async fn provider_for_workspace(workspace_id: Uuid) -> Result<Option<GoogleProvider>, AppError> {
+    let row = db::query!(
+        "SELECT w.id, w.google_auth_allowed_domain, w.google_oauth_client_id,
+                w.google_oauth_client_secret_enc, w.google_oauth_redirect_uri
+         FROM workspaces w
+         JOIN workspace_features f ON f.workspace_id = w.id
+         WHERE w.id = {workspace_id}
+           AND f.feature_key = 'googleSignIn'
+           AND f.is_enabled = true
+           AND trim(w.google_oauth_client_id) <> ''
+           AND trim(w.google_oauth_client_secret_enc) <> ''
+           AND trim(w.google_oauth_redirect_uri) <> ''"
+    )
+    .select_one_as::<GoogleProviderRow>()
+    .await?;
+
+    Ok(row
+        .and_then(GoogleProviderRow::into_provider_parts)
+        .map(|(_, _allowed_domain, credentials)| GoogleProvider {
+            workspace_id: Some(workspace_id),
+            credentials: Some(credentials),
+        }))
+}
+
+pub async fn allowed_domain_for_workspace(workspace_id: Uuid) -> Result<String, AppError> {
+    let domain: Option<String> =
+        db::query!("SELECT google_auth_allowed_domain FROM workspaces WHERE id = {workspace_id}")
+            .select_one_as()
+            .await?;
+    let trimmed = domain.as_deref().map(str::trim).unwrap_or_default();
+    if trimmed.is_empty() {
+        Ok(DEFAULT_ALLOWED_DOMAIN.to_owned())
+    } else {
+        Ok(trimmed.to_owned())
+    }
+}
+
 async fn resolve_google_provider() -> Result<Option<ResolvedGoogleProvider>, AppError> {
     let rows = db::query!(
         "SELECT w.id, w.google_auth_allowed_domain, w.google_oauth_client_id,
@@ -87,36 +158,13 @@ async fn resolve_google_provider() -> Result<Option<ResolvedGoogleProvider>, App
     .await?;
 
     for row in rows {
-        let secret = match crypt::decrypt_string(&row.google_oauth_client_secret_enc) {
-            Ok(secret) if !secret.trim().is_empty() => secret,
-            Ok(_) => {
-                tracing::warn!(workspace_id = %row.id, "google oauth client secret is empty; skipping workspace");
-                continue;
-            }
-            Err(error) => {
-                tracing::warn!(
-                    workspace_id = %row.id,
-                    %error,
-                    "google oauth client secret could not be decrypted; skipping workspace"
-                );
-                continue;
-            }
-        };
-        let allowed_domain = if row.google_auth_allowed_domain.trim().is_empty() {
-            DEFAULT_ALLOWED_DOMAIN.to_owned()
-        } else {
-            row.google_auth_allowed_domain.trim().to_owned()
-        };
-
-        return Ok(Some(ResolvedGoogleProvider {
-            workspace_id: Some(row.id),
-            allowed_domain,
-            credentials: Some(Credentials {
-                client_id: row.google_oauth_client_id.trim().to_owned(),
-                client_secret: secret,
-                redirect: Some(row.google_oauth_redirect_uri.trim().to_owned()),
-            }),
-        }));
+        if let Some((workspace_id, allowed_domain, credentials)) = row.into_provider_parts() {
+            return Ok(Some(ResolvedGoogleProvider {
+                workspace_id: Some(workspace_id),
+                allowed_domain,
+                credentials: Some(credentials),
+            }));
+        }
     }
 
     if laravel::config().social.client("google").is_some() {
@@ -128,6 +176,19 @@ async fn resolve_google_provider() -> Result<Option<ResolvedGoogleProvider>, App
     }
 
     Ok(None)
+}
+
+pub fn visitor_email_allowed(
+    email: &str,
+    hosted_domain: &str,
+    allowed_domains: Option<&str>,
+    workspace_allowed_domain: &str,
+) -> bool {
+    let policy = allowed_domains
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .unwrap_or(workspace_allowed_domain);
+    google_email_allowed(email, hosted_domain, policy)
 }
 
 pub fn google_email_allowed(email: &str, hosted_domain: &str, allowed_domain: &str) -> bool {

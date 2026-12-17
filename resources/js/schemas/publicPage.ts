@@ -96,6 +96,36 @@ function parsePublicSettings(value: unknown): PublicPageSettings {
     };
 }
 
+export const VISITOR_SIGN_IN_REQUIRED_CODE = 'VISITOR_SIGN_IN_REQUIRED';
+
+const VISITOR_SIGN_IN_ERROR_MESSAGES: Record<string, string> = {
+    access_denied: 'Akses Google dibatalkan.',
+    invalid_state: 'Sesi login tidak valid atau sudah kedaluwarsa. Silakan coba lagi.',
+    provider_error: 'Gagal memproses login Google. Coba lagi beberapa saat.',
+    google_unavailable: 'Login Google belum dikonfigurasi untuk workspace ini.',
+    domain_rejected: 'Akun Google Anda tidak diizinkan untuk formulir ini.',
+    unavailable: 'Halaman atau sesi login tidak tersedia.',
+};
+
+const VISITOR_SIGN_IN_ERROR_FALLBACK = 'Login Google gagal. Silakan coba lagi.';
+
+export const VISITOR_SESSION_EXPIRED_MESSAGE =
+    'Sesi masuk Google Anda telah berakhir. Silakan masuk kembali untuk melanjutkan.';
+
+export function visitorSignInErrorMessage(code: string | null | undefined): string | null {
+    if (typeof code !== 'string') {
+        return null;
+    }
+
+    const normalized = code.trim().toLowerCase();
+
+    if (normalized === '') {
+        return null;
+    }
+
+    return VISITOR_SIGN_IN_ERROR_MESSAGES[normalized] ?? VISITOR_SIGN_IN_ERROR_FALLBACK;
+}
+
 export function parsePublicPage(value: unknown): PublicPage | null {
     if (!isRecord(value)) {
         return null;
@@ -111,6 +141,12 @@ export function parsePublicPage(value: unknown): PublicPage | null {
     const fields = Array.isArray(value.fields)
         ? value.fields.map(parsePageField).filter((field): field is PageField => field !== null)
         : null;
+    const visitorEmail =
+        typeof value.visitor_email === 'string' && value.visitor_email.trim() !== ''
+            ? value.visitor_email.trim()
+            : null;
+    const visitorSignInConfigured =
+        typeof value.visitor_sign_in_configured === 'boolean' ? value.visitor_sign_in_configured : undefined;
 
     return {
         asset_id: assetId,
@@ -123,6 +159,10 @@ export function parsePublicPage(value: unknown): PublicPage | null {
         locked: asBoolean(value.locked, false),
         fields,
         settings: parsePublicSettings(value.settings),
+        require_ui_sign_in: asBoolean(value.require_ui_sign_in, false),
+        visitor_signed_in: asBoolean(value.visitor_signed_in, false),
+        visitor_email: visitorEmail,
+        ...(visitorSignInConfigured !== undefined ? { visitor_sign_in_configured: visitorSignInConfigured } : {}),
     };
 }
 
