@@ -323,6 +323,15 @@ Modul **People** melengkapi fondasi Phase 0: pengelolaan peran dan anggota works
 - **Write gate global**: middleware memblokir POST/PUT/PATCH/DELETE non-exempt saat maintenance aktif (server atau workspace mana pun) dengan `503 MAINTENANCE_ACTIVE` + `Retry-After: 30`; kegagalan cek status → `503 MAINTENANCE_UNAVAILABLE`. GET/HEAD/OPTIONS serta path login/logout/forgot/reset/auth, maintenance, probe, health, metrics, `/api/v1/public/maintenance` dikecualikan.
 - **Belum termasuk slice ini**: riwayat/acknowledge incident kesehatan, status `scheduled`/`draining`, probe worker heartbeat/antrean stale, kapasitas disk & cleanup metrics, banner halaman publik saat maintenance, serta isolasi write-gate per workspace (saat ini maintenance workspace mana pun memblokir semua write).
 
+## Vertical Slice 21: Workspace Backup & Restore (JSON)
+
+- **Akses**: hanya `super_admin` untuk export, preview, dan restore (API Bearer & web session); role lain 403. File backup JSON (`schema_version: 1`) berisi fitur workspace, message templates, document settings, projects, datasets + versions + rows, option lists, assets (page/link) + drafts + published versions, submissions, document templates, issued documents, dan registry sample items.
+- **Tidak diekspor/diubah**: pengguna, password, membership, role/permission, token API, sesi, audit events, library assets/file, undangan, email outbox, maintenance states, traffic events, export jobs, nama/slug/timezone/default role workspace, Google OAuth config; workspace lain tidak tersentuh. `project_memberships`/traffic/export untuk aset yang dipulihkan dipertahankan dalam transaksi.
+- **API/Web**: `GET /api/v1/workspace/backups/export` & `GET /settings/backup/export` (attachment `nuralink-backup-{slug}-{timestamp}.json`, no-store), `POST /api/v1/workspace/backups/preview` (validasi + ringkasan + warnings), `POST /api/v1/workspace/backups/restore` & `POST /settings/backup/restore` (wajib `acknowledge: true` + frasa persis `RESTORE WORKSPACE`; salah → 422 field `acknowledge`/`phrase`), `GET /settings/backup` tab Backup di Settings.
+- **Keamanan restore**: validasi penuh struktur/referensi/duplikat sebelum transaksi; transaksi `FOR UPDATE` workspace, hapus konten lama urut FK, reinsert dengan ID dipertahankan, referensi user divalidasi dan fallback ke super_admin yang memulihkan, konflik slug aktif/receipt lintas workspace ditolak dan rollback utuh, batas arsip 5 MiB (body route 8 MB), audit `backup_exported`/`backup_restored`.
+- **Frontend**: tab Backup dengan unduh JSON, pilih file + preview ringkasan 8 hitungan, peringatan penggantian konten, checkbox + frasa konfirmasi, error per-field, read-only untuk non-super_admin.
+- **Belum termasuk slice ini**: enkripsi archive dengan password, signature/manifest provider, backup seluruh server (multi-workspace/users), file binary library, serta penjadwalan backup otomatis.
+
 ## UI / Design System (Apple HIG)
 
 - **Referensi**: Apple Human Interface Guidelines (`https://developer.apple.com/design/human-interface-guidelines/`) — prinsip clarity, deference, depth; tipografi SF Pro/system stack dengan Inter fallback; palet netral `#f5f5f7`/`#1d1d1f`/`#6e6e73` + emerald `#0f7a4f` (kontras WCAG AA); permukaan `rounded-3xl` dengan hairline + soft ambient shadow; header frosted glass; tombol pill, input filled 44px, segmented tabs; modal sheet dengan backdrop blur; motion singkat yang menghormati `prefers-reduced-motion`.
@@ -389,7 +398,7 @@ curl.exe -X POST http://localhost:8000/api/v1/workspace/roles `
 ## Verifikasi
 
 ```powershell
-cargo test                 # 468 feature test (auth, bootstrap, projects, roles, workspace_users, invitations, workspace_settings, shortlinks, master_data, pages, submissions, reports, message_templates, documents, document_issuance, document_docx, audit, api_tokens, library, google_auth, session_persistence, auth_security, sample_data, notifications, operations, hardening)
+cargo test                 # 477 feature test (auth, bootstrap, projects, roles, workspace_users, invitations, workspace_settings, shortlinks, master_data, pages, submissions, reports, message_templates, documents, document_issuance, document_docx, audit, api_tokens, library, google_auth, session_persistence, auth_security, sample_data, notifications, operations, backup_restore, hardening)
 cargo clippy --all-targets
 cargo fmt --check
 npm run types:check

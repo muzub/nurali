@@ -2,12 +2,12 @@
 
 Status per **17 Desember 2026**.
 
-- Commit terakhir terverifikasi: `fb0a19c` — *Add email outbox, test email job, and Settings Email tab* (`ca71175` trusted hosts; `41672c7` session controls/UI/sample data; `aa06bc0`/`98c71d0` CI & worker fixes)
-- CI terakhir (self-hosted 4 runner): **run `49967402351` sukses** (Rust 1m15s, Frontend 16s)
-- Test suite: **468 passed, 0 failed** (53 target test, termasuk `operations`); `cargo clippy --all-targets -- -D warnings` bersih, `cargo fmt --check` bersih
-- Frontend: `npm run types:check`, `npm run check` (140 file, 132 diperiksa), `npm run build` bersih
-- Migrasi: **38** (`migrate:fresh --seed` sukses; + `email_outbox`, `maintenance_states`)
-- Deploy server `152.118.116.155` (`/home/feb/nurali`): HEAD `fb0a19c`, container `nurali-app-1` healthy, `nurali-db-1` healthy, `nurali-worker-1` up (`queue:work --sleep=3`), `/up` 200, `/api/v1/version` 0.4.0, migrasi 098–099 jalan, Sample Data ter-generate (registry 19, 60 submission sample), `/settings/email` terdaftar (guest 302). Backup sebelum deploy: `/home/feb/nurali-backups/nurali-pre-deploy-20261217-094439.sql.gz`.
+- Commit terakhir terverifikasi: `861a35d` — *Add operations probes, health snapshot, metrics, and maintenance mode* (`fb0a19c` email outbox; `ca71175` trusted hosts; `41672c7` session controls/UI/sample data; `aa06bc0`/`98c71d0` CI & worker fixes)
+- CI terakhir (self-hosted 4 runner): **run `49969760753` sukses** (Rust 2m2s, Frontend 19s)
+- Test suite: **477 passed, 0 failed** (54 target test, termasuk `backup_restore`); `cargo clippy --all-targets -- -D warnings` bersih, `cargo fmt --check` bersih
+- Frontend: `npm run types:check`, `npm run check` (142 file, 134 diperiksa), `npm run build` bersih
+- Migrasi: **38** (`migrate:fresh --seed` sukses)
+- Deploy server `152.118.116.155` (`/home/feb/nurali`): HEAD `861a35d`, container `nurali-app-1` healthy, `nurali-db-1` healthy, `nurali-worker-1` up (`queue:work --sleep=3`), `/up` 200, `/livez` 200 `ok`, `/readyz` 200, `/api/v1/health` healthy (database+storage ok), `/metrics` 401 tanpa token (sesuai konfigurasi produksi), `/api/v1/public/maintenance` off, `/api/v1/version` 0.4.0, migrasi 098–100 jalan, Sample Data ter-generate (19 item/60 submission). Backup sebelum deploy: `/home/feb/nurali-backups/nurali-pre-deploy-20261217-094439.sql.gz`.
 - **URL testing yang bekerja penuh**: `http://nurali.152.118.116.155.nip.io` (NPM proxy host 10 → `nurali-app-1:8000`; `TRUSTED_HOSTS=nurali.152.118.116.155.nip.io` & `CORS_ALLOWED_ORIGINS` sudah diisi di server). Login admin memakai kredensial di `/home/feb/nurali/.bootstrap-admin.txt` (server-side). `/up`, `/login`, `/forgot-password`, `/api/v1/version`, `/api/v1/public/pages/sample-beasiswa-2026`, login → `/projects` 200, `/settings/sample-data` menampilkan 19 item sample semuanya terverifikasi.
 
 ## Legenda
@@ -88,6 +88,9 @@ Status per **17 Desember 2026**.
 
 - [x] **Slice 20 — Operations Health & Maintenance**: probe `/livez` `/readyz` `/healthz` `/api/v1/health` `/metrics` (token Bearer di produksi), `GET /api/v1/system-health` + tab Health, tabel `maintenance_states` (migrasi 100), API/web enter-exit + public maintenance status + middleware write gate global (`503 MAINTENANCE_ACTIVE` + Retry-After 30), scope workspace/server + optimistic revision + audit, tab Maintenance. Belum: incident history/ack, scheduled/draining, worker heartbeat, disk metrics, banner publik.
   - Verifikasi: 6 test `operations` lulus (total 468), frontend checks lulus, migrasi 38 sukses
+
+- [x] **Slice 21 — Workspace Backup & Restore (JSON)**: export archive workspace (super_admin, attachment JSON), preview validasi + ringkasan, restore transaksi aman dengan konfirmasi `acknowledge` + frasa `RESTORE WORKSPACE`, validasi konflik lintas workspace + rollback, audit `backup_exported`/`backup_restored`, tab Backup di Settings (unduh, pilih file + preview, checkbox + frasa). Excludes users/roles/tokens/audit/library/files/other workspaces. Belum: enkripsi password, signature provider, backup seluruh server, file binary library, jadwal otomatis.
+  - Verifikasi: 9 test `backup_restore` lulus (total 477), frontend checks lulus, migrasi 38 sukses
 
 ## 3. Ceklis per Domain Blueprint
 

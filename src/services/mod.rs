@@ -1,6 +1,7 @@
 pub mod api_tokens;
 pub mod audit;
 pub mod auth_security;
+pub mod backup;
 pub mod document_docx;
 pub mod document_issuance;
 pub mod documents;

@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 
 import ApiTokensPanel from '../../components/settings/ApiTokensPanel';
 import AuditLogPanel from '../../components/settings/AuditLogPanel';
+import BackupSettingsPanel from '../../components/settings/BackupSettingsPanel';
 import DocumentSettingsPanel from '../../components/settings/DocumentSettingsPanel';
 import EmailSettingsPanel from '../../components/settings/EmailSettingsPanel';
 import HealthSettingsPanel from '../../components/settings/HealthSettingsPanel';
@@ -46,6 +47,7 @@ type SettingsTab =
     | 'email'
     | 'health'
     | 'maintenance'
+    | 'backup'
     | 'audit'
     | 'api-tokens';
 
@@ -149,6 +151,10 @@ function settingsTabFromProp(tab: string | undefined): SettingsTab {
         return 'maintenance';
     }
 
+    if (tab === 'backup') {
+        return 'backup';
+    }
+
     if (tab === 'audit') {
         return 'audit';
     }
@@ -222,7 +228,7 @@ export default function Settings({
 
             <WorkspaceLayout
                 title="Settings"
-                description="Kelola identitas workspace, zona waktu, role default, modul fitur yang aktif, template pesan, pengaturan dokumen, keamanan akun, data contoh, email, kesehatan sistem, mode maintenance, log audit, dan token API."
+                description="Kelola identitas workspace, zona waktu, role default, modul fitur yang aktif, template pesan, pengaturan dokumen, keamanan akun, data contoh, email, kesehatan sistem, mode maintenance, backup dan pemulihan workspace, log audit, dan token API."
             >
                 <section
                     aria-label="Informasi workspace"
@@ -365,6 +371,19 @@ export default function Settings({
                     <button
                         type="button"
                         role="tab"
+                        id="settings-tab-backup"
+                        aria-selected={activeTab === 'backup'}
+                        aria-controls="settings-panel-backup"
+                        onClick={() => setActiveTab('backup')}
+                        className={`${tabClasses} ${
+                            activeTab === 'backup' ? 'segmented-item-active' : 'segmented-item-idle'
+                        }`}
+                    >
+                        Backup
+                    </button>
+                    <button
+                        type="button"
+                        role="tab"
                         id="settings-tab-audit"
                         aria-selected={activeTab === 'audit'}
                         aria-controls="settings-panel-audit"
@@ -490,6 +509,15 @@ export default function Settings({
                         className="animate-fade-in"
                     >
                         <MaintenanceSettingsPanel maintenance={maintenanceState} timezone={settings.timezone} />
+                    </div>
+                ) : activeTab === 'backup' ? (
+                    <div
+                        id="settings-panel-backup"
+                        role="tabpanel"
+                        aria-labelledby="settings-tab-backup"
+                        className="animate-fade-in"
+                    >
+                        <BackupSettingsPanel canManage={currentRole === 'super_admin'} timezone={settings.timezone} />
                     </div>
                 ) : activeTab === 'audit' ? (
                     <div

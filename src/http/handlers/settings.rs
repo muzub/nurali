@@ -37,6 +37,7 @@ pub async fn tab(
         "security" => render_settings(principal, "security").await,
         "email" => render_settings(principal, "email").await,
         "sample-data" | "sample_data" => render_settings(principal, "sample-data").await,
+        "backup" => render_settings(principal, "backup").await,
         "health" => render_settings(principal, "health").await,
         "maintenance" => render_settings(principal, "maintenance").await,
         _ => Err(laravel::abort(404)),

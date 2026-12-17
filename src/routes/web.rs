@@ -3,8 +3,8 @@ use laravel::http::middleware::LimitBody;
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    auth, document_issuance, documents, google_auth, invitations, library, links, master_data, pages, people_users,
-    project_archives, projects, public_pages, reports, responses, roles, settings,
+    auth, backups, document_issuance, documents, google_auth, invitations, library, links, master_data, pages,
+    people_users, project_archives, projects, public_pages, reports, responses, roles, settings,
 };
 
 pub fn routes(route: &mut Router) {
@@ -54,6 +54,10 @@ pub fn routes(route: &mut Router) {
         route.get("/settings/sample_data", settings::sample_data_tab);
         route.post("/settings/sample-data/generate", settings::generate_sample_data);
         route.post("/settings/sample-data/delete", settings::delete_sample_data);
+        route.get("/settings/backup/export", backups::export);
+        route
+            .post("/settings/backup/restore", backups::restore)
+            .middleware(LimitBody::megabytes(8));
         route.post("/settings/email/test", settings::send_test_email);
         route.post("/settings/maintenance/enter", settings::enter_maintenance);
         route.post("/settings/maintenance/exit", settings::exit_maintenance);
