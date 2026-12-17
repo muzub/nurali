@@ -2,12 +2,12 @@
 
 Status per **17 Desember 2026**.
 
-- Commit terakhir terverifikasi: `1a9f44f` — *Add automatic submission and review email notifications with settings* (`fe7e243` microsites; `c1577e2` backup/restore; `861a35d` operations; `fb0a19c` email outbox; `ca71175` trusted hosts; `41672c7` session controls/UI/sample data; `aa06bc0`/`98c71d0` CI & worker fixes)
-- CI terakhir (self-hosted 4 runner): **run `49982082900` sukses** (Rust 1m28s, Frontend 20s)
+- Commit terakhir terverifikasi: `9991933` — *Process exports asynchronously and generate real ZIP archives* (`1a9f44f` auto notifications; `fe7e243` microsites; `c1577e2` backup/restore; `861a35d` operations; `fb0a19c` email outbox; `ca71175` trusted hosts; `41672c7` session controls/UI/sample data; `aa06bc0`/`98c71d0` CI & worker fixes)
+- CI terakhir (self-hosted 4 runner): **run `49984896350` sukses** (Rust 1m34s, Frontend 20s)
 - Test suite: **499 passed, 0 failed** (56 target test); `cargo clippy --all-targets -- -D warnings` bersih, `cargo fmt --check` bersih
 - Frontend: `npm run types:check`, `npm run check` (158 file, 150 diperiksa), `npm run build` bersih
 - Migrasi: **40** (`migrate:fresh --seed` sukses; + `workspace_notification_settings`)
-- Deploy server `152.118.116.155` (`/home/feb/nurali`): HEAD `1a9f44f`, container `nurali-app-1` healthy, `nurali-db-1` healthy, `nurali-worker-1` up (`queue:work --sleep=3`), `/up` 200, `/livez` 200 `ok`, `/readyz` 200, `/api/v1/health` healthy, `/api/v1/version` 0.4.0, migrasi 098–102 jalan, Sample Data ter-generate, `/settings/backup` + export backup terverifikasi, `/microsites` + `/m/{slug}` terverifikasi, `/settings/email` menampilkan `notification_settings` (default nonaktif). Backup sebelum deploy: `/home/feb/nurali-backups/nurali-pre-deploy-*.sql.gz`.
+- Deploy server `152.118.116.155` (`/home/feb/nurali`): HEAD `9991933`, container `nurali-app-1` healthy, `nurali-db-1` healthy, `nurali-worker-1` up (`queue:work --sleep=3`, processing `database:default`), `/up` 200, `/livez` 200 `ok`, `/readyz` 200, `/api/v1/health` healthy, `/api/v1/version` 0.4.0, migrasi 098–102 jalan, Sample Data ter-generate, `/settings/backup` + export backup terverifikasi, `/microsites` + `/m/{slug}` terverifikasi, `/settings/email` menampilkan `notification_settings` (default nonaktif). Backup sebelum deploy: `/home/feb/nurali-backups/nurali-pre-deploy-*.sql.gz`.
 - **URL testing yang bekerja penuh**: `http://nurali.152.118.116.155.nip.io` (NPM proxy host 10 → `nurali-app-1:8000`; `TRUSTED_HOSTS=nurali.152.118.116.155.nip.io` & `CORS_ALLOWED_ORIGINS` sudah diisi di server). Login admin memakai kredensial di `/home/feb/nurali/.bootstrap-admin.txt` (server-side). `/up`, `/login`, `/forgot-password`, `/api/v1/version`, `/api/v1/public/pages/sample-beasiswa-2026`, login → `/projects` 200, `/settings/sample-data` menampilkan 19 item sample semuanya terverifikasi.
 
 ## Legenda
