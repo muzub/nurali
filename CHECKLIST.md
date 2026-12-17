@@ -2,12 +2,12 @@
 
 Status per **17 Desember 2026**.
 
-- Commit terakhir terverifikasi: `aa06bc0` — *Use per-runner Cargo target cache in CI* (fungsional: `41672c7`, fix worker: `98c71d0`)
-- CI terakhir (self-hosted 4 runner): **run `49962370169` sukses** (Rust 1m51s dengan cache per-runner, Frontend 24s); sebelumnya run `49961612179` juga sukses
-- Test suite: **462 passed, 0 failed** (52 target test, termasuk `notifications`); `cargo clippy --all-targets -- -D warnings` bersih, `cargo fmt --check` bersih
-- Frontend: `npm run types:check`, `npm run check` (137 file, 129 diperiksa), `npm run build` bersih
-- Migrasi: **37** (`migrate:fresh --seed` sukses; + `email_outbox`)
-- Deploy server `152.118.116.155` (`/home/feb/nurali`): HEAD `ca71175`, container `nurali-app-1` healthy, `nurali-db-1` healthy, `nurali-worker-1` up (`queue:work --sleep=3`), `/up` 200, `/api/v1/version` 0.4.0, migrasi 098 jalan, Sample Data ter-generate (registry 19, 60 submission sample). Backup sebelum deploy: `/home/feb/nurali-backups/nurali-pre-deploy-20261217-094439.sql.gz`.
+- Commit terakhir terverifikasi: `fb0a19c` — *Add email outbox, test email job, and Settings Email tab* (`ca71175` trusted hosts; `41672c7` session controls/UI/sample data; `aa06bc0`/`98c71d0` CI & worker fixes)
+- CI terakhir (self-hosted 4 runner): **run `49967402351` sukses** (Rust 1m15s, Frontend 16s)
+- Test suite: **468 passed, 0 failed** (53 target test, termasuk `operations`); `cargo clippy --all-targets -- -D warnings` bersih, `cargo fmt --check` bersih
+- Frontend: `npm run types:check`, `npm run check` (140 file, 132 diperiksa), `npm run build` bersih
+- Migrasi: **38** (`migrate:fresh --seed` sukses; + `email_outbox`, `maintenance_states`)
+- Deploy server `152.118.116.155` (`/home/feb/nurali`): HEAD `fb0a19c`, container `nurali-app-1` healthy, `nurali-db-1` healthy, `nurali-worker-1` up (`queue:work --sleep=3`), `/up` 200, `/api/v1/version` 0.4.0, migrasi 098–099 jalan, Sample Data ter-generate (registry 19, 60 submission sample), `/settings/email` terdaftar (guest 302). Backup sebelum deploy: `/home/feb/nurali-backups/nurali-pre-deploy-20261217-094439.sql.gz`.
 - **URL testing yang bekerja penuh**: `http://nurali.152.118.116.155.nip.io` (NPM proxy host 10 → `nurali-app-1:8000`; `TRUSTED_HOSTS=nurali.152.118.116.155.nip.io` & `CORS_ALLOWED_ORIGINS` sudah diisi di server). Login admin memakai kredensial di `/home/feb/nurali/.bootstrap-admin.txt` (server-side). `/up`, `/login`, `/forgot-password`, `/api/v1/version`, `/api/v1/public/pages/sample-beasiswa-2026`, login → `/projects` 200, `/settings/sample-data` menampilkan 19 item sample semuanya terverifikasi.
 
 ## Legenda
@@ -85,6 +85,9 @@ Status per **17 Desember 2026**.
   - Verifikasi: 12 test `notifications` lulus (total 462), frontend checks lulus, migrasi 37 sukses
 
 ---
+
+- [x] **Slice 20 — Operations Health & Maintenance**: probe `/livez` `/readyz` `/healthz` `/api/v1/health` `/metrics` (token Bearer di produksi), `GET /api/v1/system-health` + tab Health, tabel `maintenance_states` (migrasi 100), API/web enter-exit + public maintenance status + middleware write gate global (`503 MAINTENANCE_ACTIVE` + Retry-After 30), scope workspace/server + optimistic revision + audit, tab Maintenance. Belum: incident history/ack, scheduled/draining, worker heartbeat, disk metrics, banner publik.
+  - Verifikasi: 6 test `operations` lulus (total 468), frontend checks lulus, migrasi 38 sukses
 
 ## 3. Ceklis per Domain Blueprint
 

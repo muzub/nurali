@@ -4,7 +4,7 @@ use laravel::{Application, inertia};
 use crate::auth::NuralinkUsers;
 use crate::config::trusted_hosts::TrustedHosts;
 use crate::config::trusted_proxies::TrustedProxies;
-use crate::http::middleware::{HandleInertiaRequests, apply_security_headers};
+use crate::http::middleware::{HandleInertiaRequests, apply_maintenance_gate, apply_security_headers};
 use crate::routes;
 use crate::support::errors::{render_app_error, render_invalid_input, respond_unauthenticated};
 
@@ -44,6 +44,7 @@ pub fn configure() -> ApplicationBuilder {
                 middleware.trust_hosts(trusted);
             }
             middleware.append(apply_security_headers);
+            middleware.append(apply_maintenance_gate);
             middleware.web(|web| {
                 web.append(inertia::middleware(HandleInertiaRequests));
             });

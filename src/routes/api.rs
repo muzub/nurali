@@ -6,13 +6,15 @@ use serde_json::json;
 use crate::auth::ApiTokens;
 use crate::http::handlers::api::{
     api_tokens, assets, audit, auth_security, document_issuance, documents, google_auth, invitations, library,
-    master_data, message_templates, notifications, pages, projects, public_links, public_pages, reports, roles,
-    sample_data, submissions, workspace_settings, workspace_users,
+    master_data, message_templates, notifications, operations, pages, projects, public_links, public_pages, reports,
+    roles, sample_data, submissions, workspace_settings, workspace_users,
 };
 
 pub fn routes(route: &mut Router) {
     route.get("/version", async || Json(json!({ "laravel": laravel::VERSION })));
     route.get("/auth/google/status", google_auth::status);
+    route.get("/health", operations::health);
+    route.get("/public/maintenance", operations::public_maintenance);
 
     route.middleware(Authenticate::via::<ApiTokens>()).group(|route| {
         route.post("/auth/change-password", auth_security::change_password);
@@ -56,6 +58,10 @@ pub fn routes(route: &mut Router) {
         route.put("/workspace/message-templates", message_templates::update);
         route.get("/workspace/email-outbox", notifications::index);
         route.post("/workspace/email-outbox/test", notifications::send_test_email);
+
+        route.get("/system-health", operations::system_health);
+        route.get("/maintenance", operations::maintenance);
+        route.post("/maintenance/{action}", operations::maintenance_action);
 
         route.get("/workspace/document-settings", documents::settings_show);
         route.put("/workspace/document-settings", documents::settings_update);

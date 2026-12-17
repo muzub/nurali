@@ -36,6 +36,14 @@ export type {
 export type { MessageTemplate, MessageTemplateGroup, MessageTemplatesDocument } from './messageTemplates';
 export type { EmailOutboxItem, EmailSettings } from './notifications';
 export type {
+    HealthComponent,
+    HealthQueues,
+    MaintenanceSnapshot,
+    MaintenanceState,
+    PublicMaintenanceStatus,
+    SystemHealth,
+} from './operations';
+export type {
     Choice,
     PageAbilities,
     PageAsset,

@@ -5,6 +5,8 @@ import ApiTokensPanel from '../../components/settings/ApiTokensPanel';
 import AuditLogPanel from '../../components/settings/AuditLogPanel';
 import DocumentSettingsPanel from '../../components/settings/DocumentSettingsPanel';
 import EmailSettingsPanel from '../../components/settings/EmailSettingsPanel';
+import HealthSettingsPanel from '../../components/settings/HealthSettingsPanel';
+import MaintenanceSettingsPanel from '../../components/settings/MaintenanceSettingsPanel';
 import MessageTemplateSettings from '../../components/settings/MessageTemplateSettings';
 import SampleDataSettings from '../../components/settings/SampleDataSettings';
 import SecuritySettings from '../../components/settings/SecuritySettings';
@@ -26,10 +28,12 @@ import type {
     EmailOutboxItem,
     EmailSettings,
     FeatureFlag,
+    MaintenanceSnapshot,
     MessageTemplatesDocument,
     SampleDataStatus,
     SettingsIndexProps,
     SharedPageProps,
+    SystemHealth,
 } from '../../types';
 
 type SettingsTab =
@@ -40,6 +44,8 @@ type SettingsTab =
     | 'security'
     | 'sample-data'
     | 'email'
+    | 'health'
+    | 'maintenance'
     | 'audit'
     | 'api-tokens';
 
@@ -72,6 +78,48 @@ const EMPTY_EMAIL_SETTINGS: EmailSettings = {
     queue_connection: 'database',
 };
 
+const EMPTY_SYSTEM_HEALTH: SystemHealth = {
+    status: 'degraded',
+    observed_at: '',
+    version: '',
+    uptime_seconds: 0,
+    components: [],
+    queues: {
+        email_pending: 0,
+        email_failed: 0,
+        jobs_pending: 0,
+        jobs_failed: 0,
+    },
+    maintenance: {
+        blocked: false,
+        status: 'off',
+        message: null,
+    },
+};
+
+const EMPTY_MAINTENANCE: MaintenanceSnapshot = {
+    workspace: {
+        scope: 'workspace',
+        status: 'off',
+        active: false,
+        message: '',
+        revision: 0,
+        updated_at: null,
+        updated_by: null,
+    },
+    server: {
+        scope: 'server',
+        status: 'off',
+        active: false,
+        message: '',
+        revision: 0,
+        updated_at: null,
+        updated_by: null,
+    },
+    can_manage_workspace: false,
+    can_manage_server: false,
+};
+
 function settingsTabFromProp(tab: string | undefined): SettingsTab {
     if (tab === 'documents' || tab === 'document-studio') {
         return 'documents';
@@ -91,6 +139,14 @@ function settingsTabFromProp(tab: string | undefined): SettingsTab {
 
     if (tab === 'email') {
         return 'email';
+    }
+
+    if (tab === 'health') {
+        return 'health';
+    }
+
+    if (tab === 'maintenance') {
+        return 'maintenance';
     }
 
     if (tab === 'audit') {
@@ -133,6 +189,8 @@ export default function Settings({
     sample_data,
     email_settings,
     email_outbox,
+    system_health,
+    maintenance,
     audit_events,
     api_tokens,
 }: SettingsIndexProps) {
@@ -152,6 +210,8 @@ export default function Settings({
     const sampleData = sample_data ?? EMPTY_SAMPLE_DATA;
     const emailSettings = email_settings ?? EMPTY_EMAIL_SETTINGS;
     const emailOutbox: EmailOutboxItem[] = email_outbox ?? [];
+    const systemHealth = system_health ?? EMPTY_SYSTEM_HEALTH;
+    const maintenanceState = maintenance ?? EMPTY_MAINTENANCE;
     const currentRole = page.props.auth?.user?.role_id ?? '';
     const canManageSampleData = abilities.update_settings && (currentRole === 'super_admin' || currentRole === 'admin');
     const canManageEmail = abilities.update_settings && (currentRole === 'super_admin' || currentRole === 'admin');
@@ -162,7 +222,7 @@ export default function Settings({
 
             <WorkspaceLayout
                 title="Settings"
-                description="Kelola identitas workspace, zona waktu, role default, modul fitur yang aktif, template pesan, pengaturan dokumen, keamanan akun, data contoh, email, log audit, dan token API."
+                description="Kelola identitas workspace, zona waktu, role default, modul fitur yang aktif, template pesan, pengaturan dokumen, keamanan akun, data contoh, email, kesehatan sistem, mode maintenance, log audit, dan token API."
             >
                 <section
                     aria-label="Informasi workspace"
@@ -279,6 +339,32 @@ export default function Settings({
                     <button
                         type="button"
                         role="tab"
+                        id="settings-tab-health"
+                        aria-selected={activeTab === 'health'}
+                        aria-controls="settings-panel-health"
+                        onClick={() => setActiveTab('health')}
+                        className={`${tabClasses} ${
+                            activeTab === 'health' ? 'segmented-item-active' : 'segmented-item-idle'
+                        }`}
+                    >
+                        Health
+                    </button>
+                    <button
+                        type="button"
+                        role="tab"
+                        id="settings-tab-maintenance"
+                        aria-selected={activeTab === 'maintenance'}
+                        aria-controls="settings-panel-maintenance"
+                        onClick={() => setActiveTab('maintenance')}
+                        className={`${tabClasses} ${
+                            activeTab === 'maintenance' ? 'segmented-item-active' : 'segmented-item-idle'
+                        }`}
+                    >
+                        Maintenance
+                    </button>
+                    <button
+                        type="button"
+                        role="tab"
                         id="settings-tab-audit"
                         aria-selected={activeTab === 'audit'}
                         aria-controls="settings-panel-audit"
@@ -386,6 +472,24 @@ export default function Settings({
                             canManage={canManageEmail}
                             timezone={settings.timezone}
                         />
+                    </div>
+                ) : activeTab === 'health' ? (
+                    <div
+                        id="settings-panel-health"
+                        role="tabpanel"
+                        aria-labelledby="settings-tab-health"
+                        className="animate-fade-in"
+                    >
+                        <HealthSettingsPanel health={systemHealth} timezone={settings.timezone} />
+                    </div>
+                ) : activeTab === 'maintenance' ? (
+                    <div
+                        id="settings-panel-maintenance"
+                        role="tabpanel"
+                        aria-labelledby="settings-tab-maintenance"
+                        className="animate-fade-in"
+                    >
+                        <MaintenanceSettingsPanel maintenance={maintenanceState} timezone={settings.timezone} />
                     </div>
                 ) : activeTab === 'audit' ? (
                     <div

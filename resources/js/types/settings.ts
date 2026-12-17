@@ -3,6 +3,7 @@ import type { AuditEvent } from './audit';
 import type { DocumentSettings } from './documents';
 import type { MessageTemplatesDocument } from './messageTemplates';
 import type { EmailOutboxItem, EmailSettings } from './notifications';
+import type { MaintenanceSnapshot, SystemHealth } from './operations';
 import type { Role } from './role';
 
 // Mirrors the settings DTOs in `src/dto/` (backend).
@@ -59,6 +60,8 @@ export interface SettingsIndexProps {
     sample_data?: SampleDataStatus;
     email_settings?: EmailSettings;
     email_outbox?: EmailOutboxItem[];
+    system_health?: SystemHealth;
+    maintenance?: MaintenanceSnapshot;
     audit_events?: AuditEvent[];
     api_tokens?: ApiToken[];
     [key: string]: unknown;

@@ -254,6 +254,15 @@ pub enum AppError {
     #[error("Confirmation required to delete sample data.")]
     #[status(400)]
     ConfirmationRequired,
+    #[error("Maintenance changed. Refresh before trying again.")]
+    #[status(409)]
+    MaintenanceConflict,
+    #[error("maintenance is in progress; keep your input and try again later")]
+    #[status(503)]
+    MaintenanceActive,
+    #[error("Maintenance status is unavailable. Keep your input and try again later.")]
+    #[status(503)]
+    MaintenanceUnavailable,
     #[error("An internal error occurred")]
     #[status(500)]
     InternalError,
@@ -347,6 +356,9 @@ impl AppError {
             Self::LibraryAssetNotFound => "NOT_FOUND",
             Self::UnsupportedFileType => "UNSUPPORTED_FILE_TYPE",
             Self::ConfirmationRequired => "CONFIRMATION_REQUIRED",
+            Self::MaintenanceConflict => "MAINTENANCE_CONFLICT",
+            Self::MaintenanceActive => "MAINTENANCE_ACTIVE",
+            Self::MaintenanceUnavailable => "MAINTENANCE_UNAVAILABLE",
             Self::InternalError | Self::Internal(_) => "INTERNAL_ERROR",
         }
     }
@@ -432,6 +444,9 @@ pub fn web_validation(error: AppError) -> laravel::Error {
         AppError::ConfirmationRequired => InvalidInput::new()
             .with("acknowledge", "Confirmation required to delete sample data.")
             .into(),
+        AppError::MaintenanceConflict => InvalidInput::new()
+            .with("general", "Maintenance changed. Refresh before trying again.")
+            .into(),
         error => error.into(),
     }
 }
@@ -507,7 +522,11 @@ pub fn render_app_error(error: &AppError, request: &Request, status: StatusCode)
         body["field_errors"] = serde_json::Value::Object(errors);
     }
 
-    Some((status, Json(body)).into_response())
+    let response = (status, Json(body)).into_response();
+    if matches!(error, AppError::MaintenanceActive | AppError::MaintenanceUnavailable) {
+        return Some(response.with_header("retry-after", "30"));
+    }
+    Some(response)
 }
 
 fn is_public_native_path(request: &Request) -> bool {

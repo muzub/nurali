@@ -12,9 +12,9 @@ use crate::dto::workspace_settings::{
 };
 use crate::http::handlers::api_tokens_support::decode_create_request;
 use crate::http::handlers::message_templates_support::decode_save_request;
-use crate::http::handlers::{document_support, sample_data_support};
+use crate::http::handlers::{document_support, operations_support, sample_data_support};
 use crate::services::{
-    api_tokens as api_token_service, audit, auth_security, documents, message_templates, notifications,
+    api_tokens as api_token_service, audit, auth_security, documents, message_templates, notifications, operations,
     roles as role_service, sample_data, workspace_settings,
 };
 use crate::support::errors::web_validation;
@@ -37,6 +37,8 @@ pub async fn tab(
         "security" => render_settings(principal, "security").await,
         "email" => render_settings(principal, "email").await,
         "sample-data" | "sample_data" => render_settings(principal, "sample-data").await,
+        "health" => render_settings(principal, "health").await,
+        "maintenance" => render_settings(principal, "maintenance").await,
         _ => Err(laravel::abort(404)),
     }
 }
@@ -219,6 +221,42 @@ pub async fn delete_sample_data(
     Ok(Redirect::to("/settings/sample-data"))
 }
 
+pub async fn enter_maintenance(
+    Authenticated(principal): Authenticated<Principal>,
+    body: Bytes,
+) -> laravel::Result<Redirect> {
+    let auth = principal.auth_user();
+    let request = operations_support::decode_enter_request(body.as_ref()).map_err(web_validation)?;
+    operations::enter_maintenance(
+        &auth,
+        &request.scope,
+        request.message.as_deref(),
+        request.acknowledge_write_pause,
+        request.expected_revision,
+    )
+    .await
+    .map_err(web_validation)?;
+
+    inertia::flash("toast", "Mode maintenance diaktifkan.")?;
+
+    Ok(Redirect::to("/settings/maintenance"))
+}
+
+pub async fn exit_maintenance(
+    Authenticated(principal): Authenticated<Principal>,
+    body: Bytes,
+) -> laravel::Result<Redirect> {
+    let auth = principal.auth_user();
+    let request = operations_support::decode_exit_request(body.as_ref()).map_err(web_validation)?;
+    operations::exit_maintenance(&auth, &request.scope, request.expected_revision)
+        .await
+        .map_err(web_validation)?;
+
+    inertia::flash("toast", "Mode maintenance dinonaktifkan.")?;
+
+    Ok(Redirect::to("/settings/maintenance"))
+}
+
 pub async fn send_test_email(Authenticated(principal): Authenticated<Principal>) -> laravel::Result<Redirect> {
     let auth = principal.auth_user();
     let key = format!("email-test:{}", auth.id);
@@ -273,6 +311,26 @@ async fn render_settings(principal: Principal, tab: &str) -> laravel::Result<Pag
     } else {
         Vec::new()
     };
+    let (system_health, maintenance) = if auth.has_permission(PERM_SETTINGS) {
+        let system_health = operations::system_health(&auth).await.unwrap_or_else(|error| {
+            if !matches!(error, AppError::Forbidden) {
+                tracing::warn!(%error, "system health could not be loaded for settings");
+            }
+            operations::unavailable_system_health()
+        });
+        let maintenance = operations::maintenance_snapshot(&auth).await.unwrap_or_else(|error| {
+            if !matches!(error, AppError::Forbidden) {
+                tracing::warn!(%error, "maintenance snapshot could not be loaded for settings");
+            }
+            operations::default_maintenance_snapshot(&auth)
+        });
+        (system_health, maintenance)
+    } else {
+        (
+            operations::unavailable_system_health(),
+            operations::default_maintenance_snapshot(&auth),
+        )
+    };
 
     Ok(inertia::render(
         "Settings/Index",
@@ -288,6 +346,8 @@ async fn render_settings(principal: Principal, tab: &str) -> laravel::Result<Pag
             email_outbox,
             audit_events,
             api_tokens,
+            system_health,
+            maintenance,
             tab => tab.to_owned(),
         },
     ))

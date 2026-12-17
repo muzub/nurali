@@ -314,6 +314,15 @@ Modul **People** melengkapi fondasi Phase 0: pengelolaan peran dan anggota works
 - **API Bearer**: `GET /api/v1/workspace/email-outbox?limit=` (butuh `settings`; limit 1–200 default 50) dan `POST /api/v1/workspace/email-outbox/test` (rate limit sama).
 - **Belum termasuk slice ini**: pengiriman email otomatis untuk submission/review/undangan (integrasi channel & penerima), kanal Telegram/WhatsApp, outbox retry manual/terjadwal, SMTP client bawaan, serta test email dengan data responden.
 
+## Vertical Slice 20: Operations Health & Maintenance
+
+- **Probes publik**: `GET /up` (tetap), `GET /livez` → `200 text/plain "ok\n"`, `GET /readyz` & `GET /healthz` → `200 "ready\n"` atau `503 {"status":"maintenance_or_unavailable"}` + `Retry-After: 30` saat maintenance, atau `503 {"status":"unavailable","checks":{database,storage}}` bila DB/storage gagal. `GET /api/v1/health` → JSON `{status, timestamp, version, uptime_seconds, checks}` (503 bila degraded).
+- **Metrics**: `GET /metrics` teks Prometheus (`nuralink_build_info`, `nuralink_uptime_seconds`, gauge maintenance, antrean email/job). Di produksi wajib `Authorization: Bearer <METRICS_TOKEN>`; token kosong/salah → `401 text/plain` + `WWW-Authenticate: Bearer realm="metrics"`; perbandingan constant-time.
+- **System health**: `GET /api/v1/system-health` (Bearer, izin `settings`) → status `healthy`/`degraded`, komponen database/storage/mail/maintenance (`ok`/`degraded`/`unavailable`/`not_configured`), antrean `email_outbox` + `jobs`, versi, uptime, waktu observasi; ditampilkan di Settings → Health (read-only + tombol Segarkan).
+- **Maintenance mode**: tabel `maintenance_states` (migrasi 100; scope `workspace`/`server`, status `off`/`active`, message, revision, updated_by). API `GET /api/v1/maintenance`, `POST /api/v1/maintenance/{enter|exit}`, publik `GET /api/v1/public/maintenance`; web `GET /settings/maintenance`, `POST /settings/maintenance/enter|exit`. Enter butuh `acknowledge_write_pause=true`, pesan default `"Scheduled maintenance. Please try again later."` (maks 240 byte, tanpa `<`/`>`/control char), optimistic revision (konflik → `409 MAINTENANCE_CONFLICT`), scope workspace boleh admin/super_admin, scope server hanya super_admin, audit `maintenance_entered`/`maintenance_exited`. Exit idempoten saat sudah off.
+- **Write gate global**: middleware memblokir POST/PUT/PATCH/DELETE non-exempt saat maintenance aktif (server atau workspace mana pun) dengan `503 MAINTENANCE_ACTIVE` + `Retry-After: 30`; kegagalan cek status → `503 MAINTENANCE_UNAVAILABLE`. GET/HEAD/OPTIONS serta path login/logout/forgot/reset/auth, maintenance, probe, health, metrics, `/api/v1/public/maintenance` dikecualikan.
+- **Belum termasuk slice ini**: riwayat/acknowledge incident kesehatan, status `scheduled`/`draining`, probe worker heartbeat/antrean stale, kapasitas disk & cleanup metrics, banner halaman publik saat maintenance, serta isolasi write-gate per workspace (saat ini maintenance workspace mana pun memblokir semua write).
+
 ## UI / Design System (Apple HIG)
 
 - **Referensi**: Apple Human Interface Guidelines (`https://developer.apple.com/design/human-interface-guidelines/`) — prinsip clarity, deference, depth; tipografi SF Pro/system stack dengan Inter fallback; palet netral `#f5f5f7`/`#1d1d1f`/`#6e6e73` + emerald `#0f7a4f` (kontras WCAG AA); permukaan `rounded-3xl` dengan hairline + soft ambient shadow; header frosted glass; tombol pill, input filled 44px, segmented tabs; modal sheet dengan backdrop blur; motion singkat yang menghormati `prefers-reduced-motion`.
@@ -380,7 +389,7 @@ curl.exe -X POST http://localhost:8000/api/v1/workspace/roles `
 ## Verifikasi
 
 ```powershell
-cargo test                 # 462 feature test (auth, bootstrap, projects, roles, workspace_users, invitations, workspace_settings, shortlinks, master_data, pages, submissions, reports, message_templates, documents, document_issuance, document_docx, audit, api_tokens, library, google_auth, session_persistence, auth_security, sample_data, notifications, hardening)
+cargo test                 # 468 feature test (auth, bootstrap, projects, roles, workspace_users, invitations, workspace_settings, shortlinks, master_data, pages, submissions, reports, message_templates, documents, document_issuance, document_docx, audit, api_tokens, library, google_auth, session_persistence, auth_security, sample_data, notifications, operations, hardening)
 cargo clippy --all-targets
 cargo fmt --check
 npm run types:check

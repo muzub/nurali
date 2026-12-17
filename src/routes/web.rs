@@ -55,6 +55,8 @@ pub fn routes(route: &mut Router) {
         route.post("/settings/sample-data/generate", settings::generate_sample_data);
         route.post("/settings/sample-data/delete", settings::delete_sample_data);
         route.post("/settings/email/test", settings::send_test_email);
+        route.post("/settings/maintenance/enter", settings::enter_maintenance);
+        route.post("/settings/maintenance/exit", settings::exit_maintenance);
         route.get("/settings/{tab}", settings::tab);
         route.patch("/settings", settings::update);
         route.patch("/settings/features/{key}", settings::update_feature);
