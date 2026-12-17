@@ -12,9 +12,9 @@ use sha2::{Digest, Sha256};
 use crate::auth::{AuthUser, PERM_APPROVE, PERM_CREATE, PERM_EDIT, PERM_PUBLISH, PERM_RESPONSES, PERM_SENSITIVE};
 use crate::dto::pages::{
     CreatePageInput, FieldDto, PageAbilitiesDto, PageDetailDto, PageDraftDto, PageListDto, PageSettingsDto,
-    PageSettingsInput, PublicPageDto, PublicPageSettingsDto, ReceiptDto, ReviewActionInput, SubmissionAnswerDto,
-    SubmissionDto, SubmissionListDto, SubmissionListQuery, SubmitRequest, SubmitResponseDto, UnlockPageResponse,
-    UpdatePageDraftInput,
+    PageSettingsInput, PublicPageDto, PublicPageSettingsDto, ReceiptDto, ReviewActionInput, SharedReportSettingsDto,
+    SubmissionAnswerDto, SubmissionDto, SubmissionListDto, SubmissionListQuery, SubmitRequest, SubmitResponseDto,
+    UnlockPageResponse, UpdatePageDraftInput,
 };
 use crate::dto::shortlinks::AssetDto;
 use crate::services::notifications;
@@ -42,6 +42,18 @@ const MAX_FIELDS: usize = 200;
 const MAX_TEXT_ANSWER_CHARS: usize = 5000;
 const DEFAULT_TITLE: &str = "Untitled page";
 
+#[derive(Debug, Clone, Default, Serialize, serde::Deserialize, PartialEq, Eq)]
+pub struct StoredSharedReportSettings {
+    pub enabled: bool,
+    pub id_scoped: bool,
+    pub protected: bool,
+    pub password_hash: Option<String>,
+    pub start_at: Option<String>,
+    pub end_at: Option<String>,
+    pub visible_fields: Vec<String>,
+    pub allow_export: bool,
+}
+
 #[derive(Debug, Clone, Serialize, serde::Deserialize, PartialEq, Eq)]
 #[serde(default)]
 pub struct StoredPageSettings {
@@ -61,6 +73,7 @@ pub struct StoredPageSettings {
     pub result_mode: String,
     pub checkin_pin_hash: Option<String>,
     pub pin_expires: Option<String>,
+    pub shared_report: StoredSharedReportSettings,
 }
 
 pub type StoredSettings = StoredPageSettings;
@@ -84,6 +97,7 @@ impl Default for StoredPageSettings {
             result_mode: "personal".to_owned(),
             checkin_pin_hash: None,
             pin_expires: None,
+            shared_report: StoredSharedReportSettings::default(),
         }
     }
 }
@@ -369,6 +383,144 @@ fn normalize_basic_settings(settings: &mut StoredPageSettings) {
     {
         settings.pin_expires = None;
     }
+    normalize_shared_report_settings(&mut settings.shared_report);
+}
+
+fn normalize_shared_report_settings(settings: &mut StoredSharedReportSettings) {
+    settings.start_at = settings
+        .start_at
+        .take()
+        .map(|value| value.trim().to_owned())
+        .filter(|value| !value.is_empty());
+    settings.end_at = settings
+        .end_at
+        .take()
+        .map(|value| value.trim().to_owned())
+        .filter(|value| !value.is_empty());
+    if settings
+        .password_hash
+        .as_deref()
+        .is_some_and(|value| value.trim().is_empty())
+    {
+        settings.password_hash = None;
+    }
+    if !settings.protected {
+        settings.password_hash = None;
+    }
+}
+
+fn shared_report_validation(message: impl Into<String>) -> AppError {
+    field_validation("shared_report", message)
+}
+
+pub(crate) fn shared_report_password_input(password: &str) -> String {
+    format!("nuralink-shared-report-v1:{password}")
+}
+
+pub(crate) fn shared_report_dto(settings: &StoredSharedReportSettings) -> SharedReportSettingsDto {
+    SharedReportSettingsDto {
+        enabled: settings.enabled,
+        id_scoped: settings.id_scoped,
+        protected: settings.protected,
+        password_set: settings
+            .password_hash
+            .as_deref()
+            .is_some_and(|value| !value.trim().is_empty()),
+        start_at: settings.start_at.clone(),
+        end_at: settings.end_at.clone(),
+        visible_fields: settings.visible_fields.clone(),
+        allow_export: settings.allow_export,
+    }
+}
+
+async fn apply_shared_report_input(
+    settings: &mut StoredSharedReportSettings,
+    input: &crate::dto::pages::SharedReportSettingsInput,
+) -> Result<(), AppError> {
+    if let Some(value) = input.enabled {
+        settings.enabled = value;
+    }
+    if let Some(value) = input.id_scoped {
+        settings.id_scoped = value;
+    }
+    if let Some(value) = input.protected {
+        settings.protected = value;
+    }
+    if let Some(value) = input.allow_export {
+        settings.allow_export = value;
+    }
+    if let Some(raw) = input.start_at.as_ref() {
+        let trimmed = raw.as_deref().map(str::trim).unwrap_or_default();
+        if trimmed.is_empty() {
+            settings.start_at = None;
+        } else {
+            trimmed
+                .parse::<Timestamp>()
+                .map_err(|_| shared_report_validation("Shared report schedule must be a valid RFC3339 timestamp."))?;
+            settings.start_at = Some(trimmed.to_owned());
+        }
+    }
+    if let Some(raw) = input.end_at.as_ref() {
+        let trimmed = raw.as_deref().map(str::trim).unwrap_or_default();
+        if trimmed.is_empty() {
+            settings.end_at = None;
+        } else {
+            trimmed
+                .parse::<Timestamp>()
+                .map_err(|_| shared_report_validation("Shared report schedule must be a valid RFC3339 timestamp."))?;
+            settings.end_at = Some(trimmed.to_owned());
+        }
+    }
+    if let Some(fields) = input.visible_fields.as_ref() {
+        if fields.len() > 100 {
+            return Err(shared_report_validation("Shared report visible fields are invalid."));
+        }
+        let mut seen = HashSet::new();
+        let mut normalized = Vec::with_capacity(fields.len());
+        for raw in fields {
+            let id = raw.trim();
+            if id.is_empty() || !seen.insert(id.to_owned()) {
+                return Err(shared_report_validation("Shared report visible fields are invalid."));
+            }
+            normalized.push(id.to_owned());
+        }
+        settings.visible_fields = normalized;
+    }
+    let start = settings
+        .start_at
+        .as_deref()
+        .and_then(|raw| raw.parse::<Timestamp>().ok());
+    let end = settings.end_at.as_deref().and_then(|raw| raw.parse::<Timestamp>().ok());
+    if let (Some(start), Some(end)) = (start, end)
+        && start > end
+    {
+        return Err(shared_report_validation("Shared report start must be before end."));
+    }
+
+    if !settings.protected {
+        settings.password_hash = None;
+        return Ok(());
+    }
+    let new_password = input.password.as_deref().filter(|password| !password.trim().is_empty());
+    if let Some(password) = new_password {
+        if password.chars().count() < 4 {
+            return Err(shared_report_validation(
+                "Shared report password must be at least 4 characters.",
+            ));
+        }
+        let hashed = hash::make(&shared_report_password_input(password)).await?;
+        settings.password_hash = Some(hashed.into_string());
+    }
+    if settings
+        .password_hash
+        .as_deref()
+        .is_none_or(|value| value.trim().is_empty())
+    {
+        return Err(shared_report_validation(
+            "Shared report password is required when protection is enabled.",
+        ));
+    }
+    Ok(())
 }
 
 fn password_required_error() -> AppError {
@@ -477,6 +629,9 @@ pub async fn prepare_settings(
                 settings.pin_expires = Some(trimmed.to_owned());
             }
         }
+        if let Some(shared_input) = input.shared_report.as_ref() {
+            apply_shared_report_input(&mut settings.shared_report, shared_input).await?;
+        }
     }
 
     let start = match settings.start_at.as_deref() {
@@ -533,6 +688,21 @@ pub async fn prepare_settings(
     }
 
     Ok(settings)
+}
+
+fn validate_shared_report_fields(settings: &StoredPageSettings, fields: &[FieldDto]) -> Result<(), AppError> {
+    let visible = &settings.shared_report.visible_fields;
+    if visible.is_empty() {
+        return Ok(());
+    }
+    let existing: HashSet<&str> = fields.iter().map(|field| field.id.as_str()).collect();
+    let mut seen = HashSet::new();
+    for id in visible {
+        if !existing.contains(id.as_str()) || !seen.insert(id.as_str()) {
+            return Err(shared_report_validation("Shared report visible fields are invalid."));
+        }
+    }
+    Ok(())
 }
 
 fn validate_unique_field(settings: &StoredPageSettings, fields: &[FieldDto]) -> Result<(), AppError> {
@@ -613,6 +783,7 @@ fn settings_to_dto(settings: &StoredPageSettings) -> PageSettingsDto {
             .as_deref()
             .is_some_and(|value| !value.trim().is_empty()),
         pin_expires: settings.pin_expires.clone(),
+        shared_report: shared_report_dto(&settings.shared_report),
     }
 }
 
@@ -865,6 +1036,7 @@ pub async fn create_page(auth: &AuthUser, input: impl Into<CreatePageInput>) -> 
     };
     let settings = prepare_settings(StoredPageSettings::default(), settings_input, true).await?;
     validate_unique_field(&settings, &fields)?;
+    validate_shared_report_fields(&settings, &fields)?;
     let fields_json = to_json_value(&fields)?;
     let settings_json = to_json_value(&settings)?;
     let stored_project_id = if project_id == Uuid::nil() {
@@ -956,6 +1128,7 @@ pub async fn update_draft(
         None => existing_settings,
     };
     validate_unique_field(&settings, &fields)?;
+    validate_shared_report_fields(&settings, &fields)?;
 
     let new_revision = draft_row.revision + 1;
     let fields_json = to_json_value(&fields)?;
@@ -1009,6 +1182,7 @@ pub async fn publish_page(auth: &AuthUser, asset_id: Uuid) -> Result<PageDetailD
     let raw_settings = parse_json_column::<StoredPageSettings>(&draft_row.settings, "page settings")?;
     let settings = prepare_settings(raw_settings, None, false).await?;
     validate_unique_field(&settings, &fields)?;
+    validate_shared_report_fields(&settings, &fields)?;
 
     let slug = asset.slug.trim().to_owned();
     validate_publish_slug(&slug)?;

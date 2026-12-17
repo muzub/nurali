@@ -830,11 +830,11 @@ Lampiran file submission belum tersedia pada build ini.
 Submission file attachments are not available in this build.
 ";
 
-struct ExportRenderRow {
-    receipt_number: String,
-    created_at: Timestamp,
-    status: String,
-    values: Vec<String>,
+pub(crate) struct ExportRenderRow {
+    pub(crate) receipt_number: String,
+    pub(crate) created_at: Timestamp,
+    pub(crate) status: String,
+    pub(crate) values: Vec<String>,
 }
 
 enum ExportOutcome {
@@ -1093,7 +1093,7 @@ fn csv_line<'a>(cells: impl IntoIterator<Item = &'a str>) -> String {
     line
 }
 
-fn build_csv(headers: &[String], rows: &[ExportRenderRow]) -> Vec<u8> {
+pub(crate) fn build_csv(headers: &[String], rows: &[ExportRenderRow]) -> Vec<u8> {
     let mut output = csv_line(headers.iter().map(String::as_str));
     for row in rows {
         let date_text = row.created_at.to_string();
@@ -1168,19 +1168,19 @@ fn append_xlsx_row(xml: &mut String, row_index: usize, cells: &[String]) {
     xml.push_str("</row>");
 }
 
-struct XlsxContext<'a> {
-    page_title: &'a str,
-    asset_id: Uuid,
-    format: &'a str,
-    row_count: usize,
-    status_filter: &'a str,
-    date_from: String,
-    date_to: String,
-    include_sensitive: bool,
-    generated_at: Timestamp,
+pub(crate) struct XlsxContext<'a> {
+    pub(crate) page_title: &'a str,
+    pub(crate) asset_id: Uuid,
+    pub(crate) format: &'a str,
+    pub(crate) row_count: usize,
+    pub(crate) status_filter: &'a str,
+    pub(crate) date_from: String,
+    pub(crate) date_to: String,
+    pub(crate) include_sensitive: bool,
+    pub(crate) generated_at: Timestamp,
 }
 
-fn build_xlsx(headers: &[String], rows: &[ExportRenderRow], context: &XlsxContext<'_>) -> Vec<u8> {
+pub(crate) fn build_xlsx(headers: &[String], rows: &[ExportRenderRow], context: &XlsxContext<'_>) -> Vec<u8> {
     let sheet1_title = {
         let candidate = xlsx_sheet_title(context.page_title, "Responses");
         if candidate.eq_ignore_ascii_case("Report context") {
@@ -1382,7 +1382,12 @@ fn pdf_row_line(cells: &[String], widths: &[usize]) -> String {
     parts.join(" ")
 }
 
-fn build_pdf(page_title: &str, fields: &[FieldDto], rows: &[ExportRenderRow], generated_at: Timestamp) -> Vec<u8> {
+pub(crate) fn build_pdf(
+    page_title: &str,
+    fields: &[FieldDto],
+    rows: &[ExportRenderRow],
+    generated_at: Timestamp,
+) -> Vec<u8> {
     let trimmed_title = page_title.trim();
     let title_source = if trimmed_title.is_empty() {
         "Export"

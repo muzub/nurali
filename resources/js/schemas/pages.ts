@@ -1,4 +1,4 @@
-import type { Choice, PageDetail, PageField, PageSettings } from '../types/pages';
+import type { Choice, PageDetail, PageField, PageSettings, SharedReportSettings } from '../types/pages';
 import { CHECKIN_PIN_PATTERN } from './checkin';
 
 export const MAX_PAGE_FIELDS = 200;
@@ -153,6 +153,38 @@ export function createPageField(type: string, existingFields: PageField[]): Page
     };
 }
 
+export type SharedReportSettingsFormValues = {
+    enabled: boolean;
+    id_scoped: boolean;
+    protected: boolean;
+    password: string;
+    start_at: string;
+    end_at: string;
+    visible_fields: string[];
+    allow_export: boolean;
+};
+
+export function createDefaultSharedReportSettingsValues(): SharedReportSettingsFormValues {
+    return {
+        enabled: false,
+        id_scoped: false,
+        protected: false,
+        password: '',
+        start_at: '',
+        end_at: '',
+        visible_fields: [],
+        allow_export: false,
+    };
+}
+
+export function isSharedReportSelectableField(field: PageField): boolean {
+    return field.id.trim() !== '' && !isContentFieldType(field.type) && field.type !== 'pin' && !field.sensitive;
+}
+
+export function sharedReportVisibleFieldIds(fields: PageField[]): string[] {
+    return fields.filter(isSharedReportSelectableField).map((field) => field.id.trim());
+}
+
 export type PageSettingsFormValues = {
     locale: string;
     collect_responses: boolean;
@@ -170,6 +202,7 @@ export type PageSettingsFormValues = {
     ticket: boolean;
     show_tracking_stages: boolean;
     result_mode: string;
+    shared_report: SharedReportSettingsFormValues;
 };
 
 export type PageEditorFormValues = {
@@ -180,7 +213,7 @@ export type PageEditorFormValues = {
     settings: PageSettingsFormValues;
 };
 
-export type PageEditorErrors = Partial<Record<string, string>> & { form?: string };
+export type PageEditorErrors = Partial<Record<string, string>> & { form?: string; shared_report?: string };
 
 export type PageCreateFormValues = {
     project_id: string;
@@ -253,6 +286,32 @@ export function localDateTimeInputToIso(value: string): string | null {
     return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
 
+function sharedReportValuesFromSettings(
+    sharedReport: Partial<SharedReportSettings> | null | undefined,
+): SharedReportSettingsFormValues {
+    const visibleFields = Array.isArray(sharedReport?.visible_fields)
+        ? Array.from(
+              new Set(
+                  sharedReport.visible_fields
+                      .filter((id): id is string => typeof id === 'string')
+                      .map((id) => id.trim())
+                      .filter((id) => id !== ''),
+              ),
+          )
+        : [];
+
+    return {
+        enabled: Boolean(sharedReport?.enabled),
+        id_scoped: Boolean(sharedReport?.id_scoped),
+        protected: Boolean(sharedReport?.protected),
+        password: '',
+        start_at: isoToLocalDateTimeInput(sharedReport?.start_at),
+        end_at: isoToLocalDateTimeInput(sharedReport?.end_at),
+        visible_fields: visibleFields,
+        allow_export: Boolean(sharedReport?.allow_export),
+    };
+}
+
 export function pageEditorValuesFromDetail(detail: PageDetail): PageEditorFormValues {
     const { draft } = detail;
     const settings: Partial<PageSettings> = draft.settings ?? {};
@@ -293,6 +352,7 @@ export function pageEditorValuesFromDetail(detail: PageDetail): PageEditorFormVa
             ticket: Boolean(settings.ticket),
             show_tracking_stages: Boolean(settings.show_tracking_stages),
             result_mode: settings.result_mode || 'personal',
+            shared_report: sharedReportValuesFromSettings(settings.shared_report),
         },
     };
 }
@@ -359,7 +419,10 @@ export function validatePageCreateForm(values: PageCreateFormValues): PageCreate
     return errors;
 }
 
-export function validatePageEditorForm(values: PageEditorFormValues, opts: { passwordSet: boolean }): PageEditorErrors {
+export function validatePageEditorForm(
+    values: PageEditorFormValues,
+    opts: { passwordSet: boolean; sharedReportPasswordSet?: boolean },
+): PageEditorErrors {
     const errors: PageEditorErrors = {};
     const title = values.title.trim();
     const slug = values.slug.trim();
@@ -500,7 +563,62 @@ export function validatePageEditorForm(values: PageEditorFormValues, opts: { pas
         }
     }
 
+    const sharedReportError = validateSharedReportSettings(
+        settings.shared_report,
+        Boolean(opts.sharedReportPasswordSet),
+    );
+
+    if (sharedReportError !== null) {
+        errors.shared_report = sharedReportError;
+    }
+
     return errors;
+}
+
+function validateSharedReportSettings(
+    sharedReport: SharedReportSettingsFormValues | undefined,
+    sharedReportPasswordSet: boolean,
+): string | null {
+    if (!sharedReport) {
+        return null;
+    }
+
+    const password = (sharedReport.password ?? '').trim();
+
+    if (sharedReport.protected && !sharedReportPasswordSet && password === '') {
+        return 'Password laporan bersama wajib diisi minimal 4 karakter.';
+    }
+
+    if (password !== '' && password.length < 4) {
+        return 'Password laporan bersama minimal 4 karakter.';
+    }
+
+    const startRaw = (sharedReport.start_at ?? '').trim();
+    const endRaw = (sharedReport.end_at ?? '').trim();
+    let startTimestamp: number | null = null;
+    let endTimestamp: number | null = null;
+
+    if (startRaw !== '') {
+        if (!isValidLocalDateTimeInput(startRaw)) {
+            return 'Waktu mulai laporan bersama tidak valid.';
+        }
+
+        startTimestamp = new Date(startRaw).getTime();
+    }
+
+    if (endRaw !== '') {
+        if (!isValidLocalDateTimeInput(endRaw)) {
+            return 'Waktu selesai laporan bersama tidak valid.';
+        }
+
+        endTimestamp = new Date(endRaw).getTime();
+    }
+
+    if (startTimestamp !== null && endTimestamp !== null && endTimestamp < startTimestamp) {
+        return 'Waktu selesai laporan bersama tidak boleh sebelum waktu mulai.';
+    }
+
+    return null;
 }
 
 export function buildPageCreatePayload(values: PageCreateFormValues) {
@@ -520,6 +638,16 @@ export function buildDraftPayload(values: PageEditorFormValues, expectedRevision
     const endAt = settings.end_at.trim();
     const password = settings.password;
     const checkinPin = (settings.checkin_pin ?? '').trim();
+    const sharedReport = settings.shared_report;
+    const sharedReportPassword = (sharedReport?.password ?? '').trim();
+    const selectableVisibleFields = new Set(sharedReportVisibleFieldIds(values.fields));
+    const sharedVisibleFields = Array.from(
+        new Set(
+            (sharedReport?.visible_fields ?? [])
+                .map((id) => id.trim())
+                .filter((id) => id !== '' && selectableVisibleFields.has(id)),
+        ),
+    );
 
     return {
         expected_revision: expectedRevision,
@@ -559,6 +687,16 @@ export function buildDraftPayload(values: PageEditorFormValues, expectedRevision
             ticket: settings.ticket,
             show_tracking_stages: settings.show_tracking_stages,
             result_mode: settings.result_mode,
+            shared_report: {
+                enabled: Boolean(sharedReport?.enabled),
+                id_scoped: Boolean(sharedReport?.id_scoped),
+                protected: Boolean(sharedReport?.protected),
+                ...(sharedReport?.protected && sharedReportPassword !== '' ? { password: sharedReportPassword } : {}),
+                start_at: localDateTimeInputToIso(sharedReport?.start_at ?? ''),
+                end_at: localDateTimeInputToIso(sharedReport?.end_at ?? ''),
+                visible_fields: sharedVisibleFields,
+                allow_export: Boolean(sharedReport?.allow_export),
+            },
         },
     };
 }
@@ -714,6 +852,10 @@ export function normalizePageServerErrors(
         if (directFields.has(key)) {
             if (!errors[key]) {
                 errors[key] = message;
+            }
+        } else if (key === 'shared_report' || key.startsWith('shared_report.') || key.startsWith('shared_report[')) {
+            if (!errors.shared_report) {
+                errors.shared_report = message;
             }
         } else if (key === 'form' || key === 'general' || key === 'error') {
             if (!errors.form) {

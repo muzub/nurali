@@ -34,4 +34,5 @@ pub mod responses;
 pub mod roles;
 pub mod sample_data_support;
 pub mod settings;
+pub mod shared_reports_public;
 pub mod shortlink_support;

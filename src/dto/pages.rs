@@ -41,6 +41,35 @@ pub struct FieldDto {
     pub default_value: String,
 }
 
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct SharedReportSettingsDto {
+    pub enabled: bool,
+    pub id_scoped: bool,
+    pub protected: bool,
+    pub password_set: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub end_at: Option<String>,
+    pub visible_fields: Vec<String>,
+    pub allow_export: bool,
+}
+
+#[derive(Debug, Clone, Default, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct SharedReportSettingsInput {
+    pub enabled: Option<bool>,
+    pub id_scoped: Option<bool>,
+    pub protected: Option<bool>,
+    pub password: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_present_nullable_string")]
+    pub start_at: Option<Option<String>>,
+    #[serde(default, deserialize_with = "deserialize_present_nullable_string")]
+    pub end_at: Option<Option<String>>,
+    pub visible_fields: Option<Vec<String>>,
+    pub allow_export: Option<bool>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct PageSettingsDto {
     pub locale: String,
@@ -64,6 +93,7 @@ pub struct PageSettingsDto {
     pub checkin_pin_set: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pin_expires: Option<String>,
+    pub shared_report: SharedReportSettingsDto,
 }
 
 #[derive(Debug, Clone, Default, Deserialize, PartialEq, Eq)]
@@ -86,6 +116,7 @@ pub struct PageSettingsInput {
     pub checkin_pin: Option<String>,
     #[serde(default, deserialize_with = "deserialize_present_nullable_string")]
     pub pin_expires: Option<Option<String>>,
+    pub shared_report: Option<SharedReportSettingsInput>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]

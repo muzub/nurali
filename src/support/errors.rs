@@ -335,6 +335,63 @@ pub enum AppError {
     #[error("{0}")]
     #[status(502)]
     ChannelDeliveryFailed(String),
+    #[error("The asset must have a published ID-scoped report")]
+    #[status(409)]
+    ReportNotPublished,
+    #[error("Report grant not found")]
+    #[status(404)]
+    ReportGrantNotFound,
+    #[error("Invalid asset UUID")]
+    #[status(400)]
+    InvalidAssetId,
+    #[error("Invalid grant UUID")]
+    #[status(400)]
+    InvalidGrantId,
+    #[error("Report slug is required")]
+    #[status(400)]
+    InvalidSlug,
+    #[error("Shared report is not available")]
+    #[status(404)]
+    ReportDisabled,
+    #[error("Shared report is not enabled for this asset")]
+    #[status(404)]
+    ReportNotEnabled,
+    #[error("This report is currently not accessible according to its schedule")]
+    #[status(403)]
+    ScheduleRestricted,
+    #[error("This report is password protected")]
+    #[status(401)]
+    PasswordRequired,
+    #[error("Password is required to unlock this report")]
+    #[status(401)]
+    UnlockPasswordRequired,
+    #[error("Password is required to export this report")]
+    #[status(401)]
+    ExportPasswordRequired,
+    #[error("Incorrect password")]
+    #[status(401)]
+    ReportInvalidPassword,
+    #[error("The supplied report identity could not be verified")]
+    #[status(401)]
+    InvalidReportIdentity,
+    #[error("This report requires an authorized record grant")]
+    #[status(403)]
+    GrantRequired,
+    #[error("grant invalid")]
+    #[status(403)]
+    GrantInvalid,
+    #[error("The submission is not eligible for this report")]
+    #[status(403)]
+    SubmissionNotEligible,
+    #[error("invalid date")]
+    #[status(400)]
+    InvalidDate,
+    #[error("{0}")]
+    #[status(400)]
+    InvalidBodyMessage(String),
+    #[error("Rate limiter is unavailable")]
+    #[status(503)]
+    ServiceUnavailable,
     #[error("An internal error occurred")]
     #[status(500)]
     InternalError,
@@ -450,6 +507,20 @@ impl AppError {
             Self::MaintenanceActive => "MAINTENANCE_ACTIVE",
             Self::MaintenanceUnavailable => "MAINTENANCE_UNAVAILABLE",
             Self::ChannelDeliveryFailed(_) => "CHANNEL_DELIVERY_FAILED",
+            Self::ReportNotPublished => "REPORT_NOT_PUBLISHED",
+            Self::ReportGrantNotFound => "NOT_FOUND",
+            Self::InvalidAssetId | Self::InvalidGrantId => "INVALID_ID",
+            Self::InvalidSlug => "INVALID_SLUG",
+            Self::ReportDisabled | Self::ReportNotEnabled => "REPORT_DISABLED",
+            Self::ScheduleRestricted => "SCHEDULE_RESTRICTED",
+            Self::PasswordRequired | Self::UnlockPasswordRequired | Self::ExportPasswordRequired => "PASSWORD_REQUIRED",
+            Self::ReportInvalidPassword => "INVALID_PASSWORD",
+            Self::InvalidReportIdentity => "INVALID_REPORT_IDENTITY",
+            Self::GrantRequired => "GRANT_REQUIRED",
+            Self::GrantInvalid | Self::SubmissionNotEligible => "GRANT_INVALID",
+            Self::InvalidDate => "INVALID_DATE",
+            Self::InvalidBodyMessage(_) => "INVALID_BODY",
+            Self::ServiceUnavailable => "SERVICE_UNAVAILABLE",
             Self::InternalError | Self::Internal(_) => "INTERNAL_ERROR",
         }
     }
@@ -629,6 +700,11 @@ pub fn render_app_error(error: &AppError, request: &Request, status: StatusCode)
     }
 
     let response = (status, Json(body)).into_response();
+    let response = if request.path().starts_with("/api/v1/public/reports/") {
+        response.with_header("cache-control", "private, no-store")
+    } else {
+        response
+    };
     if matches!(error, AppError::MaintenanceActive | AppError::MaintenanceUnavailable) {
         return Some(response.with_header("retry-after", "30"));
     }

@@ -122,7 +122,7 @@ fn clean_opt(raw: Option<&str>) -> Option<&str> {
     raw.map(str::trim).filter(|value| !value.is_empty())
 }
 
-fn base64_url_encode(input: &[u8]) -> String {
+pub(crate) fn base64_url_encode(input: &[u8]) -> String {
     let mut output = String::with_capacity(input.len().div_ceil(3) * 4);
     for chunk in input.chunks(3) {
         let first = u32::from(chunk[0]);

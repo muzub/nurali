@@ -21,6 +21,7 @@ pub mod reports;
 pub mod response_insights;
 pub mod roles;
 pub mod sample_data;
+pub mod shared_reports;
 pub mod shortlinks;
 pub mod workspace_settings;
 pub mod workspace_users;

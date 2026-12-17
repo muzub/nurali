@@ -74,6 +74,8 @@ export type {
     PagesIndexProps,
     PublicPage,
     PublicPageSettings,
+    SharedReportSettings,
+    SharedReportSettingsInput,
     ResponseAbilities,
     ResponsesIndexProps,
     Submission,
@@ -107,6 +109,17 @@ export type {
 } from './microsites';
 export type { Project, ProjectAbilities, ProjectsIndexProps } from './project';
 export type { ExportJob, ReportAbilities, ReportsIndexProps } from './reports';
+export type {
+    SharedReport,
+    SharedReportExportFormat,
+    SharedReportExportRequest,
+    SharedReportFieldMetric,
+    SharedReportMeta,
+    SharedReportMetaSettings,
+    SharedReportRecord,
+    SharedReportUnlockRequest,
+    SharedReportUnlockResponse,
+} from './sharedReports';
 export type { PermissionDto, Role, RoleAbilities, RoleListDto, RolesIndexProps } from './role';
 export type {
     FeatureFlag,

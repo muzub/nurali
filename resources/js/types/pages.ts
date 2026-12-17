@@ -36,6 +36,28 @@ export interface PageField {
     default_value: string;
 }
 
+export interface SharedReportSettings {
+    enabled: boolean;
+    id_scoped: boolean;
+    protected: boolean;
+    password_set: boolean;
+    start_at?: string | null;
+    end_at?: string | null;
+    visible_fields: string[];
+    allow_export: boolean;
+}
+
+export interface SharedReportSettingsInput {
+    enabled: boolean;
+    id_scoped: boolean;
+    protected: boolean;
+    password?: string;
+    start_at?: string | null;
+    end_at?: string | null;
+    visible_fields: string[];
+    allow_export: boolean;
+}
+
 export interface PageSettings {
     locale: string;
     collect_responses: boolean;
@@ -53,6 +75,7 @@ export interface PageSettings {
     ticket: boolean;
     show_tracking_stages: boolean;
     result_mode: string;
+    shared_report: SharedReportSettings;
 }
 
 export interface PageDraft {

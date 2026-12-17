@@ -1961,6 +1961,7 @@ fn sample_page_settings(
         result_mode: result_mode.to_owned(),
         checkin_pin_hash: None,
         pin_expires: None,
+        shared_report: Default::default(),
     }
 }
 

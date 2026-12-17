@@ -7,8 +7,8 @@ use crate::auth::ApiTokens;
 use crate::http::handlers::api::{
     analytics, api_tokens, assets, audit, auth_security, backups, checkin, document_issuance, documents, google_auth,
     invitations, job_center, library, master_data, message_templates, microsites, notifications, operations, pages,
-    projects, public_links, public_microsites, public_pages, reports, roles, sample_data, submissions,
-    workspace_settings, workspace_users,
+    projects, public_links, public_microsites, public_pages, public_reports, report_grants, reports, roles,
+    sample_data, submissions, workspace_settings, workspace_users,
 };
 
 pub fn routes(route: &mut Router) {
@@ -147,6 +147,9 @@ pub fn routes(route: &mut Router) {
         route.get("/assets/{asset}/exports/{job}", reports::show);
         route.get("/exports/download/{token}", reports::download);
 
+        route.post("/assets/{asset}/reports/grants", report_grants::create);
+        route.delete("/assets/{asset}/reports/grants/{grant_id}", report_grants::revoke);
+
         route.get("/datasets", master_data::index);
         route.get("/datasets/page-links", master_data::page_links);
         route
@@ -192,6 +195,11 @@ pub fn routes(route: &mut Router) {
     route.get("/public/pages/{slug}/tickets/{token}", checkin::public_ticket);
 
     route.get("/public/microsites/{slug}", public_microsites::show);
+
+    route.get("/public/reports/{slug}/meta", public_reports::meta);
+    route.get("/public/reports/{slug}", public_reports::show);
+    route.post("/public/reports/{slug}/unlock", public_reports::unlock);
+    route.post("/public/reports/{slug}/export", public_reports::export);
 
     route.get("/public/invitations/{token}", invitations::public_show);
     route.post("/public/invitations/{token}/accept", invitations::public_accept);

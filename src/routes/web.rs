@@ -5,7 +5,7 @@ use laravel::prelude::*;
 use crate::http::handlers::{
     analytics, auth, backups, checkin, document_issuance, documents, google_auth, invitations, library, links,
     master_data, microsites, operations, pages, people_users, project_archives, projects, public_microsites,
-    public_pages, reports, responses, roles, settings,
+    public_pages, reports, responses, roles, settings, shared_reports_public,
 };
 
 pub fn routes(route: &mut Router) {
@@ -152,6 +152,7 @@ pub fn routes(route: &mut Router) {
 
     route.get("/p/{slug}", public_pages::show);
     route.get("/m/{slug}", public_microsites::show);
+    route.get("/shared-report/{slug}", shared_reports_public::show);
     route.get("/activate/{token}", invitations::activate);
 
     route.fallback(async || laravel::abort(404));

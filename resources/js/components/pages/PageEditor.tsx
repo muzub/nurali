@@ -2,6 +2,7 @@ import { router, useForm } from '@inertiajs/react';
 import { useEffect, useState, type FormEvent } from 'react';
 
 import { formatDate } from '../../lib/format';
+import { sharedReportPublicPath } from '../../lib/sharedReport';
 import {
     PAGE_REVISION_CONFLICT_MESSAGE,
     buildDraftPayload,
@@ -52,6 +53,9 @@ export default function PageEditor({ detail, abilities }: PageEditorProps) {
     const busy = form.processing || busyAction !== null;
     const passwordSet = draft.settings.password_set;
     const checkinPinSet = Boolean(draft.settings.checkin_pin_set);
+    const sharedReportPasswordSet = Boolean(draft.settings.shared_report?.password_set);
+    const sharedReportSlug = form.data.slug.trim() || asset.slug.trim();
+    const sharedReportUrl = sharedReportSlug !== '' ? sharedReportPublicPath(sharedReportSlug) : null;
     const published = asset.status === 'Published';
     const title = asset.title.trim() || asset.slug.trim() || 'Halaman';
     const updatedAt = formatDate(draft.updated_at || asset.updated_at) || '—';
@@ -74,7 +78,7 @@ export default function PageEditor({ detail, abilities }: PageEditorProps) {
         setPublishConflict(false);
         setConfirmingDeactivate(false);
 
-        const nextErrors = validatePageEditorForm(form.data, { passwordSet });
+        const nextErrors = validatePageEditorForm(form.data, { passwordSet, sharedReportPasswordSet });
         setClientErrors(nextErrors);
 
         if (hasErrors(nextErrors)) {
@@ -88,7 +92,12 @@ export default function PageEditor({ detail, abilities }: PageEditorProps) {
                 form.clearErrors();
                 form.setData((previous) => ({
                     ...previous,
-                    settings: { ...previous.settings, password: '', checkin_pin: '' },
+                    settings: {
+                        ...previous.settings,
+                        password: '',
+                        checkin_pin: '',
+                        shared_report: { ...previous.settings.shared_report, password: '' },
+                    },
                 }));
                 setClientErrors({});
                 setPublishErrors({});
@@ -137,7 +146,7 @@ export default function PageEditor({ detail, abilities }: PageEditorProps) {
             return;
         }
 
-        const nextErrors = validatePageEditorForm(form.data, { passwordSet });
+        const nextErrors = validatePageEditorForm(form.data, { passwordSet, sharedReportPasswordSet });
         setClientErrors(nextErrors);
 
         if (hasErrors(nextErrors)) {
@@ -152,7 +161,12 @@ export default function PageEditor({ detail, abilities }: PageEditorProps) {
                 form.clearErrors();
                 form.setData((previous) => ({
                     ...previous,
-                    settings: { ...previous.settings, password: '', checkin_pin: '' },
+                    settings: {
+                        ...previous.settings,
+                        password: '',
+                        checkin_pin: '',
+                        shared_report: { ...previous.settings.shared_report, password: '' },
+                    },
                 }));
                 setClientErrors({});
                 setPublishErrors({});
@@ -361,6 +375,8 @@ export default function PageEditor({ detail, abilities }: PageEditorProps) {
                     disabled={!editable || busy}
                     passwordSet={passwordSet}
                     checkinPinSet={checkinPinSet}
+                    sharedReportPasswordSet={sharedReportPasswordSet}
+                    sharedReportUrl={sharedReportUrl}
                     onChange={(patch) =>
                         form.setData((previous) => ({
                             ...previous,
