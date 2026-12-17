@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import ApiTokensPanel from '../../components/settings/ApiTokensPanel';
 import AuditLogPanel from '../../components/settings/AuditLogPanel';
 import DocumentSettingsPanel from '../../components/settings/DocumentSettingsPanel';
+import EmailSettingsPanel from '../../components/settings/EmailSettingsPanel';
 import MessageTemplateSettings from '../../components/settings/MessageTemplateSettings';
 import SampleDataSettings from '../../components/settings/SampleDataSettings';
 import SecuritySettings from '../../components/settings/SecuritySettings';
@@ -22,6 +23,8 @@ import {
 } from '../../schemas/settings';
 import type {
     DocumentSettings,
+    EmailOutboxItem,
+    EmailSettings,
     FeatureFlag,
     MessageTemplatesDocument,
     SampleDataStatus,
@@ -36,6 +39,7 @@ type SettingsTab =
     | 'documents'
     | 'security'
     | 'sample-data'
+    | 'email'
     | 'audit'
     | 'api-tokens';
 
@@ -61,6 +65,13 @@ const EMPTY_SAMPLE_DATA: SampleDataStatus = {
     generated_at: null,
 };
 
+const EMPTY_EMAIL_SETTINGS: EmailSettings = {
+    mailer: 'log',
+    from_address: 'hello@example.com',
+    from_name: 'Nuralink',
+    queue_connection: 'database',
+};
+
 function settingsTabFromProp(tab: string | undefined): SettingsTab {
     if (tab === 'documents' || tab === 'document-studio') {
         return 'documents';
@@ -76,6 +87,10 @@ function settingsTabFromProp(tab: string | undefined): SettingsTab {
 
     if (tab === 'sample-data' || tab === 'sample_data') {
         return 'sample-data';
+    }
+
+    if (tab === 'email') {
+        return 'email';
     }
 
     if (tab === 'audit') {
@@ -116,6 +131,8 @@ export default function Settings({
     message_templates,
     document_settings,
     sample_data,
+    email_settings,
+    email_outbox,
     audit_events,
     api_tokens,
 }: SettingsIndexProps) {
@@ -133,8 +150,11 @@ export default function Settings({
 
     const updatedAt = formatUpdatedAt(settings.updated_at, settings.timezone);
     const sampleData = sample_data ?? EMPTY_SAMPLE_DATA;
+    const emailSettings = email_settings ?? EMPTY_EMAIL_SETTINGS;
+    const emailOutbox: EmailOutboxItem[] = email_outbox ?? [];
     const currentRole = page.props.auth?.user?.role_id ?? '';
     const canManageSampleData = abilities.update_settings && (currentRole === 'super_admin' || currentRole === 'admin');
+    const canManageEmail = abilities.update_settings && (currentRole === 'super_admin' || currentRole === 'admin');
 
     return (
         <>
@@ -142,7 +162,7 @@ export default function Settings({
 
             <WorkspaceLayout
                 title="Settings"
-                description="Kelola identitas workspace, zona waktu, role default, modul fitur yang aktif, template pesan, pengaturan dokumen, keamanan akun, data contoh, log audit, dan token API."
+                description="Kelola identitas workspace, zona waktu, role default, modul fitur yang aktif, template pesan, pengaturan dokumen, keamanan akun, data contoh, email, log audit, dan token API."
             >
                 <section
                     aria-label="Informasi workspace"
@@ -248,6 +268,17 @@ export default function Settings({
                     <button
                         type="button"
                         role="tab"
+                        id="settings-tab-email"
+                        aria-selected={activeTab === 'email'}
+                        aria-controls="settings-panel-email"
+                        onClick={() => setActiveTab('email')}
+                        className={`${tabClasses} ${activeTab === 'email' ? 'segmented-item-active' : 'segmented-item-idle'}`}
+                    >
+                        Email
+                    </button>
+                    <button
+                        type="button"
+                        role="tab"
                         id="settings-tab-audit"
                         aria-selected={activeTab === 'audit'}
                         aria-controls="settings-panel-audit"
@@ -339,6 +370,20 @@ export default function Settings({
                         <SampleDataSettings
                             status={sampleData}
                             canManage={canManageSampleData}
+                            timezone={settings.timezone}
+                        />
+                    </div>
+                ) : activeTab === 'email' ? (
+                    <div
+                        id="settings-panel-email"
+                        role="tabpanel"
+                        aria-labelledby="settings-tab-email"
+                        className="animate-fade-in"
+                    >
+                        <EmailSettingsPanel
+                            settings={emailSettings}
+                            items={emailOutbox}
+                            canManage={canManageEmail}
                             timezone={settings.timezone}
                         />
                     </div>

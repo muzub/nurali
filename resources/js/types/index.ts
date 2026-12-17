@@ -34,6 +34,7 @@ export type {
     OptionListPublication,
 } from './masterData';
 export type { MessageTemplate, MessageTemplateGroup, MessageTemplatesDocument } from './messageTemplates';
+export type { EmailOutboxItem, EmailSettings } from './notifications';
 export type {
     Choice,
     PageAbilities,

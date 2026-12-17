@@ -307,6 +307,13 @@ Modul **People** melengkapi fondasi Phase 0: pengelolaan peran dan anggota works
 - **UI**: tab Data Sample di Settings dengan ringkasan jumlah data sample, tombol Buat data contoh, dan modal konfirmasi Hapus data contoh; tersedia juga web route `GET /settings/sample-data`, `POST /settings/sample-data/generate`, `POST /settings/sample-data/delete`.
 - **Deviasi**: data sample dibuat di workspace aktif (bukan personal sample workspace terpisah karena sesi web memakai membership aktif pertama) dan ditandai registry; halaman ke-6 `sample-surat-aktif` ditambahkan sebagai host template dokumen; slug dapat bersuffix 6 hex workspace pada workspace kedua karena unique index slug aktif global.
 
+## Vertical Slice 19: Email Outbox & Test Email (Notifications)
+
+- **Outbox**: tabel `email_outbox` (migrasi 099) menyimpan email per workspace: `recipient`, `subject`, `body_html`, `body_text`, `purpose`, `status` (`pending`/`sent`/`failed`), `attempts`, `last_error`, `sender_user_id`, `sent_at`. Job antrean `SendOutboxEmailJob` (framework queue, diproses service `worker`) mengirim via `laravel::mail` (`MAIL_MAILER=log` default atau `resend` + `RESEND_API_KEY`; framework tidak membundel SMTP), memperbarui status dan `last_error` bila gagal (gagal terminal tanpa retry otomatis).
+- **Web Settings → Email**: `GET /settings/email` menampilkan konfigurasi server (`mailer`, `from_address`, `from_name`, `queue_connection`), tombol **Kirim email tes** (admin/super_admin + izin `settings`; rate limit 2/menit per user) yang mengantrekan email tes ke akun saat ini, serta daftar 50 outbox terbaru dengan status, percobaan, waktu, dan error terakhir.
+- **API Bearer**: `GET /api/v1/workspace/email-outbox?limit=` (butuh `settings`; limit 1–200 default 50) dan `POST /api/v1/workspace/email-outbox/test` (rate limit sama).
+- **Belum termasuk slice ini**: pengiriman email otomatis untuk submission/review/undangan (integrasi channel & penerima), kanal Telegram/WhatsApp, outbox retry manual/terjadwal, SMTP client bawaan, serta test email dengan data responden.
+
 ## UI / Design System (Apple HIG)
 
 - **Referensi**: Apple Human Interface Guidelines (`https://developer.apple.com/design/human-interface-guidelines/`) — prinsip clarity, deference, depth; tipografi SF Pro/system stack dengan Inter fallback; palet netral `#f5f5f7`/`#1d1d1f`/`#6e6e73` + emerald `#0f7a4f` (kontras WCAG AA); permukaan `rounded-3xl` dengan hairline + soft ambient shadow; header frosted glass; tombol pill, input filled 44px, segmented tabs; modal sheet dengan backdrop blur; motion singkat yang menghormati `prefers-reduced-motion`.
@@ -373,7 +380,7 @@ curl.exe -X POST http://localhost:8000/api/v1/workspace/roles `
 ## Verifikasi
 
 ```powershell
-cargo test                 # 450 feature test (auth, bootstrap, projects, roles, workspace_users, invitations, workspace_settings, shortlinks, master_data, pages, submissions, reports, message_templates, documents, document_issuance, document_docx, audit, api_tokens, library, google_auth, session_persistence, auth_security, sample_data, hardening)
+cargo test                 # 462 feature test (auth, bootstrap, projects, roles, workspace_users, invitations, workspace_settings, shortlinks, master_data, pages, submissions, reports, message_templates, documents, document_issuance, document_docx, audit, api_tokens, library, google_auth, session_persistence, auth_security, sample_data, notifications, hardening)
 cargo clippy --all-targets
 cargo fmt --check
 npm run types:check

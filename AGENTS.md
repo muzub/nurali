@@ -59,7 +59,8 @@ Load the relevant skill under `.agents/skills/` when working on these areas:
 
 - `src/auth/` — neutral `AuthUser`, permission catalog/policy, session user provider (`Principal`), and stateless bearer-token guard.
 - `src/dto/` — request and response contracts shared by Inertia and `/api/v1` transports; mirrored in `resources/js/types/`.
-- `src/services/` - transport-agnostic business operations returning `Result<DTO, AppError>` (`projects`, `roles`, `workspace_users`, `workspace_settings`, `shortlinks`, `qr`, `traffic`, `master_data`, `pages`, `reports`, `message_templates`, `invitations`, `documents`, `document_docx`, `document_issuance`, `audit`, `api_tokens`, `library`, `google_auth`, `auth_security`, `sample_data`).
+- `src/services/` - transport-agnostic business operations returning `Result<DTO, AppError>` (`projects`, `roles`, `workspace_users`, `workspace_settings`, `shortlinks`, `qr`, `traffic`, `master_data`, `pages`, `reports`, `message_templates`, `invitations`, `documents`, `document_docx`, `document_issuance`, `audit`, `api_tokens`, `library`, `google_auth`, `auth_security`, `sample_data`, `notifications`).
+- `src/jobs/` - queued jobs (framework `Queueable`/`#[job]`), e.g. `SendOutboxEmailJob` processed by `queue:work`.
 - `DESIGN_SYSTEM.md` - Apple HIG-aligned design tokens, typography, surfaces, controls, motion, and usage rules for UI work.
 - `src/support/` - `AppError`, error-to-HTTP rendering, and the `ClientIp` extractor (client IP resolved by global middleware from `request.ip()`, honoring `TRUSTED_PROXIES`).
 - `src/http/handlers/` — thin Inertia handlers (`auth.rs`, `projects.rs`, `project_archives.rs`, `roles.rs`, `people_users.rs`, `invitations.rs`, `settings.rs`, `links.rs`, `master_data.rs`, `pages.rs`, `responses.rs`, `reports.rs`, `documents.rs`, `document_issuance.rs`) plus public page renderer (`public_pages.rs`), public native redirect handlers (`redirect_links.rs`) and JSON API handlers (`api/`).

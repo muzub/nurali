@@ -4,10 +4,11 @@ Status per **17 Desember 2026**.
 
 - Commit terakhir terverifikasi: `aa06bc0` — *Use per-runner Cargo target cache in CI* (fungsional: `41672c7`, fix worker: `98c71d0`)
 - CI terakhir (self-hosted 4 runner): **run `49962370169` sukses** (Rust 1m51s dengan cache per-runner, Frontend 24s); sebelumnya run `49961612179` juga sukses
-- Test suite: **450 passed, 0 failed** (51 target test); `cargo clippy --all-targets -- -D warnings` bersih, `cargo fmt --check` bersih
-- Frontend: `npm run types:check`, `npm run check` (135 file, 127 diperiksa), `npm run build` bersih
-- Migrasi: **36** (`migrate:fresh --seed` sukses)
-- Deploy server `152.118.116.155` (`/home/feb/nurali`): HEAD `aa06bc0`, container `nurali-app-1` healthy, `nurali-db-1` healthy, `nurali-worker-1` up (`queue:work --sleep=3`), `/up` 200, `/api/v1/version` 0.4.0, migrasi 098 jalan, Sample Data ter-generate (registry 19, 60 submission sample). Backup sebelum deploy: `/home/feb/nurali-backups/nurali-pre-deploy-20261217-094439.sql.gz`.
+- Test suite: **462 passed, 0 failed** (52 target test, termasuk `notifications`); `cargo clippy --all-targets -- -D warnings` bersih, `cargo fmt --check` bersih
+- Frontend: `npm run types:check`, `npm run check` (137 file, 129 diperiksa), `npm run build` bersih
+- Migrasi: **37** (`migrate:fresh --seed` sukses; + `email_outbox`)
+- Deploy server `152.118.116.155` (`/home/feb/nurali`): HEAD `ca71175`, container `nurali-app-1` healthy, `nurali-db-1` healthy, `nurali-worker-1` up (`queue:work --sleep=3`), `/up` 200, `/api/v1/version` 0.4.0, migrasi 098 jalan, Sample Data ter-generate (registry 19, 60 submission sample). Backup sebelum deploy: `/home/feb/nurali-backups/nurali-pre-deploy-20261217-094439.sql.gz`.
+- **URL testing yang bekerja penuh**: `http://nurali.152.118.116.155.nip.io` (NPM proxy host 10 → `nurali-app-1:8000`; `TRUSTED_HOSTS=nurali.152.118.116.155.nip.io` & `CORS_ALLOWED_ORIGINS` sudah diisi di server). Login admin memakai kredensial di `/home/feb/nurali/.bootstrap-admin.txt` (server-side). `/up`, `/login`, `/forgot-password`, `/api/v1/version`, `/api/v1/public/pages/sample-beasiswa-2026`, login → `/projects` 200, `/settings/sample-data` menampilkan 19 item sample semuanya terverifikasi.
 
 ## Legenda
 
@@ -80,6 +81,8 @@ Status per **17 Desember 2026**.
 - [x] **Slice 18 — Sample Data Generator aman** (terverifikasi lokal, siap commit): registry `sample_data_items` (migrasi 098), generate idempoten 19 root item (project, 2 dataset, 2 option list, 6 halaman `sample-*`, 3 link + 30 traffic, 1 template, 4 file library, 60 submission `is_sample`), delete hanya ID registry workspace aktif dengan konfirmasi `acknowledge`, API Bearer + web route + tab Data Sample di Settings (ringkasan, tombol buat, modal konfirmasi hapus)
   - Smoke lokal: generate 19 item → public page OK → settings HTML berisi `sample_data` → delete 19 item/9 asset/60 submission/project sample terhapus → regenerate OK; test membuktikan data real workspace & workspace lain tetap utuh
 - [x] **UI redesign Apple HIG**: token/font/palet modern, header frosted, kartu rounded-3xl shadow lembut, tombol pill, input filled, segmented tabs, modal sheet blur, restyle 80+ file halaman/komponen (termasuk halaman publik/auth) + `DESIGN_SYSTEM.md`
+- [x] **Slice 19 — Email Outbox & Test Email (Notifications)**: tabel `email_outbox` (migrasi 099), service + `SendOutboxEmailJob` via framework queue/mail, `GET /settings/email` + tombol kirim email tes (rate limit 2/menit/user), API `GET /api/v1/workspace/email-outbox` & `POST .../test`, panel Email di Settings (konfigurasi mailer, tombol tes, daftar outbox status/error). Belum: trigger otomatis submission/review/undangan, kanal Telegram/WhatsApp, retry manual, SMTP client bawaan.
+  - Verifikasi: 12 test `notifications` lulus (total 462), frontend checks lulus, migrasi 37 sukses
 
 ---
 
@@ -249,7 +252,8 @@ Status per **17 Desember 2026**.
 ### Belum / Perlu Diselesaikan Sebelum Go-Live Penuh
 - [x] Commit/merge ke `main` (`41672c7`, `98c71d0`, `aa06bc0`), push, verifikasi CI 4 runner hijau
 - [x] Deploy versi baru ke server `152.118.116.155` (`/home/feb/nurali`: fetch/reset `main`, `docker compose --env-file .env.production up -d --build`)
-- [ ] Cek gateway depan untuk domain publik `nurali.152.118.148.150.nip.io`: via jalur eksternal 148.150, `/login` & `/up` menyajikan app baru tetapi `/api/*` masih dijawab layanan legacy (`API endpoint not found` / `PAGE_NOT_FOUND`, header `Server: nginx`); via NPM 116.155 (Host header) `/api/v1/version` & halaman publik sample 200 OK. Perlu koreksi routing `/api/` di gateway/NAT depan atau pakai hostname langsung ke 116.155.
+- [x] Hostname langsung ke server 155 untuk testing: `nurali.152.118.116.155.nip.io` (NPM proxy host 10, `TRUSTED_HOSTS` didukung via env; commit `ca71175`) — `/login`, `/forgot-password`, `/api/v1/version`, halaman publik sample, login + `/projects` + `/settings/sample-data` semuanya 200.
+- [ ] Catatan domain lama `nurali.152.118.148.150.nip.io` via jalur eksternal 148.150: UI `/login` & `/up` menyajikan app baru, tetapi `/api/*` masih dijawab gateway legacy (`API endpoint not found` / `PAGE_NOT_FOUND`, header `Server: nginx`) — gunakan hostname 116.155 di atas atau perbaiki routing `/api/` di gateway depan 148.150 (di luar server 116.155).
 - [ ] Konfigurasi produksi final: `APP_KEY`, `POSTGRES_PASSWORD`, `APP_URL`, `CORS_ALLOWED_ORIGINS`, `TRUSTED_PROXIES`, `MAIL_MAILER=resend` + `RESEND_API_KEY`, Google OAuth (jika dipakai)
 - [ ] Uji kirim email nyata (reset password/undangan) melalui provider email + worker (server 155 saat ini `MAIL_MAILER=log`)
 - [ ] Backup & restore database aplikatif (saat ini baru panduan manual `pg_dump`/restore) + uji restore berkala

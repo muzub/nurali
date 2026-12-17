@@ -14,8 +14,8 @@ use crate::http::handlers::api_tokens_support::decode_create_request;
 use crate::http::handlers::message_templates_support::decode_save_request;
 use crate::http::handlers::{document_support, sample_data_support};
 use crate::services::{
-    api_tokens as api_token_service, audit, auth_security, documents, message_templates, roles as role_service,
-    sample_data, workspace_settings,
+    api_tokens as api_token_service, audit, auth_security, documents, message_templates, notifications,
+    roles as role_service, sample_data, workspace_settings,
 };
 use crate::support::errors::web_validation;
 use crate::support::{AppError, parse_uuid};
@@ -35,6 +35,7 @@ pub async fn tab(
         "audit" => render_settings(principal, "audit").await,
         "api-tokens" | "api_tokens" => render_settings(principal, "api-tokens").await,
         "security" => render_settings(principal, "security").await,
+        "email" => render_settings(principal, "email").await,
         "sample-data" | "sample_data" => render_settings(principal, "sample-data").await,
         _ => Err(laravel::abort(404)),
     }
@@ -218,6 +219,21 @@ pub async fn delete_sample_data(
     Ok(Redirect::to("/settings/sample-data"))
 }
 
+pub async fn send_test_email(Authenticated(principal): Authenticated<Principal>) -> laravel::Result<Redirect> {
+    let auth = principal.auth_user();
+    let key = format!("email-test:{}", auth.id);
+    match rate_limit::attempt(&key, Limit::per_minute(2)).await {
+        Ok(Ok(_)) => {}
+        Ok(Err(_)) | Err(_) => return Err(AppError::RateLimited.into()),
+    }
+
+    notifications::send_test_email(&auth).await.map_err(web_validation)?;
+
+    inertia::flash("toast", "Email tes telah diantrekan.")?;
+
+    Ok(Redirect::to("/settings/email"))
+}
+
 async fn render_settings(principal: Principal, tab: &str) -> laravel::Result<Page> {
     let auth = principal.auth_user();
     let settings = workspace_settings::get(&auth).await?;
@@ -248,6 +264,15 @@ async fn render_settings(principal: Principal, tab: &str) -> laravel::Result<Pag
     } else {
         SampleDataStatusDto::default()
     };
+    let email_settings = notifications::mail_settings().await;
+    let email_outbox = if auth.has_permission(PERM_SETTINGS) {
+        notifications::list_outbox(&auth, Some(50))
+            .await
+            .map(|list| list.items)
+            .unwrap_or_default()
+    } else {
+        Vec::new()
+    };
 
     Ok(inertia::render(
         "Settings/Index",
@@ -259,6 +284,8 @@ async fn render_settings(principal: Principal, tab: &str) -> laravel::Result<Pag
             roles,
             abilities,
             sample_data,
+            email_settings,
+            email_outbox,
             audit_events,
             api_tokens,
             tab => tab.to_owned(),

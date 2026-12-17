@@ -9,6 +9,7 @@ pub mod invitations;
 pub mod library;
 pub mod master_data;
 pub mod message_templates;
+pub mod notifications;
 pub mod pages;
 pub mod projects;
 pub mod qr;
