@@ -2,12 +2,12 @@
 
 Status per **17 Desember 2026**.
 
-- Commit terakhir terverifikasi: `861a35d` — *Add operations probes, health snapshot, metrics, and maintenance mode* (`fb0a19c` email outbox; `ca71175` trusted hosts; `41672c7` session controls/UI/sample data; `aa06bc0`/`98c71d0` CI & worker fixes)
-- CI terakhir (self-hosted 4 runner): **run `49969760753` sukses** (Rust 2m2s, Frontend 19s)
+- Commit terakhir terverifikasi: `c1577e2` — *Add safe workspace backup and restore with Settings Backup tab* (`861a35d` operations; `fb0a19c` email outbox; `ca71175` trusted hosts; `41672c7` session controls/UI/sample data; `aa06bc0`/`98c71d0` CI & worker fixes)
+- CI terakhir (self-hosted 4 runner): **run `49974561474` sukses** (Rust 1m27s, Frontend 17s)
 - Test suite: **477 passed, 0 failed** (54 target test, termasuk `backup_restore`); `cargo clippy --all-targets -- -D warnings` bersih, `cargo fmt --check` bersih
 - Frontend: `npm run types:check`, `npm run check` (142 file, 134 diperiksa), `npm run build` bersih
 - Migrasi: **38** (`migrate:fresh --seed` sukses)
-- Deploy server `152.118.116.155` (`/home/feb/nurali`): HEAD `861a35d`, container `nurali-app-1` healthy, `nurali-db-1` healthy, `nurali-worker-1` up (`queue:work --sleep=3`), `/up` 200, `/livez` 200 `ok`, `/readyz` 200, `/api/v1/health` healthy (database+storage ok), `/metrics` 401 tanpa token (sesuai konfigurasi produksi), `/api/v1/public/maintenance` off, `/api/v1/version` 0.4.0, migrasi 098–100 jalan, Sample Data ter-generate (19 item/60 submission). Backup sebelum deploy: `/home/feb/nurali-backups/nurali-pre-deploy-20261217-094439.sql.gz`.
+- Deploy server `152.118.116.155` (`/home/feb/nurali`): HEAD `c1577e2`, container `nurali-app-1` healthy, `nurali-db-1` healthy, `nurali-worker-1` up (`queue:work --sleep=3`), `/up` 200, `/livez` 200 `ok`, `/readyz` 200, `/api/v1/health` healthy (database+storage ok), `/metrics` 401 tanpa token (sesuai konfigurasi produksi), `/api/v1/public/maintenance` off, `/api/v1/version` 0.4.0, migrasi 098–100 jalan, Sample Data ter-generate (19 item/60 submission), `/settings/backup` + export attachment JSON (`nuralink-backup-*.json`, schema v1, counts projects/datasets/options/assets/submissions/templates) terverifikasi live. Backup sebelum deploy: `/home/feb/nurali-backups/nurali-pre-deploy-20261217-094439.sql.gz`.
 - **URL testing yang bekerja penuh**: `http://nurali.152.118.116.155.nip.io` (NPM proxy host 10 → `nurali-app-1:8000`; `TRUSTED_HOSTS=nurali.152.118.116.155.nip.io` & `CORS_ALLOWED_ORIGINS` sudah diisi di server). Login admin memakai kredensial di `/home/feb/nurali/.bootstrap-admin.txt` (server-side). `/up`, `/login`, `/forgot-password`, `/api/v1/version`, `/api/v1/public/pages/sample-beasiswa-2026`, login → `/projects` 200, `/settings/sample-data` menampilkan 19 item sample semuanya terverifikasi.
 
 ## Legenda
