@@ -1,12 +1,15 @@
 use laravel::prelude::*;
+use laravel::rate_limit::{self, Limit};
 use serde_json::json;
 
 use crate::dto::shortlinks::PublicLinkDto;
 use crate::http::handlers::shortlink_support;
 use crate::services::shortlinks as shortlink_service;
+use crate::support::AppError;
 
 pub async fn show(Params(slug): Params<String>, request: Request) -> laravel::Result<Response> {
     let slug = slug.trim().to_owned();
+    enforce_rate_limit(&format!("shortlink-follow:{}", request.ip()), 300).await?;
     let dto = shortlink_service::load_public_link(&slug).await?;
     let context = shortlink_support::traffic_context(&request);
     let incoming = shortlink_support::query_pairs(&request);
@@ -87,8 +90,12 @@ fn render_interstitial(dto: &PublicLinkDto, slug: &str) -> String {
         "openInNewTab": dto.open_in_new_tab,
     });
     let config_json = json_for_script(&config);
+    let nonce_attribute = laravel::view::csp_nonce()
+        .map(|nonce| format!(" nonce=\"{}\"", escape_html(&nonce)))
+        .unwrap_or_default();
 
     INTERSTITIAL_TEMPLATE
+        .replace("__SCRIPT_NONCE__", &nonce_attribute)
         .replace("__THEME__", theme)
         .replace("__DISPLAY_TITLE__", &escaped_title)
         .replace("__OG_TITLE__", &escape_html(&og_title))
@@ -183,7 +190,7 @@ __MESSAGE_HTML__
 __NOTICE_HTML__
 __BRANDING_HTML__
 </main>
-<script>
+<script__SCRIPT_NONCE__>
 (function () {
   "use strict";
   var CONFIG = __CONFIG_JSON__;
@@ -293,3 +300,11 @@ __BRANDING_HTML__
 </body>
 </html>
 "##;
+
+async fn enforce_rate_limit(key: &str, max_per_minute: u32) -> Result<(), AppError> {
+    let outcome = rate_limit::attempt(key, Limit::per_minute(max_per_minute)).await?;
+    if outcome.is_err() {
+        return Err(AppError::RateLimited);
+    }
+    Ok(())
+}

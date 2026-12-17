@@ -151,3 +151,103 @@ async fn cors_allowed_origins_config_restricts_api_access(app: Application) {
         .assert_header("access-control-allow-methods", "GET")
         .assert_header("access-control-allow-headers", "authorization");
 }
+
+fn app_with_trusted_proxy() -> Application {
+    app::testing::configure()
+        .with_env("TRUSTED_PROXIES", "10.0.0.0/8")
+        .create()
+}
+
+#[laravel::test(app = app_with_trusted_proxy)]
+async fn trusted_proxy_forwards_client_ip_for_rate_limits_and_hsts(app: Application) {
+    app.get("/up")
+        .with_ip([10, 0, 0, 1])
+        .header("x-forwarded-proto", "https")
+        .await
+        .assert_ok()
+        .assert_header("strict-transport-security", "max-age=31536000; includeSubDomains");
+
+    app.get("/up")
+        .with_ip([198, 51, 100, 5])
+        .header("x-forwarded-proto", "https")
+        .await
+        .assert_ok()
+        .assert_header_missing("strict-transport-security");
+
+    for _ in 0..5 {
+        app.post("/api/v1/public/pages/rate-limit-check/unlock")
+            .with_ip([10, 0, 0, 1])
+            .header("x-forwarded-for", "203.0.113.50")
+            .header("content-type", "application/json")
+            .header("accept", "application/json")
+            .body("{")
+            .await
+            .assert_bad_request()
+            .assert_json_path("code", "INVALID_BODY");
+    }
+    app.post("/api/v1/public/pages/rate-limit-check/unlock")
+        .with_ip([10, 0, 0, 1])
+        .header("x-forwarded-for", "203.0.113.50")
+        .header("content-type", "application/json")
+        .header("accept", "application/json")
+        .body("{")
+        .await
+        .assert_too_many_requests()
+        .assert_json_path("code", "RATE_LIMITED");
+
+    app.post("/api/v1/public/pages/rate-limit-check/unlock")
+        .with_ip([10, 0, 0, 1])
+        .header("x-forwarded-for", "203.0.113.51")
+        .header("content-type", "application/json")
+        .header("accept", "application/json")
+        .body("{")
+        .await
+        .assert_bad_request()
+        .assert_json_path("code", "INVALID_BODY");
+}
+
+fn app_with_production_headers() -> Application {
+    app::testing::configure().with_env("APP_DEBUG", "false").create()
+}
+
+#[laravel::test(app = app_with_production_headers)]
+async fn production_responses_set_csp_nonce_hsts_and_public_qr_rate_limit(app: Application) {
+    let first = app.get("/login").await;
+    first.assert_ok();
+    let csp = first
+        .header("content-security-policy")
+        .expect("content-security-policy header should be present")
+        .to_owned();
+    assert!(csp.contains("script-src 'nonce-"), "csp: {csp}");
+    assert!(csp.contains("'strict-dynamic'"), "csp: {csp}");
+    assert!(csp.contains("frame-ancestors 'self'"), "csp: {csp}");
+    assert!(csp.contains("object-src 'none'"), "csp: {csp}");
+    first.assert_header("x-frame-options", "SAMEORIGIN");
+    first.assert_header_missing("strict-transport-security");
+
+    let second = app.get("/login").await;
+    let csp_second = second
+        .header("content-security-policy")
+        .expect("content-security-policy header should be present");
+    assert_ne!(csp, csp_second, "CSP nonce must be unique per response");
+
+    for _ in 0..60 {
+        app.get("/api/v1/public/qr/missing-qr-slug")
+            .with_ip([203, 0, 113, 201])
+            .header("accept", "application/json")
+            .await
+            .assert_not_found();
+    }
+    app.get("/api/v1/public/qr/missing-qr-slug")
+        .with_ip([203, 0, 113, 201])
+        .header("accept", "application/json")
+        .await
+        .assert_too_many_requests()
+        .assert_json_path("code", "RATE_LIMITED");
+
+    app.get("/api/v1/public/qr/missing-qr-slug")
+        .with_ip([203, 0, 113, 202])
+        .header("accept", "application/json")
+        .await
+        .assert_not_found();
+}

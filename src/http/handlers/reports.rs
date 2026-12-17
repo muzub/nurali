@@ -47,7 +47,7 @@ pub async fn store_export(
     let request: CreateExportJobWebRequest = decode_json(body.as_ref()).map_err(web_validation)?;
     let asset_id = request.asset_id.ok_or_else(|| {
         web_validation(AppError::ValidationFailed {
-            field: "asset_id",
+            field: "asset_id".to_owned(),
             message: "asset_id is required".to_owned(),
         })
     })?;

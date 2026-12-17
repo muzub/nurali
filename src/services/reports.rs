@@ -332,7 +332,7 @@ pub async fn create_export_job(
             && from > to
         {
             return Err(AppError::ValidationFailed {
-                field: "date_to",
+                field: "date_to".to_owned(),
                 message: "date_to must be after date_from".to_owned(),
             });
         }

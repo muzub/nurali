@@ -155,9 +155,8 @@ Aplikasi mendengarkan HTTP polos di `0.0.0.0:8000` di dalam jaringan container. 
 Penting:
 
 - **Host header harus tetap domain di `APP_URL`** (atau subdomainnya). Di `APP_ENV=production`, `TrustHosts` menolak host lain dengan `400 Bad Request`; di sisi lain, cookie sesi `Secure` ditentukan dari `APP_URL` yang berawalan `https://`.
-- Framework otomatis menambahkan `X-Frame-Options: SAMEORIGIN` dan `X-Content-Type-Options: nosniff` pada semua respons (termasuk error/static). Tambahkan HSTS, `Referrer-Policy`, dan CSP di reverse proxy sesuai kebutuhan.
-- Aplikasi saat ini **belum** memanggil `trust_proxies(...)` di `src/app.rs`. Tanpa itu, `request.ip()` melihat IP reverse proxy dan URL yang dibentuk dari request dapat memakai skema `http://` (lihat dokumentasi framework `middleware.md#trusting-proxies`). Bila dibutuhkan, tambahkan di `src/app.rs`:
-  `.with_middleware(|middleware, _| { middleware.trust_proxies(["127.0.0.1"]); })` (sesuaikan alamat proxy/LB). Sampai itu ditambahkan, pastikan `APP_URL=https://...` dan andalkan proxy untuk redirect HTTPS.
+- Framework otomatis menambahkan `X-Frame-Options: SAMEORIGIN` dan `X-Content-Type-Options: nosniff` pada semua respons (termasuk error/static). Aplikasi juga mengirim `Referrer-Policy`, `Permissions-Policy`, `Content-Security-Policy` berbasis nonce saat `APP_DEBUG=false`, dan `Strict-Transport-Security` untuk request HTTPS (termasuk via `X-Forwarded-Proto` dari proxy tepercaya).
+- **Proxy tepercaya**: isi `TRUSTED_PROXIES` di `.env.production` dengan IP/CIDR reverse proxy seperti yang terlihat oleh container app (mis. gateway jaringan Docker `172.16.0.0/12` atau IP container proxy; `127.0.0.1` bila proxy di host dan app memakai network host), atau `*` bila port app hanya di-bind ke `127.0.0.1` dan tidak bisa diakses langsung. Tanpa itu, `request.ip()` melihat IP proxy (rate limit per IP bisa salah bucket) dan `X-Forwarded-Proto: https` diabaikan sehingga HSTS tidak terkirim. Nilai tidak valid hanya di-log dan diabaikan (tidak panic).
 
 Contoh Caddy (TLS otomatis Let's Encrypt):
 

@@ -573,7 +573,7 @@ fn validate_option_list(name: &str, options: &[String]) -> Result<ValidatedOptio
     let name = name.trim();
     if name.is_empty() {
         return Err(AppError::ValidationFailed {
-            field: "name",
+            field: "name".to_owned(),
             message: "name is required".to_owned(),
         });
     }
@@ -586,7 +586,7 @@ fn validate_option_list(name: &str, options: &[String]) -> Result<ValidatedOptio
         .collect();
     if options.is_empty() {
         return Err(AppError::ValidationFailed {
-            field: "options",
+            field: "options".to_owned(),
             message: "at least one option is required".to_owned(),
         });
     }

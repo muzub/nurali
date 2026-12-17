@@ -361,13 +361,13 @@ fn validate_dataset_parts_enforces_all_write_rules() -> laravel::Result<()> {
     let too_many_columns: Vec<String> = (0..101).map(|index| format!("C{index}")).collect();
     let error = validate_dataset_parts("Wide", "", "C0", &too_many_columns, &[row(&[("C0", "1")])])
         .expect_err("too many columns");
-    assert!(matches!(&error, AppError::ValidationFailed { field: "columns", .. }));
+    assert!(matches!(&error, AppError::ValidationFailed { field, .. } if field == "columns"));
 
     let too_many_rows: Vec<BTreeMap<String, String>> =
         (0..10_001).map(|index| row(&[("ID", &index.to_string())])).collect();
     let error =
         validate_dataset_parts("Long", "", "ID", &["ID".to_owned()], &too_many_rows).expect_err("too many rows");
-    assert!(matches!(&error, AppError::ValidationFailed { field: "rows", .. }));
+    assert!(matches!(&error, AppError::ValidationFailed { field, .. } if field == "rows"));
 
     let huge_value = "a".repeat(5 * 1024 * 1024);
     let error = validate_dataset_parts(
@@ -378,7 +378,7 @@ fn validate_dataset_parts_enforces_all_write_rules() -> laravel::Result<()> {
         &[row(&[("ID", "1"), ("Name", &huge_value)])],
     )
     .expect_err("over byte limit");
-    assert!(matches!(&error, AppError::ValidationFailed { field: "rows", .. }));
+    assert!(matches!(&error, AppError::ValidationFailed { field, .. } if field == "rows"));
 
     Ok(())
 }

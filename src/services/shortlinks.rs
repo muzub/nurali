@@ -998,7 +998,18 @@ pub async fn update_draft(
     let updated_by = auth.id;
     let workspace_id = auth.workspace_id;
 
-    db::transaction(async |_| {
+    let outcome: Result<(), AppError> = db::transaction(async |_| {
+        let updated: Option<i32> = db::query!(
+            "UPDATE asset_drafts
+             SET link = {link_json}, revision = {new_revision}, updated_by = {updated_by}, updated_at = now()
+             WHERE asset_id = {asset_id} AND revision = {expected_revision}
+             RETURNING revision"
+        )
+        .update_returning_as::<i32>()
+        .await?;
+        if updated.is_none() {
+            return Ok(Err(AppError::Conflict));
+        }
         db::query!(
             "UPDATE assets
              SET title = {title}, description = {description}, slug = {slug}, revision = {new_revision},
@@ -1007,16 +1018,10 @@ pub async fn update_draft(
         )
         .update()
         .await?;
-        db::query!(
-            "UPDATE asset_drafts
-             SET link = {link_json}, revision = {new_revision}, updated_by = {updated_by}, updated_at = now()
-             WHERE asset_id = {asset_id}"
-        )
-        .update()
-        .await?;
-        Ok(())
+        Ok(Ok(()))
     })
     .await?;
+    outcome?;
 
     load_detail_internal(workspace_id, asset_id).await
 }
@@ -1086,7 +1091,7 @@ pub async fn publish_asset(auth: &AuthUser, asset_id: Uuid) -> Result<AssetDetai
     let description = asset.description.clone();
     let draft_revision = draft_row.revision;
 
-    db::transaction(async |_| {
+    let outcome: Result<(), AppError> = db::transaction(async |_| {
         db::query!(
             "UPDATE asset_published_versions
              SET status = 'superseded'
@@ -1102,14 +1107,23 @@ pub async fn publish_asset(auth: &AuthUser, asset_id: Uuid) -> Result<AssetDetai
         .scalar::<i32>()
         .await?;
         let version = next_version.unwrap_or(1);
-        db::query!(
+        let inserted = db::query!(
             "INSERT INTO asset_published_versions
              (id, asset_id, version, title, description, slug, link_snapshot, published_by, published_at, status)
              VALUES ({version_id}, {asset_id}, {version}, {title}, {description}, {slug}, {link_json}, {published_by},
                      now(), 'active')"
         )
         .insert()
-        .await?;
+        .await;
+        if let Err(error) = inserted {
+            if error.to_string().contains("uq_asset_published_active_slug") {
+                return Ok(Err(AppError::Validation {
+                    field: "slug",
+                    message: "slug is already in use".to_owned(),
+                }));
+            }
+            return Err(error);
+        }
         db::query!(
             "UPDATE assets
              SET status = 'Published', title = {title}, description = {description}, slug = {slug},
@@ -1118,9 +1132,10 @@ pub async fn publish_asset(auth: &AuthUser, asset_id: Uuid) -> Result<AssetDetai
         )
         .update()
         .await?;
-        Ok(())
+        Ok(Ok(()))
     })
     .await?;
+    outcome?;
 
     load_detail_internal(workspace_id, asset_id).await
 }

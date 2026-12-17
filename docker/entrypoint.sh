@@ -1,5 +1,6 @@
 #!/bin/sh
 set -eu
+umask 027
 
 # Run pending migrations once before starting the HTTP server (default CMD).
 # One-off commands (key:generate, migrate:status, db:seed, queue:work, ...) are

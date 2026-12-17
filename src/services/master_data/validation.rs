@@ -44,7 +44,7 @@ pub fn validate_dataset_parts(
     let title = title.trim();
     if title.is_empty() {
         return Err(AppError::ValidationFailed {
-            field: "title",
+            field: "title".to_owned(),
             message: "title is required".to_owned(),
         });
     }
@@ -52,13 +52,13 @@ pub fn validate_dataset_parts(
 
     if columns.is_empty() {
         return Err(AppError::ValidationFailed {
-            field: "columns",
+            field: "columns".to_owned(),
             message: "at least one column is required".to_owned(),
         });
     }
     if columns.len() > MAX_COLUMNS {
         return Err(AppError::ValidationFailed {
-            field: "columns",
+            field: "columns".to_owned(),
             message: "dataset may not have more than 100 columns".to_owned(),
         });
     }
@@ -68,13 +68,13 @@ pub fn validate_dataset_parts(
         let column = raw_column.trim();
         if column.is_empty() {
             return Err(AppError::ValidationFailed {
-                field: "columns",
+                field: "columns".to_owned(),
                 message: "column names must not be blank".to_owned(),
             });
         }
         if column.len() > MAX_COLUMN_NAME_BYTES {
             return Err(AppError::ValidationFailed {
-                field: "columns",
+                field: "columns".to_owned(),
                 message: "column name may not be greater than 200 bytes".to_owned(),
             });
         }
@@ -85,7 +85,7 @@ pub fn validate_dataset_parts(
     for column in &normalized_columns {
         if !seen_columns.insert(column.as_str()) {
             return Err(AppError::ValidationFailed {
-                field: "columns",
+                field: "columns".to_owned(),
                 message: format!("duplicate column: {column}"),
             });
         }
@@ -94,20 +94,20 @@ pub fn validate_dataset_parts(
     let key_column = key_column.trim();
     if !normalized_columns.iter().any(|column| column == key_column) {
         return Err(AppError::ValidationFailed {
-            field: "key_column",
+            field: "key_column".to_owned(),
             message: "key column must match a column".to_owned(),
         });
     }
 
     if rows.is_empty() {
         return Err(AppError::ValidationFailed {
-            field: "rows",
+            field: "rows".to_owned(),
             message: "at least one row is required".to_owned(),
         });
     }
     if rows.len() > MAX_ROWS {
         return Err(AppError::ValidationFailed {
-            field: "rows",
+            field: "rows".to_owned(),
             message: "dataset may not have more than 10000 rows".to_owned(),
         });
     }
@@ -127,7 +127,7 @@ pub fn validate_dataset_parts(
 
     if validated_rows.iter().any(|row| row.key_value.is_empty()) {
         return Err(AppError::ValidationFailed {
-            field: "rows",
+            field: "rows".to_owned(),
             message: "key values must not be blank".to_owned(),
         });
     }
@@ -136,7 +136,7 @@ pub fn validate_dataset_parts(
     for row in &validated_rows {
         if !seen_keys.insert(row.key_value.as_str()) {
             return Err(AppError::ValidationFailed {
-                field: "rows",
+                field: "rows".to_owned(),
                 message: format!("duplicate key: {}", row.key_value),
             });
         }
@@ -144,7 +144,7 @@ pub fn validate_dataset_parts(
 
     if total_bytes > MAX_DATASET_BYTES {
         return Err(AppError::ValidationFailed {
-            field: "rows",
+            field: "rows".to_owned(),
             message: "dataset is too large".to_owned(),
         });
     }

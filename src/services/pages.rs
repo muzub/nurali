@@ -203,25 +203,21 @@ fn to_json_value<T: Serialize>(value: &T) -> Result<Value, AppError> {
 
 fn field_validation(field: &'static str, message: impl Into<String>) -> AppError {
     AppError::ValidationFailed {
-        field,
+        field: field.to_owned(),
         message: message.into(),
     }
 }
 
-fn leaked_field(field: &str) -> &'static str {
-    Box::leak(field.to_owned().into_boxed_str())
-}
-
 fn validate_dynamic_field(field: &FieldDto, message: &str) -> AppError {
     AppError::ValidationFailed {
-        field: leaked_field(&field.id),
+        field: field.id.clone(),
         message: message.to_owned(),
     }
 }
 
 fn required_field_error(field: &FieldDto) -> AppError {
     AppError::ValidationFailed {
-        field: leaked_field(&field.id),
+        field: field.id.clone(),
         message: format!("{} is required", field.label),
     }
 }
@@ -919,7 +915,19 @@ pub async fn update_draft(
     let updated_by = auth.id;
     let workspace_id = auth.workspace_id;
 
-    db::transaction(async |_| {
+    let outcome: Result<(), AppError> = db::transaction(async |_| {
+        let updated: Option<i32> = db::query!(
+            "UPDATE asset_drafts
+             SET fields = {fields_json}, settings = {settings_json}, revision = {new_revision}, updated_by = {updated_by},
+                 updated_at = now()
+             WHERE asset_id = {asset_id} AND revision = {expected_revision}
+             RETURNING revision"
+        )
+        .update_returning_as::<i32>()
+        .await?;
+        if updated.is_none() {
+            return Ok(Err(AppError::RevisionConflict));
+        }
         db::query!(
             "UPDATE assets
              SET title = {title}, description = {description}, slug = {slug}, revision = {new_revision},
@@ -928,17 +936,10 @@ pub async fn update_draft(
         )
         .update()
         .await?;
-        db::query!(
-            "UPDATE asset_drafts
-             SET fields = {fields_json}, settings = {settings_json}, revision = {new_revision}, updated_by = {updated_by},
-                 updated_at = now()
-             WHERE asset_id = {asset_id}"
-        )
-        .update()
-        .await?;
-        Ok(())
+        Ok(Ok(()))
     })
     .await?;
+    outcome?;
 
     load_page_detail_internal(workspace_id, asset_id).await
 }
@@ -986,7 +987,7 @@ pub async fn publish_page(auth: &AuthUser, asset_id: Uuid) -> Result<PageDetailD
     let description = asset.description.clone();
     let draft_revision = draft_row.revision;
 
-    db::transaction(async |_| {
+    let outcome: Result<(), AppError> = db::transaction(async |_| {
         db::query!(
             "UPDATE asset_published_versions
              SET status = 'superseded'
@@ -1002,7 +1003,7 @@ pub async fn publish_page(auth: &AuthUser, asset_id: Uuid) -> Result<PageDetailD
         .scalar::<i32>()
         .await?;
         let version = next_version.unwrap_or(1);
-        db::query!(
+        let inserted = db::query!(
             "INSERT INTO asset_published_versions
              (id, asset_id, version, title, description, slug, fields_snapshot, settings_snapshot, published_by,
               published_at, status)
@@ -1010,7 +1011,13 @@ pub async fn publish_page(auth: &AuthUser, asset_id: Uuid) -> Result<PageDetailD
                      {settings_json}, {published_by}, now(), 'active')"
         )
         .insert()
-        .await?;
+        .await;
+        if let Err(error) = inserted {
+            if error.to_string().contains("uq_asset_published_active_slug") {
+                return Ok(Err(field_validation("slug", "slug is already in use")));
+            }
+            return Err(error);
+        }
         db::query!(
             "UPDATE assets
              SET status = 'Published', revision = {draft_revision}, updated_at = now()
@@ -1018,9 +1025,10 @@ pub async fn publish_page(auth: &AuthUser, asset_id: Uuid) -> Result<PageDetailD
         )
         .update()
         .await?;
-        Ok(())
+        Ok(Ok(()))
     })
     .await?;
+    outcome?;
 
     load_page_detail_internal(workspace_id, asset_id).await
 }
@@ -1550,6 +1558,31 @@ fn generate_ticket_token() -> String {
     format!("tt_{payload}")
 }
 
+fn replay_response(existing: ReplayRow) -> SubmitResponseDto {
+    SubmitResponseDto {
+        success: true,
+        receipt: receipt_from_parts(
+            existing.id,
+            existing.receipt_number,
+            existing.created_at,
+            &existing.status,
+            existing.ticket_token,
+        ),
+    }
+}
+
+async fn find_replay(asset_id: Uuid, idempotency: &str) -> Result<Option<ReplayRow>, AppError> {
+    let existing: Option<ReplayRow> = db::query!(
+        "SELECT id, receipt_number, fingerprint, status, ticket_token, created_at
+         FROM submissions
+         WHERE asset_id = {asset_id} AND idempotency_key = {idempotency}
+         LIMIT 1"
+    )
+    .select_one_as::<ReplayRow>()
+    .await?;
+    Ok(existing)
+}
+
 pub async fn submit_page(
     slug: &str,
     request: SubmitRequest,
@@ -1581,30 +1614,13 @@ pub async fn submit_page(
         serde_json::to_string(&fingerprint_value).map_err(|error| AppError::Internal(error.to_string()))?;
     let fingerprint = hex::encode(Sha256::digest(fingerprint_json.as_bytes()));
 
-    if let Some(idempotency) = key {
-        let existing: Option<ReplayRow> = db::query!(
-            "SELECT id, receipt_number, fingerprint, status, ticket_token, created_at
-             FROM submissions
-             WHERE asset_id = {asset_id} AND idempotency_key = {idempotency}
-             LIMIT 1"
-        )
-        .select_one_as::<ReplayRow>()
-        .await?;
-        if let Some(existing) = existing {
-            if existing.fingerprint == fingerprint {
-                return Ok(SubmitResponseDto {
-                    success: true,
-                    receipt: receipt_from_parts(
-                        existing.id,
-                        existing.receipt_number,
-                        existing.created_at,
-                        &existing.status,
-                        existing.ticket_token,
-                    ),
-                });
-            }
-            return Err(AppError::IdempotencyConflict);
+    if let Some(idempotency) = key
+        && let Some(existing) = find_replay(asset_id, idempotency).await?
+    {
+        if existing.fingerprint == fingerprint {
+            return Ok(replay_response(existing));
         }
+        return Err(AppError::IdempotencyConflict);
     }
 
     if let Some(expected) = request.expected_version
@@ -1657,7 +1673,29 @@ pub async fn submit_page(
                 break;
             }
             Ok(None) => {}
-            Err(error) => last_error = Some(error),
+            Err(error) => {
+                if let Some(idempotency) = key
+                    && let Some(existing) = find_replay(asset_id, idempotency).await?
+                {
+                    if existing.fingerprint == fingerprint {
+                        return Ok(replay_response(existing));
+                    }
+                    return Err(AppError::IdempotencyConflict);
+                }
+                if let Some(candidate) = unique_key_value.as_deref() {
+                    let duplicate: Option<Uuid> = db::query!(
+                        "SELECT id FROM submissions
+                         WHERE asset_id = {asset_id} AND unique_key_value = {candidate}
+                         LIMIT 1"
+                    )
+                    .select_one_as::<Uuid>()
+                    .await?;
+                    if duplicate.is_some() {
+                        return Err(AppError::UniqueKeyDuplicate);
+                    }
+                }
+                last_error = Some(error);
+            }
         }
     }
     let Some((receipt_number, submitted_at)) = inserted else {
@@ -1885,14 +1923,19 @@ pub async fn review_submission(
     };
 
     let workspace_id = auth.workspace_id;
-    db::query!(
+    let updated: Option<i64> = db::query!(
         "UPDATE submissions
          SET review_stage = {new_stage}, status = {new_status}, review_revision = {new_revision},
              review_reason = {new_reason}, updated_at = now()
-         WHERE id = {submission_id} AND asset_id = {asset_id} AND workspace_id = {workspace_id}"
+         WHERE id = {submission_id} AND asset_id = {asset_id} AND workspace_id = {workspace_id}
+           AND review_revision = {expected_revision}
+         RETURNING review_revision"
     )
-    .update()
+    .update_returning_as::<i64>()
     .await?;
+    if updated.is_none() {
+        return Err(AppError::ReviewConflict);
+    }
 
     get_submission(auth, asset_id, submission_id).await
 }

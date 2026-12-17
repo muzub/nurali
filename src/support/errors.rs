@@ -10,7 +10,7 @@ pub enum AppError {
     Validation { field: &'static str, message: String },
     #[error("{message}")]
     #[status(422)]
-    ValidationFailed { field: &'static str, message: String },
+    ValidationFailed { field: String, message: String },
     #[error("Invalid identifier.")]
     #[status(400)]
     InvalidId,
@@ -482,8 +482,15 @@ pub fn render_app_error(error: &AppError, request: &Request, status: StatusCode)
         "request_id": request_id(request),
     });
 
-    if let AppError::Validation { field, message } | AppError::ValidationFailed { field, message } = error {
-        body["field_errors"] = serde_json::json!({ *field: message });
+    let field_error = match error {
+        AppError::Validation { field, message } => Some((field.to_string(), message)),
+        AppError::ValidationFailed { field, message } => Some((field.clone(), message)),
+        _ => None,
+    };
+    if let Some((field, message)) = field_error {
+        let mut errors = serde_json::Map::new();
+        errors.insert(field, serde_json::json!(message));
+        body["field_errors"] = serde_json::Value::Object(errors);
     }
 
     Some((status, Json(body)).into_response())

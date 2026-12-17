@@ -50,6 +50,12 @@ services:
             # bertahan antar-deploy serta dibagi bila replica app ditambah.
             - nuralink_uploads:/app/uploads
         restart: unless-stopped
+        security_opt:
+            - no-new-privileges:true
+        cap_drop:
+            - ALL
+        tmpfs:
+            - /tmp
         # Beri waktu graceful shutdown (SERVER_SHUTDOWN_TIMEOUT=20s) selesai
         # sebelum Docker mengirim SIGKILL.
         stop_grace_period: 30s

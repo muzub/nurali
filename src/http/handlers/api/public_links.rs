@@ -8,6 +8,7 @@ use crate::support::AppError;
 
 pub async fn show(Params(slug): Params<String>, request: Request) -> laravel::Result<Response> {
     let slug = slug.trim().to_owned();
+    check_rate_limit(&format!("shortlink-show:{}:{slug}", request.ip()), 120).await?;
     let dto = shortlink_service::load_public_link(&slug).await?;
     if dto.available {
         let context = shortlink_support::traffic_context(&request);
@@ -49,6 +50,7 @@ pub async fn qr(
     request: Request,
 ) -> laravel::Result<Response> {
     let slug = slug.trim().to_owned();
+    check_rate_limit(&format!("shortlink-qr:{}:{slug}", request.ip()), 60).await?;
     let (resolved_slug, title) = shortlink_service::public_qr_target(&slug).await?;
     let (host, tls) = shortlink_support::request_host_and_tls(&request);
     let base = laravel::config().app.url.clone();
