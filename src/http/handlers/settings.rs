@@ -6,7 +6,9 @@ use laravel::rate_limit::{self, Limit};
 
 use crate::auth::{PERM_SETTINGS, PERM_USERS, Principal};
 use crate::dto::auth_security::ChangePasswordRequest;
-use crate::dto::notifications::{NotificationSettingsDto, UpdateNotificationSettingsRequest};
+use crate::dto::notifications::{
+    NotificationSettingsDto, TestNotificationChannelRequest, UpdateNotificationSettingsRequest,
+};
 use crate::dto::sample_data::SampleDataStatusDto;
 use crate::dto::workspace_settings::{
     SetFeatureInput, UpdateFeatureRequest, UpdateWorkspaceSettingsInput, UpdateWorkspaceSettingsRequest,
@@ -286,6 +288,21 @@ pub async fn update_notification_settings(
         .map_err(web_validation)?;
 
     inertia::flash("toast", "Pengaturan notifikasi disimpan.")?;
+
+    Ok(Redirect::to("/settings/email"))
+}
+
+pub async fn test_notification_channel(
+    Authenticated(principal): Authenticated<Principal>,
+    body: Bytes,
+) -> laravel::Result<Redirect> {
+    let auth = principal.auth_user();
+    let request: TestNotificationChannelRequest = decode_json(body.as_ref()).map_err(web_validation)?;
+    let message = notifications::send_test_channel(&auth, &request.channel)
+        .await
+        .map_err(web_validation)?;
+
+    inertia::flash("toast", message)?;
 
     Ok(Redirect::to("/settings/email"))
 }

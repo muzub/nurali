@@ -7,7 +7,7 @@ import ToggleField from '../links/ToggleField';
 import Badge from '../ui/Badge';
 import Button from '../ui/Button';
 import EmptyState from '../ui/EmptyState';
-import { TextareaField } from '../ui/Field';
+import { TextareaField, TextField } from '../ui/Field';
 
 interface EmailSettingsPanelProps {
     settings: EmailSettings;
@@ -19,15 +19,75 @@ interface EmailSettingsPanelProps {
 
 type BadgeTone = 'neutral' | 'success' | 'warning' | 'danger';
 
+type ChannelKey = 'telegram' | 'whatsapp';
+
 type NotificationToggleKey =
     | 'officer_notifications_enabled'
     | 'respondent_receipt_enabled'
     | 'review_notifications_enabled';
 
+interface NotificationSettingsForm {
+    officer_notifications_enabled: boolean;
+    respondent_receipt_enabled: boolean;
+    review_notifications_enabled: boolean;
+    officer_recipients: string;
+    telegram_enabled: boolean;
+    telegram_chat_id: string;
+    telegram_message_thread_id: string;
+    telegram_bot_token: string;
+    whatsapp_enabled: boolean;
+    whatsapp_gateway_url: string;
+    whatsapp_target: string;
+    whatsapp_api_key: string;
+}
+
+interface NotificationSettingsPayload {
+    officer_notifications_enabled: boolean;
+    respondent_receipt_enabled: boolean;
+    review_notifications_enabled: boolean;
+    officer_recipients: string;
+    telegram_enabled: boolean;
+    telegram_chat_id: string;
+    telegram_message_thread_id: number | null;
+    telegram_bot_token?: string;
+    whatsapp_enabled: boolean;
+    whatsapp_gateway_url: string;
+    whatsapp_target: string;
+    whatsapp_api_key?: string;
+}
+
+type NotificationFieldErrorKey =
+    | 'officer_recipients'
+    | 'telegram_chat_id'
+    | 'telegram_message_thread_id'
+    | 'telegram_bot_token'
+    | 'whatsapp_gateway_url'
+    | 'whatsapp_target'
+    | 'whatsapp_api_key';
+
+type NotificationClientErrors = Partial<Record<NotificationFieldErrorKey, string>>;
+
+type ErrorBag = Record<string, string | undefined>;
+
 const FALLBACK_TIMEZONE = 'Asia/Jakarta';
 const MAX_OFFICER_RECIPIENTS = 50;
 const MAX_OFFICER_RECIPIENTS_LENGTH = 4000;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+$/;
+const MAX_CHANNEL_FIELD_LENGTH = 128;
+const MAX_WHATSAPP_GATEWAY_URL_LENGTH = 1000;
+const TELEGRAM_CHAT_ID_PATTERN = /^-?\d+$/;
+const POSITIVE_INTEGER_PATTERN = /^\d+$/;
+const CHANNEL_TEST_FALLBACK_ERROR = 'Tes kanal gagal dikirim.';
+
+const FIELD_ERROR_KEYS: ReadonlySet<string> = new Set([
+    'officer_recipients',
+    'telegram_chat_id',
+    'telegram_message_thread_id',
+    'telegram_bot_token',
+    'whatsapp_gateway_url',
+    'whatsapp_target',
+    'whatsapp_api_key',
+]);
 
 const NOTIFICATION_TOGGLES: ReadonlyArray<{
     key: NotificationToggleKey;
@@ -87,11 +147,247 @@ function validateOfficerRecipients(value: string): string | null {
     return null;
 }
 
-function collectGeneralNotificationErrors(errors: Record<string, string | undefined>): string[] {
+function threadIdToInput(value: number | null): string {
+    return typeof value === 'number' && Number.isFinite(value) ? String(value) : '';
+}
+
+function validateTelegramChatId(value: string, enabled: boolean): string | null {
+    const trimmed = value.trim();
+
+    if (trimmed === '') {
+        return enabled ? 'Chat / Group ID Telegram wajib diisi saat Telegram diaktifkan.' : null;
+    }
+
+    if (trimmed.length > MAX_CHANNEL_FIELD_LENGTH) {
+        return `Chat / Group ID Telegram maksimal ${MAX_CHANNEL_FIELD_LENGTH} karakter.`;
+    }
+
+    if (!TELEGRAM_CHAT_ID_PATTERN.test(trimmed)) {
+        return 'Chat / Group ID Telegram harus berupa angka dan boleh diawali tanda minus.';
+    }
+
+    return null;
+}
+
+function validateTelegramMessageThreadId(value: string): string | null {
+    const trimmed = value.trim();
+
+    if (trimmed === '') {
+        return null;
+    }
+
+    if (!POSITIVE_INTEGER_PATTERN.test(trimmed)) {
+        return 'Message thread ID harus berupa bilangan bulat positif.';
+    }
+
+    const parsed = Number(trimmed);
+
+    if (!Number.isSafeInteger(parsed) || parsed <= 0) {
+        return 'Message thread ID harus berupa bilangan bulat positif.';
+    }
+
+    return null;
+}
+
+function parseTelegramMessageThreadId(value: string): number | null {
+    const trimmed = value.trim();
+    const parsed = Number(trimmed);
+
+    return trimmed !== '' && Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
+function validateTelegramBotToken(value: string, enabled: boolean, tokenSet: boolean): string | null {
+    if (!enabled || tokenSet || value.trim() !== '') {
+        return null;
+    }
+
+    return 'Token bot Telegram wajib diisi saat Telegram diaktifkan.';
+}
+
+function isPrivateIpv4(host: string): boolean {
+    const match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+
+    if (!match) {
+        return false;
+    }
+
+    const octets = match.slice(1).map((part) => Number(part));
+
+    if (octets.some((octet) => octet > 255)) {
+        return true;
+    }
+
+    const [first, second, third] = octets;
+
+    return (
+        first === 0 ||
+        first === 10 ||
+        first === 127 ||
+        (first === 100 && second >= 64 && second <= 127) ||
+        (first === 169 && second === 254) ||
+        (first === 172 && second >= 16 && second <= 31) ||
+        (first === 192 && second === 168) ||
+        (first === 192 && second === 0 && third === 0) ||
+        (first === 198 && (second === 18 || second === 19)) ||
+        first >= 224
+    );
+}
+
+function isPublicIpv6Literal(host: string): boolean {
+    const inner = host.replace(/^\[|\]$/g, '').toLowerCase();
+
+    if (!inner.includes(':')) {
+        return false;
+    }
+
+    const firstHextet = inner.split(':')[0];
+
+    if (firstHextet === '') {
+        return false;
+    }
+
+    const first = Number.parseInt(firstHextet, 16);
+
+    return Number.isFinite(first) && first >= 0x2000 && first <= 0x3fff;
+}
+
+function isPrivateOrLocalHost(hostname: string): boolean {
+    const host = hostname.toLowerCase().replace(/\.+$/, '');
+
+    if (host === '') {
+        return true;
+    }
+
+    if (host.startsWith('[') || host.includes(':')) {
+        return !isPublicIpv6Literal(host);
+    }
+
+    if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal')) {
+        return true;
+    }
+
+    if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)) {
+        return isPrivateIpv4(host);
+    }
+
+    // Nama host satu label (tanpa titik) bukan domain publik.
+    return !host.includes('.');
+}
+
+function validateWhatsappGatewayUrl(value: string, enabled: boolean): string | null {
+    const trimmed = value.trim();
+
+    if (trimmed === '') {
+        return enabled ? 'URL gateway WhatsApp wajib diisi saat WhatsApp diaktifkan.' : null;
+    }
+
+    if (trimmed.length > MAX_WHATSAPP_GATEWAY_URL_LENGTH) {
+        return `URL gateway WhatsApp maksimal ${MAX_WHATSAPP_GATEWAY_URL_LENGTH} karakter.`;
+    }
+
+    if (/\s/.test(trimmed)) {
+        return 'URL gateway WhatsApp tidak boleh mengandung spasi.';
+    }
+
+    let url: URL;
+
+    try {
+        url = new URL(trimmed);
+    } catch {
+        return 'URL gateway WhatsApp tidak valid. Gunakan format https://host/path.';
+    }
+
+    if (url.protocol !== 'https:') {
+        return 'URL gateway WhatsApp harus menggunakan https://.';
+    }
+
+    if (url.port === '0') {
+        return 'URL gateway WhatsApp tidak valid. Port 0 tidak diperbolehkan.';
+    }
+
+    if (url.username !== '' || url.password !== '') {
+        return 'URL gateway WhatsApp tidak boleh berisi kredensial pengguna.';
+    }
+
+    if (trimmed.includes('?') || trimmed.includes('#') || url.search !== '' || url.hash !== '') {
+        return 'URL gateway WhatsApp tidak boleh berisi query atau fragment.';
+    }
+
+    if (isPrivateOrLocalHost(url.hostname)) {
+        return 'Host gateway WhatsApp harus host publik, bukan localhost, domain lokal, atau alamat IP privat.';
+    }
+
+    return null;
+}
+
+function validateWhatsappTarget(value: string, enabled: boolean): string | null {
+    const trimmed = value.trim();
+
+    if (trimmed === '') {
+        return enabled ? 'Nomor / target WhatsApp wajib diisi saat WhatsApp diaktifkan.' : null;
+    }
+
+    if (trimmed.length > MAX_CHANNEL_FIELD_LENGTH) {
+        return `Nomor / target WhatsApp maksimal ${MAX_CHANNEL_FIELD_LENGTH} karakter.`;
+    }
+
+    return null;
+}
+
+function validateNotificationForm(
+    data: NotificationSettingsForm,
+    saved: NotificationSettings,
+): NotificationClientErrors {
+    const errors: NotificationClientErrors = {};
+
+    const recipientsError = validateOfficerRecipients(data.officer_recipients);
+
+    if (recipientsError !== null) {
+        errors.officer_recipients = recipientsError;
+    }
+
+    const chatIdError = validateTelegramChatId(data.telegram_chat_id, data.telegram_enabled);
+
+    if (chatIdError !== null) {
+        errors.telegram_chat_id = chatIdError;
+    }
+
+    const threadIdError = validateTelegramMessageThreadId(data.telegram_message_thread_id);
+
+    if (threadIdError !== null) {
+        errors.telegram_message_thread_id = threadIdError;
+    }
+
+    const tokenError = validateTelegramBotToken(
+        data.telegram_bot_token,
+        data.telegram_enabled,
+        saved.telegram_bot_token_set,
+    );
+
+    if (tokenError !== null) {
+        errors.telegram_bot_token = tokenError;
+    }
+
+    const gatewayUrlError = validateWhatsappGatewayUrl(data.whatsapp_gateway_url, data.whatsapp_enabled);
+
+    if (gatewayUrlError !== null) {
+        errors.whatsapp_gateway_url = gatewayUrlError;
+    }
+
+    const targetError = validateWhatsappTarget(data.whatsapp_target, data.whatsapp_enabled);
+
+    if (targetError !== null) {
+        errors.whatsapp_target = targetError;
+    }
+
+    return errors;
+}
+
+function collectGeneralNotificationErrors(errors: ErrorBag): string[] {
     const messages: string[] = [];
 
     for (const [key, value] of Object.entries(errors)) {
-        if (key === 'officer_recipients' || typeof value !== 'string') {
+        if (FIELD_ERROR_KEYS.has(key) || typeof value !== 'string') {
             continue;
         }
 
@@ -103,6 +399,18 @@ function collectGeneralNotificationErrors(errors: Record<string, string | undefi
     }
 
     return messages;
+}
+
+function channelTestErrorMessage(errors: Record<string, string>, channel: ChannelKey): string {
+    const candidates = [errors.general, errors[channel], errors.channel];
+
+    for (const candidate of candidates) {
+        if (typeof candidate === 'string' && candidate.trim() !== '') {
+            return candidate.trim();
+        }
+    }
+
+    return firstErrorMessage(errors, CHANNEL_TEST_FALLBACK_ERROR);
 }
 
 function MailIcon({ className }: { className?: string }) {
@@ -202,14 +510,26 @@ export default function EmailSettingsPanel({
     const page = usePage<SharedPageProps>();
     const [sending, setSending] = useState(false);
     const [sendError, setSendError] = useState<string | null>(null);
+    const [testingTelegram, setTestingTelegram] = useState(false);
+    const [testingWhatsapp, setTestingWhatsapp] = useState(false);
+    const [telegramTestError, setTelegramTestError] = useState<string | null>(null);
+    const [whatsappTestError, setWhatsappTestError] = useState<string | null>(null);
 
-    const form = useForm<NotificationSettings>({
+    const form = useForm<NotificationSettingsForm>({
         officer_notifications_enabled: notificationSettings.officer_notifications_enabled,
         respondent_receipt_enabled: notificationSettings.respondent_receipt_enabled,
         review_notifications_enabled: notificationSettings.review_notifications_enabled,
         officer_recipients: notificationSettings.officer_recipients,
+        telegram_enabled: notificationSettings.telegram_enabled,
+        telegram_chat_id: notificationSettings.telegram_chat_id,
+        telegram_message_thread_id: threadIdToInput(notificationSettings.telegram_message_thread_id),
+        telegram_bot_token: '',
+        whatsapp_enabled: notificationSettings.whatsapp_enabled,
+        whatsapp_gateway_url: notificationSettings.whatsapp_gateway_url,
+        whatsapp_target: notificationSettings.whatsapp_target,
+        whatsapp_api_key: '',
     });
-    const [recipientsClientError, setRecipientsClientError] = useState<string | null>(null);
+    const [clientErrors, setClientErrors] = useState<NotificationClientErrors>({});
 
     useEffect(() => {
         form.setData({
@@ -217,22 +537,58 @@ export default function EmailSettingsPanel({
             respondent_receipt_enabled: notificationSettings.respondent_receipt_enabled,
             review_notifications_enabled: notificationSettings.review_notifications_enabled,
             officer_recipients: notificationSettings.officer_recipients,
+            telegram_enabled: notificationSettings.telegram_enabled,
+            telegram_chat_id: notificationSettings.telegram_chat_id,
+            telegram_message_thread_id: threadIdToInput(notificationSettings.telegram_message_thread_id),
+            telegram_bot_token: '',
+            whatsapp_enabled: notificationSettings.whatsapp_enabled,
+            whatsapp_gateway_url: notificationSettings.whatsapp_gateway_url,
+            whatsapp_target: notificationSettings.whatsapp_target,
+            whatsapp_api_key: '',
         });
-        setRecipientsClientError(null);
+        setClientErrors({});
         form.clearErrors();
     }, [
         notificationSettings.officer_notifications_enabled,
         notificationSettings.respondent_receipt_enabled,
         notificationSettings.review_notifications_enabled,
         notificationSettings.officer_recipients,
+        notificationSettings.telegram_enabled,
+        notificationSettings.telegram_chat_id,
+        notificationSettings.telegram_message_thread_id,
+        notificationSettings.telegram_bot_token_set,
+        notificationSettings.whatsapp_enabled,
+        notificationSettings.whatsapp_gateway_url,
+        notificationSettings.whatsapp_target,
+        notificationSettings.whatsapp_api_key_set,
     ]);
 
-    const serverErrors = form.errors as Record<string, string | undefined>;
-    const serverRecipientsError =
-        typeof serverErrors.officer_recipients === 'string' ? serverErrors.officer_recipients.trim() : '';
-    const recipientsError = recipientsClientError ?? (serverRecipientsError !== '' ? serverRecipientsError : undefined);
+    const serverErrors = form.errors as ErrorBag;
+
+    function serverFieldError(key: NotificationFieldErrorKey): string | undefined {
+        const message = serverErrors[key];
+
+        return typeof message === 'string' && message.trim() !== '' ? message.trim() : undefined;
+    }
+
+    const recipientsError = clientErrors.officer_recipients ?? serverFieldError('officer_recipients');
+    const telegramChatIdError = clientErrors.telegram_chat_id ?? serverFieldError('telegram_chat_id');
+    const telegramThreadIdError =
+        clientErrors.telegram_message_thread_id ?? serverFieldError('telegram_message_thread_id');
+    const telegramBotTokenError = clientErrors.telegram_bot_token ?? serverFieldError('telegram_bot_token');
+    const whatsappGatewayUrlError = clientErrors.whatsapp_gateway_url ?? serverFieldError('whatsapp_gateway_url');
+    const whatsappTargetError = clientErrors.whatsapp_target ?? serverFieldError('whatsapp_target');
+    const whatsappApiKeyError = clientErrors.whatsapp_api_key ?? serverFieldError('whatsapp_api_key');
     const generalNotificationErrors = collectGeneralNotificationErrors(serverErrors);
     const savedRecipients = parseRecipientList(notificationSettings.officer_recipients);
+    const savedTelegramChatId = notificationSettings.telegram_chat_id.trim();
+    const savedTelegramThreadId = threadIdToInput(notificationSettings.telegram_message_thread_id);
+    const savedWhatsappGatewayUrl = notificationSettings.whatsapp_gateway_url.trim();
+    const savedWhatsappTarget = notificationSettings.whatsapp_target.trim();
+    const telegramTestReady =
+        (notificationSettings.telegram_bot_token_set || form.data.telegram_bot_token.trim() !== '') &&
+        form.data.telegram_chat_id.trim() !== '';
+    const whatsappTestReady = form.data.whatsapp_gateway_url.trim() !== '' && form.data.whatsapp_target.trim() !== '';
 
     const mailer = settings.mailer.trim();
     const mailerInfo = mailerState(mailer);
@@ -240,6 +596,20 @@ export default function EmailSettingsPanel({
     const fromAddress = settings.from_address.trim();
     const queueConnection = settings.queue_connection.trim();
     const currentEmail = page.props.auth?.user?.email?.trim() ?? '';
+
+    function clearClientError(key: NotificationFieldErrorKey) {
+        form.clearErrors();
+        setClientErrors((previous) => {
+            if (!(key in previous)) {
+                return previous;
+            }
+
+            const next = { ...previous };
+            delete next[key];
+
+            return next;
+        });
+    }
 
     function handleSendTest() {
         if (!canManage || sending) {
@@ -261,6 +631,57 @@ export default function EmailSettingsPanel({
         );
     }
 
+    function handleTestChannel(channel: ChannelKey) {
+        if (!canManage) {
+            return;
+        }
+
+        if (channel === 'telegram') {
+            if (testingTelegram || !telegramTestReady) {
+                return;
+            }
+
+            setTelegramTestError(null);
+        } else {
+            if (testingWhatsapp || !whatsappTestReady) {
+                return;
+            }
+
+            setWhatsappTestError(null);
+        }
+
+        router.post(
+            '/settings/email/channels/test',
+            { channel },
+            {
+                preserveScroll: true,
+                onStart: () => {
+                    if (channel === 'telegram') {
+                        setTestingTelegram(true);
+                    } else {
+                        setTestingWhatsapp(true);
+                    }
+                },
+                onFinish: () => {
+                    if (channel === 'telegram') {
+                        setTestingTelegram(false);
+                    } else {
+                        setTestingWhatsapp(false);
+                    }
+                },
+                onError: (errors) => {
+                    const message = channelTestErrorMessage(errors, channel);
+
+                    if (channel === 'telegram') {
+                        setTelegramTestError(message);
+                    } else {
+                        setWhatsappTestError(message);
+                    }
+                },
+            },
+        );
+    }
+
     function handleSaveNotifications(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
 
@@ -270,25 +691,52 @@ export default function EmailSettingsPanel({
 
         form.clearErrors();
 
-        const clientError = validateOfficerRecipients(form.data.officer_recipients);
-        setRecipientsClientError(clientError);
+        const nextErrors = validateNotificationForm(form.data, notificationSettings);
+        setClientErrors(nextErrors);
 
-        if (clientError !== null) {
+        if (Object.values(nextErrors).some(Boolean)) {
             return;
         }
 
-        form.transform((data) => ({
-            officer_notifications_enabled: data.officer_notifications_enabled === true,
-            respondent_receipt_enabled: data.respondent_receipt_enabled === true,
-            review_notifications_enabled: data.review_notifications_enabled === true,
-            officer_recipients: data.officer_recipients.trim(),
-        }));
+        form.transform((data): NotificationSettingsPayload => {
+            const payload: NotificationSettingsPayload = {
+                officer_notifications_enabled: data.officer_notifications_enabled === true,
+                respondent_receipt_enabled: data.respondent_receipt_enabled === true,
+                review_notifications_enabled: data.review_notifications_enabled === true,
+                officer_recipients: data.officer_recipients.trim(),
+                telegram_enabled: data.telegram_enabled === true,
+                telegram_chat_id: data.telegram_chat_id.trim(),
+                telegram_message_thread_id: parseTelegramMessageThreadId(data.telegram_message_thread_id),
+                whatsapp_enabled: data.whatsapp_enabled === true,
+                whatsapp_gateway_url: data.whatsapp_gateway_url.trim(),
+                whatsapp_target: data.whatsapp_target.trim(),
+            };
+
+            const telegramBotToken = data.telegram_bot_token.trim();
+
+            if (telegramBotToken !== '') {
+                payload.telegram_bot_token = telegramBotToken;
+            }
+
+            const whatsappApiKey = data.whatsapp_api_key.trim();
+
+            if (whatsappApiKey !== '') {
+                payload.whatsapp_api_key = whatsappApiKey;
+            }
+
+            return payload;
+        });
 
         form.post('/settings/email/notifications', {
             preserveScroll: true,
             onSuccess: () => {
-                setRecipientsClientError(null);
+                setClientErrors({});
                 form.clearErrors();
+                form.setData((current) => ({
+                    ...current,
+                    telegram_bot_token: '',
+                    whatsapp_api_key: '',
+                }));
             },
         });
     }
@@ -493,8 +941,7 @@ export default function EmailSettingsPanel({
                             value={form.data.officer_recipients}
                             onChange={(event) => {
                                 form.setData('officer_recipients', event.target.value);
-                                form.clearErrors();
-                                setRecipientsClientError(null);
+                                clearClientError('officer_recipients');
                             }}
                             error={recipientsError}
                             hint="Pisahkan dengan koma. Kosongkan untuk mengirim ke semua Admin/Super Admin aktif workspace."
@@ -504,6 +951,194 @@ export default function EmailSettingsPanel({
                             spellCheck={false}
                             className="font-mono"
                         />
+
+                        <div className="flex flex-col gap-3 border-t border-black/8 pt-4">
+                            <div className="min-w-0">
+                                <h3 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                                    Kanal notifikasi
+                                </h3>
+                                <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted">
+                                    Notifikasi otomatis yang sama juga dapat dikirim ke Telegram dan/atau WhatsApp.
+                                    Kedua kanal nonaktif secara default dan boleh diisi sebelum diaktifkan.
+                                </p>
+                            </div>
+
+                            <div className="grid items-start gap-4 lg:grid-cols-2">
+                                <article aria-label="Kanal Telegram" className="surface-inset flex flex-col gap-3 p-4">
+                                    <div className="flex flex-wrap items-start justify-between gap-2">
+                                        <div className="min-w-0">
+                                            <h4 className="text-[15px] leading-snug font-semibold text-ink">
+                                                Telegram
+                                            </h4>
+                                            <p className="mt-0.5 text-xs leading-relaxed text-muted">
+                                                Kirim notifikasi ke chat atau grup melalui bot Telegram.
+                                            </p>
+                                        </div>
+                                        <Badge
+                                            tone={notificationSettings.telegram_bot_token_set ? 'success' : 'neutral'}
+                                        >
+                                            {notificationSettings.telegram_bot_token_set
+                                                ? 'Token tersimpan'
+                                                : 'Belum diisi'}
+                                        </Badge>
+                                    </div>
+
+                                    <ToggleField
+                                        id="email-channel-telegram-enabled"
+                                        label="Aktifkan Telegram"
+                                        description="Notifikasi otomatis juga dikirim melalui bot Telegram."
+                                        checked={form.data.telegram_enabled}
+                                        onChange={(checked) => {
+                                            form.setData('telegram_enabled', checked);
+                                            form.clearErrors();
+                                        }}
+                                        disabled={form.processing}
+                                    />
+
+                                    <TextField
+                                        id="email-channel-telegram-chat-id"
+                                        label="Chat / Group ID Telegram"
+                                        placeholder="-1001234567890"
+                                        value={form.data.telegram_chat_id}
+                                        onChange={(event) => {
+                                            form.setData('telegram_chat_id', event.target.value);
+                                            clearClientError('telegram_chat_id');
+                                        }}
+                                        error={telegramChatIdError}
+                                        hint="ID chat atau grup; grup biasanya diawali tanda minus."
+                                        disabled={form.processing}
+                                        autoComplete="off"
+                                        spellCheck={false}
+                                        className="font-mono"
+                                    />
+
+                                    <TextField
+                                        id="email-channel-telegram-thread-id"
+                                        label="Message thread ID (opsional)"
+                                        placeholder="Contoh: 42"
+                                        value={form.data.telegram_message_thread_id}
+                                        onChange={(event) => {
+                                            form.setData('telegram_message_thread_id', event.target.value);
+                                            clearClientError('telegram_message_thread_id');
+                                        }}
+                                        error={telegramThreadIdError}
+                                        hint="Isi hanya untuk mengirim ke topik tertentu di grup forum Telegram."
+                                        inputMode="numeric"
+                                        disabled={form.processing}
+                                        autoComplete="off"
+                                        spellCheck={false}
+                                        className="font-mono"
+                                    />
+
+                                    <TextField
+                                        id="email-channel-telegram-bot-token"
+                                        label="Token bot Telegram"
+                                        type="password"
+                                        placeholder={
+                                            notificationSettings.telegram_bot_token_set
+                                                ? 'Tersimpan — kosongkan untuk mempertahankan'
+                                                : 'Belum diisi'
+                                        }
+                                        value={form.data.telegram_bot_token}
+                                        onChange={(event) => {
+                                            form.setData('telegram_bot_token', event.target.value);
+                                            clearClientError('telegram_bot_token');
+                                        }}
+                                        error={telegramBotTokenError}
+                                        hint="Hanya ditulis; token tersimpan tidak ditampilkan kembali."
+                                        disabled={form.processing}
+                                        autoComplete="new-password"
+                                        spellCheck={false}
+                                    />
+                                </article>
+
+                                <article aria-label="Kanal WhatsApp" className="surface-inset flex flex-col gap-3 p-4">
+                                    <div className="flex flex-wrap items-start justify-between gap-2">
+                                        <div className="min-w-0">
+                                            <h4 className="text-[15px] leading-snug font-semibold text-ink">
+                                                WhatsApp
+                                            </h4>
+                                            <p className="mt-0.5 text-xs leading-relaxed text-muted">
+                                                Kirim notifikasi ke nomor atau target melalui gateway WhatsApp.
+                                            </p>
+                                        </div>
+                                        <Badge tone={notificationSettings.whatsapp_api_key_set ? 'success' : 'neutral'}>
+                                            {notificationSettings.whatsapp_api_key_set
+                                                ? 'API key tersimpan'
+                                                : 'Belum diisi'}
+                                        </Badge>
+                                    </div>
+
+                                    <ToggleField
+                                        id="email-channel-whatsapp-enabled"
+                                        label="Aktifkan WhatsApp"
+                                        description="Notifikasi otomatis juga dikirim melalui gateway WhatsApp."
+                                        checked={form.data.whatsapp_enabled}
+                                        onChange={(checked) => {
+                                            form.setData('whatsapp_enabled', checked);
+                                            form.clearErrors();
+                                        }}
+                                        disabled={form.processing}
+                                    />
+
+                                    <TextField
+                                        id="email-channel-whatsapp-gateway-url"
+                                        label="URL gateway WhatsApp"
+                                        placeholder="https://gateway.example.com/notify"
+                                        value={form.data.whatsapp_gateway_url}
+                                        onChange={(event) => {
+                                            form.setData('whatsapp_gateway_url', event.target.value);
+                                            clearClientError('whatsapp_gateway_url');
+                                        }}
+                                        error={whatsappGatewayUrlError}
+                                        hint="Wajib https:// dengan host publik; tanpa kredensial, query, atau fragment."
+                                        disabled={form.processing}
+                                        autoComplete="off"
+                                        spellCheck={false}
+                                        inputMode="url"
+                                        className="font-mono"
+                                    />
+
+                                    <TextField
+                                        id="email-channel-whatsapp-target"
+                                        label="Nomor / target WhatsApp"
+                                        placeholder="6281234567890"
+                                        value={form.data.whatsapp_target}
+                                        onChange={(event) => {
+                                            form.setData('whatsapp_target', event.target.value);
+                                            clearClientError('whatsapp_target');
+                                        }}
+                                        error={whatsappTargetError}
+                                        hint="Contoh: 6281234567890 (format internasional tanpa tanda +)."
+                                        disabled={form.processing}
+                                        autoComplete="off"
+                                        spellCheck={false}
+                                        className="font-mono"
+                                    />
+
+                                    <TextField
+                                        id="email-channel-whatsapp-api-key"
+                                        label="API key gateway WhatsApp"
+                                        type="password"
+                                        placeholder={
+                                            notificationSettings.whatsapp_api_key_set
+                                                ? 'Tersimpan — kosongkan untuk mempertahankan'
+                                                : 'Belum diisi'
+                                        }
+                                        value={form.data.whatsapp_api_key}
+                                        onChange={(event) => {
+                                            form.setData('whatsapp_api_key', event.target.value);
+                                            clearClientError('whatsapp_api_key');
+                                        }}
+                                        error={whatsappApiKeyError}
+                                        hint="Opsional; hanya ditulis dan tidak ditampilkan kembali."
+                                        disabled={form.processing}
+                                        autoComplete="new-password"
+                                        spellCheck={false}
+                                    />
+                                </article>
+                            </div>
+                        </div>
 
                         {generalNotificationErrors.length > 0 ? (
                             <div
@@ -560,6 +1195,113 @@ export default function EmailSettingsPanel({
                             </div>
                         </dl>
 
+                        <div className="flex flex-col gap-3 border-t border-black/8 pt-4">
+                            <div className="min-w-0">
+                                <h3 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                                    Kanal notifikasi
+                                </h3>
+                                <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted">
+                                    Ringkasan konfigurasi kanal Telegram dan WhatsApp yang tersimpan.
+                                </p>
+                            </div>
+
+                            <div className="grid items-start gap-4 lg:grid-cols-2">
+                                <article aria-label="Kanal Telegram" className="surface-inset flex flex-col gap-3 p-4">
+                                    <div className="flex flex-wrap items-start justify-between gap-2">
+                                        <div className="min-w-0">
+                                            <h4 className="text-[15px] leading-snug font-semibold text-ink">
+                                                Telegram
+                                            </h4>
+                                            <p className="mt-0.5 text-xs leading-relaxed text-muted">
+                                                Notifikasi otomatis melalui bot Telegram.
+                                            </p>
+                                        </div>
+                                        <Badge tone={notificationSettings.telegram_enabled ? 'success' : 'neutral'}>
+                                            {notificationSettings.telegram_enabled ? 'Aktif' : 'Nonaktif'}
+                                        </Badge>
+                                    </div>
+
+                                    <dl className="flex flex-col gap-2 text-[13px]">
+                                        <div className="flex items-start justify-between gap-3">
+                                            <dt className="shrink-0 text-muted">Chat / Group ID</dt>
+                                            <dd className="min-w-0 text-right font-mono text-xs break-all text-ink/85">
+                                                {savedTelegramChatId || '—'}
+                                            </dd>
+                                        </div>
+                                        <div className="flex items-start justify-between gap-3">
+                                            <dt className="shrink-0 text-muted">Message thread ID</dt>
+                                            <dd className="min-w-0 text-right font-mono text-xs text-ink/85">
+                                                {savedTelegramThreadId || '—'}
+                                            </dd>
+                                        </div>
+                                        <div className="flex items-center justify-between gap-3">
+                                            <dt className="text-muted">Token bot</dt>
+                                            <dd>
+                                                <Badge
+                                                    tone={
+                                                        notificationSettings.telegram_bot_token_set
+                                                            ? 'success'
+                                                            : 'neutral'
+                                                    }
+                                                >
+                                                    {notificationSettings.telegram_bot_token_set
+                                                        ? 'Tersimpan'
+                                                        : 'Belum diisi'}
+                                                </Badge>
+                                            </dd>
+                                        </div>
+                                    </dl>
+                                </article>
+
+                                <article aria-label="Kanal WhatsApp" className="surface-inset flex flex-col gap-3 p-4">
+                                    <div className="flex flex-wrap items-start justify-between gap-2">
+                                        <div className="min-w-0">
+                                            <h4 className="text-[15px] leading-snug font-semibold text-ink">
+                                                WhatsApp
+                                            </h4>
+                                            <p className="mt-0.5 text-xs leading-relaxed text-muted">
+                                                Notifikasi otomatis melalui gateway WhatsApp.
+                                            </p>
+                                        </div>
+                                        <Badge tone={notificationSettings.whatsapp_enabled ? 'success' : 'neutral'}>
+                                            {notificationSettings.whatsapp_enabled ? 'Aktif' : 'Nonaktif'}
+                                        </Badge>
+                                    </div>
+
+                                    <dl className="flex flex-col gap-2 text-[13px]">
+                                        <div className="flex items-start justify-between gap-3">
+                                            <dt className="shrink-0 text-muted">URL gateway</dt>
+                                            <dd className="min-w-0 text-right font-mono text-xs break-all text-ink/85">
+                                                {savedWhatsappGatewayUrl || '—'}
+                                            </dd>
+                                        </div>
+                                        <div className="flex items-start justify-between gap-3">
+                                            <dt className="shrink-0 text-muted">Nomor / target</dt>
+                                            <dd className="min-w-0 text-right font-mono text-xs break-all text-ink/85">
+                                                {savedWhatsappTarget || '—'}
+                                            </dd>
+                                        </div>
+                                        <div className="flex items-center justify-between gap-3">
+                                            <dt className="text-muted">API key</dt>
+                                            <dd>
+                                                <Badge
+                                                    tone={
+                                                        notificationSettings.whatsapp_api_key_set
+                                                            ? 'success'
+                                                            : 'neutral'
+                                                    }
+                                                >
+                                                    {notificationSettings.whatsapp_api_key_set
+                                                        ? 'Tersimpan'
+                                                        : 'Belum diisi'}
+                                                </Badge>
+                                            </dd>
+                                        </div>
+                                    </dl>
+                                </article>
+                            </div>
+                        </div>
+
                         <p
                             role="note"
                             className="rounded-2xl border border-black/5 bg-black/[0.02] px-4 py-3 text-xs leading-relaxed text-muted"
@@ -570,6 +1312,46 @@ export default function EmailSettingsPanel({
                     </div>
                 )}
             </section>
+
+            {canManage ? (
+                <section aria-label="Tes kanal" className="card-surface flex flex-col gap-4 p-6">
+                    <div className="min-w-0">
+                        <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                            Tes kanal
+                        </h2>
+                        <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted">
+                            Kirim pesan tes ke Telegram atau WhatsApp memakai konfigurasi yang tersimpan untuk
+                            memverifikasi koneksi kanal. Pesan tes dikirim langsung oleh server; kanal nonaktif tetap
+                            dapat diuji selama kredensial dan tujuan sudah lengkap.
+                        </p>
+                    </div>
+
+                    <div className="grid items-start gap-4 lg:grid-cols-2">
+                        <ChannelTestPanel
+                            title="Telegram"
+                            description="Pesan tes dikirim ke chat atau grup Telegram yang tersimpan."
+                            enabled={notificationSettings.telegram_enabled}
+                            ready={telegramTestReady}
+                            hint="Simpan konfigurasi terlebih dahulu. Token bot dan chat/group ID perlu diisi agar pesan tes dapat dikirim."
+                            testing={testingTelegram}
+                            error={telegramTestError}
+                            testLabel="Tes Telegram"
+                            onTest={() => handleTestChannel('telegram')}
+                        />
+                        <ChannelTestPanel
+                            title="WhatsApp"
+                            description="Pesan tes dikirim ke nomor atau target WhatsApp melalui gateway yang tersimpan."
+                            enabled={notificationSettings.whatsapp_enabled}
+                            ready={whatsappTestReady}
+                            hint="Simpan konfigurasi terlebih dahulu. URL gateway dan nomor/target WhatsApp perlu diisi agar pesan tes dapat dikirim."
+                            testing={testingWhatsapp}
+                            error={whatsappTestError}
+                            testLabel="Tes WhatsApp"
+                            onTest={() => handleTestChannel('whatsapp')}
+                        />
+                    </div>
+                </section>
+            ) : null}
 
             <section aria-label="Antrean dan riwayat email" className="card-surface flex flex-col gap-4 p-6">
                 <div className="flex flex-wrap items-start justify-between gap-3">
@@ -601,6 +1383,65 @@ export default function EmailSettingsPanel({
                 )}
             </section>
         </div>
+    );
+}
+
+interface ChannelTestPanelProps {
+    title: string;
+    description: string;
+    enabled: boolean;
+    ready: boolean;
+    hint: string;
+    testing: boolean;
+    error: string | null;
+    testLabel: string;
+    onTest: () => void;
+}
+
+function ChannelTestPanel({
+    title,
+    description,
+    enabled,
+    ready,
+    hint,
+    testing,
+    error,
+    testLabel,
+    onTest,
+}: ChannelTestPanelProps) {
+    return (
+        <article aria-label={`Tes ${title}`} className="surface-inset flex flex-col gap-3 p-4">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0">
+                    <h3 className="text-[15px] leading-snug font-semibold text-ink">{title}</h3>
+                    <p className="mt-0.5 text-xs leading-relaxed text-muted">{description}</p>
+                </div>
+                <Badge tone={enabled ? 'success' : 'neutral'}>{enabled ? 'Aktif' : 'Nonaktif'}</Badge>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+                <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={onTest}
+                    disabled={!ready || testing}
+                    aria-busy={testing}
+                >
+                    {testing ? 'Mengirim…' : testLabel}
+                </Button>
+            </div>
+
+            {!ready ? <p className="text-xs leading-relaxed text-muted">{hint}</p> : null}
+
+            {error ? (
+                <p
+                    role="alert"
+                    className="rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-[13px] leading-relaxed text-rose-800"
+                >
+                    {error}
+                </p>
+            ) : null}
+        </article>
     );
 }
 

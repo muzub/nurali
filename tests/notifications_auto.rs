@@ -135,7 +135,15 @@ async fn notification_settings_api_enforces_permissions_validates_and_normalizes
         "officer_notifications_enabled": false,
         "respondent_receipt_enabled": false,
         "review_notifications_enabled": false,
-        "officer_recipients": ""
+        "officer_recipients": "",
+        "telegram_enabled": false,
+        "telegram_chat_id": "",
+        "telegram_message_thread_id": null,
+        "telegram_bot_token_set": false,
+        "whatsapp_enabled": false,
+        "whatsapp_gateway_url": "",
+        "whatsapp_target": "",
+        "whatsapp_api_key_set": false
     });
     app.get("/api/v1/workspace/notification-settings")
         .token(DEMO_API_TOKEN)
@@ -218,7 +226,15 @@ async fn notification_settings_api_enforces_permissions_validates_and_normalizes
             "officer_notifications_enabled": true,
             "respondent_receipt_enabled": false,
             "review_notifications_enabled": true,
-            "officer_recipients": "officer1@example.test,officer2@example.test,officer3@example.test"
+            "officer_recipients": "officer1@example.test,officer2@example.test,officer3@example.test",
+            "telegram_enabled": false,
+            "telegram_chat_id": "",
+            "telegram_message_thread_id": null,
+            "telegram_bot_token_set": false,
+            "whatsapp_enabled": false,
+            "whatsapp_gateway_url": "",
+            "whatsapp_target": "",
+            "whatsapp_api_key_set": false
         })
     );
     app.get("/api/v1/workspace/notification-settings")
@@ -269,7 +285,15 @@ async fn notification_settings_api_enforces_permissions_validates_and_normalizes
             "officer_notifications_enabled": true,
             "respondent_receipt_enabled": true,
             "review_notifications_enabled": true,
-            "officer_recipients": "lead@example.test"
+            "officer_recipients": "lead@example.test",
+            "telegram_enabled": false,
+            "telegram_chat_id": "",
+            "telegram_message_thread_id": null,
+            "telegram_bot_token_set": false,
+            "whatsapp_enabled": false,
+            "whatsapp_gateway_url": "",
+            "whatsapp_target": "",
+            "whatsapp_api_key_set": false
         })
     );
     app.get("/api/v1/workspace/notification-settings")
@@ -330,7 +354,15 @@ async fn notification_settings_api_enforces_permissions_validates_and_normalizes
             "officer_notifications_enabled": false,
             "respondent_receipt_enabled": true,
             "review_notifications_enabled": false,
-            "officer_recipients": "other.officer@example.test"
+            "officer_recipients": "other.officer@example.test",
+            "telegram_enabled": false,
+            "telegram_chat_id": "",
+            "telegram_message_thread_id": null,
+            "telegram_bot_token_set": false,
+            "whatsapp_enabled": false,
+            "whatsapp_gateway_url": "",
+            "whatsapp_target": "",
+            "whatsapp_api_key_set": false
         })
     );
     app.get("/api/v1/workspace/notification-settings")

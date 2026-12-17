@@ -13,11 +13,17 @@ use crate::dto::notifications::{
     UpdateNotificationSettingsInput,
 };
 use crate::dto::pages::{FieldDto, SubmissionAnswerDto};
-use crate::jobs::SendOutboxEmailJob;
+use crate::jobs::{SendChannelAlertJob, SendOutboxEmailJob};
 use crate::services::audit;
 use crate::services::message_templates;
+use crate::services::notification_channels::{self, CHANNEL_TELEGRAM, CHANNEL_WHATSAPP};
 use crate::services::pages::is_input_field;
 use crate::support::AppError;
+
+pub use crate::services::notification_channels::{
+    ChannelConfig, format_channel_alert, is_safe_public_https_url, load_channel_settings, send_telegram,
+    send_test_channel, send_whatsapp,
+};
 
 const DEFAULT_LIMIT: i64 = 50;
 const MAX_LIMIT: i64 = 200;
@@ -28,6 +34,10 @@ const MAX_ERROR_CHARS: usize = 500;
 const MAX_OFFICER_RECIPIENTS: usize = 50;
 const MAX_OFFICER_RECIPIENT_CHARS: usize = 4000;
 const MAX_FALLBACK_OFFICER_RECIPIENTS: usize = 20;
+const MAX_CHAT_ID_CHARS: usize = 128;
+const MAX_CHANNEL_SECRET_CHARS: usize = 500;
+const MAX_GATEWAY_URL_CHARS: usize = 1000;
+const MAX_TARGET_CHARS: usize = 128;
 const STATUS_PENDING: &str = "pending";
 const DEFAULT_PURPOSE: &str = "system";
 const PURPOSE_SYSTEM_TEST: &str = "system_test";
@@ -69,12 +79,20 @@ struct TestRecipientRow {
     workspace_name: String,
 }
 
-#[derive(db::FromRow)]
+#[derive(db::FromRow, Default)]
 struct NotificationSettingsRow {
     officer_notifications_enabled: bool,
     respondent_receipt_enabled: bool,
     review_notifications_enabled: bool,
     officer_recipients: String,
+    telegram_enabled: bool,
+    telegram_bot_token_enc: String,
+    telegram_chat_id: String,
+    telegram_message_thread_id: Option<i64>,
+    whatsapp_enabled: bool,
+    whatsapp_gateway_url: String,
+    whatsapp_target: String,
+    whatsapp_api_key_enc: String,
 }
 
 impl NotificationSettingsRow {
@@ -84,8 +102,27 @@ impl NotificationSettingsRow {
             respondent_receipt_enabled: self.respondent_receipt_enabled,
             review_notifications_enabled: self.review_notifications_enabled,
             officer_recipients: self.officer_recipients,
+            telegram_enabled: self.telegram_enabled,
+            telegram_chat_id: self.telegram_chat_id,
+            telegram_message_thread_id: self.telegram_message_thread_id,
+            telegram_bot_token_set: !self.telegram_bot_token_enc.trim().is_empty(),
+            whatsapp_enabled: self.whatsapp_enabled,
+            whatsapp_gateway_url: self.whatsapp_gateway_url,
+            whatsapp_target: self.whatsapp_target,
+            whatsapp_api_key_set: !self.whatsapp_api_key_enc.trim().is_empty(),
         }
     }
+}
+
+struct ResolvedChannelSettings {
+    telegram_enabled: bool,
+    telegram_bot_token_enc: String,
+    telegram_chat_id: String,
+    telegram_message_thread_id: Option<i64>,
+    whatsapp_enabled: bool,
+    whatsapp_gateway_url: String,
+    whatsapp_target: String,
+    whatsapp_api_key_enc: String,
 }
 
 #[derive(db::FromRow)]
@@ -177,16 +214,20 @@ pub async fn get_settings(auth: &AuthUser) -> Result<NotificationSettingsDto, Ap
 }
 
 pub async fn load_settings_for_workspace(workspace_id: Uuid) -> Result<NotificationSettingsDto, AppError> {
-    let row = db::query!(
+    Ok(load_settings_row(workspace_id).await?.unwrap_or_default().into_dto())
+}
+
+async fn load_settings_row(workspace_id: Uuid) -> Result<Option<NotificationSettingsRow>, AppError> {
+    Ok(db::query!(
         "SELECT officer_notifications_enabled, respondent_receipt_enabled, review_notifications_enabled,
-                officer_recipients
+                officer_recipients, telegram_enabled, telegram_bot_token_enc, telegram_chat_id,
+                telegram_message_thread_id, whatsapp_enabled, whatsapp_gateway_url, whatsapp_target,
+                whatsapp_api_key_enc
          FROM workspace_notification_settings
          WHERE workspace_id = {workspace_id}"
     )
     .select_one_as::<NotificationSettingsRow>()
-    .await?;
-
-    Ok(row.map(NotificationSettingsRow::into_dto).unwrap_or_default())
+    .await?)
 }
 
 pub async fn update_settings(
@@ -203,11 +244,22 @@ pub async fn update_settings(
     } else {
         officer_recipients.split(',').count()
     };
+    let current = load_settings_row(auth.workspace_id).await?.unwrap_or_default();
+    let channels = resolve_channel_settings(&current, &input)?;
+
     let settings = NotificationSettingsDto {
         officer_notifications_enabled: input.officer_notifications_enabled,
         respondent_receipt_enabled: input.respondent_receipt_enabled,
         review_notifications_enabled: input.review_notifications_enabled,
         officer_recipients,
+        telegram_enabled: channels.telegram_enabled,
+        telegram_chat_id: channels.telegram_chat_id.clone(),
+        telegram_message_thread_id: channels.telegram_message_thread_id,
+        telegram_bot_token_set: !channels.telegram_bot_token_enc.trim().is_empty(),
+        whatsapp_enabled: channels.whatsapp_enabled,
+        whatsapp_gateway_url: channels.whatsapp_gateway_url.clone(),
+        whatsapp_target: channels.whatsapp_target.clone(),
+        whatsapp_api_key_set: !channels.whatsapp_api_key_enc.trim().is_empty(),
     };
 
     let workspace_id = auth.workspace_id;
@@ -216,18 +268,39 @@ pub async fn update_settings(
     let respondent_receipt_enabled = settings.respondent_receipt_enabled;
     let review_notifications_enabled = settings.review_notifications_enabled;
     let officer_recipients = settings.officer_recipients.clone();
+    let telegram_enabled = channels.telegram_enabled;
+    let telegram_bot_token_enc = channels.telegram_bot_token_enc;
+    let telegram_chat_id = channels.telegram_chat_id;
+    let telegram_message_thread_id = channels.telegram_message_thread_id;
+    let whatsapp_enabled = channels.whatsapp_enabled;
+    let whatsapp_gateway_url = channels.whatsapp_gateway_url;
+    let whatsapp_target = channels.whatsapp_target;
+    let whatsapp_api_key_enc = channels.whatsapp_api_key_enc;
 
     db::query!(
         "INSERT INTO workspace_notification_settings
          (workspace_id, officer_notifications_enabled, respondent_receipt_enabled, review_notifications_enabled,
-          officer_recipients, updated_at, updated_by)
+          officer_recipients, telegram_enabled, telegram_bot_token_enc, telegram_chat_id,
+          telegram_message_thread_id, whatsapp_enabled, whatsapp_gateway_url, whatsapp_target,
+          whatsapp_api_key_enc, updated_at, updated_by)
          VALUES ({workspace_id}, {officer_notifications_enabled}, {respondent_receipt_enabled},
-                 {review_notifications_enabled}, {officer_recipients}, clock_timestamp(), {updated_by})
+                 {review_notifications_enabled}, {officer_recipients}, {telegram_enabled},
+                 {telegram_bot_token_enc}, {telegram_chat_id}, {telegram_message_thread_id},
+                 {whatsapp_enabled}, {whatsapp_gateway_url}, {whatsapp_target}, {whatsapp_api_key_enc},
+                 clock_timestamp(), {updated_by})
          ON CONFLICT (workspace_id) DO UPDATE
          SET officer_notifications_enabled = EXCLUDED.officer_notifications_enabled,
              respondent_receipt_enabled = EXCLUDED.respondent_receipt_enabled,
              review_notifications_enabled = EXCLUDED.review_notifications_enabled,
              officer_recipients = EXCLUDED.officer_recipients,
+             telegram_enabled = EXCLUDED.telegram_enabled,
+             telegram_bot_token_enc = EXCLUDED.telegram_bot_token_enc,
+             telegram_chat_id = EXCLUDED.telegram_chat_id,
+             telegram_message_thread_id = EXCLUDED.telegram_message_thread_id,
+             whatsapp_enabled = EXCLUDED.whatsapp_enabled,
+             whatsapp_gateway_url = EXCLUDED.whatsapp_gateway_url,
+             whatsapp_target = EXCLUDED.whatsapp_target,
+             whatsapp_api_key_enc = EXCLUDED.whatsapp_api_key_enc,
              updated_at = clock_timestamp(),
              updated_by = EXCLUDED.updated_by"
     )
@@ -244,11 +317,164 @@ pub async fn update_settings(
             "respondent_receipt_enabled": respondent_receipt_enabled,
             "review_notifications_enabled": review_notifications_enabled,
             "recipient_count": recipient_count,
+            "telegram_enabled": telegram_enabled,
+            "whatsapp_enabled": whatsapp_enabled,
         }),
     )
     .await;
 
     Ok(settings)
+}
+
+fn resolve_channel_settings(
+    current: &NotificationSettingsRow,
+    input: &UpdateNotificationSettingsInput,
+) -> Result<ResolvedChannelSettings, AppError> {
+    let telegram_enabled = input.telegram_enabled.unwrap_or(current.telegram_enabled);
+    let telegram_chat_id = input
+        .telegram_chat_id
+        .as_deref()
+        .map(str::trim)
+        .map(str::to_owned)
+        .unwrap_or_else(|| current.telegram_chat_id.trim().to_owned());
+    if telegram_chat_id.chars().count() > MAX_CHAT_ID_CHARS {
+        return Err(validation_error(
+            "telegram_chat_id",
+            "telegram chat id may not be greater than 128 characters",
+        ));
+    }
+    if telegram_chat_id
+        .chars()
+        .any(|character| character.is_whitespace() || character.is_control())
+    {
+        return Err(validation_error("telegram_chat_id", "telegram chat id is invalid"));
+    }
+
+    let telegram_bot_token_enc = match nonblank(input.telegram_bot_token.as_deref()) {
+        Some(raw) => {
+            if raw.chars().count() > MAX_CHANNEL_SECRET_CHARS {
+                return Err(validation_error(
+                    "telegram_bot_token",
+                    "telegram bot token may not be greater than 500 characters",
+                ));
+            }
+            laravel::crypt::encrypt_string(raw)?
+        }
+        None => current.telegram_bot_token_enc.clone(),
+    };
+
+    let telegram_message_thread_id = input.telegram_message_thread_id;
+    if let Some(thread_id) = telegram_message_thread_id
+        && thread_id <= 0
+    {
+        return Err(validation_error(
+            "telegram_message_thread_id",
+            "message thread id must be positive",
+        ));
+    }
+
+    if telegram_enabled {
+        if !secret_is_usable(&telegram_bot_token_enc) {
+            return Err(validation_error("telegram_bot_token", "telegram bot token is required"));
+        }
+        if telegram_chat_id.is_empty() {
+            return Err(validation_error("telegram_chat_id", "telegram chat id is required"));
+        }
+        if !is_valid_telegram_chat_id(&telegram_chat_id) {
+            return Err(validation_error("telegram_chat_id", "telegram chat id is invalid"));
+        }
+    }
+
+    let whatsapp_enabled = input.whatsapp_enabled.unwrap_or(current.whatsapp_enabled);
+    let whatsapp_gateway_url = input
+        .whatsapp_gateway_url
+        .as_deref()
+        .map(str::trim)
+        .map(str::to_owned)
+        .unwrap_or_else(|| current.whatsapp_gateway_url.trim().to_owned());
+    if whatsapp_gateway_url.chars().count() > MAX_GATEWAY_URL_CHARS {
+        return Err(validation_error(
+            "whatsapp_gateway_url",
+            "whatsapp gateway url may not be greater than 1000 characters",
+        ));
+    }
+    let whatsapp_target = input
+        .whatsapp_target
+        .as_deref()
+        .map(str::trim)
+        .map(str::to_owned)
+        .unwrap_or_else(|| current.whatsapp_target.trim().to_owned());
+    if whatsapp_target.chars().count() > MAX_TARGET_CHARS {
+        return Err(validation_error(
+            "whatsapp_target",
+            "whatsapp target may not be greater than 128 characters",
+        ));
+    }
+    if whatsapp_target.chars().any(char::is_control) {
+        return Err(validation_error("whatsapp_target", "whatsapp target is invalid"));
+    }
+    let whatsapp_api_key_enc = match nonblank(input.whatsapp_api_key.as_deref()) {
+        Some(raw) => {
+            if raw.chars().count() > MAX_CHANNEL_SECRET_CHARS {
+                return Err(validation_error(
+                    "whatsapp_api_key",
+                    "whatsapp api key may not be greater than 500 characters",
+                ));
+            }
+            laravel::crypt::encrypt_string(raw)?
+        }
+        None => current.whatsapp_api_key_enc.clone(),
+    };
+    if whatsapp_enabled {
+        if !notification_channels::is_safe_public_https_url(&whatsapp_gateway_url) {
+            return Err(validation_error(
+                "whatsapp_gateway_url",
+                "whatsapp gateway url must be a safe public https url",
+            ));
+        }
+        if whatsapp_target.is_empty() {
+            return Err(validation_error("whatsapp_target", "whatsapp target is required"));
+        }
+    }
+
+    Ok(ResolvedChannelSettings {
+        telegram_enabled,
+        telegram_bot_token_enc,
+        telegram_chat_id,
+        telegram_message_thread_id,
+        whatsapp_enabled,
+        whatsapp_gateway_url,
+        whatsapp_target,
+        whatsapp_api_key_enc,
+    })
+}
+
+fn nonblank(value: Option<&str>) -> Option<&str> {
+    value.map(str::trim).filter(|value| !value.is_empty())
+}
+
+fn secret_is_usable(encrypted: &str) -> bool {
+    let encrypted = encrypted.trim();
+    !encrypted.is_empty() && laravel::crypt::decrypt_string(encrypted).is_ok_and(|plain| !plain.trim().is_empty())
+}
+
+fn is_valid_telegram_chat_id(chat_id: &str) -> bool {
+    if let Some(username) = chat_id.strip_prefix('@') {
+        return !username.is_empty()
+            && username.chars().count() <= 32
+            && username
+                .chars()
+                .all(|character| character.is_ascii_alphanumeric() || character == '_');
+    }
+    let digits = chat_id.strip_prefix('-').unwrap_or(chat_id);
+    !digits.is_empty() && digits.chars().all(|character| character.is_ascii_digit())
+}
+
+fn validation_error(field: &'static str, message: &str) -> AppError {
+    AppError::Validation {
+        field,
+        message: message.to_owned(),
+    }
 }
 
 fn normalize_officer_recipients(raw: &str) -> Result<String, AppError> {
@@ -472,7 +698,32 @@ pub async fn send_test_email(auth: &AuthUser) -> Result<EmailOutboxItemDto, AppE
 
 pub async fn notify_submission_created(context: SubmissionNotificationContext) -> Result<(), AppError> {
     let settings = load_settings_for_workspace(context.workspace_id).await?;
-    if !settings.officer_notifications_enabled && !settings.respondent_receipt_enabled {
+    let email_enabled = settings.officer_notifications_enabled || settings.respondent_receipt_enabled;
+    let channels = if settings.telegram_enabled || settings.whatsapp_enabled {
+        match notification_channels::load_channel_settings(context.workspace_id).await {
+            Ok(config) => Some(config),
+            Err(error) => {
+                tracing::warn!(%error, "notification channel settings could not be loaded");
+                None
+            }
+        }
+    } else {
+        None
+    };
+    let telegram_ready = channels.as_ref().is_some_and(|config| {
+        config.telegram_enabled
+            && config
+                .telegram_bot_token
+                .as_deref()
+                .is_some_and(|token| !token.trim().is_empty())
+            && !config.telegram_chat_id.trim().is_empty()
+    });
+    let whatsapp_ready = channels.as_ref().is_some_and(|config| {
+        config.whatsapp_enabled
+            && !config.whatsapp_gateway_url.trim().is_empty()
+            && !config.whatsapp_target.trim().is_empty()
+    });
+    if !email_enabled && !telegram_ready && !whatsapp_ready {
         return Ok(());
     }
 
@@ -480,12 +731,58 @@ pub async fn notify_submission_created(context: SubmissionNotificationContext) -
     let form_title = context.page_title.trim().to_owned();
     let receipt_number = context.receipt_number.trim().to_owned();
     let submitted_at = context.submitted_at.format("%Y-%m-%d %H:%M:%S UTC");
-    let response_details = build_response_details(&context.fields, &context.answers);
+    let detail_lines = build_response_detail_lines(&context.fields, &context.answers);
+    let response_details = if detail_lines.is_empty() {
+        "-".to_owned()
+    } else {
+        detail_lines.join("\n")
+    };
     let response_url = absolute_app_url(&format!(
         "/responses?asset={}&submission={}",
         context.asset_id, context.submission_id
     ));
     let verify_url = absolute_app_url(&format!("/p/{}?receipt={receipt_number}", context.slug.trim()));
+
+    if telegram_ready {
+        let text = notification_channels::format_channel_alert(
+            &form_title,
+            &receipt_number,
+            &submitted_at,
+            &detail_lines,
+            Some(&response_url),
+            true,
+        );
+        if let Err(error) = (SendChannelAlertJob {
+            workspace_id: context.workspace_id,
+            channel: CHANNEL_TELEGRAM.to_owned(),
+            text,
+        })
+        .dispatch()
+        .await
+        {
+            tracing::warn!(%error, "telegram alert job could not be dispatched");
+        }
+    }
+    if whatsapp_ready {
+        let text = notification_channels::format_channel_alert(
+            &form_title,
+            &receipt_number,
+            &submitted_at,
+            &detail_lines,
+            Some(&response_url),
+            false,
+        );
+        if let Err(error) = (SendChannelAlertJob {
+            workspace_id: context.workspace_id,
+            channel: CHANNEL_WHATSAPP.to_owned(),
+            text,
+        })
+        .dispatch()
+        .await
+        {
+            tracing::warn!(%error, "whatsapp alert job could not be dispatched");
+        }
+    }
 
     if settings.officer_notifications_enabled {
         let recipients = match resolve_officer_recipients(context.workspace_id, &settings.officer_recipients).await {
@@ -664,7 +961,7 @@ async fn resolve_officer_recipients(workspace_id: Uuid, configured: &str) -> Res
     Ok(fallback)
 }
 
-fn build_response_details(fields: &[FieldDto], answers: &BTreeMap<String, SubmissionAnswerDto>) -> String {
+fn build_response_detail_lines(fields: &[FieldDto], answers: &BTreeMap<String, SubmissionAnswerDto>) -> Vec<String> {
     let mut lines = Vec::new();
     for field in fields {
         if !is_input_field(&field.field_type) {
@@ -700,11 +997,7 @@ fn build_response_details(fields: &[FieldDto], answers: &BTreeMap<String, Submis
         lines.push(format!("{label}: {value}"));
     }
 
-    if lines.is_empty() {
-        "-".to_owned()
-    } else {
-        lines.join("\n")
-    }
+    lines
 }
 
 fn display_answer_value(value: &Value) -> String {

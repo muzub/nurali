@@ -5,8 +5,8 @@ use laravel::rate_limit::{self, Limit};
 
 use crate::auth::Principal;
 use crate::dto::notifications::{
-    EmailOutboxItemDto, EmailOutboxListDto, EmailOutboxQuery, NotificationSettingsDto,
-    UpdateNotificationSettingsRequest,
+    EmailOutboxItemDto, EmailOutboxListDto, EmailOutboxQuery, NotificationChannelTestResponse, NotificationSettingsDto,
+    TestNotificationChannelRequest, UpdateNotificationSettingsRequest,
 };
 use crate::http::handlers::master_data_support::decode_json;
 use crate::services::notifications;
@@ -50,4 +50,15 @@ pub async fn notification_settings_update(
     let request: UpdateNotificationSettingsRequest = decode_json(body.as_ref())?;
 
     Ok(Json(notifications::update_settings(&auth, request.into()).await?))
+}
+
+pub async fn test_channel(
+    Authenticated(principal): Authenticated<Principal>,
+    body: Bytes,
+) -> laravel::Result<Json<NotificationChannelTestResponse>> {
+    let auth = principal.auth_user();
+    let request: TestNotificationChannelRequest = decode_json(body.as_ref())?;
+    let message = notifications::send_test_channel(&auth, &request.channel).await?;
+
+    Ok(Json(NotificationChannelTestResponse { success: true, message }))
 }

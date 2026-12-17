@@ -73,6 +73,7 @@ pub fn routes(route: &mut Router) {
         );
         route.get("/workspace/email-outbox", notifications::index);
         route.post("/workspace/email-outbox/test", notifications::send_test_email);
+        route.post("/workspace/notification-channels/test", notifications::test_channel);
 
         route.get("/system-health", operations::system_health);
         route.get("/maintenance", operations::maintenance);

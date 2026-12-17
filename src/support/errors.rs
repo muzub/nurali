@@ -266,6 +266,9 @@ pub enum AppError {
     #[error("Maintenance status is unavailable. Keep your input and try again later.")]
     #[status(503)]
     MaintenanceUnavailable,
+    #[error("{0}")]
+    #[status(502)]
+    ChannelDeliveryFailed(String),
     #[error("An internal error occurred")]
     #[status(500)]
     InternalError,
@@ -363,6 +366,7 @@ impl AppError {
             Self::MaintenanceConflict => "MAINTENANCE_CONFLICT",
             Self::MaintenanceActive => "MAINTENANCE_ACTIVE",
             Self::MaintenanceUnavailable => "MAINTENANCE_UNAVAILABLE",
+            Self::ChannelDeliveryFailed(_) => "CHANNEL_DELIVERY_FAILED",
             Self::InternalError | Self::Internal(_) => "INTERNAL_ERROR",
         }
     }
@@ -454,6 +458,7 @@ pub fn web_validation(error: AppError) -> laravel::Error {
         AppError::MaintenanceConflict => InvalidInput::new()
             .with("general", "Maintenance changed. Refresh before trying again.")
             .into(),
+        AppError::ChannelDeliveryFailed(message) => InvalidInput::new().with("general", message).into(),
         error => error.into(),
     }
 }

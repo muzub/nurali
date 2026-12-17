@@ -86,6 +86,14 @@ const EMPTY_NOTIFICATION_SETTINGS: NotificationSettings = {
     respondent_receipt_enabled: false,
     review_notifications_enabled: false,
     officer_recipients: '',
+    telegram_enabled: false,
+    telegram_chat_id: '',
+    telegram_message_thread_id: null,
+    telegram_bot_token_set: false,
+    whatsapp_enabled: false,
+    whatsapp_gateway_url: '',
+    whatsapp_target: '',
+    whatsapp_api_key_set: false,
 };
 
 const EMPTY_SYSTEM_HEALTH: SystemHealth = {

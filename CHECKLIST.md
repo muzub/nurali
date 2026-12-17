@@ -4,9 +4,9 @@ Status per **17 Desember 2026**.
 
 - Commit terakhir terverifikasi: `9991933` — *Process exports asynchronously and generate real ZIP archives* (`1a9f44f` auto notifications; `fe7e243` microsites; `c1577e2` backup/restore; `861a35d` operations; `fb0a19c` email outbox; `ca71175` trusted hosts; `41672c7` session controls/UI/sample data; `aa06bc0`/`98c71d0` CI & worker fixes)
 - CI terakhir (self-hosted 4 runner): **run `49984896350` sukses** (Rust 1m34s, Frontend 20s)
-- Test suite: **499 passed, 0 failed** (56 target test); `cargo clippy --all-targets -- -D warnings` bersih, `cargo fmt --check` bersih
+- Test suite: **514 passed, 0 failed** (57 target test); `cargo clippy --all-targets -- -D warnings` bersih, `cargo fmt --check` bersih
 - Frontend: `npm run types:check`, `npm run check` (158 file, 150 diperiksa), `npm run build` bersih
-- Migrasi: **40** (`migrate:fresh --seed` sukses; + `workspace_notification_settings`)
+- Migrasi: **41** (`migrate:fresh --seed` sukses; + kolom kanal `workspace_notification_settings`)
 - Deploy server `152.118.116.155` (`/home/feb/nurali`): HEAD `9991933`, container `nurali-app-1` healthy, `nurali-db-1` healthy, `nurali-worker-1` up (`queue:work --sleep=3`, processing `database:default`), `/up` 200, `/livez` 200 `ok`, `/readyz` 200, `/api/v1/health` healthy, `/api/v1/version` 0.4.0, migrasi 098–102 jalan, Sample Data ter-generate, `/settings/backup` + export backup terverifikasi, `/microsites` + `/m/{slug}` terverifikasi, `/settings/email` menampilkan `notification_settings` (default nonaktif). Backup sebelum deploy: `/home/feb/nurali-backups/nurali-pre-deploy-*.sql.gz`.
 - **URL testing yang bekerja penuh**: `http://nurali.152.118.116.155.nip.io` (NPM proxy host 10 → `nurali-app-1:8000`; `TRUSTED_HOSTS=nurali.152.118.116.155.nip.io` & `CORS_ALLOWED_ORIGINS` sudah diisi di server). Login admin memakai kredensial di `/home/feb/nurali/.bootstrap-admin.txt` (server-side). `/up`, `/login`, `/forgot-password`, `/api/v1/version`, `/api/v1/public/pages/sample-beasiswa-2026`, login → `/projects` 200, `/settings/sample-data` menampilkan 19 item sample semuanya terverifikasi.
 
@@ -101,7 +101,7 @@ Status per **17 Desember 2026**.
 - [x] **Slice 24 — Reports Async Worker & ZIP Export**: `ProcessExportJob` via framework queue (inline saat sync test, async via worker di produksi; idempoten, status queued/processing/completed/failed, dispatch gagal → failed), ZIP nyata berisi `manifest.json`, `submissions.csv`, `submissions.json`, `README.txt` (filter & redaksi sama, kosong tetap valid), test antrean database + isi ZIP; test lama diperbarui.
   - Verifikasi: total 499 test lulus, clippy/fmt bersih
 
-## 3. Ceklis per Domain Blueprint
+- [x] **Slice 25 — Notification Channels (Telegram & WhatsApp)**: migrasi 103 menambah kolom kanal + secret terenkripsi (`telegram_bot_token_enc`, `whatsapp_api_key_enc`), DTO hanya `*_set` (write-only, blank = pertahankan secret). Validasi Telegram (token + chat id ≤128, thread id >0) & WhatsApp (URL gateway HTTPS publik anti-SSRF ≤1000, target ≤128, API key opsional). Pengiriman via HTTP client framework timeout 10s (Telegram `sendMessage` JSON HTML; WhatsApp gateway JSON + header Bearer/X-API-Key), error `502 CHANNEL_DELIVERY_FAILED` dengan redaksi secret. Endpoint tes API `POST /api/v1/workspace/notification-channels/test` + web `POST /settings/email/channels/test`; UI kanal + kartu Tes kanal di Settings → Email. Alert submission via `SendChannelAlertJob` (best-effort, redaksi sensitif/PIN, 15 baris, potong 150 char), tidak menggagalkan submit. Test `notification_channels` 15 lulus (total 514), migrasi 41 sukses. Belum: notif petugas saat review, retry manual outbox, rate limit endpoint tes.\n  - Verifikasi: 15 test `notification_channels` lulus (total 514), frontend checks lulus, migrasi 41 sukses\n\n## 3. Ceklis per Domain Blueprint
 
 ### Phase 0 — Identity, Workspace, People
 - [~] `identity-sessions` — login/logout web + sesi database UUID; bootstrap publik belum
@@ -204,12 +204,12 @@ Status per **17 Desember 2026**.
 - [ ] `hr-service-install`
 
 ### Phase 9 — Notifications, Operations & Governance
-- [~] `notification-templates` — simpan/validasi/render + UI; pengiriman belum
-- [ ] `notification-channels` — email/Telegram/WhatsApp outbox terenkripsi + safe HTTP client
-- [ ] `notification-queues` — `email_queue`, worker, retry/status, test email
-- [ ] `notification-recipients` — pemilihan penerima officer/responden/klarifikasi/diskusi
-- [ ] `operations-audit` — audit workspace ada; operasi sistem belum (health/job/maintenance)
-- [ ] `operations-health-maintenance` — `/livez`, `/readyz`, `/healthz`, `/metrics`, health incidents, maintenance mode
+- [~] `notification-templates` — simpan/validasi/render + UI; template `officer_notification`/`respondent_receipt` dipakai email otomatis; belum semua grup terkirim/audit
+- [x] `notification-channels` — email outbox + Telegram/WhatsApp terenkripsi + safe HTTP client + alert submission
+- [x] `notification-queues` — `email_outbox` + `SendOutboxEmailJob`/`SendChannelAlertJob` via framework queue worker, status, test email
+- [~] `notification-recipients` — penerima officer (CSV/fallback admin) & responden (jawaban email) + review decision; klarifikasi/diskusi/WhatsApp template belum
+- [~] `operations-audit` — audit workspace ada; job center & sampel operasional belum
+- [x] `operations-health-maintenance` — `/livez`, `/readyz`, `/healthz`, `/metrics`, system health, maintenance mode workspace/server
 - [ ] `operations-job-center`
 - [ ] `operations-samples`
 - [ ] `operations-suite-install`
@@ -232,10 +232,10 @@ Status per **17 Desember 2026**.
 - [~] Feature gate belum konsisten: `pages`, `reports`, dan sebagian `master`/`documents` belum mengecek `workspace_features` di semua jalur.
 - [~] Permission master data masih campuran (`PERM_MASTER` vs `PERM_EDIT` vs `PERM_CREATE`/`PERM_DELETE_OWN`) — perlu penyelarasan aturan kepemilikan.
 - [~] Invitations: token mentah dikembalikan sekali di respons (belum kirim email); accept tidak auto-login; proyek archived masih diizinkan.
-- [~] Message templates: validasi panjang frontend memakai code point, backend byte; belum ada pengiriman/outbox.
+- [~] Message templates: validasi panjang frontend memakai code point, backend byte; template email otomatis submission/review sudah terkirim, tetapi pengiriman per grup WhatsApp/Telegram/klarifikasi belum ada.
 - [~] Master data: `page-links` masih `{}`, publik lookup/OTP belum ada, urutan option list `lower(name)` lalu `id`.
 - [~] Pages/Submissions: PIN di-hash SHA-256 deterministik (bukan salted); unlock stateless lewat body `unlock_token`; `tracking_token` belum ada.
-- [~] Reports/Exports: generate inline sinkron (POST langsung final), tanggal invalid diabaikan, kolom officer/SLA kosong.
+- [~] Reports/Exports: export async via `ProcessExportJob` + ZIP nyata (manifest/CSV/JSON/README, tanpa lampiran file), belum ada lease/recovery/cleanup artefak; kolom officer/SLA kosong; feature gate `reports` belum konsisten.
 - [~] Document Studio/DOCX: blok gambar/signature menjadi placeholder teks; preview DOCX tanpa evaluasi kondisi; `allow_docx_preview_when_disabled` mengizinkan preview saat Word mati.
 - [~] Audit Trail: hook best-effort di luar transaksi utama; belum ada retensi/cleanup; CSV di-export di client.
 - [~] API Tokens: tanpa scope per token; `last_used_at` best-effort; tanpa rate limit per token.
@@ -271,9 +271,9 @@ Status per **17 Desember 2026**.
 - [ ] Catatan domain lama `nurali.152.118.148.150.nip.io` via jalur eksternal 148.150: UI `/login` & `/up` menyajikan app baru, tetapi `/api/*` masih dijawab gateway legacy (`API endpoint not found` / `PAGE_NOT_FOUND`, header `Server: nginx`) — gunakan hostname 116.155 di atas atau perbaiki routing `/api/` di gateway depan 148.150 (di luar server 116.155).
 - [ ] Konfigurasi produksi final: `APP_KEY`, `POSTGRES_PASSWORD`, `APP_URL`, `CORS_ALLOWED_ORIGINS`, `TRUSTED_PROXIES`, `MAIL_MAILER=resend` + `RESEND_API_KEY`, Google OAuth (jika dipakai)
 - [ ] Uji kirim email nyata (reset password/undangan) melalui provider email + worker (server 155 saat ini `MAIL_MAILER=log`)
-- [ ] Backup & restore database aplikatif (saat ini baru panduan manual `pg_dump`/restore) + uji restore berkala
-- [ ] Monitoring/observability produksi: `/livez`, `/readyz`, `/metrics`, health incidents, maintenance mode
-- [ ] Antrean & worker untuk export/notifikasi (saat ini export inline; worker baru untuk queue framework)
+- [x] Backup & restore workspace aplikatif (export/import JSON transaksi aman, tab Settings Backup) + backup `pg_dump` sebelum deploy
+- [x] Monitoring/observability dasar produksi: `/livez`, `/readyz`, `/healthz`, `/api/v1/health`, `/metrics` (token), system health, maintenance mode workspace/server
+- [x] Antrean & worker untuk export/notifikasi (framework queue `SendOutboxEmailJob`, `ProcessExportJob`, `SendChannelAlertJob` + service worker `queue:work`)
 - [ ] Tutup deviasi parity prioritas (fitur gate, permission master data, ZIP export, dsb.)
 - [ ] Audit keamanan & QA final menyeluruh setelah semua modul inti selesai
 - [ ] Uji beban/performa dasar dan uji browser end-to-end
