@@ -61,6 +61,31 @@ export type {
     SubmissionAnswer,
     SubmissionPagination,
 } from './pages';
+export type {
+    Microsite,
+    MicrositeAbilities,
+    MicrositeBlock,
+    MicrositeBlockType,
+    MicrositeContactBlock,
+    MicrositeContent,
+    MicrositeDetailDto,
+    MicrositeFaqBlock,
+    MicrositeFaqItem,
+    MicrositeHeroBlock,
+    MicrositeLinksBlock,
+    MicrositeLinkItem,
+    MicrositeListDto,
+    MicrositeProfile,
+    MicrositeStatItem,
+    MicrositeStatsBlock,
+    MicrositeStatus,
+    MicrositesIndexProps,
+    MicrositeTextBlock,
+    MicrositeTheme,
+    MicrositeThemeStyle,
+    PublicMicrositeDto,
+    PublishedMicrosite,
+} from './microsites';
 export type { Project, ProjectAbilities, ProjectsIndexProps } from './project';
 export type { ExportJob, ReportAbilities, ReportsIndexProps } from './reports';
 export type { PermissionDto, Role, RoleAbilities, RoleListDto, RolesIndexProps } from './role';

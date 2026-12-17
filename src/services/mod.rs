@@ -10,6 +10,7 @@ pub mod invitations;
 pub mod library;
 pub mod master_data;
 pub mod message_templates;
+pub mod microsites;
 pub mod notifications;
 pub mod operations;
 pub mod pages;

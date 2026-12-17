@@ -6,8 +6,8 @@ use serde_json::json;
 use crate::auth::ApiTokens;
 use crate::http::handlers::api::{
     api_tokens, assets, audit, auth_security, backups, document_issuance, documents, google_auth, invitations, library,
-    master_data, message_templates, notifications, operations, pages, projects, public_links, public_pages, reports,
-    roles, sample_data, submissions, workspace_settings, workspace_users,
+    master_data, message_templates, microsites, notifications, operations, pages, projects, public_links,
+    public_microsites, public_pages, reports, roles, sample_data, submissions, workspace_settings, workspace_users,
 };
 
 pub fn routes(route: &mut Router) {
@@ -95,6 +95,13 @@ pub fn routes(route: &mut Router) {
         route.post("/pages/{page}/publish", pages::publish);
         route.post("/pages/{page}/deactivate", pages::deactivate);
 
+        route.get("/microsites", microsites::index);
+        route.post("/microsites", microsites::store);
+        route.get("/microsites/{microsite}", microsites::show);
+        route.put("/microsites/{microsite}/draft", microsites::update_draft);
+        route.post("/microsites/{microsite}/publish", microsites::publish);
+        route.post("/microsites/{microsite}/deactivate", microsites::deactivate);
+
         route.get("/assets/{asset}/submissions/export", reports::export_submissions);
         route.get("/assets/{asset}/submissions", submissions::index);
         route.get("/assets/{asset}/submissions/{submission}", submissions::show);
@@ -157,6 +164,8 @@ pub fn routes(route: &mut Router) {
     route.get("/public/pages/{slug}", public_pages::show);
     route.post("/public/pages/{slug}/unlock", public_pages::unlock);
     route.post("/public/pages/{slug}/submit", public_pages::submit);
+
+    route.get("/public/microsites/{slug}", public_microsites::show);
 
     route.get("/public/invitations/{token}", invitations::public_show);
     route.post("/public/invitations/{token}/accept", invitations::public_accept);

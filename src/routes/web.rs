@@ -3,8 +3,9 @@ use laravel::http::middleware::LimitBody;
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    auth, backups, document_issuance, documents, google_auth, invitations, library, links, master_data, pages,
-    people_users, project_archives, projects, public_pages, reports, responses, roles, settings,
+    auth, backups, document_issuance, documents, google_auth, invitations, library, links, master_data, microsites,
+    pages, people_users, project_archives, projects, public_microsites, public_pages, reports, responses, roles,
+    settings,
 };
 
 pub fn routes(route: &mut Router) {
@@ -92,6 +93,13 @@ pub fn routes(route: &mut Router) {
         route.post("/pages/{page}/publish", pages::publish);
         route.post("/pages/{page}/deactivate", pages::deactivate);
 
+        route.get("/microsites", microsites::index);
+        route.post("/microsites", microsites::store);
+        route.get("/microsites/{microsite}", microsites::show);
+        route.put("/microsites/{microsite}/draft", microsites::update_draft);
+        route.post("/microsites/{microsite}/publish", microsites::publish);
+        route.post("/microsites/{microsite}/deactivate", microsites::deactivate);
+
         route.get("/responses", responses::index);
         route.patch("/responses/{submission}/status", responses::update_status);
         route.get("/responses/{asset}/{submission}/documents", document_issuance::show);
@@ -132,6 +140,7 @@ pub fn routes(route: &mut Router) {
     });
 
     route.get("/p/{slug}", public_pages::show);
+    route.get("/m/{slug}", public_microsites::show);
     route.get("/activate/{token}", invitations::activate);
 
     route.fallback(async || laravel::abort(404));

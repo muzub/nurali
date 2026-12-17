@@ -116,6 +116,9 @@ pub enum AppError {
     #[error("Page not found.")]
     #[status(404)]
     PageNotFound,
+    #[error("Published microsite not found.")]
+    #[status(404)]
+    MicrositeNotFound,
     #[error("form is outside its schedule")]
     #[status(403)]
     ScheduleClosed,
@@ -310,6 +313,7 @@ impl AppError {
             Self::DatasetInUse => "DATASET_IN_USE",
             Self::LookupFailed => "LOOKUP_FAILED",
             Self::PageNotFound => "PAGE_NOT_FOUND",
+            Self::MicrositeNotFound => "MICROSITE_NOT_FOUND",
             Self::ScheduleClosed => "SCHEDULE_CLOSED",
             Self::FormClosed => "FORM_CLOSED",
             Self::PageLocked => "PAGE_LOCKED",
@@ -409,6 +413,9 @@ pub fn web_validation(error: AppError) -> laravel::Error {
         AppError::InvalidId => InvalidInput::new().with("general", "Invalid identifier.").into(),
         AppError::InvalidInput(message) => InvalidInput::new().with("general", message).into(),
         AppError::RevisionConflict => InvalidInput::new().with("general", "revision conflict").into(),
+        AppError::MicrositeNotFound => InvalidInput::new()
+            .with("general", "Published microsite not found.")
+            .into(),
         AppError::FeatureDisabled => InvalidInput::new()
             .with("general", "Document Studio is disabled")
             .into(),

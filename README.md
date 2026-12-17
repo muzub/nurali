@@ -332,6 +332,14 @@ Modul **People** melengkapi fondasi Phase 0: pengelolaan peran dan anggota works
 - **Frontend**: tab Backup dengan unduh JSON, pilih file + preview ringkasan 8 hitungan, peringatan penggantian konten, checkbox + frasa konfirmasi, error per-field, read-only untuk non-super_admin.
 - **Belum termasuk slice ini**: enkripsi archive dengan password, signature/manifest provider, backup seluruh server (multi-workspace/users), file binary library, serta penjadwalan backup otomatis.
 
+## Vertical Slice 22: Microsites (Editor, Publish, Public Page)
+
+- **Model**: migrasi 101 `microsites`, `microsite_drafts`, `microsite_published_versions` (versi berversi + unique partial index slug aktif `uq_microsite_published_active_slug`, soft delete); konten JSON tervalidasi ketat: profil (`display_name`, `headline`, `bio`, `avatar_url`, `email`, `phone`, `location`), tema (`accent` `#RRGGBB`, `style` `minimal|warm|bold`), maks 20 blok unik dari 6 tipe: `hero`, `text`, `links` (maks 20 item), `contact`, `stats` (maks 12), `faq` (maks 20); URL wajib http/https, tolak field/tipe tak dikenal, batas panjang per field, default/canonicalization.
+- **Izin & alur**: mirror Pages — abilities `create`/`edit`/`publish`, project access, `content_editor` hanya boleh mengubah miliknya, feature gate `microsites`, draft optimistik (`expected_revision`, konflik `REVISION_CONFLICT`), publish slug valid 3–64 + supersede versi lama + konflik slug → error field `slug`, deactivate → `Inactive`, audit `microsite_created`/`microsite_updated`/`microsite_published`/`microsite_deactivated`.
+- **API Bearer + Web**: `GET/POST /api/v1/microsites`, `GET /api/v1/microsites/{id}`, `PUT .../draft`, `POST .../publish`, `POST .../deactivate`; publik `GET /api/v1/public/microsites/{slug}` (rate limit 120/menit per IP+slug, `MICROSITE_NOT_FOUND` 404, no-store). Web `/microsites` (Inertia `Microsites/Index` props `{microsites, selected, projects, abilities}`), `/microsites/{id}`, `POST /microsites`, `PUT /microsites/{id}/draft`, `POST /microsites/{id}/publish|deactivate`, publik `/m/{slug}` (Inertia `Microsites/Public`, fetch API publik).
+- **Frontend**: navigasi **Microsites**, katalog + filter status/proyek/search, form buat, editor profil/tema/block builder (urut naik/turun, tambah/hapus item, validasi klien + error server per-field), tombol simpan draf/terbitkan/nonaktifkan/lihat halaman, halaman publik bertema (hero, teks, tautan, kontak, statistik, FAQ `<details>`, kontras aksara aman, link `noopener noreferrer`), desain Apple HIG responsif.
+- **Belum termasuk slice ini**: layout gallery/presets lanjutan, block maps/embed HTML/iframe sandbox, media library upload untuk microsite (hanya URL), analytics microsite, domain kustom, dan dukungan multi-bahasa.
+
 ## UI / Design System (Apple HIG)
 
 - **Referensi**: Apple Human Interface Guidelines (`https://developer.apple.com/design/human-interface-guidelines/`) — prinsip clarity, deference, depth; tipografi SF Pro/system stack dengan Inter fallback; palet netral `#f5f5f7`/`#1d1d1f`/`#6e6e73` + emerald `#0f7a4f` (kontras WCAG AA); permukaan `rounded-3xl` dengan hairline + soft ambient shadow; header frosted glass; tombol pill, input filled 44px, segmented tabs; modal sheet dengan backdrop blur; motion singkat yang menghormati `prefers-reduced-motion`.
@@ -398,7 +406,7 @@ curl.exe -X POST http://localhost:8000/api/v1/workspace/roles `
 ## Verifikasi
 
 ```powershell
-cargo test                 # 477 feature test (auth, bootstrap, projects, roles, workspace_users, invitations, workspace_settings, shortlinks, master_data, pages, submissions, reports, message_templates, documents, document_issuance, document_docx, audit, api_tokens, library, google_auth, session_persistence, auth_security, sample_data, notifications, operations, backup_restore, hardening)
+cargo test                 # 489 feature test (auth, bootstrap, projects, roles, workspace_users, invitations, workspace_settings, shortlinks, master_data, pages, submissions, reports, message_templates, documents, document_issuance, document_docx, audit, api_tokens, library, google_auth, session_persistence, auth_security, sample_data, notifications, operations, backup_restore, microsites, hardening)
 cargo clippy --all-targets
 cargo fmt --check
 npm run types:check
