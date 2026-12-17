@@ -1,4 +1,4 @@
-use laravel::db::Transaction;
+use laravel::db::{AssertSqlSafe, Transaction};
 use laravel::str::Uuid;
 use sha2::{Digest, Sha256};
 
@@ -23,11 +23,12 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
         let id = row.try_get::<Uuid>("id")?;
         let token = row.try_get::<String>("ticket_token")?;
         let ticket_hash = hex::encode(Sha256::digest(token.as_bytes()));
-        tx.query("UPDATE submissions SET ticket_hash = ? WHERE id = ?")
-            .bind(ticket_hash)
-            .bind(id)
-            .update()
-            .await?;
+        // Raw transaction SQL is not placeholder-translated; both values are fixed-format safe literals.
+        tx.query(AssertSqlSafe(format!(
+            "UPDATE submissions SET ticket_hash = '{ticket_hash}' WHERE id = '{id}'"
+        )))
+        .statement()
+        .await?;
     }
 
     Ok(())

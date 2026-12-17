@@ -436,6 +436,17 @@ async fn public_receipt_and_ticket_verification_is_safe_and_scoped(app: Applicat
     assert!(!ticket_text.contains(&submission_id));
     assert!(!ticket_text.contains(&ticket_token));
 
+    // Restored legacy/backup rows may have only the raw token; verification must still succeed.
+    db::query!("UPDATE submissions SET ticket_hash = NULL WHERE id = {submission_uuid}")
+        .statement()
+        .await?;
+    app.get(format!("/api/v1/public/pages/{slug}/tickets/{ticket_token}"))
+        .await
+        .assert_ok()
+        .assert_json_path("ticket.receipt_number", receipt_number.as_str())
+        .assert_json_missing_path("ticket.ticket_token")
+        .assert_json_missing_path("ticket.submission_id");
+
     app.get(format!("/api/v1/public/pages/{slug}/receipts/RC-2026-UNKNOWN"))
         .await
         .assert_not_found()
