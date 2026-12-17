@@ -1,5 +1,6 @@
 use laravel::auth::Authenticatable;
 use laravel::hash::PasswordHash;
+use laravel::mail::Address;
 use laravel::str::Uuid;
 
 use crate::auth::AuthUser;
@@ -44,5 +45,11 @@ impl Authenticatable for Principal {
 
     fn remember_token(&self) -> Option<&str> {
         self.remember_token.as_deref()
+    }
+}
+
+impl From<&Principal> for Address {
+    fn from(principal: &Principal) -> Self {
+        Address::new(&principal.user.email).with_name(&principal.user.name)
     }
 }

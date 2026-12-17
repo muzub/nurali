@@ -14,8 +14,7 @@ import type { MasterDataIndexProps } from '../../types';
 
 type MasterDataTab = 'datasets' | 'options';
 
-const tabClasses =
-    'inline-flex h-9 items-center justify-center rounded-lg border px-4 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
+const tabClasses = 'segmented-item';
 
 export default function Index({ datasets, selected, option_lists, projects, tab, abilities }: MasterDataIndexProps) {
     const [activeTab, setActiveTab] = useState<MasterDataTab>(() => (tab === 'options' ? 'options' : 'datasets'));
@@ -60,7 +59,7 @@ export default function Index({ datasets, selected, option_lists, projects, tab,
                     <Stat label="Option list resmi" value={officialCount} />
                 </div>
 
-                <div role="tablist" aria-label="Tab master data" className="flex flex-wrap items-center gap-2">
+                <div role="tablist" aria-label="Tab master data" className="segmented">
                     <button
                         type="button"
                         role="tab"
@@ -69,9 +68,7 @@ export default function Index({ datasets, selected, option_lists, projects, tab,
                         aria-controls="master-data-panel-datasets"
                         onClick={() => setActiveTab('datasets')}
                         className={`${tabClasses} ${
-                            activeTab === 'datasets'
-                                ? 'border-primary bg-primary text-white shadow-sm'
-                                : 'border-line bg-white text-ink hover:border-focus hover:bg-canvas'
+                            activeTab === 'datasets' ? 'segmented-item-active' : 'segmented-item-idle'
                         }`}
                     >
                         Datasets
@@ -84,9 +81,7 @@ export default function Index({ datasets, selected, option_lists, projects, tab,
                         aria-controls="master-data-panel-options"
                         onClick={() => setActiveTab('options')}
                         className={`${tabClasses} ${
-                            activeTab === 'options'
-                                ? 'border-primary bg-primary text-white shadow-sm'
-                                : 'border-line bg-white text-ink hover:border-focus hover:bg-canvas'
+                            activeTab === 'options' ? 'segmented-item-active' : 'segmented-item-idle'
                         }`}
                     >
                         Options
@@ -98,7 +93,7 @@ export default function Index({ datasets, selected, option_lists, projects, tab,
                         id="master-data-panel-datasets"
                         role="tabpanel"
                         aria-labelledby="master-data-tab-datasets"
-                        className="grid items-start gap-6 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]"
+                        className="animate-fade-in grid items-start gap-6 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]"
                     >
                         <DatasetCatalog
                             datasets={datasets}
@@ -128,7 +123,7 @@ export default function Index({ datasets, selected, option_lists, projects, tab,
                         id="master-data-panel-options"
                         role="tabpanel"
                         aria-labelledby="master-data-tab-options"
-                        className="grid items-start gap-6 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]"
+                        className="animate-fade-in grid items-start gap-6 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]"
                     >
                         <OptionListCatalog
                             optionLists={option_lists}
@@ -173,9 +168,9 @@ export default function Index({ datasets, selected, option_lists, projects, tab,
 
 function Stat({ label, value }: { label: string; value: number }) {
     return (
-        <div className="flex items-center gap-2 rounded-full border border-line bg-white px-3.5 py-1.5 text-xs">
+        <div className="chip">
             <span className="text-muted">{label}</span>
-            <span className="font-display text-sm font-bold text-ink">{value}</span>
+            <span className="text-[13px] font-semibold text-ink">{value}</span>
         </div>
     );
 }

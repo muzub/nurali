@@ -24,8 +24,7 @@ interface PublicPageProps {
     slug: string;
 }
 
-const inputClasses =
-    'h-10 w-full rounded-lg border border-line bg-white px-3 text-sm text-ink placeholder:text-muted/70 transition-colors focus:border-focus focus:outline-2 focus:outline-offset-0 focus:outline-focus/40 disabled:bg-canvas disabled:text-muted';
+const inputClasses = 'input-field h-11';
 
 async function readJson(response: Response): Promise<unknown> {
     try {
@@ -390,7 +389,7 @@ export default function Public({ slug }: PublicPageProps) {
     }
 
     const title = page?.title.trim() || 'Formulir';
-    const accent = page && /^#[0-9a-fA-F]{6}$/.test(page.color) ? page.color : '#346348';
+    const accent = page && /^#[0-9a-fA-F]{6}$/.test(page.color) ? page.color : '#0f7a4f';
     const fields = page?.fields ?? [];
     const locked = Boolean(page && page.locked && !unlockToken);
 
@@ -398,31 +397,38 @@ export default function Public({ slug }: PublicPageProps) {
         <>
             <Head title={page ? `${title} · Nuralink` : 'Nuralink'} />
 
-            <div className="min-h-screen bg-canvas font-sans text-ink">
-                <div className="h-1.5 w-full" style={{ backgroundColor: accent }} aria-hidden="true" />
+            <div className="relative min-h-screen overflow-hidden bg-canvas font-sans text-ink">
+                <div className="relative h-1 w-full" style={{ backgroundColor: accent }} aria-hidden="true" />
+                <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 top-0 h-72"
+                    style={{ background: `radial-gradient(48rem 20rem at 50% 0%, ${accent}1f, transparent 70%)` }}
+                />
 
-                <main className="mx-auto flex w-full max-w-2xl flex-col gap-5 px-4 py-8 sm:px-6 sm:py-12">
+                <main className="relative mx-auto flex w-full max-w-2xl flex-col gap-5 px-4 py-8 sm:px-6 sm:py-12">
                     {loading ? (
                         <section
                             role="status"
-                            className="rounded-2xl border border-line bg-white p-8 text-center shadow-[0_1px_2px_rgba(38,51,42,0.04)]"
+                            className="rounded-[28px] border border-black/5 bg-white p-8 text-center shadow-float"
                         >
                             <p className="text-sm text-muted">Memuat formulir…</p>
                         </section>
                     ) : null}
 
                     {!loading && unavailable ? (
-                        <section className="flex flex-col items-center gap-2 rounded-2xl border border-line bg-white p-8 text-center shadow-[0_1px_2px_rgba(38,51,42,0.04)]">
-                            <h1 className="font-display text-xl font-extrabold text-ink">Halaman tidak tersedia</h1>
-                            <p className="max-w-md text-sm leading-relaxed text-muted">{unavailable}</p>
+                        <section className="flex flex-col items-center gap-2 rounded-[28px] border border-black/5 bg-white p-8 text-center shadow-float">
+                            <h1 className="font-display text-[22px] leading-tight font-semibold tracking-[-0.02em] text-ink">
+                                Halaman tidak tersedia
+                            </h1>
+                            <p className="max-w-md text-[15px] leading-relaxed text-muted">{unavailable}</p>
                         </section>
                     ) : null}
 
                     {!loading && !unavailable && page ? (
                         <>
                             {!submitted ? (
-                                <header className="flex flex-col gap-2 rounded-2xl border border-line bg-white p-5 shadow-[0_1px_2px_rgba(38,51,42,0.04)] sm:p-6">
-                                    <h1 className="font-display text-2xl font-extrabold tracking-tight break-words text-ink sm:text-3xl">
+                                <header className="flex flex-col gap-2 rounded-[28px] border border-black/5 bg-white p-6 shadow-float sm:p-8">
+                                    <h1 className="font-display text-[28px] leading-tight font-semibold tracking-[-0.03em] break-words text-ink sm:text-[34px]">
                                         {title}
                                     </h1>
                                     {page.description.trim() !== '' ? (
@@ -436,11 +442,11 @@ export default function Public({ slug }: PublicPageProps) {
                             {locked ? (
                                 <section
                                     aria-label="Halaman dilindungi password"
-                                    className="flex flex-col gap-4 rounded-2xl border border-line bg-white p-5 shadow-[0_1px_2px_rgba(38,51,42,0.04)] sm:p-6"
+                                    className="flex flex-col gap-4 rounded-[28px] border border-black/5 bg-white p-6 shadow-float sm:p-8"
                                 >
                                     <div className="flex items-start gap-3">
                                         <span
-                                            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-canvas text-primary ring-1 ring-line"
+                                            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary"
                                             aria-hidden="true"
                                         >
                                             <svg
@@ -455,7 +461,7 @@ export default function Public({ slug }: PublicPageProps) {
                                             </svg>
                                         </span>
                                         <div className="min-w-0">
-                                            <h2 className="font-display text-base font-bold text-ink">
+                                            <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
                                                 Halaman ini dilindungi
                                             </h2>
                                             <p className="mt-1 text-sm leading-relaxed text-muted">
@@ -466,10 +472,7 @@ export default function Public({ slug }: PublicPageProps) {
 
                                     <form onSubmit={handleUnlockSubmit} noValidate className="flex flex-col gap-4">
                                         <div className="flex flex-col gap-1.5">
-                                            <label
-                                                htmlFor="public-page-password"
-                                                className="text-xs font-semibold tracking-wide text-ink/80 uppercase"
-                                            >
+                                            <label htmlFor="public-page-password" className="field-label">
                                                 Password
                                             </label>
                                             <input
@@ -488,7 +491,7 @@ export default function Public({ slug }: PublicPageProps) {
                                                 <p
                                                     id="public-page-password-error"
                                                     role="alert"
-                                                    className="text-xs text-rose-700"
+                                                    className="text-[13px] text-rose-700"
                                                 >
                                                     {gateError}
                                                 </p>
@@ -504,10 +507,10 @@ export default function Public({ slug }: PublicPageProps) {
                             ) : submitted ? (
                                 <section
                                     aria-label="Bukti pengiriman"
-                                    className="flex flex-col items-center gap-4 rounded-2xl border border-line bg-white p-6 text-center shadow-[0_1px_2px_rgba(38,51,42,0.04)] sm:p-8"
+                                    className="flex flex-col items-center gap-4 rounded-[28px] border border-black/5 bg-white p-6 text-center shadow-float sm:p-8"
                                 >
                                     <span
-                                        className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
+                                        className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70"
                                         aria-hidden="true"
                                     >
                                         <svg
@@ -525,7 +528,7 @@ export default function Public({ slug }: PublicPageProps) {
                                         </svg>
                                     </span>
                                     <div>
-                                        <h2 className="font-display text-xl font-extrabold text-ink">
+                                        <h2 className="font-display text-[22px] leading-tight font-semibold tracking-[-0.02em] text-ink">
                                             Jawaban terkirim
                                         </h2>
                                         <p className="mt-1 text-sm leading-relaxed text-muted">
@@ -533,27 +536,21 @@ export default function Public({ slug }: PublicPageProps) {
                                         </p>
                                     </div>
 
-                                    <dl className="flex w-full max-w-md flex-col rounded-xl border border-line bg-canvas/50 px-4 py-2 text-left text-sm">
-                                        <div className="flex flex-col gap-0.5 border-b border-line/70 py-2">
-                                            <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">
-                                                Nomor receipt
-                                            </dt>
-                                            <dd className="font-mono text-base font-bold break-all text-ink">
+                                    <dl className="flex w-full max-w-md flex-col rounded-2xl border border-black/5 bg-black/[0.025] px-4 py-2 text-left text-sm">
+                                        <div className="flex flex-col gap-0.5 border-b border-black/8 py-2">
+                                            <dt className="text-xs font-medium text-muted">Nomor receipt</dt>
+                                            <dd className="font-mono text-base font-semibold break-all text-ink">
                                                 {submitted.receipt_number}
                                             </dd>
                                         </div>
-                                        <div className="flex items-center justify-between gap-3 border-b border-line/70 py-2">
-                                            <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">
-                                                Status
-                                            </dt>
+                                        <div className="flex items-center justify-between gap-3 border-b border-black/8 py-2">
+                                            <dt className="text-xs font-medium text-muted">Status</dt>
                                             <dd className="text-right font-medium text-ink">
                                                 {submitted.status_label || submitted.status || 'Terkirim'}
                                             </dd>
                                         </div>
                                         <div className="flex items-center justify-between gap-3 py-2">
-                                            <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">
-                                                Waktu
-                                            </dt>
+                                            <dt className="text-xs font-medium text-muted">Waktu</dt>
                                             <dd className="text-right text-ink">
                                                 <time dateTime={submitted.submitted_at}>
                                                     {formatDate(submitted.submitted_at) ||
@@ -563,10 +560,8 @@ export default function Public({ slug }: PublicPageProps) {
                                             </dd>
                                         </div>
                                         {submitted.ticket_token ? (
-                                            <div className="flex flex-col gap-0.5 border-t border-line/70 py-2">
-                                                <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">
-                                                    Token tiket
-                                                </dt>
+                                            <div className="flex flex-col gap-0.5 border-t border-black/8 py-2">
+                                                <dt className="text-xs font-medium text-muted">Token tiket</dt>
                                                 <dd className="font-mono text-xs font-semibold break-all text-ink">
                                                     {submitted.ticket_token}
                                                 </dd>
@@ -582,10 +577,10 @@ export default function Public({ slug }: PublicPageProps) {
                                 <form
                                     onSubmit={handleSubmit}
                                     noValidate
-                                    className="flex flex-col gap-5 rounded-2xl border border-line bg-white p-5 shadow-[0_1px_2px_rgba(38,51,42,0.04)] sm:p-6"
+                                    className="flex flex-col gap-5 rounded-[28px] border border-black/5 bg-white p-6 shadow-float sm:p-8"
                                 >
                                     {fields.length === 0 ? (
-                                        <p className="rounded-xl border border-dashed border-line bg-canvas/50 px-4 py-6 text-center text-sm text-muted">
+                                        <p className="rounded-2xl border border-dashed border-black/10 bg-black/[0.02] px-4 py-6 text-center text-sm text-muted">
                                             Formulir ini belum memiliki pertanyaan.
                                         </p>
                                     ) : (
@@ -604,7 +599,7 @@ export default function Public({ slug }: PublicPageProps) {
                                     {formError ? (
                                         <div
                                             role="alert"
-                                            className="flex flex-col gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-800"
+                                            className="flex flex-col gap-2 rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800"
                                         >
                                             <p className="leading-relaxed">{formError}</p>
                                             {reloadRequired ? (

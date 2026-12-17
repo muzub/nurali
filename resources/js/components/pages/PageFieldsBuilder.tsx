@@ -57,7 +57,9 @@ export default function PageFieldsBuilder({ fields, errors, disabled, onChange }
         <section aria-label="Fields halaman" className={pageCardClasses}>
             <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
                 <div>
-                    <h2 className="font-display text-base font-bold text-ink">Fields</h2>
+                    <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                        Fields
+                    </h2>
                     <p className="mt-1 text-xs leading-relaxed text-muted">
                         Susun pertanyaan dan blok konten sesuai urutan tampil di halaman publik.
                     </p>
@@ -68,12 +70,12 @@ export default function PageFieldsBuilder({ fields, errors, disabled, onChange }
             </div>
 
             {disabled ? (
-                <p className="mb-4 rounded-xl border border-line bg-canvas/60 px-3 py-2.5 text-xs leading-relaxed text-muted">
+                <p className="mb-4 rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2.5 text-xs leading-relaxed text-muted">
                     Mode baca saja: field hanya dapat dilihat. Perubahan membutuhkan izin{' '}
                     <span className="font-mono">edit</span>.
                 </p>
             ) : (
-                <div className="mb-4 flex flex-col gap-2 rounded-xl border border-line bg-canvas/40 p-3">
+                <div className="mb-4 flex flex-col gap-2 rounded-2xl border border-black/5 bg-black/[0.02] p-3">
                     <div className="flex flex-wrap items-end gap-2">
                         <div className="w-full sm:w-60">
                             <FieldShell id="page-add-field-type" label="Tipe field baru">
@@ -107,14 +109,14 @@ export default function PageFieldsBuilder({ fields, errors, disabled, onChange }
             {errors.fields ? (
                 <p
                     role="alert"
-                    className="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800"
+                    className="mb-4 rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800"
                 >
                     {errors.fields}
                 </p>
             ) : null}
 
             {fields.length === 0 ? (
-                <p className="rounded-xl border border-dashed border-line bg-canvas/50 px-4 py-8 text-center text-xs leading-relaxed text-muted">
+                <p className="rounded-2xl border border-dashed border-black/10 bg-black/[0.02] px-4 py-8 text-center text-xs leading-relaxed text-muted">
                     Belum ada field. Gunakan tombol Tambah field untuk mulai menyusun halaman.
                 </p>
             ) : (

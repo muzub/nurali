@@ -10,8 +10,7 @@ import {
 import { FieldShell, TextField, TextareaField } from '../ui/Field';
 import ToggleField from './ToggleField';
 
-const selectClasses =
-    'h-10 w-full rounded-lg border border-line bg-white px-3 text-sm text-ink transition-colors focus:border-focus focus:outline-2 focus:outline-offset-0 focus:outline-focus/40 disabled:bg-canvas';
+const selectClasses = 'select-field h-11';
 
 interface LinkEditorFieldsProps {
     idPrefix: string;
@@ -34,9 +33,11 @@ function parseNumberInput(raw: string): number {
 
 function EditorSection({ title, description, children }: { title: string; description: string; children: ReactNode }) {
     return (
-        <section className="rounded-2xl border border-line bg-white p-5 shadow-[0_1px_2px_rgba(38,51,42,0.04)]">
+        <section className="rounded-3xl border border-black/5 bg-white p-6 shadow-card">
             <div className="mb-4">
-                <h2 className="font-display text-base font-bold text-ink">{title}</h2>
+                <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                    {title}
+                </h2>
                 <p className="mt-1 text-xs leading-relaxed text-muted">{description}</p>
             </div>
             {children}
@@ -181,7 +182,7 @@ export default function LinkEditorFields({
 
                     <label
                         htmlFor={`${idPrefix}-open-new-tab`}
-                        className={`flex items-center justify-between gap-3 rounded-xl border border-line bg-canvas/60 px-3 py-2.5 ${
+                        className={`flex items-center justify-between gap-3 rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2.5 ${
                             disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
                         }`}
                     >

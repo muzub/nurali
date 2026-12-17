@@ -22,5 +22,6 @@ pub mod report_support;
 pub mod reports;
 pub mod responses;
 pub mod roles;
+pub mod sample_data_support;
 pub mod settings;
 pub mod shortlink_support;

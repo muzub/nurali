@@ -17,19 +17,18 @@ export default function LinkDistributionPanel({ detail, publicUrl }: LinkDistrib
     const title = asset.title.trim() || asset.slug.trim() || 'tautan';
 
     return (
-        <section
-            aria-label="Distribusi dan QR"
-            className="rounded-2xl border border-line bg-white p-5 shadow-[0_1px_2px_rgba(38,51,42,0.04)]"
-        >
+        <section aria-label="Distribusi dan QR" className="rounded-3xl border border-black/5 bg-white p-6 shadow-card">
             <div className="mb-4">
-                <h2 className="font-display text-base font-bold text-ink">Distribusi & QR</h2>
+                <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                    Distribusi & QR
+                </h2>
                 <p className="mt-1 text-xs leading-relaxed text-muted">
                     Bagikan tautan publik atau unduh kode QR untuk dicetak dan dibagikan.
                 </p>
             </div>
 
             <div className="flex flex-col gap-4">
-                <div className="flex flex-col items-center gap-3 rounded-xl border border-line bg-canvas/50 p-4">
+                <div className="flex flex-col items-center gap-3 rounded-2xl border border-black/5 bg-black/[0.025] p-4">
                     <img
                         src={qrPreviewUrl}
                         alt={`Kode QR untuk ${title}`}
@@ -62,10 +61,7 @@ export default function LinkDistributionPanel({ detail, publicUrl }: LinkDistrib
                 <div className="flex flex-col gap-2">
                     {published ? (
                         <>
-                            <label
-                                htmlFor={`public-url-${asset.id}`}
-                                className="text-xs font-semibold tracking-wide text-ink/80 uppercase"
-                            >
+                            <label htmlFor={`public-url-${asset.id}`} className="field-label">
                                 URL publik
                             </label>
                             <input
@@ -74,14 +70,14 @@ export default function LinkDistributionPanel({ detail, publicUrl }: LinkDistrib
                                 readOnly
                                 value={publicUrl}
                                 onFocus={(event) => event.currentTarget.select()}
-                                className="h-10 w-full rounded-lg border border-line bg-canvas px-3 font-mono text-xs text-ink focus:border-focus focus:outline-2 focus:outline-offset-0 focus:outline-focus/40"
+                                className="input-field h-11 font-mono text-[13px]"
                             />
                             <CopyButton text={publicUrl} className="w-full" />
                         </>
                     ) : (
                         <p
                             role="note"
-                            className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs leading-relaxed text-amber-900"
+                            className="rounded-2xl border border-amber-200/70 bg-amber-50 px-3 py-2.5 text-xs leading-relaxed text-amber-900"
                         >
                             Publish untuk mengaktifkan tautan publik
                         </p>

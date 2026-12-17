@@ -5,8 +5,7 @@ import type { Project } from '../../types';
 import Button from '../ui/Button';
 import { FieldShell, TextField } from '../ui/Field';
 
-const selectClasses =
-    'h-10 w-full rounded-lg border border-line bg-white px-3 text-sm text-ink transition-colors focus:border-focus focus:outline-2 focus:outline-offset-0 focus:outline-focus/40 disabled:bg-canvas';
+const selectClasses = 'select-field h-11';
 
 interface LinkCreateFormProps {
     idPrefix: string;
@@ -49,7 +48,7 @@ export default function LinkCreateForm({
             {errors.form ? (
                 <p
                     role="alert"
-                    className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800"
+                    className="rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800"
                 >
                     {errors.form}
                 </p>

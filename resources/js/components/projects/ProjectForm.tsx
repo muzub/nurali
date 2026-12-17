@@ -79,7 +79,7 @@ export default function ProjectForm({
             />
 
             <div className="flex flex-col gap-2">
-                <span className="text-xs font-semibold tracking-wide text-ink/80 uppercase">Warna proyek</span>
+                <span className="text-[13px] font-medium text-ink/80">Warna proyek</span>
                 <div className="flex flex-wrap items-center gap-2">
                     <input
                         id={`${idPrefix}-color`}
@@ -87,7 +87,7 @@ export default function ProjectForm({
                         value={/^#[0-9a-fA-F]{6}$/.test(values.color) ? values.color : '#10b981'}
                         onChange={(event) => onChange('color', event.target.value)}
                         aria-label="Pilih warna proyek"
-                        className="h-9 w-11 cursor-pointer rounded-lg border border-line bg-white p-1"
+                        className="h-9 w-11 cursor-pointer rounded-xl border border-black/5 bg-white p-1"
                     />
                     {PROJECT_COLOR_PRESETS.map((preset) => (
                         <button
@@ -99,7 +99,7 @@ export default function ProjectForm({
                             className={`h-7 w-7 rounded-full border-2 transition-transform hover:scale-110 ${
                                 values.color.toLowerCase() === preset
                                     ? 'border-ink'
-                                    : 'border-white shadow-sm ring-1 ring-line'
+                                    : 'border-white shadow-sm ring-1 ring-black/5'
                             }`}
                             style={{ backgroundColor: preset }}
                         />

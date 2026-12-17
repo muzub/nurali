@@ -13,8 +13,7 @@ import Button from '../ui/Button';
 import { FieldShell, TextField } from '../ui/Field';
 import { pageSelectClasses } from './shared';
 
-const inputClasses =
-    'h-9 w-full rounded-lg border border-line bg-white px-3 text-sm text-ink placeholder:text-muted/70 transition-colors focus:border-focus focus:outline-2 focus:outline-offset-0 focus:outline-focus/40 disabled:bg-canvas disabled:text-muted';
+const inputClasses = 'input-field h-10';
 
 interface PageFieldCardProps {
     field: PageField;
@@ -103,11 +102,11 @@ export default function PageFieldCard({
     const defaultValueError = errors[`field-${index}-default`];
 
     return (
-        <article className="flex flex-col gap-4 rounded-xl border border-line bg-canvas/30 p-4">
+        <article className="flex flex-col gap-4 rounded-2xl border border-black/5 bg-black/[0.02] p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                     <Badge tone="neutral">Field #{index + 1}</Badge>
-                    <code className="rounded-md bg-canvas px-1.5 py-0.5 font-mono text-[11px] text-ink/75 ring-1 ring-line">
+                    <code className="rounded-md bg-black/[0.05] px-1.5 py-0.5 font-mono text-[11px] text-ink/75">
                         {field.id || '—'}
                     </code>
                 </div>
@@ -188,7 +187,7 @@ export default function PageFieldCard({
                 <div className="flex flex-wrap items-end gap-2 md:pb-0.5">
                     <label
                         htmlFor={`${idPrefix}-required`}
-                        className={`flex h-10 flex-1 items-center gap-2 rounded-lg border border-line bg-white px-3 text-sm text-ink ${
+                        className={`flex h-10 flex-1 items-center gap-2 rounded-xl border border-black/5 bg-white px-3 text-sm text-ink ${
                             disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
                         }`}
                     >
@@ -204,7 +203,7 @@ export default function PageFieldCard({
                     </label>
                     <label
                         htmlFor={`${idPrefix}-sensitive`}
-                        className={`flex h-10 flex-1 items-center gap-2 rounded-lg border border-line bg-white px-3 text-sm text-ink ${
+                        className={`flex h-10 flex-1 items-center gap-2 rounded-xl border border-black/5 bg-white px-3 text-sm text-ink ${
                             disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
                         }`}
                     >
@@ -324,17 +323,17 @@ export default function PageFieldCard({
                         >
                             <div id={`${idPrefix}-options`} className="flex flex-col gap-2">
                                 {options.length === 0 ? (
-                                    <p className="rounded-lg border border-dashed border-line bg-white px-3 py-2 text-xs text-muted">
+                                    <p className="rounded-2xl border border-dashed border-black/10 bg-white/60 px-3 py-2 text-xs text-muted">
                                         Belum ada pilihan. Tambahkan minimal satu pilihan.
                                     </p>
                                 ) : null}
                                 {options.map((option, optionIndex) => (
                                     <div
                                         key={optionIndex}
-                                        className="flex flex-col gap-2 rounded-lg border border-line bg-white p-2.5 sm:flex-row sm:items-center"
+                                        className="flex flex-col gap-2 rounded-xl border border-black/5 bg-white p-2.5 sm:flex-row sm:items-center"
                                     >
                                         <code
-                                            className="max-w-full truncate rounded-md bg-canvas px-2 py-1 font-mono text-[11px] text-ink/75 ring-1 ring-line sm:w-40 sm:shrink-0"
+                                            className="max-w-full truncate rounded-md bg-black/[0.05] px-2 py-1 font-mono text-[11px] text-ink/75 ring-1 ring-black/5 sm:w-40 sm:shrink-0"
                                             title={option.id}
                                         >
                                             {option.id || '—'}

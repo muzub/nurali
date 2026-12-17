@@ -40,8 +40,8 @@ export default function ResponsesList({
                             aria-current={active ? 'true' : undefined}
                             className={`flex flex-col gap-3 rounded-2xl border p-4 transition-colors ${
                                 active
-                                    ? 'border-primary bg-primary/10 ring-1 ring-primary/30'
-                                    : 'border-line bg-white hover:border-focus/60'
+                                    ? 'border-primary/40 bg-primary/[0.06] ring-1 ring-primary/15'
+                                    : 'border-black/5 bg-white hover:border-primary/20'
                             }`}
                         >
                             <div className="flex flex-wrap items-start justify-between gap-2">
@@ -62,7 +62,7 @@ export default function ResponsesList({
                                 </div>
                             </div>
 
-                            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line/70 pt-3 text-xs">
+                            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-black/8 pt-3 text-xs">
                                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-muted">
                                     <span>
                                         <span className="font-semibold text-ink/70">Jumlah jawaban:</span> {answerCount}
@@ -83,7 +83,7 @@ export default function ResponsesList({
 
             <nav
                 aria-label="Navigasi halaman respons"
-                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-white px-4 py-3 text-xs shadow-[0_1px_2px_rgba(38,51,42,0.04)]"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-black/5 bg-white px-4 py-3 text-[13px] shadow-card"
             >
                 <span className="text-muted">
                     Halaman {page} dari {totalPages} · {pagination.total} respons

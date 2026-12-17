@@ -32,7 +32,7 @@ function ExportJobCard({ job }: { job: ExportJob }) {
     const downloadHref = `/reports/download/${encodeURIComponent(token)}`;
 
     return (
-        <article className="flex flex-col gap-3 rounded-xl border border-line bg-canvas/30 p-4">
+        <article className="flex flex-col gap-3 rounded-2xl border border-black/5 bg-black/[0.02] p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1.5">
                     <ExportFormatBadge format={job.format} />
@@ -42,7 +42,7 @@ function ExportJobCard({ job }: { job: ExportJob }) {
 
             <div className="min-w-0">
                 <p className="font-mono text-sm font-semibold break-all text-ink">{fileName}</p>
-                <dl className="mt-2.5 grid grid-cols-2 gap-2 rounded-lg border border-line/70 bg-white px-3 py-2 text-[11px] sm:grid-cols-4">
+                <dl className="mt-2.5 grid grid-cols-2 gap-2 rounded-xl border border-black/5 bg-white px-3 py-2 text-[11px] sm:grid-cols-4">
                     <div>
                         <dt className="text-muted">Jumlah baris</dt>
                         <dd className="mt-0.5 font-medium text-ink">{job.row_count} baris</dd>
@@ -73,14 +73,14 @@ function ExportJobCard({ job }: { job: ExportJob }) {
             {failed ? (
                 <p
                     role="alert"
-                    className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs leading-relaxed text-rose-800"
+                    className="rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-xs leading-relaxed text-rose-800"
                 >
                     {errorMessage || 'Export gagal tanpa pesan kesalahan.'}
                 </p>
             ) : null}
 
             {completed ? (
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line/70 pt-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-black/8 pt-3">
                     <span className="text-[11px] text-muted">
                         File dapat diunduh hingga {expiresAt || 'masa kedaluwarsa'}.
                     </span>
@@ -117,13 +117,12 @@ export default function ExportJobsList({ jobs }: { jobs: ExportJob[] }) {
     }
 
     return (
-        <section
-            aria-label="Daftar export"
-            className="rounded-2xl border border-line bg-white p-5 shadow-[0_1px_2px_rgba(38,51,42,0.04)]"
-        >
+        <section aria-label="Daftar export" className="rounded-3xl border border-black/5 bg-white p-6 shadow-card">
             <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
                 <div>
-                    <h2 className="font-display text-base font-bold text-ink">Export jobs</h2>
+                    <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                        Export jobs
+                    </h2>
                     <p className="mt-1 text-xs leading-relaxed text-muted">
                         {hasPending
                             ? 'Ada export yang masih diproses; status diperbarui otomatis setiap 2 detik.'

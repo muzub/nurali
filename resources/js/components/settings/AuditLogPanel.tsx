@@ -17,8 +17,7 @@ import { FieldShell, TextField } from '../ui/Field';
 
 const PAGE_SIZE = 20;
 
-const selectClasses =
-    'h-10 w-full rounded-lg border border-line bg-white px-3 text-sm text-ink transition-colors focus:border-focus focus:outline-2 focus:outline-offset-0 focus:outline-focus/40 disabled:bg-canvas';
+const selectClasses = 'select-field h-11';
 
 interface AuditLogPanelProps {
     events: AuditEvent[];
@@ -83,31 +82,39 @@ export default function AuditLogPanel({ events }: AuditLogPanelProps) {
     return (
         <section
             aria-label="Log audit"
-            className="flex flex-col gap-4 rounded-2xl border border-line bg-white p-5 shadow-[0_1px_2px_rgba(38,51,42,0.04)]"
+            className="flex flex-col gap-4 rounded-3xl border border-black/5 bg-white p-6 shadow-card"
         >
             <div>
-                <h2 className="font-display text-base font-bold text-ink">Log audit</h2>
+                <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                    Log audit
+                </h2>
                 <p className="mt-1 text-xs leading-relaxed text-muted">
                     Aktivitas terbaru workspace, maksimal 100 event terakhir. Filter dan ekspor diproses di browser.
                 </p>
             </div>
 
             <dl className="grid gap-2 sm:grid-cols-3">
-                <div className="rounded-xl border border-line bg-canvas/40 px-3.5 py-2.5">
-                    <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">Total event</dt>
-                    <dd className="mt-0.5 font-display text-lg font-bold text-ink">{events.length}</dd>
+                <div className="rounded-2xl border border-black/5 bg-black/[0.02] px-3.5 py-2.5">
+                    <dt className="text-xs font-medium text-muted">Total event</dt>
+                    <dd className="mt-0.5 font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                        {events.length}
+                    </dd>
                 </div>
-                <div className="rounded-xl border border-line bg-canvas/40 px-3.5 py-2.5">
-                    <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">Jumlah cocok</dt>
-                    <dd className="mt-0.5 font-display text-lg font-bold text-ink">{filtered.length}</dd>
+                <div className="rounded-2xl border border-black/5 bg-black/[0.02] px-3.5 py-2.5">
+                    <dt className="text-xs font-medium text-muted">Jumlah cocok</dt>
+                    <dd className="mt-0.5 font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                        {filtered.length}
+                    </dd>
                 </div>
-                <div className="rounded-xl border border-line bg-canvas/40 px-3.5 py-2.5">
-                    <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">Aksi unik</dt>
-                    <dd className="mt-0.5 font-display text-lg font-bold text-ink">{actions.length}</dd>
+                <div className="rounded-2xl border border-black/5 bg-black/[0.02] px-3.5 py-2.5">
+                    <dt className="text-xs font-medium text-muted">Aksi unik</dt>
+                    <dd className="mt-0.5 font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                        {actions.length}
+                    </dd>
                 </div>
             </dl>
 
-            <div className="flex flex-col gap-3 rounded-xl border border-line bg-canvas/40 p-4">
+            <div className="flex flex-col gap-3 rounded-2xl border border-black/5 bg-black/[0.02] p-4">
                 <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_220px_auto] md:items-end">
                     <TextField
                         id="audit-search"
@@ -166,7 +173,7 @@ export default function AuditLogPanel({ events }: AuditLogPanelProps) {
                         ))}
                     </ul>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line/70 pt-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-black/8 pt-3">
                         <p className="text-[11px] text-muted">
                             Menampilkan {visibleRows.length} dari {filtered.length}
                         </p>
@@ -193,7 +200,7 @@ function AuditEventRow({ row }: { row: AuditRow }) {
 
     return (
         <li>
-            <article className="flex flex-col gap-2.5 rounded-xl border border-line bg-canvas/30 p-4">
+            <article className="flex flex-col gap-2.5 rounded-2xl border border-black/5 bg-black/[0.02] p-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="flex min-w-0 flex-wrap items-center gap-2">
                         <Badge tone="info">{row.actionLabel}</Badge>
@@ -216,7 +223,7 @@ function AuditEventRow({ row }: { row: AuditRow }) {
                 </dl>
 
                 {hasMetadata ? (
-                    <details className="rounded-lg border border-line/70 bg-white px-3 py-2">
+                    <details className="rounded-xl border border-black/5 bg-white px-3 py-2">
                         <summary className="cursor-pointer text-[11px] font-semibold text-muted select-none hover:text-ink">
                             Metadata
                         </summary>

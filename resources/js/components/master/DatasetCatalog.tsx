@@ -28,11 +28,13 @@ export default function DatasetCatalog({ datasets, selectedId, canCreate }: Data
     return (
         <section
             aria-label="Daftar dataset"
-            className="flex flex-col gap-4 rounded-2xl border border-line bg-white p-5 shadow-[0_1px_2px_rgba(38,51,42,0.04)] lg:sticky lg:top-24"
+            className="flex flex-col gap-4 rounded-3xl border border-black/5 bg-white p-6 shadow-card lg:sticky lg:top-24"
         >
             <div className="flex items-start justify-between gap-2">
                 <div>
-                    <h2 className="font-display text-base font-bold text-ink">Daftar dataset</h2>
+                    <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                        Daftar dataset
+                    </h2>
                     <p className="mt-1 text-xs text-muted">
                         {datasets.length} dataset · pilih kartu untuk membuka editor
                     </p>
@@ -60,11 +62,11 @@ export default function DatasetCatalog({ datasets, selectedId, canCreate }: Data
             ) : null}
 
             {datasets.length === 0 ? (
-                <p className="rounded-xl border border-dashed border-line bg-canvas/50 px-4 py-6 text-center text-xs leading-relaxed text-muted">
+                <p className="rounded-2xl border border-dashed border-black/10 bg-black/[0.02] px-4 py-6 text-center text-xs leading-relaxed text-muted">
                     Belum ada dataset di workspace ini.
                 </p>
             ) : filtered.length === 0 ? (
-                <p className="rounded-xl border border-dashed border-line bg-canvas/50 px-4 py-6 text-center text-xs leading-relaxed text-muted">
+                <p className="rounded-2xl border border-dashed border-black/10 bg-black/[0.02] px-4 py-6 text-center text-xs leading-relaxed text-muted">
                     Tidak ada dataset yang cocok dengan pencarian.
                 </p>
             ) : (
@@ -80,14 +82,16 @@ export default function DatasetCatalog({ datasets, selectedId, canCreate }: Data
                                 href={`/master-data?dataset=${encodeURIComponent(dataset.id)}`}
                                 preserveScroll
                                 aria-current={active ? 'page' : undefined}
-                                className={`flex flex-col gap-2 rounded-xl border p-3.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
+                                className={`flex flex-col gap-2 rounded-2xl border p-4 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
                                     active
-                                        ? 'border-primary bg-primary/10 ring-1 ring-primary/30'
-                                        : 'border-line bg-white hover:border-focus/60 hover:bg-canvas/50'
+                                        ? 'border-primary/40 bg-primary/[0.06] ring-1 ring-primary/15'
+                                        : 'border-black/5 bg-white hover:border-primary/20 hover:bg-black/[0.02]'
                                 }`}
                             >
                                 <div className="flex items-start justify-between gap-2">
-                                    <h3 className="font-display text-sm font-bold break-words text-ink">{title}</h3>
+                                    <h3 className="font-display text-[15px] leading-snug font-semibold tracking-[-0.01em] break-words text-ink">
+                                        {title}
+                                    </h3>
                                     <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
                                         {dataset.archived ? <Badge tone="warning">Diarsipkan</Badge> : null}
                                         <Badge tone="info">v{dataset.version}</Badge>

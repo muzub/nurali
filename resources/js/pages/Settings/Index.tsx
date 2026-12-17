@@ -5,6 +5,8 @@ import ApiTokensPanel from '../../components/settings/ApiTokensPanel';
 import AuditLogPanel from '../../components/settings/AuditLogPanel';
 import DocumentSettingsPanel from '../../components/settings/DocumentSettingsPanel';
 import MessageTemplateSettings from '../../components/settings/MessageTemplateSettings';
+import SampleDataSettings from '../../components/settings/SampleDataSettings';
+import SecuritySettings from '../../components/settings/SecuritySettings';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import EmptyState from '../../components/ui/EmptyState';
@@ -22,11 +24,20 @@ import type {
     DocumentSettings,
     FeatureFlag,
     MessageTemplatesDocument,
+    SampleDataStatus,
     SettingsIndexProps,
     SharedPageProps,
 } from '../../types';
 
-type SettingsTab = 'general' | 'features' | 'templates' | 'documents' | 'audit' | 'api-tokens';
+type SettingsTab =
+    | 'general'
+    | 'features'
+    | 'templates'
+    | 'documents'
+    | 'security'
+    | 'sample-data'
+    | 'audit'
+    | 'api-tokens';
 
 const EMPTY_MESSAGE_TEMPLATES: MessageTemplatesDocument = {
     revision: 0,
@@ -36,6 +47,20 @@ const EMPTY_MESSAGE_TEMPLATES: MessageTemplatesDocument = {
 
 const EMPTY_DOCUMENT_SETTINGS: DocumentSettings = defaultDocumentSettings();
 
+const EMPTY_SAMPLE_DATA: SampleDataStatus = {
+    exists: false,
+    items_count: 0,
+    published_pages_count: 0,
+    links_count: 0,
+    datasets_count: 0,
+    option_lists_count: 0,
+    library_assets_count: 0,
+    document_templates_count: 0,
+    submissions_count: 0,
+    project_name: null,
+    generated_at: null,
+};
+
 function settingsTabFromProp(tab: string | undefined): SettingsTab {
     if (tab === 'documents' || tab === 'document-studio') {
         return 'documents';
@@ -43,6 +68,14 @@ function settingsTabFromProp(tab: string | undefined): SettingsTab {
 
     if (tab === 'templates') {
         return 'templates';
+    }
+
+    if (tab === 'security') {
+        return 'security';
+    }
+
+    if (tab === 'sample-data' || tab === 'sample_data') {
+        return 'sample-data';
     }
 
     if (tab === 'audit') {
@@ -56,11 +89,9 @@ function settingsTabFromProp(tab: string | undefined): SettingsTab {
     return tab === 'features' ? 'features' : 'general';
 }
 
-const selectClasses =
-    'h-10 w-full rounded-lg border border-line bg-white px-3 text-sm text-ink transition-colors focus:border-focus focus:outline-2 focus:outline-offset-0 focus:outline-focus/40 disabled:bg-canvas';
+const selectClasses = 'select-field h-11';
 
-const tabClasses =
-    'inline-flex h-9 items-center justify-center rounded-lg border px-4 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
+const tabClasses = 'segmented-item';
 
 function formatUpdatedAt(value: string, timezone: string): string {
     try {
@@ -84,9 +115,11 @@ export default function Settings({
     tab,
     message_templates,
     document_settings,
+    sample_data,
     audit_events,
     api_tokens,
 }: SettingsIndexProps) {
+    const page = usePage<SharedPageProps>();
     const [activeTab, setActiveTab] = useState<SettingsTab>(() => settingsTabFromProp(tab));
 
     useEffect(() => {
@@ -99,6 +132,9 @@ export default function Settings({
         settings.google_oauth_redirect_uri.trim() !== '';
 
     const updatedAt = formatUpdatedAt(settings.updated_at, settings.timezone);
+    const sampleData = sample_data ?? EMPTY_SAMPLE_DATA;
+    const currentRole = page.props.auth?.user?.role_id ?? '';
+    const canManageSampleData = abilities.update_settings && (currentRole === 'super_admin' || currentRole === 'admin');
 
     return (
         <>
@@ -106,11 +142,11 @@ export default function Settings({
 
             <WorkspaceLayout
                 title="Settings"
-                description="Kelola identitas workspace, zona waktu, role default, modul fitur yang aktif, template pesan, pengaturan dokumen, log audit, dan token API."
+                description="Kelola identitas workspace, zona waktu, role default, modul fitur yang aktif, template pesan, pengaturan dokumen, keamanan akun, data contoh, log audit, dan token API."
             >
                 <section
                     aria-label="Informasi workspace"
-                    className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl border border-line bg-white px-5 py-3.5 text-xs shadow-[0_1px_2px_rgba(38,51,42,0.04)]"
+                    className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl border border-black/5 bg-white px-5 py-3.5 text-[13px] shadow-card"
                 >
                     <div className="flex items-center gap-2">
                         <span className="font-semibold text-muted">Workspace</span>
@@ -118,7 +154,7 @@ export default function Settings({
                     </div>
                     <div className="flex items-center gap-2">
                         <span className="font-semibold text-muted">Slug</span>
-                        <code className="rounded-md bg-canvas px-1.5 py-0.5 font-mono text-[11px] text-ink">
+                        <code className="rounded-md bg-black/[0.05] px-1.5 py-0.5 font-mono text-[11px] text-ink">
                             {settings.slug || '—'}
                         </code>
                     </div>
@@ -130,7 +166,7 @@ export default function Settings({
                     </div>
                 </section>
 
-                <div role="tablist" aria-label="Tab pengaturan" className="flex flex-wrap items-center gap-2">
+                <div role="tablist" aria-label="Tab pengaturan" className="segmented">
                     <button
                         type="button"
                         role="tab"
@@ -139,9 +175,7 @@ export default function Settings({
                         aria-controls="settings-panel-general"
                         onClick={() => setActiveTab('general')}
                         className={`${tabClasses} ${
-                            activeTab === 'general'
-                                ? 'border-primary bg-primary text-white shadow-sm'
-                                : 'border-line bg-white text-ink hover:border-focus hover:bg-canvas'
+                            activeTab === 'general' ? 'segmented-item-active' : 'segmented-item-idle'
                         }`}
                     >
                         General
@@ -154,9 +188,7 @@ export default function Settings({
                         aria-controls="settings-panel-features"
                         onClick={() => setActiveTab('features')}
                         className={`${tabClasses} ${
-                            activeTab === 'features'
-                                ? 'border-primary bg-primary text-white shadow-sm'
-                                : 'border-line bg-white text-ink hover:border-focus hover:bg-canvas'
+                            activeTab === 'features' ? 'segmented-item-active' : 'segmented-item-idle'
                         }`}
                     >
                         Features
@@ -169,9 +201,7 @@ export default function Settings({
                         aria-controls="settings-panel-templates"
                         onClick={() => setActiveTab('templates')}
                         className={`${tabClasses} ${
-                            activeTab === 'templates'
-                                ? 'border-primary bg-primary text-white shadow-sm'
-                                : 'border-line bg-white text-ink hover:border-focus hover:bg-canvas'
+                            activeTab === 'templates' ? 'segmented-item-active' : 'segmented-item-idle'
                         }`}
                     >
                         Templates
@@ -184,12 +214,36 @@ export default function Settings({
                         aria-controls="settings-panel-documents"
                         onClick={() => setActiveTab('documents')}
                         className={`${tabClasses} ${
-                            activeTab === 'documents'
-                                ? 'border-primary bg-primary text-white shadow-sm'
-                                : 'border-line bg-white text-ink hover:border-focus hover:bg-canvas'
+                            activeTab === 'documents' ? 'segmented-item-active' : 'segmented-item-idle'
                         }`}
                     >
                         Documents
+                    </button>
+                    <button
+                        type="button"
+                        role="tab"
+                        id="settings-tab-security"
+                        aria-selected={activeTab === 'security'}
+                        aria-controls="settings-panel-security"
+                        onClick={() => setActiveTab('security')}
+                        className={`${tabClasses} ${
+                            activeTab === 'security' ? 'segmented-item-active' : 'segmented-item-idle'
+                        }`}
+                    >
+                        Security
+                    </button>
+                    <button
+                        type="button"
+                        role="tab"
+                        id="settings-tab-sample-data"
+                        aria-selected={activeTab === 'sample-data'}
+                        aria-controls="settings-panel-sample-data"
+                        onClick={() => setActiveTab('sample-data')}
+                        className={`${tabClasses} ${
+                            activeTab === 'sample-data' ? 'segmented-item-active' : 'segmented-item-idle'
+                        }`}
+                    >
+                        Data Sample
                     </button>
                     <button
                         type="button"
@@ -199,9 +253,7 @@ export default function Settings({
                         aria-controls="settings-panel-audit"
                         onClick={() => setActiveTab('audit')}
                         className={`${tabClasses} ${
-                            activeTab === 'audit'
-                                ? 'border-primary bg-primary text-white shadow-sm'
-                                : 'border-line bg-white text-ink hover:border-focus hover:bg-canvas'
+                            activeTab === 'audit' ? 'segmented-item-active' : 'segmented-item-idle'
                         }`}
                     >
                         Audit
@@ -214,9 +266,7 @@ export default function Settings({
                         aria-controls="settings-panel-api-tokens"
                         onClick={() => setActiveTab('api-tokens')}
                         className={`${tabClasses} ${
-                            activeTab === 'api-tokens'
-                                ? 'border-primary bg-primary text-white shadow-sm'
-                                : 'border-line bg-white text-ink hover:border-focus hover:bg-canvas'
+                            activeTab === 'api-tokens' ? 'segmented-item-active' : 'segmented-item-idle'
                         }`}
                     >
                         API Tokens
@@ -228,7 +278,7 @@ export default function Settings({
                         id="settings-panel-general"
                         role="tabpanel"
                         aria-labelledby="settings-tab-general"
-                        className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]"
+                        className="animate-fade-in grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]"
                     >
                         <GeneralTab settings={settings} roles={roles} canEdit={abilities.update_settings} />
                         <GoogleIntegrationCard settings={settings} configured={googleOAuthConfigured} />
@@ -238,7 +288,7 @@ export default function Settings({
                         id="settings-panel-features"
                         role="tabpanel"
                         aria-labelledby="settings-tab-features"
-                        className="flex flex-col gap-4"
+                        className="animate-fade-in flex flex-col gap-4"
                     >
                         <FeaturesTab
                             features={features}
@@ -247,25 +297,67 @@ export default function Settings({
                         />
                     </div>
                 ) : activeTab === 'templates' ? (
-                    <div id="settings-panel-templates" role="tabpanel" aria-labelledby="settings-tab-templates">
+                    <div
+                        id="settings-panel-templates"
+                        role="tabpanel"
+                        aria-labelledby="settings-tab-templates"
+                        className="animate-fade-in"
+                    >
                         <MessageTemplateSettings
                             document={message_templates ?? EMPTY_MESSAGE_TEMPLATES}
                             canEdit={abilities.update_settings}
                         />
                     </div>
                 ) : activeTab === 'documents' ? (
-                    <div id="settings-panel-documents" role="tabpanel" aria-labelledby="settings-tab-documents">
+                    <div
+                        id="settings-panel-documents"
+                        role="tabpanel"
+                        aria-labelledby="settings-tab-documents"
+                        className="animate-fade-in"
+                    >
                         <DocumentSettingsPanel
                             settings={document_settings ?? EMPTY_DOCUMENT_SETTINGS}
                             canEdit={abilities.update_settings}
                         />
                     </div>
+                ) : activeTab === 'security' ? (
+                    <div
+                        id="settings-panel-security"
+                        role="tabpanel"
+                        aria-labelledby="settings-tab-security"
+                        className="animate-fade-in"
+                    >
+                        <SecuritySettings />
+                    </div>
+                ) : activeTab === 'sample-data' ? (
+                    <div
+                        id="settings-panel-sample-data"
+                        role="tabpanel"
+                        aria-labelledby="settings-tab-sample-data"
+                        className="animate-fade-in"
+                    >
+                        <SampleDataSettings
+                            status={sampleData}
+                            canManage={canManageSampleData}
+                            timezone={settings.timezone}
+                        />
+                    </div>
                 ) : activeTab === 'audit' ? (
-                    <div id="settings-panel-audit" role="tabpanel" aria-labelledby="settings-tab-audit">
+                    <div
+                        id="settings-panel-audit"
+                        role="tabpanel"
+                        aria-labelledby="settings-tab-audit"
+                        className="animate-fade-in"
+                    >
                         <AuditLogPanel events={audit_events ?? []} />
                     </div>
                 ) : (
-                    <div id="settings-panel-api-tokens" role="tabpanel" aria-labelledby="settings-tab-api-tokens">
+                    <div
+                        id="settings-panel-api-tokens"
+                        role="tabpanel"
+                        aria-labelledby="settings-tab-api-tokens"
+                        className="animate-fade-in"
+                    >
                         <ApiTokensPanel tokens={api_tokens ?? []} canEdit={abilities.update_settings} />
                     </div>
                 )}
@@ -327,19 +419,18 @@ function GeneralTab({
     }
 
     return (
-        <section
-            aria-label="Pengaturan umum"
-            className="rounded-2xl border border-line bg-white p-5 shadow-[0_1px_2px_rgba(38,51,42,0.04)]"
-        >
+        <section aria-label="Pengaturan umum" className="rounded-3xl border border-black/5 bg-white p-6 shadow-card">
             <div className="mb-4">
-                <h2 className="font-display text-base font-bold text-ink">Umum</h2>
+                <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                    Umum
+                </h2>
                 <p className="mt-1 text-xs leading-relaxed text-muted">
                     Perubahan berlaku untuk seluruh anggota workspace ini.
                 </p>
             </div>
 
             {!canEdit ? (
-                <p className="mb-4 rounded-xl border border-line bg-white/70 px-4 py-3 text-xs leading-relaxed text-muted">
+                <p className="mb-4 rounded-2xl border border-black/5 bg-black/[0.02] px-4 py-3 text-xs leading-relaxed text-muted">
                     Perubahan pengaturan membutuhkan izin <span className="font-mono">settings</span>, jadi formulir ini
                     hanya dapat dilihat.
                 </p>
@@ -511,11 +602,13 @@ function GoogleIntegrationCard({
     return (
         <aside
             aria-label="Integrasi Google"
-            className="rounded-2xl border border-line bg-white p-5 shadow-[0_1px_2px_rgba(38,51,42,0.04)] lg:sticky lg:top-24"
+            className="rounded-3xl border border-black/5 bg-white p-6 shadow-card lg:sticky lg:top-24"
         >
             <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                    <h2 className="font-display text-base font-bold text-ink">Integrasi Google</h2>
+                    <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                        Integrasi Google
+                    </h2>
                     <p className="mt-1 text-xs leading-relaxed text-muted">
                         Konfigurasi OAuth workspace untuk login Google.
                     </p>
@@ -529,7 +622,7 @@ function GoogleIntegrationCard({
                 <form
                     onSubmit={handleSubmit}
                     noValidate
-                    className="mt-4 flex flex-col gap-4 border-t border-line/70 pt-4"
+                    className="mt-4 flex flex-col gap-4 border-t border-black/8 pt-4"
                 >
                     <TextField
                         id="settings-google-allowed-domain"
@@ -601,38 +694,32 @@ function GoogleIntegrationCard({
                 </form>
             ) : (
                 <>
-                    <dl className="mt-4 flex flex-col gap-3 border-t border-line/70 pt-4">
+                    <dl className="mt-4 flex flex-col gap-3 border-t border-black/8 pt-4">
                         <div className="flex flex-col gap-0.5">
-                            <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">Client ID</dt>
+                            <dt className="text-xs font-medium text-muted">Client ID</dt>
                             <dd className="font-mono text-xs break-all text-ink/85">
                                 {settings.google_oauth_client_id.trim() || '—'}
                             </dd>
                         </div>
                         <div className="flex flex-col gap-0.5">
-                            <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">
-                                Client secret
-                            </dt>
+                            <dt className="text-xs font-medium text-muted">Client secret</dt>
                             <dd className="font-mono text-xs break-all text-ink/85">
                                 {settings.google_oauth_client_secret_set ? 'Tersimpan' : 'Belum diisi'}
                             </dd>
                         </div>
                         <div className="flex flex-col gap-0.5">
-                            <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">
-                                Redirect URI
-                            </dt>
+                            <dt className="text-xs font-medium text-muted">Redirect URI</dt>
                             <dd className="font-mono text-xs break-all text-ink/85">
                                 {settings.google_oauth_redirect_uri.trim() || '—'}
                             </dd>
                         </div>
                         <div className="flex flex-col gap-0.5">
-                            <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">
-                                Allowed domain
-                            </dt>
+                            <dt className="text-xs font-medium text-muted">Allowed domain</dt>
                             <dd className="font-mono text-xs break-all text-ink/85">{savedEffectiveDomain}</dd>
                         </div>
                     </dl>
 
-                    <p className="mt-4 rounded-xl border border-line bg-canvas px-3 py-2.5 text-xs leading-relaxed text-muted">
+                    <p className="mt-4 rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2.5 text-xs leading-relaxed text-muted">
                         Hanya Super Admin yang dapat mengubah konfigurasi OAuth Google.
                     </p>
                 </>
@@ -697,7 +784,7 @@ function FeaturesTab({
     return (
         <>
             {!canUpdate ? (
-                <p className="rounded-xl border border-line bg-white/70 px-4 py-3 text-xs leading-relaxed text-muted">
+                <p className="rounded-2xl border border-black/5 bg-black/[0.02] px-4 py-3 text-xs leading-relaxed text-muted">
                     Hanya Super Admin dengan izin <span className="font-mono">features</span> yang dapat mengubah fitur.
                 </p>
             ) : null}
@@ -720,12 +807,12 @@ function FeaturesTab({
                         return (
                             <article
                                 key={feature.key}
-                                className="rounded-2xl border border-line bg-white p-5 shadow-[0_1px_2px_rgba(38,51,42,0.04)]"
+                                className="rounded-3xl border border-black/5 bg-white p-6 shadow-card"
                             >
                                 <div className="flex items-start justify-between gap-4">
                                     <div className="flex min-w-0 flex-1 flex-col gap-2">
                                         <div className="flex flex-wrap items-center gap-2">
-                                            <h3 className="font-display text-base font-bold text-ink">
+                                            <h3 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
                                                 {feature.label}
                                             </h3>
                                             <code className="font-mono text-[11px] text-muted">{feature.key}</code>
@@ -735,7 +822,7 @@ function FeaturesTab({
                                         <p className="text-sm leading-relaxed text-ink/75">{feature.description}</p>
                                         {googleIncomplete ? (
                                             <p
-                                                className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900"
+                                                className="rounded-2xl border border-amber-200/70 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900"
                                                 role="note"
                                             >
                                                 Konfigurasi OAuth Google workspace belum lengkap
@@ -762,14 +849,16 @@ function FeaturesTab({
                                             aria-label={`${feature.enabled ? 'Nonaktifkan' : 'Aktifkan'} fitur ${feature.label}`}
                                             disabled={toggleDisabled}
                                             onClick={() => toggleFeature(feature)}
-                                            className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50 ${
-                                                feature.enabled ? 'border-primary bg-primary' : 'border-line bg-line/80'
+                                            className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors duration-200 before:absolute before:-inset-2 before:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50 ${
+                                                feature.enabled
+                                                    ? 'border-transparent bg-primary'
+                                                    : 'border-transparent bg-black/15'
                                             }`}
                                         >
                                             <span
                                                 aria-hidden="true"
-                                                className={`inline-block h-4 w-4 rounded-full bg-white shadow-sm transition-transform ${
-                                                    feature.enabled ? 'translate-x-6' : 'translate-x-1'
+                                                className={`inline-block h-5 w-5 rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.25)] transition-transform duration-200 ease-apple ${
+                                                    feature.enabled ? 'translate-x-[26px]' : 'translate-x-0.5'
                                                 }`}
                                             />
                                         </button>

@@ -57,14 +57,16 @@ export default function ProjectCard({ project, abilities, timezone = 'Asia/Jakar
 
     return (
         <article
-            className={`rounded-2xl border bg-white p-5 shadow-[0_1px_2px_rgba(38,51,42,0.04)] transition-colors ${
-                project.is_archived ? 'border-line/80' : 'border-line hover:border-focus/60'
+            className={`rounded-3xl border border-black/5 bg-white p-6 shadow-card transition-[border-color,box-shadow] duration-200 hover:shadow-card-hover ${
+                project.is_archived ? 'opacity-80' : 'hover:border-primary/25'
             }`}
         >
             {editing ? (
                 <div className="flex flex-col gap-4">
                     <div className="flex items-center justify-between gap-3">
-                        <h3 className="font-display text-base font-bold text-ink">Edit proyek</h3>
+                        <h3 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                            Edit proyek
+                        </h3>
                         <span className="font-mono text-[11px] text-muted">{project.id.slice(0, 8)}</span>
                     </div>
                     <ProjectForm
@@ -92,7 +94,9 @@ export default function ProjectCard({ project, abilities, timezone = 'Asia/Jakar
                                 aria-hidden="true"
                             />
                             <div className="min-w-0">
-                                <h3 className="truncate font-display text-base font-bold text-ink">{project.name}</h3>
+                                <h3 className="truncate font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                                    {project.name}
+                                </h3>
                                 <p className="mt-0.5 text-xs text-muted">
                                     Dibuat {formatDate(project.created_at, timezone)} · {project.color}
                                 </p>
@@ -110,7 +114,7 @@ export default function ProjectCard({ project, abilities, timezone = 'Asia/Jakar
                     </p>
 
                     {(canEdit || canArchive) && (
-                        <div className="flex flex-wrap items-center gap-2 border-t border-line/70 pt-3">
+                        <div className="flex flex-wrap items-center gap-2 border-t border-black/8 pt-3">
                             {canEdit ? (
                                 <Button variant="secondary" size="sm" onClick={startEditing}>
                                     Edit

@@ -66,7 +66,7 @@ export default function Index({
                         </FieldShell>
 
                         {selectedPage ? (
-                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-line/70 bg-canvas/50 px-3 py-2.5 text-xs text-muted">
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2.5 text-xs text-muted">
                                 <PageStatusBadge status={selectedPage.status} />
                                 <span className="min-w-0 font-medium text-ink">
                                     {selectedPage.title.trim() || 'Tanpa judul'}

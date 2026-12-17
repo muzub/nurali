@@ -269,7 +269,7 @@ function FieldTableFields({ block, index, errors, disabled, onChange }: BlockFie
             ) : null}
 
             {rows.length === 0 ? (
-                <p className="rounded-xl border border-dashed border-line bg-white px-4 py-5 text-center text-xs leading-relaxed text-muted">
+                <p className="rounded-2xl border border-dashed border-black/10 bg-white/60 px-4 py-5 text-center text-xs leading-relaxed text-muted">
                     Belum ada baris field. Gunakan tombol Tambah baris untuk mulai.
                 </p>
             ) : (
@@ -280,12 +280,12 @@ function FieldTableFields({ block, index, errors, disabled, onChange }: BlockFie
                         return (
                             <div
                                 key={`${row.id || 'row'}-${rowIndex}`}
-                                className="flex flex-col gap-3 rounded-xl border border-line bg-white p-3"
+                                className="flex flex-col gap-3 rounded-2xl border border-black/5 bg-white p-3"
                             >
                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                     <div className="flex flex-wrap items-center gap-2">
                                         <Badge tone="neutral">Baris #{rowIndex + 1}</Badge>
-                                        <code className="rounded-md bg-canvas px-1.5 py-0.5 font-mono text-[11px] text-ink/75 ring-1 ring-line">
+                                        <code className="rounded-md bg-black/[0.05] px-1.5 py-0.5 font-mono text-[11px] text-ink/75">
                                             {row.id || '—'}
                                         </code>
                                     </div>
@@ -328,7 +328,7 @@ function FieldTableFields({ block, index, errors, disabled, onChange }: BlockFie
                                     />
                                 </div>
 
-                                <div className="rounded-lg border border-line bg-canvas/50 p-3">
+                                <div className="rounded-2xl border border-black/5 bg-black/[0.025] p-3">
                                     <DocumentConditionEditor
                                         idPrefix={`${rowPrefix}-condition`}
                                         label="Kondisi baris (opsional)"
@@ -668,12 +668,12 @@ export default function DocumentBlockCard({
     };
 
     return (
-        <article className="flex flex-col gap-4 rounded-xl border border-line bg-canvas/30 p-4">
+        <article className="flex flex-col gap-4 rounded-2xl border border-black/5 bg-black/[0.02] p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                     <Badge tone="neutral">Block #{index + 1}</Badge>
                     <Badge tone="info">{typeLabel}</Badge>
-                    <code className="rounded-md bg-canvas px-1.5 py-0.5 font-mono text-[11px] text-ink/75 ring-1 ring-line">
+                    <code className="rounded-md bg-black/[0.05] px-1.5 py-0.5 font-mono text-[11px] text-ink/75">
                         {block.id || '—'}
                     </code>
                 </div>
@@ -732,7 +732,7 @@ export default function DocumentBlockCard({
             {block.type === 'tembusan' ? <TembusanFields {...fieldProps} /> : null}
             {block.type === 'spacer' ? <SpacerFields {...fieldProps} /> : null}
 
-            <div className="rounded-xl border border-line bg-white p-3.5">
+            <div className="rounded-2xl border border-black/5 bg-white p-3.5">
                 <DocumentConditionEditor
                     idPrefix={`${prefix}-condition`}
                     label="Kondisi tampil (opsional)"

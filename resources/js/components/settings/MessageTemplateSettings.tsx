@@ -411,7 +411,7 @@ export default function MessageTemplateSettings({ document, canEdit }: MessageTe
             {!canEdit ? (
                 <p
                     role="note"
-                    className="rounded-xl border border-line bg-white/70 px-4 py-3 text-xs leading-relaxed text-muted"
+                    className="rounded-2xl border border-black/5 bg-black/[0.02] px-4 py-3 text-xs leading-relaxed text-muted"
                 >
                     Butuh izin settings untuk mengubah template.
                 </p>
@@ -420,7 +420,7 @@ export default function MessageTemplateSettings({ document, canEdit }: MessageTe
             {genericMessage || fieldErrorCount > 0 ? (
                 <div
                     role="alert"
-                    className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs leading-relaxed text-rose-800"
+                    className="rounded-2xl border border-rose-200/70 bg-rose-50 px-4 py-3 text-xs leading-relaxed text-rose-800"
                 >
                     {genericMessage ? <p className="font-medium">{genericMessage}</p> : null}
                     {fieldErrorCount > 0 ? (
@@ -460,12 +460,12 @@ export default function MessageTemplateSettings({ document, canEdit }: MessageTe
 
             <section
                 aria-label="Aksi template"
-                className="sticky bottom-4 z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-white/95 px-5 py-3.5 shadow-[0_4px_16px_rgba(38,51,42,0.08)] backdrop-blur"
+                className="sticky bottom-4 z-10 flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-black/5 bg-white/95 px-5 py-3.5 shadow-float backdrop-blur"
             >
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
                     <span className="flex items-center gap-1.5 text-muted">
                         <span>Revisi</span>{' '}
-                        <span className="rounded-md bg-canvas px-1.5 py-0.5 font-mono text-[11px] font-semibold text-ink">
+                        <span className="rounded-md bg-black/[0.05] px-1.5 py-0.5 font-mono text-[11px] font-semibold text-ink">
                             {document.revision}
                         </span>
                     </span>

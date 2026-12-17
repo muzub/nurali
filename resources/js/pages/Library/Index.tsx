@@ -60,7 +60,7 @@ export default function Index({ assets, abilities, max_size_bytes }: LibraryInde
 
                 <section
                     aria-label="Pencarian dan ringkasan file"
-                    className="flex flex-col gap-3 rounded-2xl border border-line bg-white p-4 shadow-[0_1px_2px_rgba(38,51,42,0.04)] sm:flex-row sm:items-end sm:justify-between"
+                    className="flex flex-col gap-3 rounded-3xl border border-black/5 bg-white p-5 shadow-card sm:flex-row sm:items-end sm:justify-between"
                 >
                     <div className="w-full sm:max-w-md">
                         <TextField
@@ -114,9 +114,9 @@ export default function Index({ assets, abilities, max_size_bytes }: LibraryInde
 
 function Stat({ label, value }: { label: string; value: number | string }) {
     return (
-        <div className="flex items-center gap-2 rounded-full border border-line bg-white px-3.5 py-1.5 text-xs">
+        <div className="chip">
             <span className="text-muted">{label}</span>
-            <span className="font-display text-sm font-bold text-ink">{value}</span>
+            <span className="text-[13px] font-semibold text-ink">{value}</span>
         </div>
     );
 }

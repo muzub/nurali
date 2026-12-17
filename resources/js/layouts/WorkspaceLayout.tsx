@@ -27,8 +27,10 @@ function NavLink({ href, active, children }: NavLinkProps) {
         <Link
             href={href}
             aria-current={active ? 'page' : undefined}
-            className={`flex h-8 shrink-0 items-center rounded-lg px-3 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
-                active ? 'bg-primary/10 text-primary' : 'text-ink/70 hover:bg-line/60 hover:text-ink'
+            className={`flex h-9 shrink-0 items-center rounded-full px-3 text-[13px] font-medium whitespace-nowrap transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
+                active
+                    ? 'bg-white text-ink shadow-segment ring-1 ring-black/5'
+                    : 'text-muted hover:bg-black/[0.035] hover:text-ink'
             }`}
         >
             {children}
@@ -55,25 +57,29 @@ export default function WorkspaceLayout({ title, description, actions, children 
 
     return (
         <div className="min-h-screen bg-canvas font-sans text-ink">
-            <header className="sticky top-0 z-20 border-b border-line bg-white/90 backdrop-blur">
-                <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 sm:h-16 sm:flex-nowrap sm:px-6 sm:py-0">
+            <header className="sticky top-0 z-30 border-b border-black/5 bg-white/90 backdrop-blur-2xl backdrop-saturate-150 supports-[backdrop-filter]:bg-white/70">
+                <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 sm:min-h-[60px] sm:flex-nowrap sm:px-6 sm:py-2 lg:px-8">
                     <Link
                         href="/projects"
-                        className="flex shrink-0 items-center gap-3 rounded-lg focus-visible:outline-2 focus-visible:outline-focus"
+                        className="flex shrink-0 items-center gap-2.5 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                     >
-                        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary font-display text-base font-extrabold text-white shadow-sm">
+                        <span className="flex h-9 w-9 items-center justify-center rounded-[11px] bg-gradient-to-b from-primary to-primary-hover font-display text-[15px] font-bold text-white shadow-[0_1px_2px_rgba(0,0,0,0.14),inset_0_1px_0_rgba(255,255,255,0.22)]">
                             N
                         </span>
-                        <span className="flex flex-col leading-tight">
-                            <span className="font-display text-base font-extrabold tracking-tight">Nuralink</span>
-                            {user ? <span className="text-[11px] text-muted">{user.workspace_name}</span> : null}
+                        <span className="flex flex-col leading-none">
+                            <span className="font-display text-[15px] font-semibold tracking-[-0.02em] text-ink">
+                                Nuralink
+                            </span>
+                            {user ? (
+                                <span className="mt-1 text-[11px] font-medium text-muted">{user.workspace_name}</span>
+                            ) : null}
                         </span>
                     </Link>
 
                     {user ? (
                         <nav
                             aria-label="Navigasi utama"
-                            className="order-3 -mx-1 flex w-full items-center gap-1 overflow-x-auto px-1 pb-0.5 sm:order-none sm:mx-0 sm:w-auto sm:flex-1 sm:overflow-visible sm:px-0 sm:pb-0"
+                            className="no-scrollbar order-3 flex w-full max-w-full flex-nowrap items-center gap-0.5 overflow-x-auto rounded-3xl bg-black/[0.04] p-1 sm:order-none sm:mx-0 sm:w-auto sm:min-w-0 sm:flex-1 sm:flex-wrap sm:overflow-visible"
                         >
                             <NavLink href="/projects" active={isActive(url, '/projects')}>
                                 Projects
@@ -133,16 +139,21 @@ export default function WorkspaceLayout({ title, description, actions, children 
                     ) : null}
 
                     {user ? (
-                        <div className="ml-auto flex shrink-0 items-center gap-3">
-                            <div className="hidden text-right sm:block">
-                                <p className="text-sm font-semibold leading-tight text-ink">{user.name}</p>
-                                <p className="text-[11px] text-muted">
-                                    {user.email} · {user.role_id}
-                                </p>
+                        <div className="ml-auto flex shrink-0 items-center gap-2">
+                            <div className="flex items-center gap-2.5">
+                                <span
+                                    aria-hidden="true"
+                                    title={`${user.name} · ${user.email}`}
+                                    className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-[13px] font-semibold text-primary ring-1 ring-primary/10"
+                                >
+                                    {user.name.slice(0, 1).toUpperCase()}
+                                </span>
+                                <div className="hidden max-w-[150px] leading-tight md:block">
+                                    <p className="truncate text-[13px] font-semibold text-ink">{user.name}</p>
+                                    <p className="truncate text-[11px] text-muted">{user.email}</p>
+                                </div>
                             </div>
-                            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-canvas text-sm font-bold text-primary ring-1 ring-line">
-                                {user.name.slice(0, 1).toUpperCase()}
-                            </span>
+                            <span className="hidden h-5 w-px bg-black/10 md:block" aria-hidden="true" />
                             <Link href="/logout" method="post" as="button" className={buttonClasses('ghost', 'sm')}>
                                 Keluar
                             </Link>
@@ -151,27 +162,45 @@ export default function WorkspaceLayout({ title, description, actions, children 
                 </div>
             </header>
 
-            <main className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-8 sm:px-6">
+            <main className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
                 {toast ? (
                     <div
                         role="status"
-                        className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
+                        className="animate-toast-in flex items-start gap-3 rounded-2xl bg-emerald-50/95 px-4 py-3.5 text-sm font-medium text-emerald-900 shadow-float ring-1 ring-emerald-600/15"
                     >
-                        {toast}
+                        <span
+                            aria-hidden="true"
+                            className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white"
+                        >
+                            <svg
+                                viewBox="0 0 20 20"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2.2"
+                                className="h-3 w-3"
+                            >
+                                <path d="m4.5 10.5 3.2 3.2 7.8-7.4" strokeLinecap="round" strokeLinejoin="round" />
+                            </svg>
+                        </span>
+                        <span className="min-w-0 flex-1 leading-relaxed">{toast}</span>
                     </div>
                 ) : null}
 
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-                    <div>
-                        <h1 className="font-display text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
-                            {title}
-                        </h1>
-                        {description ? <p className="mt-1 max-w-2xl text-sm text-muted">{description}</p> : null}
+                <div className="animate-fade-up flex flex-col gap-6">
+                    <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+                        <div className="min-w-0">
+                            <h1 className="font-display text-[28px] leading-[1.12] font-semibold tracking-[-0.03em] text-ink sm:text-[34px]">
+                                {title}
+                            </h1>
+                            {description ? (
+                                <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-muted">{description}</p>
+                            ) : null}
+                        </div>
+                        {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
                     </div>
-                    {actions ? <div className="flex items-center gap-2">{actions}</div> : null}
-                </div>
 
-                {children}
+                    {children}
+                </div>
             </main>
         </div>
     );

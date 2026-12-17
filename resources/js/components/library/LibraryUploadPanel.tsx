@@ -256,10 +256,12 @@ export default function LibraryUploadPanel({ maxSizeBytes }: LibraryUploadPanelP
     return (
         <section
             aria-label="Unggah file"
-            className="flex flex-col gap-4 rounded-2xl border border-line bg-white p-5 shadow-[0_1px_2px_rgba(38,51,42,0.04)]"
+            className="flex flex-col gap-4 rounded-3xl border border-black/5 bg-white p-6 shadow-card"
         >
             <div>
-                <h2 className="font-display text-base font-bold text-ink">Unggah file</h2>
+                <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                    Unggah file
+                </h2>
                 <p className="mt-1 text-xs leading-relaxed text-muted">
                     Tarik dan lepas file ke area unggah atau pilih file dari perangkat. {LIBRARY_FORMAT_HINT} Maksimal{' '}
                     {limitLabel} per file.
@@ -269,7 +271,7 @@ export default function LibraryUploadPanel({ maxSizeBytes }: LibraryUploadPanelP
             {error ? (
                 <p
                     role="alert"
-                    className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs leading-relaxed text-rose-800"
+                    className="rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-xs leading-relaxed text-rose-800"
                 >
                     {error}
                 </p>
@@ -278,7 +280,7 @@ export default function LibraryUploadPanel({ maxSizeBytes }: LibraryUploadPanelP
             {notice ? (
                 <p
                     role="status"
-                    className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-xs leading-relaxed text-emerald-900"
+                    className="rounded-2xl border border-emerald-200/70 bg-emerald-50 px-3 py-2.5 text-xs leading-relaxed text-emerald-900"
                 >
                     {notice}
                 </p>
@@ -290,12 +292,14 @@ export default function LibraryUploadPanel({ maxSizeBytes }: LibraryUploadPanelP
                 onDrop={handleDrop}
                 aria-label="Area unggah file"
                 className={`flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-4 py-8 text-center transition-colors ${
-                    dragActive ? 'border-primary bg-primary/5' : 'border-line bg-canvas/40'
+                    dragActive
+                        ? 'border-primary/50 bg-primary/5'
+                        : 'border-black/10 bg-black/[0.02] hover:bg-black/[0.03]'
                 }`}
             >
                 <div
                     aria-hidden="true"
-                    className="flex h-11 w-11 items-center justify-center rounded-xl bg-white text-primary ring-1 ring-line"
+                    className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-primary shadow-sm ring-1 ring-black/5"
                 >
                     <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5" stroke="currentColor" strokeWidth="1.8">
                         <path d="M12 16V5m0 0-4 4m4-4 4 4" />
@@ -344,7 +348,7 @@ export default function LibraryUploadPanel({ maxSizeBytes }: LibraryUploadPanelP
                         {selected.map((item) => (
                             <li
                                 key={item.key}
-                                className="flex items-center justify-between gap-3 rounded-xl border border-line bg-canvas/40 px-3 py-2"
+                                className="flex items-center justify-between gap-3 rounded-2xl border border-black/5 bg-black/[0.02] px-3 py-2"
                             >
                                 <div className="min-w-0">
                                     <p className="truncate text-sm font-medium text-ink" title={item.file.name}>

@@ -110,9 +110,11 @@ export default function DatasetCreatePanel({ projects }: DatasetCreatePanelProps
         <div className="flex min-w-0 flex-col gap-4">
             <section
                 aria-label="Dataset baru"
-                className="rounded-2xl border border-line bg-white px-5 py-4 shadow-[0_1px_2px_rgba(38,51,42,0.04)]"
+                className="rounded-2xl border border-black/5 bg-white px-5 py-4 shadow-card"
             >
-                <h2 className="font-display text-lg font-bold text-ink">Dataset baru</h2>
+                <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                    Dataset baru
+                </h2>
                 <p className="mt-1 text-xs leading-relaxed text-muted">
                     Mulai dari tabel manual atau tempel/unggah CSV/TSV. Dataset yang dibuat akan tersimpan sebagai versi
                     1 dan dapat diubah lagi kapan saja.
@@ -122,7 +124,9 @@ export default function DatasetCreatePanel({ projects }: DatasetCreatePanelProps
             <form onSubmit={handleFormSubmit} noValidate className="flex flex-col gap-4">
                 <section aria-label="Metadata dataset baru" className={cardClasses}>
                     <div className="mb-4">
-                        <h2 className="font-display text-base font-bold text-ink">Metadata</h2>
+                        <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                            Metadata
+                        </h2>
                         <p className="mt-1 text-xs text-muted">
                             Beri nama dataset dan pilih proyek pemilik bila diperlukan.
                         </p>
@@ -199,11 +203,11 @@ export default function DatasetCreatePanel({ projects }: DatasetCreatePanelProps
                         ) : null}
 
                         <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="text-[11px] font-semibold tracking-wide text-muted uppercase">Kolom</span>
+                            <span className="text-xs font-medium text-muted">Kolom</span>
                             {form.data.columns.map((column, index) => (
                                 <code
                                     key={`${column}-${index}`}
-                                    className="rounded-md bg-canvas px-1.5 py-0.5 font-mono text-[11px] text-ink/80 ring-1 ring-line"
+                                    className="rounded-md bg-black/[0.05] px-1.5 py-0.5 font-mono text-[11px] text-ink/80"
                                 >
                                     {column}
                                 </code>
@@ -214,7 +218,9 @@ export default function DatasetCreatePanel({ projects }: DatasetCreatePanelProps
 
                 <section aria-label="Impor data" className={cardClasses}>
                     <div className="mb-4">
-                        <h2 className="font-display text-base font-bold text-ink">Impor data (opsional)</h2>
+                        <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                            Impor data (opsional)
+                        </h2>
                         <p className="mt-1 text-xs leading-relaxed text-muted">
                             Tempel data CSV/TSV atau unggah berkas, lalu pratinjau dan terapkan untuk mengganti kolom
                             serta baris di editor.
@@ -226,7 +232,9 @@ export default function DatasetCreatePanel({ projects }: DatasetCreatePanelProps
                 <section aria-label="Data dataset baru" className={cardClasses}>
                     <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
                         <div>
-                            <h2 className="font-display text-base font-bold text-ink">Data</h2>
+                            <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                                Data
+                            </h2>
                             <p className="mt-1 text-xs leading-relaxed text-muted">
                                 Isi nilai setiap sel. Halaman menampilkan 25 baris; gunakan tombol Sebelumnya/Berikutnya
                                 untuk berpindah halaman.

@@ -75,12 +75,14 @@ export default function InvitationCard({ invitation, projects, timezone = 'Asia/
     }
 
     return (
-        <article className="rounded-2xl border border-line bg-white p-5 shadow-[0_1px_2px_rgba(38,51,42,0.04)] transition-colors hover:border-focus/60">
+        <article className="rounded-3xl border border-black/5 bg-white p-6 shadow-card transition-[border-color,box-shadow] duration-200 hover:border-primary/25 hover:shadow-card-hover">
             <div className="flex flex-col gap-3">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-1.5">
-                            <h3 className="font-display text-base font-bold break-all text-ink">{invitation.email}</h3>
+                            <h3 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] break-all text-ink">
+                                {invitation.email}
+                            </h3>
                             <Badge tone="info">{roleLabel}</Badge>
                             {expired ? <Badge tone="warning">Kedaluwarsa</Badge> : null}
                         </div>
@@ -99,7 +101,7 @@ export default function InvitationCard({ invitation, projects, timezone = 'Asia/
                 </div>
 
                 <div className="flex flex-col gap-1.5">
-                    <span className="text-[11px] font-semibold tracking-wide text-muted uppercase">Proyek</span>
+                    <span className="text-xs font-medium text-muted">Proyek</span>
                     {invitation.project_ids.length === 0 ? (
                         <p className="text-xs text-muted italic">Tanpa proyek</p>
                     ) : (
@@ -110,7 +112,7 @@ export default function InvitationCard({ invitation, projects, timezone = 'Asia/
                                 return (
                                     <li
                                         key={projectId}
-                                        className="inline-flex items-center gap-1.5 rounded-full border border-line bg-canvas px-2.5 py-0.5 text-[11px] font-medium text-ink/80"
+                                        className="inline-flex items-center gap-1.5 rounded-full bg-black/[0.055] px-2.5 py-1 text-xs font-medium text-ink/75"
                                     >
                                         <span
                                             className="h-2 w-2 shrink-0 rounded-full"
@@ -129,14 +131,14 @@ export default function InvitationCard({ invitation, projects, timezone = 'Asia/
                 {actionError ? (
                     <p
                         role="alert"
-                        className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs leading-relaxed text-rose-800"
+                        className="rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-xs leading-relaxed text-rose-800"
                     >
                         {actionError}
                     </p>
                 ) : null}
 
                 {confirmingRevoke ? (
-                    <div className="flex flex-col gap-2 rounded-xl border border-rose-200 bg-rose-50/60 p-3">
+                    <div className="flex flex-col gap-2 rounded-2xl border border-rose-200/70 bg-rose-50 p-3.5">
                         <p className="text-xs leading-relaxed text-rose-900">
                             Cabut undangan untuk <span className="font-semibold">{invitation.email}</span>? Tautan
                             undangan tidak dapat dipakai lagi.
@@ -156,7 +158,7 @@ export default function InvitationCard({ invitation, projects, timezone = 'Asia/
                         </div>
                     </div>
                 ) : (
-                    <div className="flex flex-wrap items-center gap-2 border-t border-line/70 pt-3">
+                    <div className="flex flex-wrap items-center gap-2 border-t border-black/8 pt-3">
                         <Button variant="secondary" size="sm" onClick={resendInvitation} disabled={busyAction !== null}>
                             {busyAction === 'resend' ? 'Mengirim…' : 'Kirim ulang'}
                         </Button>

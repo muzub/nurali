@@ -2,10 +2,9 @@ import type { ReactNode } from 'react';
 
 import Button from '../ui/Button';
 
-export const documentCardClasses = 'rounded-2xl border border-line bg-white p-5 shadow-[0_1px_2px_rgba(38,51,42,0.04)]';
+export const documentCardClasses = 'rounded-3xl border border-black/5 bg-white p-6 shadow-card';
 
-export const documentSelectClasses =
-    'h-10 w-full rounded-lg border border-line bg-white px-3 text-sm text-ink transition-colors focus:border-focus focus:outline-2 focus:outline-offset-0 focus:outline-focus/40 disabled:bg-canvas disabled:text-muted';
+export const documentSelectClasses = 'select-field h-11';
 
 const LETTERHEAD_ERROR_KEYS = [
     'layout',
@@ -50,7 +49,9 @@ export function DocumentSection({
         <section className={documentCardClasses}>
             <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
                 <div>
-                    <h2 className="font-display text-base font-bold text-ink">{title}</h2>
+                    <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                        {title}
+                    </h2>
                     {description ? <p className="mt-1 text-xs leading-relaxed text-muted">{description}</p> : null}
                 </div>
                 {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
@@ -76,7 +77,7 @@ export function DocumentErrorBanner({
     return (
         <div
             role="alert"
-            className="flex flex-col gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-800"
+            className="flex flex-col gap-2 rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800"
         >
             <p className="leading-relaxed">{message}</p>
             {conflict && onReload ? (
@@ -108,7 +109,7 @@ export function DocumentCheckbox({
     return (
         <label
             htmlFor={id}
-            className={`flex items-start gap-2.5 rounded-xl border border-line bg-canvas/60 px-3 py-2.5 ${
+            className={`flex items-start gap-2.5 rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2.5 ${
                 disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
             }`}
         >

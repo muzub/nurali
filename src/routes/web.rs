@@ -15,6 +15,10 @@ pub fn routes(route: &mut Router) {
         route.post("/login", auth::login);
         route.get("/auth/google/redirect", google_auth::redirect);
         route.get("/auth/google/callback", google_auth::callback);
+        route.get("/forgot-password", auth::show_forgot_password);
+        route.post("/forgot-password", auth::send_reset_link);
+        route.get("/reset-password/{token}", auth::show_reset_password);
+        route.post("/reset-password", auth::reset_password);
     });
 
     route.middleware(Authenticate).group(|route| {
@@ -46,6 +50,10 @@ pub fn routes(route: &mut Router) {
         route.get("/settings/document-studio", settings::documents_tab);
         route.get("/settings/api-tokens", settings::api_tokens_tab);
         route.get("/settings/api_tokens", settings::api_tokens_tab);
+        route.get("/settings/sample-data", settings::sample_data_tab);
+        route.get("/settings/sample_data", settings::sample_data_tab);
+        route.post("/settings/sample-data/generate", settings::generate_sample_data);
+        route.post("/settings/sample-data/delete", settings::delete_sample_data);
         route.get("/settings/{tab}", settings::tab);
         route.patch("/settings", settings::update);
         route.patch("/settings/features/{key}", settings::update_feature);
@@ -53,6 +61,8 @@ pub fn routes(route: &mut Router) {
         route.put("/settings/documents", settings::update_document_settings);
         route.post("/settings/api-tokens", settings::create_api_token);
         route.delete("/settings/api-tokens/{id}", settings::revoke_api_token);
+        route.post("/settings/security/password", settings::change_password);
+        route.post("/settings/security/revoke-sessions", settings::revoke_sessions);
 
         route.get("/documents", documents::index);
         route.post("/documents/preview-docx", documents::preview_docx);

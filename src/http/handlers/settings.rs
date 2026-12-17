@@ -1,17 +1,21 @@
-use laravel::auth::Authenticated;
+use laravel::auth::{Auth, Authenticated};
 use laravel::axum::body::Bytes;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
+use laravel::rate_limit::{self, Limit};
 
-use crate::auth::{PERM_USERS, Principal};
+use crate::auth::{PERM_SETTINGS, PERM_USERS, Principal};
+use crate::dto::auth_security::ChangePasswordRequest;
+use crate::dto::sample_data::SampleDataStatusDto;
 use crate::dto::workspace_settings::{
     SetFeatureInput, UpdateFeatureRequest, UpdateWorkspaceSettingsInput, UpdateWorkspaceSettingsRequest,
 };
 use crate::http::handlers::api_tokens_support::decode_create_request;
-use crate::http::handlers::document_support;
 use crate::http::handlers::message_templates_support::decode_save_request;
+use crate::http::handlers::{document_support, sample_data_support};
 use crate::services::{
-    api_tokens as api_token_service, audit, documents, message_templates, roles as role_service, workspace_settings,
+    api_tokens as api_token_service, audit, auth_security, documents, message_templates, roles as role_service,
+    sample_data, workspace_settings,
 };
 use crate::support::errors::web_validation;
 use crate::support::{AppError, parse_uuid};
@@ -30,8 +34,14 @@ pub async fn tab(
         "documents" | "document-studio" => render_settings(principal, "documents").await,
         "audit" => render_settings(principal, "audit").await,
         "api-tokens" | "api_tokens" => render_settings(principal, "api-tokens").await,
+        "security" => render_settings(principal, "security").await,
+        "sample-data" | "sample_data" => render_settings(principal, "sample-data").await,
         _ => Err(laravel::abort(404)),
     }
+}
+
+pub async fn sample_data_tab(Authenticated(principal): Authenticated<Principal>) -> laravel::Result<Page> {
+    render_settings(principal, "sample-data").await
 }
 
 pub async fn message_templates_tab(Authenticated(principal): Authenticated<Principal>) -> laravel::Result<Page> {
@@ -60,6 +70,47 @@ pub async fn create_api_token(
     inertia::flash("api_token_raw", response.raw_token)?;
 
     Ok(Redirect::to("/settings/api-tokens"))
+}
+
+pub async fn change_password(
+    Authenticated(principal): Authenticated<Principal>,
+    auth: Auth<Principal>,
+    Valid(request): Valid<ChangePasswordRequest>,
+) -> laravel::Result<Redirect> {
+    auth_security::validate_new_password(request.new_password.as_str()).map_err(web_validation)?;
+
+    let auth_user = principal.auth_user();
+    let key = format!("change-password:{}", auth_user.id);
+    match rate_limit::attempt(&key, Limit::per_minute(5)).await {
+        Ok(Ok(_)) => {}
+        Ok(Err(_)) | Err(_) => return Err(AppError::RateLimited.into()),
+    }
+
+    if !auth.check_password(&request.old_password).await? {
+        return Err(web_validation(AppError::InvalidCredentials));
+    }
+
+    auth.update_password(&request.new_password).await?;
+    auth_security::record_password_changed(&auth_user).await;
+
+    inertia::flash("toast", "Password updated. Sesi lain telah dikeluarkan.")?;
+
+    Ok(Redirect::to("/settings/security"))
+}
+
+pub async fn revoke_sessions(
+    Authenticated(principal): Authenticated<Principal>,
+    session: Session,
+) -> laravel::Result<Redirect> {
+    let auth = principal.auth_user();
+    let current_session_id = session.id();
+    auth_security::revoke_other_sessions(&auth, Some(&current_session_id))
+        .await
+        .map_err(web_validation)?;
+
+    inertia::flash("toast", "Sesi lain telah dikeluarkan.")?;
+
+    Ok(Redirect::to("/settings/security"))
 }
 
 pub async fn revoke_api_token(
@@ -135,6 +186,38 @@ pub async fn update_document_settings(
     Ok(Redirect::to("/settings/documents"))
 }
 
+pub async fn generate_sample_data(
+    Authenticated(principal): Authenticated<Principal>,
+    body: Bytes,
+) -> laravel::Result<Redirect> {
+    let auth = principal.auth_user();
+    sample_data_support::ensure_empty_or_json(body.as_ref()).map_err(web_validation)?;
+    sample_data::generate(&auth).await.map_err(web_validation)?;
+
+    inertia::flash("toast", "Data contoh berhasil dibuat.")?;
+
+    Ok(Redirect::to("/settings/sample-data"))
+}
+
+pub async fn delete_sample_data(
+    Authenticated(principal): Authenticated<Principal>,
+    body: Bytes,
+) -> laravel::Result<Redirect> {
+    let auth = principal.auth_user();
+    let acknowledge = sample_data_support::decode_web_acknowledge(body.as_ref()).map_err(web_validation)?;
+    if !acknowledge {
+        return Err(web_validation(AppError::ConfirmationRequired));
+    }
+    sample_data::delete(&auth).await.map_err(web_validation)?;
+
+    inertia::flash(
+        "toast",
+        "Data contoh berhasil dihapus. Data asli workspace tidak tersentuh.",
+    )?;
+
+    Ok(Redirect::to("/settings/sample-data"))
+}
+
 async fn render_settings(principal: Principal, tab: &str) -> laravel::Result<Page> {
     let auth = principal.auth_user();
     let settings = workspace_settings::get(&auth).await?;
@@ -160,6 +243,11 @@ async fn render_settings(principal: Principal, tab: &str) -> laravel::Result<Pag
         .await
         .unwrap_or_default()
         .tokens;
+    let sample_data = if auth.has_permission(PERM_SETTINGS) {
+        sample_data::status(&auth).await.unwrap_or_default()
+    } else {
+        SampleDataStatusDto::default()
+    };
 
     Ok(inertia::render(
         "Settings/Index",
@@ -170,6 +258,7 @@ async fn render_settings(principal: Principal, tab: &str) -> laravel::Result<Pag
             document_settings,
             roles,
             abilities,
+            sample_data,
             audit_events,
             api_tokens,
             tab => tab.to_owned(),

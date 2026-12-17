@@ -11,8 +11,7 @@ import Badge from '../ui/Badge';
 import Button from '../ui/Button';
 import { FieldShell, TextField } from '../ui/Field';
 
-const selectClasses =
-    'h-10 w-full rounded-lg border border-line bg-white px-3 text-sm text-ink transition-colors focus:border-focus focus:outline-2 focus:outline-offset-0 focus:outline-focus/40 disabled:bg-canvas';
+const selectClasses = 'select-field h-11';
 
 interface InvitationFormProps {
     idPrefix: string;
@@ -75,7 +74,7 @@ export default function InvitationForm({
             {errors.general ? (
                 <p
                     role="alert"
-                    className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs leading-relaxed text-rose-800"
+                    className="rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-xs leading-relaxed text-rose-800"
                 >
                     {errors.general}
                 </p>
@@ -127,13 +126,13 @@ export default function InvitationForm({
             </FieldShell>
 
             <fieldset className="flex flex-col gap-1.5">
-                <legend className="text-xs font-semibold tracking-wide text-ink/80 uppercase">Proyek</legend>
+                <legend className="text-[13px] font-medium text-ink/80">Proyek</legend>
                 {projects.length === 0 ? (
-                    <p className="rounded-lg border border-dashed border-line px-3 py-2 text-xs text-muted">
+                    <p className="rounded-2xl border border-dashed border-black/10 px-3 py-2 text-xs text-muted">
                         Belum ada proyek di workspace.
                     </p>
                 ) : (
-                    <div className="flex max-h-48 flex-col gap-0.5 overflow-y-auto rounded-lg border border-line bg-white p-1.5">
+                    <div className="flex max-h-48 flex-col gap-0.5 overflow-y-auto rounded-xl border border-black/5 bg-white p-1.5">
                         {projects.map((project) => {
                             const inputId = `${idPrefix}-project-${project.id.replace(/[^a-zA-Z0-9_-]/g, '-')}`;
                             const checked = selectedProjects.has(project.id);
@@ -142,7 +141,7 @@ export default function InvitationForm({
                                 <label
                                     key={project.id}
                                     htmlFor={inputId}
-                                    className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 transition-colors hover:bg-canvas"
+                                    className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 transition-colors hover:bg-black/[0.035]"
                                 >
                                     <input
                                         id={inputId}

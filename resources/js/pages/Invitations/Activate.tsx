@@ -31,7 +31,7 @@ async function readJson(response: Response): Promise<unknown> {
     }
 }
 
-const cardClasses = 'rounded-2xl border border-line bg-white p-5 shadow-[0_1px_2px_rgba(38,51,42,0.04)] sm:p-6';
+const cardClasses = 'rounded-[28px] border border-black/5 bg-white p-6 shadow-float sm:p-8';
 
 export default function Activate({ token }: ActivateProps) {
     const [loading, setLoading] = useState(true);
@@ -220,15 +220,18 @@ export default function Activate({ token }: ActivateProps) {
         <>
             <Head title="Aktivasi Undangan · Nuralink" />
 
-            <div className="min-h-screen bg-canvas font-sans text-ink">
-                <div className="h-1.5 w-full bg-primary" aria-hidden="true" />
+            <div className="relative min-h-screen overflow-hidden bg-canvas font-sans text-ink">
+                <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 bg-[radial-gradient(56rem_36rem_at_50%_-10%,rgba(15,122,79,0.10),transparent_60%)]"
+                />
 
-                <main className="mx-auto flex w-full max-w-xl flex-col gap-5 px-4 py-8 sm:px-6 sm:py-12">
-                    <div className="flex items-center justify-center gap-3">
-                        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary font-display text-base font-extrabold text-white shadow-sm">
+                <main className="relative mx-auto flex w-full max-w-xl flex-col gap-5 px-4 py-8 sm:px-6 sm:py-12">
+                    <div className="mb-1 flex items-center justify-center gap-2.5">
+                        <span className="flex h-10 w-10 items-center justify-center rounded-[13px] bg-gradient-to-b from-primary to-primary-hover font-display text-lg font-bold text-white shadow-[0_1px_2px_rgba(0,0,0,0.14),inset_0_1px_0_rgba(255,255,255,0.22)]">
                             N
                         </span>
-                        <span className="font-display text-lg font-extrabold tracking-tight">Nuralink</span>
+                        <span className="font-display text-[17px] font-semibold tracking-[-0.02em]">Nuralink</span>
                     </div>
 
                     {loading ? (
@@ -266,7 +269,7 @@ export default function Activate({ token }: ActivateProps) {
                             className={`${cardClasses} flex flex-col items-center gap-4 text-center`}
                         >
                             <span
-                                className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
+                                className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70"
                                 aria-hidden="true"
                             >
                                 <svg
@@ -280,7 +283,7 @@ export default function Activate({ token }: ActivateProps) {
                                 </svg>
                             </span>
                             <div>
-                                <h1 className="font-display text-2xl font-extrabold tracking-tight text-ink">
+                                <h1 className="font-display text-[24px] leading-tight font-semibold tracking-[-0.025em] text-ink">
                                     Selamat, Anda sudah bergabung!
                                 </h1>
                                 <p className="mt-1 text-sm leading-relaxed text-muted">
@@ -288,33 +291,25 @@ export default function Activate({ token }: ActivateProps) {
                                 </p>
                             </div>
 
-                            <dl className="flex w-full max-w-md flex-col rounded-xl border border-line bg-canvas/50 px-4 py-2 text-left text-sm">
-                                <div className="flex items-center justify-between gap-3 border-b border-line/70 py-2">
-                                    <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">
-                                        Nama
-                                    </dt>
+                            <dl className="flex w-full max-w-md flex-col rounded-2xl border border-black/5 bg-black/[0.025] px-4 py-2 text-left text-sm">
+                                <div className="flex items-center justify-between gap-3 border-b border-black/8 py-2">
+                                    <dt className="text-xs font-medium text-muted">Nama</dt>
                                     <dd className="text-right font-medium break-words text-ink">
                                         {result.name || '—'}
                                     </dd>
                                 </div>
-                                <div className="flex items-center justify-between gap-3 border-b border-line/70 py-2">
-                                    <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">
-                                        Email
-                                    </dt>
+                                <div className="flex items-center justify-between gap-3 border-b border-black/8 py-2">
+                                    <dt className="text-xs font-medium text-muted">Email</dt>
                                     <dd className="text-right break-all text-ink">{result.email}</dd>
                                 </div>
-                                <div className="flex items-center justify-between gap-3 border-b border-line/70 py-2">
-                                    <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">
-                                        Workspace
-                                    </dt>
+                                <div className="flex items-center justify-between gap-3 border-b border-black/8 py-2">
+                                    <dt className="text-xs font-medium text-muted">Workspace</dt>
                                     <dd className="text-right font-medium text-ink">
                                         {result.workspace_name || invitation?.workspace_name || '—'}
                                     </dd>
                                 </div>
                                 <div className="flex items-center justify-between gap-3 py-2">
-                                    <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">
-                                        Role
-                                    </dt>
+                                    <dt className="text-xs font-medium text-muted">Role</dt>
                                     <dd className="text-right text-ink">
                                         <Badge tone="info">{successRole}</Badge>
                                     </dd>
@@ -333,10 +328,8 @@ export default function Activate({ token }: ActivateProps) {
                     {!loading && !loadError && !result && invitation ? (
                         <section aria-label="Aktivasi undangan" className={`${cardClasses} flex flex-col gap-5`}>
                             <header className="flex flex-col gap-1.5">
-                                <span className="text-xs font-semibold tracking-[0.16em] text-primary uppercase">
-                                    Undangan workspace
-                                </span>
-                                <h1 className="font-display text-2xl font-extrabold tracking-tight break-words text-ink">
+                                <span className="text-[13px] font-medium text-primary">Undangan workspace</span>
+                                <h1 className="font-display text-[26px] leading-tight font-semibold tracking-[-0.025em] break-words text-ink">
                                     Gabung ke {invitation.workspace_name}
                                 </h1>
                                 <p className="text-sm leading-relaxed text-muted">
@@ -344,26 +337,18 @@ export default function Activate({ token }: ActivateProps) {
                                 </p>
                             </header>
 
-                            <dl className="grid gap-x-4 gap-y-2 rounded-xl border border-line bg-canvas/60 p-4 text-sm sm:grid-cols-[110px_minmax(0,1fr)]">
-                                <dt className="text-xs font-semibold tracking-wide text-muted uppercase sm:pt-0.5">
-                                    Workspace
-                                </dt>
+                            <dl className="grid gap-x-4 gap-y-2 rounded-2xl border border-black/5 bg-black/[0.025] p-4 text-sm sm:grid-cols-[110px_minmax(0,1fr)]">
+                                <dt className="text-xs font-medium text-muted sm:pt-0.5">Workspace</dt>
                                 <dd className="mb-1 font-medium break-words text-ink sm:mb-0">
                                     {invitation.workspace_name}
                                 </dd>
-                                <dt className="text-xs font-semibold tracking-wide text-muted uppercase sm:pt-0.5">
-                                    Email
-                                </dt>
+                                <dt className="text-xs font-medium text-muted sm:pt-0.5">Email</dt>
                                 <dd className="mb-1 break-all text-ink sm:mb-0">{invitation.email}</dd>
-                                <dt className="text-xs font-semibold tracking-wide text-muted uppercase sm:pt-0.5">
-                                    Role
-                                </dt>
+                                <dt className="text-xs font-medium text-muted sm:pt-0.5">Role</dt>
                                 <dd className="mb-1 sm:mb-0">
                                     <Badge tone="info">{invitation.role_name || '—'}</Badge>
                                 </dd>
-                                <dt className="text-xs font-semibold tracking-wide text-muted uppercase sm:pt-0.5">
-                                    Kedaluwarsa
-                                </dt>
+                                <dt className="text-xs font-medium text-muted sm:pt-0.5">Kedaluwarsa</dt>
                                 <dd className="text-ink">
                                     {formatDate(invitation.expires_at) ? (
                                         <time dateTime={invitation.expires_at} title={invitation.expires_at}>
@@ -378,7 +363,7 @@ export default function Activate({ token }: ActivateProps) {
                             {invitation.existing_account ? (
                                 <p
                                     role="note"
-                                    className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-xs leading-relaxed text-sky-900"
+                                    className="rounded-2xl border border-sky-200/70 bg-sky-50 px-4 py-3 text-xs leading-relaxed text-sky-900"
                                 >
                                     Email ini sudah memiliki akun. Masukkan password akun Anda untuk bergabung ke
                                     workspace ini.
@@ -386,7 +371,7 @@ export default function Activate({ token }: ActivateProps) {
                             ) : (
                                 <p
                                     role="note"
-                                    className="rounded-xl border border-line bg-canvas/60 px-4 py-3 text-xs leading-relaxed text-muted"
+                                    className="rounded-2xl border border-black/5 bg-black/[0.025] px-4 py-3 text-xs leading-relaxed text-muted"
                                 >
                                     Buat akun baru untuk bergabung. Isi nama lengkap dan password minimal 8 karakter.
                                 </p>
@@ -461,7 +446,7 @@ export default function Activate({ token }: ActivateProps) {
                                 {formError ? (
                                     <div
                                         role="alert"
-                                        className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs leading-relaxed text-rose-800"
+                                        className="rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-xs leading-relaxed text-rose-800"
                                     >
                                         {formError}
                                     </div>

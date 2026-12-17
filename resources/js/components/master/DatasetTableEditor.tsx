@@ -89,34 +89,31 @@ export default function DatasetTableEditor({
     }
 
     const cellBaseClasses =
-        'h-8 w-full min-w-[120px] rounded-md border bg-white px-2 text-xs text-ink transition-colors focus:border-focus focus:outline-2 focus:outline-offset-0 focus:outline-focus/40 disabled:bg-canvas disabled:text-ink/80';
+        'h-9 w-full min-w-[120px] rounded-lg border bg-white px-2.5 text-xs text-ink transition duration-200 focus:border-primary/40 focus:ring-2 focus:ring-primary/10 focus:outline-none disabled:bg-black/[0.025] disabled:text-muted';
 
     return (
         <div className="flex flex-col gap-3">
             {columns.length === 0 ? (
-                <p className="rounded-xl border border-dashed border-line bg-canvas/50 px-4 py-6 text-center text-xs text-muted">
+                <p className="rounded-2xl border border-dashed border-black/10 bg-black/[0.02] px-4 py-6 text-center text-xs text-muted">
                     Tambahkan minimal satu kolom untuk mulai mengisi data.
                 </p>
             ) : (
-                <div className="overflow-x-auto rounded-xl border border-line">
+                <div className="overflow-x-auto rounded-2xl border border-black/5 bg-white">
                     <table className="min-w-full border-collapse text-left text-xs">
-                        <thead className="bg-canvas/80">
+                        <thead className="bg-black/[0.025]">
                             <tr>
-                                <th
-                                    scope="col"
-                                    className="w-10 px-2 py-2 text-[11px] font-semibold tracking-wide text-muted uppercase"
-                                >
+                                <th scope="col" className="w-10 px-2 py-3 text-xs font-medium text-muted">
                                     #
                                 </th>
                                 {columns.map((column, index) => (
                                     <th
                                         key={`${column}-${index}`}
                                         scope="col"
-                                        className="px-2 py-2 text-[11px] font-semibold tracking-wide whitespace-nowrap text-muted uppercase"
+                                        className="px-2.5 py-3 text-xs font-medium whitespace-nowrap text-muted"
                                     >
                                         {column}
                                         {column === keyColumn ? (
-                                            <span className="ml-1.5 rounded bg-primary/10 px-1 py-0.5 text-[10px] font-semibold text-primary normal-case">
+                                            <span className="ml-1.5 rounded bg-primary/10 px-1 py-0.5 text-[11px] font-semibold text-primary normal-case">
                                                 kunci
                                             </span>
                                         ) : null}
@@ -125,7 +122,7 @@ export default function DatasetTableEditor({
                                 {!disabled ? (
                                     <th
                                         scope="col"
-                                        className="w-16 px-2 py-2 text-right text-[11px] font-semibold tracking-wide text-muted uppercase"
+                                        className="w-16 px-2.5 py-3 text-right text-xs font-medium text-muted"
                                     >
                                         Aksi
                                     </th>
@@ -134,7 +131,7 @@ export default function DatasetTableEditor({
                         </thead>
                         <tbody>
                             {visibleRows.length === 0 ? (
-                                <tr className="border-t border-line/70">
+                                <tr className="border-t border-black/5">
                                     <td
                                         colSpan={columns.length + (disabled ? 1 : 2)}
                                         className="px-3 py-6 text-center text-xs text-muted"
@@ -151,8 +148,8 @@ export default function DatasetTableEditor({
                                     return (
                                         <tr
                                             key={rowIndex}
-                                            className={`border-t border-line/70 align-top ${
-                                                hasRowError ? 'bg-rose-50/40' : ''
+                                            className={`border-t border-black/5 align-top transition-colors ${
+                                                hasRowError ? 'bg-rose-50/40' : 'hover:bg-black/[0.015]'
                                             }`}
                                         >
                                             <td className="px-2 py-2 text-[11px] text-muted">{rowIndex + 1}</td>
@@ -176,11 +173,11 @@ export default function DatasetTableEditor({
                                                             className={`${cellBaseClasses} ${
                                                                 cellError
                                                                     ? 'border-rose-300 bg-rose-50/60 focus:border-rose-400'
-                                                                    : 'border-line'
+                                                                    : 'border-black/5'
                                                             }`}
                                                         />
                                                         {cellError ? (
-                                                            <p className="mt-0.5 text-[10px] font-medium text-rose-700">
+                                                            <p className="mt-0.5 text-[11px] font-medium text-rose-700">
                                                                 {diagnostic === 'Kosong'
                                                                     ? 'Kunci wajib diisi'
                                                                     : 'Kunci duplikat'}
@@ -255,7 +252,7 @@ export default function DatasetTableEditor({
             {error ? (
                 <p
                     role="alert"
-                    className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs leading-relaxed text-rose-800"
+                    className="rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-xs leading-relaxed text-rose-800"
                 >
                     {error}
                 </p>

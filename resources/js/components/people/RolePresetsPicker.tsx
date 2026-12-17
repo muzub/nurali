@@ -10,8 +10,8 @@ export default function RolePresetsPicker({ activePresetId, onSelect }: RolePres
 
     return (
         <fieldset className="flex flex-col gap-2">
-            <legend className="text-xs font-semibold tracking-wide text-ink/80 uppercase">Mulai dari preset</legend>
-            <p className="text-[11px] leading-relaxed text-muted">
+            <legend className="text-[13px] font-medium text-ink/80">Mulai dari preset</legend>
+            <p className="text-xs leading-relaxed text-muted">
                 Pilih template izin untuk role kustom baru. ID dan nama yang masih kosong akan diisi otomatis, dan izin
                 tetap dapat diubah manual. Preset tidak mengubah role bawaan.
             </p>
@@ -29,17 +29,17 @@ export default function RolePresetsPicker({ activePresetId, onSelect }: RolePres
                             onClick={() => onSelect(preset)}
                             className={`flex flex-col gap-0.5 rounded-xl border px-2.5 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
                                 active
-                                    ? 'border-primary bg-emerald-50/70 ring-1 ring-primary/25'
-                                    : 'border-line bg-white hover:border-focus/60 hover:bg-canvas'
+                                    ? 'border-primary/40 bg-primary/[0.06] ring-1 ring-primary/15'
+                                    : 'border-black/8 bg-white hover:border-primary/25 hover:bg-black/[0.035]'
                             }`}
                         >
                             <span className="flex items-start justify-between gap-1.5">
                                 <span className="text-xs leading-tight font-semibold text-ink">{preset.label}</span>
                                 {active ? (
-                                    <span className="shrink-0 text-[10px] font-semibold text-primary">Aktif</span>
+                                    <span className="shrink-0 text-[11px] font-semibold text-primary">Aktif</span>
                                 ) : null}
                             </span>
-                            <span className="text-[11px] leading-tight text-muted">
+                            <span className="text-xs leading-tight text-muted">
                                 {preset.permissions.length} izin · {preset.category}
                             </span>
                         </button>

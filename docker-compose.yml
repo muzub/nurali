@@ -63,6 +63,31 @@ services:
         # views sudah berada di dalam image. Healthcheck diwarisi dari Dockerfile
         # (GET /up di dalam container).
 
+    worker:
+        # Worker antrean (email reset password, notifikasi, job lain) memakai
+        # image yang sama dengan app; jalankan `docker compose --env-file
+        # .env.production up -d --build` agar image terbangun sebelum start.
+        image: nuralink:latest
+        env_file:
+            - .env.production
+        environment:
+            APP_ENV: production
+            DATABASE_URL: postgres://nuralink:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env.production}@db:5432/nuralink
+        depends_on:
+            db:
+                condition: service_healthy
+        command: ['./nuralink', 'queue:work', '--sleep=3', '--tries=3']
+        volumes:
+            - nuralink_uploads:/app/uploads
+        restart: unless-stopped
+        security_opt:
+            - no-new-privileges:true
+        cap_drop:
+            - ALL
+        tmpfs:
+            - /tmp
+        stop_grace_period: 60s
+
 volumes:
     nuralink_pgdata:
     nuralink_uploads:

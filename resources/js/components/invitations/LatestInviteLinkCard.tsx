@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import CopyButton from '../links/CopyButton';
+import Badge from '../ui/Badge';
 import { buttonClasses } from '../ui/Button';
 
 interface LatestInviteLinkCardProps {
@@ -29,22 +30,22 @@ export default function LatestInviteLinkCard({ inviteUrl }: LatestInviteLinkCard
     return (
         <section
             aria-label="Tautan undangan terbaru"
-            className="flex flex-col gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-5 shadow-[0_1px_2px_rgba(38,51,42,0.04)]"
+            className="flex flex-col gap-3 rounded-2xl border border-emerald-200/70 bg-emerald-50/60 p-5 shadow-card"
         >
             <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                    <h2 className="font-display text-base font-bold text-ink">Tautan undangan terbaru</h2>
+                    <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                        Tautan undangan terbaru
+                    </h2>
                     <p className="mt-1 text-xs leading-relaxed text-muted">
                         Bagikan tautan aktivasi ini kepada staf yang diundang. Tautan berlaku sampai masa berlakunya
                         habis.
                     </p>
                 </div>
-                <span className="inline-flex items-center rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800 ring-1 ring-emerald-200 ring-inset">
-                    Siap dikirim
-                </span>
+                <Badge tone="success">Siap dikirim</Badge>
             </div>
 
-            <code className="block rounded-xl border border-line bg-white px-3 py-2 font-mono text-xs break-all text-ink">
+            <code className="block rounded-2xl border border-black/5 bg-white px-3 py-2 font-mono text-xs break-all text-ink">
                 {absoluteUrl}
             </code>
 
@@ -60,7 +61,7 @@ export default function LatestInviteLinkCard({ inviteUrl }: LatestInviteLinkCard
                 </a>
             </div>
 
-            <p className="text-[11px] leading-relaxed text-muted">
+            <p className="text-xs leading-relaxed text-muted">
                 Tautan hanya ditampilkan sekali di halaman ini. Jika hilang, gunakan tombol Kirim ulang pada undangan
                 untuk membuat tautan baru.
             </p>

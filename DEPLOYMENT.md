@@ -84,13 +84,15 @@ Perilaku container `app`:
 - Entrypoint `docker/entrypoint.sh` menjalankan `./nuralink migrate --force` lalu `exec ./nuralink` saat command default (`./nuralink`). Set `RUN_MIGRATIONS=false` di environment container untuk mematikan migrasi otomatis (mis. bila migrasi dijalankan terpisah atau ada banyak replica).
 - Perintah one-off (`./nuralink key:generate --show`, `./nuralink migrate:status`, `./nuralink db:seed --force`, `./nuralink queue:work`) tidak memicu migrasi otomatis; perintah tersebut dieksekusi apa adanya.
 - `stop_grace_period: 30s` di Compose memberi ruang bagi graceful shutdown (`SERVER_SHUTDOWN_TIMEOUT=20`) sebelum SIGKILL.
-- Database tidak punya port publik. Jika reverse proxy ada di host yang sama dan Anda tidak ingin port 8000 terbuka ke jaringan, ubah `ports` menjadi `"127.0.0.1:8000:8000"` atau blokir port 8000 di firewall.
+- Service `worker` (`image: nuralink:latest`, command `./nuralink queue:work --sleep=3 --tries=3`) memproses antrean database (mis. email reset password lewat `mail::queue` dengan `MAIL_MAILER=resend`/`log` dan `QUEUE_CONNECTION=database`). Ia berbagi volume `nuralink_uploads` dan environment yang sama dengan `app`, serta restart otomatis; jalankan `docker compose --env-file .env.production up -d --build` agar image `nuralink:latest` sudah terbangun sebelum worker start. Untuk mengirim email nyata isi `MAIL_MAILER=resend` dan `RESEND_API_KEY=...` di `.env.production`.
+- Database tidak punya port publik. `app` di-bind ke `127.0.0.1:8000` (hanya bisa diakses reverse proxy di host yang sama); sesuaikan `ports` di `docker-compose.yml` hanya bila Anda memang mengeksposnya lewat firewall.
 
 Perintah operasional umum:
 
 ```bash
 docker compose --env-file .env.production ps
 docker compose --env-file .env.production logs -f app
+docker compose --env-file .env.production logs -f worker
 docker compose --env-file .env.production logs -f db
 docker compose --env-file .env.production exec app ./nuralink migrate:status
 docker compose --env-file .env.production run --rm app ./nuralink route:list

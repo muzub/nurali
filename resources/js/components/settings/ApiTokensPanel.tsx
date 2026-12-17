@@ -264,11 +264,13 @@ export default function ApiTokensPanel({ tokens, canEdit }: ApiTokensPanelProps)
             {newToken ? (
                 <section
                     aria-label="Token API baru"
-                    className="flex flex-col gap-3 rounded-2xl border border-amber-300 bg-amber-50/70 p-5 shadow-[0_1px_2px_rgba(38,51,42,0.04)]"
+                    className="flex flex-col gap-3 rounded-2xl border border-amber-200/70 bg-amber-50/70 p-5 shadow-card"
                 >
                     <div className="flex flex-wrap items-start justify-between gap-2">
                         <div>
-                            <h2 className="font-display text-base font-bold text-ink">Token API baru</h2>
+                            <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                                Token API baru
+                            </h2>
                             <p className="mt-1 text-xs leading-relaxed text-amber-900">
                                 {newTokenName ? (
                                     <>
@@ -284,7 +286,7 @@ export default function ApiTokensPanel({ tokens, canEdit }: ApiTokensPanelProps)
                         <Badge tone="warning">Hanya sekali</Badge>
                     </div>
 
-                    <code className="block rounded-xl border border-amber-200 bg-white px-3 py-2 font-mono text-xs break-all text-ink">
+                    <code className="block rounded-xl border border-amber-200/70 bg-white px-3 py-2 font-mono text-xs break-all text-ink">
                         {newToken}
                     </code>
 
@@ -331,10 +333,12 @@ export default function ApiTokensPanel({ tokens, canEdit }: ApiTokensPanelProps)
                 {canEdit ? (
                     <aside
                         aria-label="Buat token baru"
-                        className="rounded-2xl border border-line bg-white p-5 shadow-[0_1px_2px_rgba(38,51,42,0.04)] lg:sticky lg:top-24"
+                        className="rounded-3xl border border-black/5 bg-white p-6 shadow-card lg:sticky lg:top-24"
                     >
                         <div className="mb-4">
-                            <h2 className="font-display text-base font-bold text-ink">Buat token baru</h2>
+                            <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                                Buat token baru
+                            </h2>
                             <p className="mt-1 text-xs leading-relaxed text-muted">
                                 Token API dipakai untuk mengakses endpoint <span className="font-mono">/api/v1</span>{' '}
                                 dengan header <span className="font-mono">Authorization: Bearer &lt;token&gt;</span>.
@@ -345,7 +349,7 @@ export default function ApiTokensPanel({ tokens, canEdit }: ApiTokensPanelProps)
                             {errors.general ? (
                                 <p
                                     role="alert"
-                                    className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs leading-relaxed text-rose-800"
+                                    className="rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-xs leading-relaxed text-rose-800"
                                 >
                                     {errors.general}
                                 </p>
@@ -391,7 +395,7 @@ export default function ApiTokensPanel({ tokens, canEdit }: ApiTokensPanelProps)
                 ) : (
                     <aside
                         role="note"
-                        className="rounded-2xl border border-line bg-white/70 p-4 text-xs leading-relaxed text-muted"
+                        className="rounded-3xl border border-black/5 bg-white/75 p-5 text-[13px] leading-relaxed text-muted"
                     >
                         Pembuatan dan pencabutan token API membutuhkan izin <span className="font-mono">settings</span>,
                         jadi panel ini hanya dapat dilihat.
@@ -404,9 +408,11 @@ export default function ApiTokensPanel({ tokens, canEdit }: ApiTokensPanelProps)
 
 function StatBox({ label, value }: { label: string; value: number }) {
     return (
-        <div className="rounded-xl border border-line bg-white px-3.5 py-2.5">
-            <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">{label}</dt>
-            <dd className="mt-0.5 font-display text-lg font-bold text-ink">{value}</dd>
+        <div className="rounded-2xl border border-black/5 bg-white px-3.5 py-2.5">
+            <dt className="text-xs font-medium text-muted">{label}</dt>
+            <dd className="mt-0.5 font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                {value}
+            </dd>
         </div>
     );
 }
@@ -441,38 +447,40 @@ function ApiTokenCard({ token, canEdit }: { token: ApiToken; canEdit: boolean })
     }
 
     return (
-        <article className="rounded-2xl border border-line bg-white p-5 shadow-[0_1px_2px_rgba(38,51,42,0.04)] transition-colors hover:border-focus/60">
+        <article className="rounded-3xl border border-black/5 bg-white p-6 shadow-card transition-[border-color,box-shadow] duration-200 hover:border-primary/25 hover:shadow-card-hover">
             <div className="flex flex-col gap-3">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                            <h3 className="font-display text-base font-bold break-all text-ink">{name}</h3>
+                            <h3 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] break-all text-ink">
+                                {name}
+                            </h3>
                             <Badge tone={status.tone}>{status.label}</Badge>
                         </div>
                         <p className="mt-1 text-xs text-muted">
                             Prefix{' '}
-                            <code className="rounded-md bg-canvas px-1.5 py-0.5 font-mono text-[11px] text-ink/85">
+                            <code className="rounded-md bg-black/[0.05] px-1.5 py-0.5 font-mono text-[11px] text-ink/85">
                                 {prefixLabel}
                             </code>
                         </p>
                     </div>
                 </div>
 
-                <dl className="grid gap-x-4 gap-y-2 rounded-xl border border-line/70 bg-canvas/50 px-3 py-2.5 text-xs sm:grid-cols-2 lg:grid-cols-4">
+                <dl className="grid gap-x-4 gap-y-2 rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2.5 text-xs sm:grid-cols-2 lg:grid-cols-4">
                     <div className="min-w-0">
-                        <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">Pemilik</dt>
+                        <dt className="text-xs font-medium text-muted">Pemilik</dt>
                         <dd className="mt-0.5 break-words text-ink/85" title={nonEmpty(token.user_email) ?? undefined}>
                             {owner}
                         </dd>
                     </div>
                     <div className="min-w-0">
-                        <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">Dibuat</dt>
+                        <dt className="text-xs font-medium text-muted">Dibuat</dt>
                         <dd className="mt-0.5 text-ink/85" title={token.created_at}>
                             <time dateTime={token.created_at}>{createdAt}</time>
                         </dd>
                     </div>
                     <div className="min-w-0">
-                        <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">Kedaluwarsa</dt>
+                        <dt className="text-xs font-medium text-muted">Kedaluwarsa</dt>
                         <dd className="mt-0.5 text-ink/85" title={token.expires_at ?? undefined}>
                             {token.expires_at ? (
                                 <time dateTime={token.expires_at}>{expiresAt}</time>
@@ -482,9 +490,7 @@ function ApiTokenCard({ token, canEdit }: { token: ApiToken; canEdit: boolean })
                         </dd>
                     </div>
                     <div className="min-w-0">
-                        <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">
-                            Terakhir dipakai
-                        </dt>
+                        <dt className="text-xs font-medium text-muted">Terakhir dipakai</dt>
                         <dd className="mt-0.5 text-ink/85" title={token.last_used_at ?? undefined}>
                             {token.last_used_at ? (
                                 <time dateTime={token.last_used_at}>{lastUsedAt}</time>
@@ -498,7 +504,7 @@ function ApiTokenCard({ token, canEdit }: { token: ApiToken; canEdit: boolean })
                 {actionError ? (
                     <p
                         role="alert"
-                        className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs leading-relaxed text-rose-800"
+                        className="rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-xs leading-relaxed text-rose-800"
                     >
                         {actionError}
                     </p>
@@ -506,7 +512,7 @@ function ApiTokenCard({ token, canEdit }: { token: ApiToken; canEdit: boolean })
 
                 {canEdit && !token.is_revoked ? (
                     confirmingRevoke ? (
-                        <div className="flex flex-col gap-2 rounded-xl border border-rose-200 bg-rose-50/60 p-3">
+                        <div className="flex flex-col gap-2 rounded-2xl border border-rose-200/70 bg-rose-50 p-3.5">
                             <p className="text-xs leading-relaxed text-rose-900">
                                 Cabut token <span className="font-semibold">{name}</span>? Aplikasi yang memakai token
                                 ini akan langsung ditolak.
@@ -537,7 +543,7 @@ function ApiTokenCard({ token, canEdit }: { token: ApiToken; canEdit: boolean })
                             </div>
                         </div>
                     ) : (
-                        <div className="flex flex-wrap items-center gap-2 border-t border-line/70 pt-3">
+                        <div className="flex flex-wrap items-center gap-2 border-t border-black/8 pt-3">
                             <Button
                                 type="button"
                                 variant="danger"

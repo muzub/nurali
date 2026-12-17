@@ -5,9 +5,9 @@ use serde_json::json;
 
 use crate::auth::ApiTokens;
 use crate::http::handlers::api::{
-    api_tokens, assets, audit, document_issuance, documents, google_auth, invitations, library, master_data,
-    message_templates, pages, projects, public_links, public_pages, reports, roles, submissions, workspace_settings,
-    workspace_users,
+    api_tokens, assets, audit, auth_security, document_issuance, documents, google_auth, invitations, library,
+    master_data, message_templates, pages, projects, public_links, public_pages, reports, roles, sample_data,
+    submissions, workspace_settings, workspace_users,
 };
 
 pub fn routes(route: &mut Router) {
@@ -15,6 +15,9 @@ pub fn routes(route: &mut Router) {
     route.get("/auth/google/status", google_auth::status);
 
     route.middleware(Authenticate::via::<ApiTokens>()).group(|route| {
+        route.post("/auth/change-password", auth_security::change_password);
+        route.post("/auth/revoke-sessions", auth_security::revoke_sessions);
+
         route.get("/projects", projects::index);
         route.post("/projects", projects::store);
         route.get("/projects/{project}", projects::show);
@@ -44,6 +47,9 @@ pub fn routes(route: &mut Router) {
         route.get("/workspace/settings", workspace_settings::show);
         route.patch("/workspace/settings", workspace_settings::update);
         route.get("/workspace/audit", audit::index);
+        route.get("/workspace/sample-data", sample_data::show);
+        route.post("/workspace/sample-data/generate", sample_data::generate);
+        route.post("/workspace/sample-data/delete", sample_data::destroy);
         route.get("/workspace/features", workspace_settings::features);
         route.patch("/workspace/features/{key}", workspace_settings::update_feature);
         route.get("/workspace/message-templates", message_templates::index);

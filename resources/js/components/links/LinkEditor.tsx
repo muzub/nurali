@@ -127,24 +127,32 @@ function AnalyticsCard({ asset }: { asset: Asset }) {
     return (
         <section
             aria-label="Ringkasan analytics"
-            className="rounded-2xl border border-line bg-white p-5 shadow-[0_1px_2px_rgba(38,51,42,0.04)]"
+            className="rounded-3xl border border-black/5 bg-white p-6 shadow-card"
         >
             <div className="mb-3">
-                <h2 className="font-display text-base font-bold text-ink">Analytics</h2>
+                <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                    Analytics
+                </h2>
                 <p className="mt-1 text-xs leading-relaxed text-muted">Ringkasan dari data aset saat ini.</p>
             </div>
             <dl className="grid grid-cols-3 gap-2">
-                <div className="rounded-xl border border-line bg-canvas/60 px-3 py-2.5">
-                    <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">Views</dt>
-                    <dd className="mt-0.5 font-display text-lg font-extrabold text-ink">{asset.views}</dd>
+                <div className="rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2.5">
+                    <dt className="text-xs font-medium text-muted">Views</dt>
+                    <dd className="mt-0.5 font-display text-[20px] leading-tight font-semibold tracking-[-0.02em] text-ink">
+                        {asset.views}
+                    </dd>
                 </div>
-                <div className="rounded-xl border border-line bg-canvas/60 px-3 py-2.5">
-                    <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">Clicks</dt>
-                    <dd className="mt-0.5 font-display text-lg font-extrabold text-ink">{asset.clicks}</dd>
+                <div className="rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2.5">
+                    <dt className="text-xs font-medium text-muted">Clicks</dt>
+                    <dd className="mt-0.5 font-display text-[20px] leading-tight font-semibold tracking-[-0.02em] text-ink">
+                        {asset.clicks}
+                    </dd>
                 </div>
-                <div className="rounded-xl border border-line bg-canvas/60 px-3 py-2.5">
-                    <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">CTR</dt>
-                    <dd className="mt-0.5 font-display text-lg font-extrabold text-ink">{ctr}</dd>
+                <div className="rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2.5">
+                    <dt className="text-xs font-medium text-muted">CTR</dt>
+                    <dd className="mt-0.5 font-display text-[20px] leading-tight font-semibold tracking-[-0.02em] text-ink">
+                        {ctr}
+                    </dd>
                 </div>
             </dl>
         </section>
@@ -340,12 +348,12 @@ export default function LinkEditor({ detail, abilities }: LinkEditorProps) {
             <div className="flex flex-col gap-6">
                 <section
                     aria-label="Ringkasan tautan"
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-white px-5 py-3.5 text-xs shadow-[0_1px_2px_rgba(38,51,42,0.04)]"
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-black/5 bg-white px-5 py-3.5 text-[13px] shadow-card"
                 >
                     <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
                         <div className="flex items-center gap-2">
                             <span className="font-semibold text-muted">Slug</span>
-                            <code className="rounded-md bg-canvas px-1.5 py-0.5 font-mono text-[11px] text-ink">
+                            <code className="rounded-md bg-black/[0.05] px-1.5 py-0.5 font-mono text-[11px] text-ink">
                                 /s/{asset.slug || '—'}
                             </code>
                         </div>
@@ -382,7 +390,7 @@ export default function LinkEditor({ detail, abilities }: LinkEditorProps) {
                     <form onSubmit={handleFormSubmit} noValidate className="flex flex-col gap-6">
                         <section
                             aria-label="Aksi tautan"
-                            className="flex flex-col gap-3 rounded-2xl border border-line bg-white p-5 shadow-[0_1px_2px_rgba(38,51,42,0.04)]"
+                            className="flex flex-col gap-3 rounded-3xl border border-black/5 bg-white p-6 shadow-card"
                         >
                             <div className="flex flex-wrap items-center gap-2">
                                 <Button type="submit" disabled={!editable || busy}>
@@ -426,7 +434,7 @@ export default function LinkEditor({ detail, abilities }: LinkEditorProps) {
                                 <div
                                     role="alertdialog"
                                     aria-label="Konfirmasi nonaktifkan tautan"
-                                    className="flex flex-col gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-3 text-xs text-rose-900"
+                                    className="flex flex-col gap-2 rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-3 text-xs text-rose-900"
                                 >
                                     <p className="leading-relaxed">
                                         Nonaktifkan tautan ini? Pengunjung tidak akan diarahkan ke tujuan sampai tautan
@@ -458,7 +466,7 @@ export default function LinkEditor({ detail, abilities }: LinkEditorProps) {
                             {generalError ? (
                                 <p
                                     role="alert"
-                                    className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800"
+                                    className="rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800"
                                 >
                                     {generalError}
                                 </p>

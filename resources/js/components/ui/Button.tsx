@@ -4,22 +4,26 @@ type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
 type Size = 'sm' | 'md';
 
 const variants: Record<Variant, string> = {
-    primary: 'bg-primary text-white hover:bg-primary-hover border-transparent shadow-sm',
-    secondary: 'bg-white text-ink border-line hover:border-focus hover:bg-canvas',
-    ghost: 'bg-transparent text-ink border-transparent hover:bg-line/60',
-    danger: 'bg-white text-rose-700 border-rose-200 hover:bg-rose-50',
+    primary:
+        'border-transparent bg-primary text-white shadow-[0_1px_2px_rgba(0,0,0,0.12),inset_0_1px_0_rgba(255,255,255,0.14)] hover:bg-primary-hover hover:shadow-[0_6px_18px_-6px_rgba(15,122,79,0.55)]',
+    secondary: 'border-transparent bg-black/[0.055] text-ink hover:bg-black/[0.085]',
+    ghost: 'border-transparent bg-transparent text-ink/80 hover:bg-black/[0.05] hover:text-ink',
+    danger: 'border-transparent bg-rose-50 text-rose-700 hover:bg-rose-100',
 };
 
 const sizes: Record<Size, string> = {
-    sm: 'h-8 px-3 text-xs',
-    md: 'h-10 px-4 text-sm',
+    sm: 'h-9 px-4 text-[13px]',
+    md: 'h-11 px-5 text-[15px]',
 };
 
 export function buttonClasses(variant: Variant = 'primary', size: Size = 'md', extra = ''): string {
     return [
-        'inline-flex items-center justify-center gap-2 rounded-lg border font-medium transition-colors',
+        'inline-flex shrink-0 items-center justify-center gap-2 rounded-full border font-medium whitespace-nowrap',
+        'transition-[background-color,box-shadow,color,transform] duration-200 ease-apple',
+        'active:scale-[0.98]',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
-        'disabled:cursor-not-allowed disabled:opacity-60',
+        'disabled:pointer-events-none disabled:opacity-50',
+        'no-underline',
         variants[variant],
         sizes[size],
         extra,

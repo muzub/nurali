@@ -64,11 +64,13 @@ export default function OptionListCatalog({
     return (
         <section
             aria-label="Katalog option list"
-            className="flex flex-col gap-4 rounded-2xl border border-line bg-white p-5 shadow-[0_1px_2px_rgba(38,51,42,0.04)] lg:sticky lg:top-24"
+            className="flex flex-col gap-4 rounded-3xl border border-black/5 bg-white p-6 shadow-card lg:sticky lg:top-24"
         >
             <div className="flex items-start justify-between gap-2">
                 <div>
-                    <h2 className="font-display text-base font-bold text-ink">Katalog option list</h2>
+                    <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                        Katalog option list
+                    </h2>
                     <p className="mt-1 text-xs text-muted">
                         {optionLists.length} option list · pilih kartu untuk mengedit atau mempublikasikan
                     </p>
@@ -104,11 +106,11 @@ export default function OptionListCatalog({
             </div>
 
             {optionLists.length === 0 ? (
-                <p className="rounded-xl border border-dashed border-line bg-canvas/50 px-4 py-6 text-center text-xs leading-relaxed text-muted">
+                <p className="rounded-2xl border border-dashed border-black/10 bg-black/[0.02] px-4 py-6 text-center text-xs leading-relaxed text-muted">
                     Belum ada option list di workspace ini.
                 </p>
             ) : filtered.length === 0 ? (
-                <p className="rounded-xl border border-dashed border-line bg-canvas/50 px-4 py-6 text-center text-xs leading-relaxed text-muted">
+                <p className="rounded-2xl border border-dashed border-black/10 bg-black/[0.02] px-4 py-6 text-center text-xs leading-relaxed text-muted">
                     Tidak ada option list yang cocok dengan pencarian.
                 </p>
             ) : (
@@ -185,10 +187,10 @@ function OptionListCard({
 
     return (
         <article
-            className={`flex flex-col gap-3 rounded-xl border p-4 transition-colors ${
+            className={`flex flex-col gap-3 rounded-2xl border p-4 transition-colors ${
                 selected
-                    ? 'border-primary bg-primary/10 ring-1 ring-primary/30'
-                    : 'border-line bg-white hover:border-focus/60'
+                    ? 'border-primary/40 bg-primary/[0.06] ring-1 ring-primary/15'
+                    : 'border-black/5 bg-white hover:border-primary/20'
             }`}
         >
             <div className="flex items-start justify-between gap-2">
@@ -196,7 +198,7 @@ function OptionListCard({
                     type="button"
                     onClick={() => onSelect(list.id)}
                     aria-current={selected ? 'true' : undefined}
-                    className="min-w-0 text-left font-display text-sm font-bold break-words text-ink hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                    className="min-w-0 text-left font-display text-[15px] leading-snug font-semibold tracking-[-0.01em] break-words text-ink hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                 >
                     {list.name.trim() || 'Tanpa nama'}
                 </button>
@@ -218,7 +220,7 @@ function OptionListCard({
                 </span>
             </div>
 
-            <dl className="flex flex-col gap-1 rounded-xl border border-line/70 bg-canvas/50 px-3 py-2 text-[11px]">
+            <dl className="flex flex-col gap-1 rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2 text-[11px]">
                 <div className="flex gap-1.5">
                     <dt className="shrink-0 font-semibold text-muted">Status</dt>
                     <dd className="min-w-0 break-words text-ink/80">
@@ -249,7 +251,7 @@ function OptionListCard({
                 {firstOptions.map((option, index) => (
                     <span
                         key={`${option}-${index}`}
-                        className="inline-flex max-w-full items-center truncate rounded-md bg-canvas px-2 py-0.5 text-[11px] text-ink/80 ring-1 ring-line"
+                        className="inline-flex max-w-full items-center truncate rounded-md bg-black/[0.05] px-2 py-0.5 text-[11px] text-ink/80 ring-1 ring-black/5"
                         title={option}
                     >
                         {option}
@@ -273,7 +275,7 @@ function OptionListCard({
                 <div
                     role="alertdialog"
                     aria-label={`Konfirmasi hapus ${list.name}`}
-                    className="flex flex-col gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-900"
+                    className="flex flex-col gap-2 rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-900"
                 >
                     <p className="leading-relaxed">Hapus option list ini? Tindakan ini tidak dapat dibatalkan.</p>
                     <div className="flex flex-wrap items-center gap-2">
@@ -295,7 +297,7 @@ function OptionListCard({
                     </div>
                 </div>
             ) : (
-                <div className="flex flex-wrap items-center gap-1.5 border-t border-line/70 pt-3">
+                <div className="flex flex-wrap items-center gap-1.5 border-t border-black/8 pt-3">
                     <Button type="button" variant="secondary" size="sm" onClick={() => onSelect(list.id)}>
                         {abilities.edit ? 'Edit' : 'Lihat'}
                     </Button>

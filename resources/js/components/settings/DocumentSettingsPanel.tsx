@@ -191,7 +191,7 @@ export default function DocumentSettingsPanel({ settings, canEdit }: DocumentSet
             {!canEdit ? (
                 <p
                     role="note"
-                    className="rounded-xl border border-line bg-white/70 px-4 py-3 text-xs leading-relaxed text-muted"
+                    className="rounded-2xl border border-black/5 bg-black/[0.02] px-4 py-3 text-xs leading-relaxed text-muted"
                 >
                     Perubahan pengaturan dokumen membutuhkan izin <span className="font-mono">settings</span>, jadi
                     formulir ini hanya dapat dilihat.
@@ -392,7 +392,7 @@ export default function DocumentSettingsPanel({ settings, canEdit }: DocumentSet
                     ) : null}
 
                     {signatories.length === 0 ? (
-                        <p className="rounded-xl border border-dashed border-line bg-canvas/50 px-4 py-6 text-center text-xs leading-relaxed text-muted">
+                        <p className="rounded-2xl border border-dashed border-black/10 bg-black/[0.02] px-4 py-6 text-center text-xs leading-relaxed text-muted">
                             Belum ada signatory default.
                             {canEdit ? ' Gunakan tombol Tambah signatory untuk menambahkan.' : ''}
                         </p>
@@ -403,7 +403,7 @@ export default function DocumentSettingsPanel({ settings, canEdit }: DocumentSet
                             return (
                                 <article
                                     key={`${signatory.id || 'sig'}-${index}`}
-                                    className="flex flex-col gap-3 rounded-xl border border-line bg-canvas/30 p-4"
+                                    className="flex flex-col gap-3 rounded-2xl border border-black/5 bg-black/[0.02] p-4"
                                 >
                                     <div className="flex flex-wrap items-center justify-between gap-2">
                                         <div className="flex flex-wrap items-center gap-2">

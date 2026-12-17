@@ -106,12 +106,14 @@ export default function MessageTemplateEditor({
     return (
         <section
             aria-label={`Editor grup ${group.label}`}
-            className="rounded-2xl border border-line bg-white p-5 shadow-[0_1px_2px_rgba(38,51,42,0.04)]"
+            className="rounded-3xl border border-black/5 bg-white p-6 shadow-card"
         >
             <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="font-display text-lg font-extrabold tracking-tight text-ink">{group.label}</h2>
+                        <h2 className="font-display text-[20px] leading-tight font-semibold tracking-[-0.02em] text-ink">
+                            {group.label}
+                        </h2>
                         <Badge tone={channelTone(group.channel)}>{channelLabel(group.channel)}</Badge>
                         <Badge tone={group.selectable ? 'info' : 'warning'}>
                             {group.selectable ? 'Pilihan' : 'Otomatis'}
@@ -149,7 +151,7 @@ export default function MessageTemplateEditor({
                 <div
                     role="group"
                     aria-label="Daftar template dalam grup"
-                    className="mt-4 flex flex-wrap items-center gap-1.5 border-t border-line/70 pt-4"
+                    className="mt-4 flex flex-wrap items-center gap-1.5 border-t border-black/8 pt-4"
                 >
                     {entries.map((entry) => {
                         const selected = activeEntry?.index === entry.index;
@@ -164,10 +166,10 @@ export default function MessageTemplateEditor({
                                 type="button"
                                 onClick={() => onSelectTemplate(entry.index)}
                                 aria-pressed={selected}
-                                className={`inline-flex max-w-full items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
+                                className={`inline-flex max-w-full items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
                                     selected
-                                        ? 'border-primary bg-primary text-white shadow-sm'
-                                        : 'border-line bg-white text-ink hover:border-focus hover:bg-canvas'
+                                        ? 'border-transparent bg-primary text-white shadow-sm'
+                                        : 'border-black/5 bg-white text-ink hover:border-primary/20 hover:bg-black/[0.02]'
                                 }`}
                             >
                                 <span className="max-w-[15rem] truncate">
@@ -175,7 +177,7 @@ export default function MessageTemplateEditor({
                                 </span>
                                 {isStock ? (
                                     <span
-                                        className={`text-[10px] font-semibold ${
+                                        className={`text-[11px] font-semibold ${
                                             selected ? 'text-white/80' : 'text-muted'
                                         }`}
                                     >
@@ -248,7 +250,7 @@ export default function MessageTemplateEditor({
                     ) : (
                         <p
                             role="note"
-                            className="rounded-xl border border-line bg-canvas/70 px-3 py-2.5 text-xs leading-relaxed text-muted"
+                            className="rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2.5 text-xs leading-relaxed text-muted"
                         >
                             Channel ini tidak memakai subject. Subject akan disimpan kosong.
                         </p>
@@ -269,7 +271,7 @@ export default function MessageTemplateEditor({
                                 maxLength={MAX_TEMPLATE_BODY_LENGTH}
                                 required
                                 disabled={!canEdit}
-                                className="w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink placeholder:text-muted/70 transition-colors focus:border-focus focus:outline-2 focus:outline-offset-0 focus:outline-focus/40 disabled:bg-canvas"
+                                className="input-field min-h-[92px] py-2.5 leading-relaxed disabled:bg-canvas"
                             />
                         </FieldShell>
                         <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted">
@@ -291,9 +293,9 @@ export default function MessageTemplateEditor({
                         </div>
                     </div>
 
-                    <div className="rounded-xl border border-line bg-canvas/50 p-3.5">
-                        <p className="text-xs font-semibold tracking-wide text-ink/80 uppercase">Variabel tersedia</p>
-                        <p className="mt-1 text-[11px] leading-relaxed text-muted">
+                    <div className="rounded-2xl border border-black/5 bg-black/[0.025] p-3.5">
+                        <p className="text-[13px] font-medium text-ink/80">Variabel tersedia</p>
+                        <p className="mt-1 text-xs leading-relaxed text-muted">
                             Klik variabel untuk menyisipkannya ke body pada posisi kursor. Tanda{' '}
                             <span className="font-semibold text-rose-700">*</span> wajib ada di body.
                         </p>
@@ -312,7 +314,7 @@ export default function MessageTemplateEditor({
                                             disabled={!canEdit}
                                             aria-label={`Sisipkan {{${variable}}}${isRequired ? ' (wajib di body)' : ''}`}
                                             title={isRequired ? 'Wajib di body' : 'Sisipkan variabel ke body'}
-                                            className="inline-flex items-center gap-1 rounded-md border border-line bg-white px-2 py-1 font-mono text-[11px] text-ink transition-colors hover:border-focus hover:bg-canvas focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-60"
+                                            className="inline-flex items-center gap-1 rounded-lg border border-black/5 bg-white px-2 py-1 font-mono text-[11px] text-ink transition-colors hover:border-primary/25 hover:bg-black/[0.035] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-60"
                                         >
                                             {`{{${variable}}}`}
                                             {isRequired ? (
@@ -345,23 +347,25 @@ export default function MessageTemplateEditor({
                         </p>
                     </div>
 
-                    <div className="rounded-xl border border-line bg-canvas/50 p-3.5">
+                    <div className="rounded-2xl border border-black/5 bg-black/[0.025] p-3.5">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                            <h3 className="font-display text-sm font-bold text-ink">Pratinjau</h3>
+                            <h3 className="font-display text-[15px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                                Pratinjau
+                            </h3>
                             <span className="text-[11px] text-muted">Contoh data · {channelLabel(group.channel)}</span>
                         </div>
 
                         {isEmail ? (
-                            <div className="mt-3 rounded-lg border border-line bg-white px-3 py-2">
-                                <p className="text-[10px] font-semibold tracking-wide text-muted uppercase">Subject</p>
+                            <div className="mt-3 rounded-xl border border-black/5 bg-white px-3 py-2">
+                                <p className="text-[11px] font-medium text-muted">Subject</p>
                                 <p className="mt-0.5 text-sm font-semibold break-words text-ink">
                                     {previewSubject || '(subject kosong)'}
                                 </p>
                             </div>
                         ) : null}
 
-                        <div className="mt-2.5 rounded-lg border border-line bg-white px-3 py-2.5">
-                            <p className="text-[10px] font-semibold tracking-wide text-muted uppercase">Body</p>
+                        <div className="mt-2.5 rounded-xl border border-black/5 bg-white px-3 py-2.5">
+                            <p className="text-[11px] font-medium text-muted">Body</p>
                             {previewBody ? (
                                 <div className="mt-1 max-h-80 overflow-y-auto text-sm leading-relaxed break-words whitespace-pre-wrap text-ink">
                                     {previewBody}
@@ -371,7 +375,7 @@ export default function MessageTemplateEditor({
                             )}
                         </div>
 
-                        <p className="mt-2 text-[11px] leading-relaxed text-muted">
+                        <p className="mt-2 text-xs leading-relaxed text-muted">
                             {isEmail
                                 ? 'Email dirender sebagai HTML aman dengan spasi dan baris baru dipertahankan.'
                                 : 'Pesan ditampilkan sebagai teks biasa dengan spasi dan baris baru dipertahankan.'}
@@ -380,7 +384,7 @@ export default function MessageTemplateEditor({
                     </div>
 
                     {group.selectable ? (
-                        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line/70 pt-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-black/8 pt-4">
                             <p className="text-xs leading-relaxed text-muted">
                                 {isBuiltIn
                                     ? 'Template bawaan grup pilihan. Jika dihapus, dapat dipulihkan dengan "Pulihkan bawaan".'
@@ -399,7 +403,7 @@ export default function MessageTemplateEditor({
                     ) : null}
                 </div>
             ) : (
-                <div className="mt-5 rounded-xl border border-dashed border-line bg-canvas/60 px-4 py-8 text-center">
+                <div className="mt-5 rounded-2xl border border-dashed border-black/10 bg-black/[0.02] px-4 py-8 text-center">
                     <p className="text-sm font-medium text-ink">Belum ada template di grup ini.</p>
                     <p className="mt-1 text-xs text-muted">
                         {group.selectable

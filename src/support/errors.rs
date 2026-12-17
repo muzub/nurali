@@ -41,6 +41,9 @@ pub enum AppError {
     #[error("Invalid password.")]
     #[status(401)]
     InvalidPassword,
+    #[error("Current password is incorrect.")]
+    #[status(401)]
+    InvalidCredentials,
     #[error("Too many requests.")]
     #[status(429)]
     RateLimited,
@@ -248,6 +251,9 @@ pub enum AppError {
     #[error("unsupported file type")]
     #[status(400)]
     UnsupportedFileType,
+    #[error("Confirmation required to delete sample data.")]
+    #[status(400)]
+    ConfirmationRequired,
     #[error("An internal error occurred")]
     #[status(500)]
     InternalError,
@@ -270,6 +276,7 @@ impl AppError {
             Self::WorkspaceNotFound => "WORKSPACE_NOT_FOUND",
             Self::AssetNotFound | Self::LinkNotFound => "NOT_FOUND",
             Self::InvalidPassword => "INVALID_PASSWORD",
+            Self::InvalidCredentials => "INVALID_CREDENTIALS",
             Self::RateLimited => "RATE_LIMITED",
             Self::LinkUnavailable => "LINK_UNAVAILABLE",
             Self::LinkExpired => "LINK_EXPIRED",
@@ -339,6 +346,7 @@ impl AppError {
             Self::FileTooLarge => "FILE_TOO_LARGE",
             Self::LibraryAssetNotFound => "NOT_FOUND",
             Self::UnsupportedFileType => "UNSUPPORTED_FILE_TYPE",
+            Self::ConfirmationRequired => "CONFIRMATION_REQUIRED",
             Self::InternalError | Self::Internal(_) => "INTERNAL_ERROR",
         }
     }
@@ -383,6 +391,9 @@ pub fn web_validation(error: AppError) -> laravel::Error {
         AppError::InvitationTokenRequired => InvalidInput::new()
             .with("general", "Invitation token is required")
             .into(),
+        AppError::InvalidCredentials => InvalidInput::new()
+            .with("old_password", "Current password is incorrect.")
+            .into(),
         AppError::InvalidId => InvalidInput::new().with("general", "Invalid identifier.").into(),
         AppError::InvalidInput(message) => InvalidInput::new().with("general", message).into(),
         AppError::RevisionConflict => InvalidInput::new().with("general", "revision conflict").into(),
@@ -418,6 +429,9 @@ pub fn web_validation(error: AppError) -> laravel::Error {
         AppError::ExportTooLarge => InvalidInput::new().with("general", "export too large").into(),
         AppError::FileTooLarge => InvalidInput::new().with("general", "file is too large").into(),
         AppError::UnsupportedFileType => InvalidInput::new().with("general", "unsupported file type").into(),
+        AppError::ConfirmationRequired => InvalidInput::new()
+            .with("acknowledge", "Confirmation required to delete sample data.")
+            .into(),
         error => error.into(),
     }
 }

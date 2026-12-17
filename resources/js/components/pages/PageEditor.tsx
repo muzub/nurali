@@ -212,12 +212,14 @@ export default function PageEditor({ detail, abilities }: PageEditorProps) {
         <div className="flex min-w-0 flex-col gap-4">
             <section
                 aria-label="Ringkasan halaman"
-                className="flex flex-col gap-3 rounded-2xl border border-line bg-white px-5 py-4 text-xs shadow-[0_1px_2px_rgba(38,51,42,0.04)]"
+                className="flex flex-col gap-3 rounded-3xl border border-black/5 bg-white px-5 py-4 text-xs shadow-card"
             >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="flex min-w-0 flex-col gap-1.5">
                         <div className="flex flex-wrap items-center gap-2">
-                            <h2 className="font-display text-lg font-bold break-words text-ink">{title}</h2>
+                            <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] break-words text-ink">
+                                {title}
+                            </h2>
                             <PageStatusBadge status={asset.status} />
                             <Badge tone="info">Draft rev {draft.revision}</Badge>
                         </div>
@@ -267,7 +269,7 @@ export default function PageEditor({ detail, abilities }: PageEditorProps) {
                     <div
                         role="alertdialog"
                         aria-label="Konfirmasi nonaktifkan halaman"
-                        className="flex flex-col gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-3 text-xs text-rose-900"
+                        className="flex flex-col gap-2 rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-3 text-xs text-rose-900"
                     >
                         <p className="leading-relaxed">
                             Nonaktifkan halaman ini? Halaman publik tidak dapat diakses sampai dipublikasikan ulang.
@@ -290,13 +292,13 @@ export default function PageEditor({ detail, abilities }: PageEditorProps) {
                 ) : null}
 
                 {!editable ? (
-                    <p className="rounded-xl border border-line bg-canvas/60 px-3 py-2.5 leading-relaxed text-muted">
+                    <p className="rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2.5 leading-relaxed text-muted">
                         Mode baca saja: Anda dapat melihat konfigurasi halaman, tetapi perubahan membutuhkan izin{' '}
                         <span className="font-mono">edit</span>.
                     </p>
                 ) : null}
                 {!canPublish ? (
-                    <p className="rounded-xl border border-line bg-canvas/60 px-3 py-2.5 leading-relaxed text-muted">
+                    <p className="rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2.5 leading-relaxed text-muted">
                         Publikasi dan penonaktifan halaman membutuhkan izin <span className="font-mono">publish</span>.
                     </p>
                 ) : null}
@@ -367,7 +369,7 @@ export default function PageEditor({ detail, abilities }: PageEditorProps) {
 
                 <section
                     aria-label="Aksi halaman"
-                    className="flex flex-col gap-3 rounded-2xl border border-line bg-white p-5 shadow-[0_1px_2px_rgba(38,51,42,0.04)]"
+                    className="flex flex-col gap-3 rounded-3xl border border-black/5 bg-white p-6 shadow-card"
                 >
                     <PageErrorBanner message={generalError} conflict={conflict} onReload={() => router.reload()} />
 

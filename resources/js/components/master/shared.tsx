@@ -2,10 +2,9 @@ import type { Project } from '../../types';
 import Button from '../ui/Button';
 import { FieldShell } from '../ui/Field';
 
-export const selectClasses =
-    'h-10 w-full rounded-lg border border-line bg-white px-3 text-sm text-ink transition-colors focus:border-focus focus:outline-2 focus:outline-offset-0 focus:outline-focus/40 disabled:bg-canvas disabled:text-muted';
+export const selectClasses = 'select-field h-11';
 
-export const cardClasses = 'rounded-2xl border border-line bg-white p-5 shadow-[0_1px_2px_rgba(38,51,42,0.04)]';
+export const cardClasses = 'rounded-3xl border border-black/5 bg-white p-6 shadow-card';
 
 interface ProjectSelectFieldProps {
     id: string;
@@ -65,7 +64,7 @@ export function ErrorBanner({ message, conflict = false, onReload }: ErrorBanner
     return (
         <div
             role="alert"
-            className="flex flex-col gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-800"
+            className="flex flex-col gap-2 rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800"
         >
             <p className="leading-relaxed">{message}</p>
             {conflict && onReload ? (

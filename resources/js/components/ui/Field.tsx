@@ -11,23 +11,22 @@ interface FieldShellProps {
 export function FieldShell({ id, label, error, hint, children }: FieldShellProps) {
     return (
         <div className="flex flex-col gap-1.5">
-            <label htmlFor={id} className="text-xs font-semibold tracking-wide text-ink/80 uppercase">
+            <label htmlFor={id} className="field-label">
                 {label}
             </label>
             {children}
             {error ? (
-                <p id={`${id}-error`} role="alert" className="text-xs text-rose-700">
+                <p id={`${id}-error`} role="alert" className="text-[13px] leading-snug text-rose-700">
                     {error}
                 </p>
             ) : hint ? (
-                <p className="text-xs text-muted">{hint}</p>
+                <p className="text-[13px] leading-snug text-muted">{hint}</p>
             ) : null}
         </div>
     );
 }
 
-const controlClasses =
-    'w-full rounded-lg border border-line bg-white px-3 text-sm text-ink placeholder:text-muted/70 transition-colors focus:border-focus focus:outline-2 focus:outline-offset-0 focus:outline-focus/40 disabled:bg-canvas';
+const controlClasses = 'input-field';
 
 interface TextFieldProps extends InputHTMLAttributes<HTMLInputElement> {
     id: string;
@@ -43,7 +42,7 @@ export function TextField({ id, label, error, hint, className = '', ...props }: 
                 id={id}
                 aria-invalid={error ? true : undefined}
                 aria-describedby={error ? `${id}-error` : undefined}
-                className={`${controlClasses} h-10 ${className}`}
+                className={`${controlClasses} h-11 ${className}`}
                 {...props}
             />
         </FieldShell>
@@ -65,7 +64,7 @@ export function TextareaField({ id, label, error, hint, className = '', rows = 3
                 rows={rows}
                 aria-invalid={error ? true : undefined}
                 aria-describedby={error ? `${id}-error` : undefined}
-                className={`${controlClasses} py-2 ${className}`}
+                className={`${controlClasses} min-h-[92px] py-2.5 leading-relaxed ${className}`}
                 {...props}
             />
         </FieldShell>

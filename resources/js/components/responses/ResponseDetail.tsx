@@ -11,10 +11,9 @@ import { ReviewStageBadge, SubmissionStatusBadge } from './SubmissionBadges';
 
 type ReviewAction = 'start' | 'approve' | 'reject' | 'reopen';
 
-const textareaClasses =
-    'w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink placeholder:text-muted/70 transition-colors focus:border-focus focus:outline-2 focus:outline-offset-0 focus:outline-focus/40 disabled:bg-canvas disabled:text-muted';
+const textareaClasses = 'input-field min-h-[92px] py-2.5 leading-relaxed';
 
-const cardClasses = 'rounded-2xl border border-line bg-white p-5 shadow-[0_1px_2px_rgba(38,51,42,0.04)]';
+const cardClasses = 'rounded-3xl border border-black/5 bg-white p-6 shadow-card';
 
 interface ResponseDetailProps {
     submission: Submission;
@@ -112,7 +111,7 @@ export default function ResponseDetail({ submission, abilities, assetId, pageTit
             <section aria-label="Detail respons" className={cardClasses}>
                 <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
-                        <p className="text-[11px] font-semibold tracking-wide text-muted uppercase">Nomor receipt</p>
+                        <p className="text-xs font-medium text-muted">Nomor receipt</p>
                         <h2 className="mt-0.5 font-mono text-lg font-bold break-all text-ink">
                             {submission.receipt_number.trim() || '—'}
                         </h2>
@@ -130,21 +129,21 @@ export default function ResponseDetail({ submission, abilities, assetId, pageTit
                     </div>
                 </div>
 
-                <dl className="mt-4 grid grid-cols-2 gap-2 rounded-xl border border-line/70 bg-canvas/50 px-3 py-2.5 text-xs sm:grid-cols-4">
+                <dl className="mt-4 grid grid-cols-2 gap-2 rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2.5 text-xs sm:grid-cols-4">
                     <div>
-                        <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">Status</dt>
+                        <dt className="text-xs font-medium text-muted">Status</dt>
                         <dd className="mt-0.5 font-medium break-words text-ink">{submission.status || '—'}</dd>
                     </div>
                     <div>
-                        <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">Tahap</dt>
+                        <dt className="text-xs font-medium text-muted">Tahap</dt>
                         <dd className="mt-0.5 font-medium break-words text-ink">{submission.review_stage || '—'}</dd>
                     </div>
                     <div>
-                        <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">Revisi review</dt>
+                        <dt className="text-xs font-medium text-muted">Revisi review</dt>
                         <dd className="mt-0.5 font-medium text-ink">{submission.review_revision}</dd>
                     </div>
                     <div>
-                        <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">Diperbarui</dt>
+                        <dt className="text-xs font-medium text-muted">Diperbarui</dt>
                         <dd className="mt-0.5 text-ink/85">
                             <time dateTime={submission.updated_at} title={submission.updated_at}>
                                 {formatDate(submission.updated_at) || '—'}
@@ -156,12 +155,14 @@ export default function ResponseDetail({ submission, abilities, assetId, pageTit
 
             <section aria-label="Jawaban responden" className={cardClasses}>
                 <div className="mb-3">
-                    <h2 className="font-display text-base font-bold text-ink">Jawaban</h2>
+                    <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                        Jawaban
+                    </h2>
                     <p className="mt-1 text-xs text-muted">{answers.length} jawaban tersimpan.</p>
                 </div>
 
                 {answers.length === 0 ? (
-                    <p className="rounded-xl border border-dashed border-line bg-canvas/50 px-4 py-5 text-center text-xs text-muted">
+                    <p className="rounded-2xl border border-dashed border-black/10 bg-black/[0.02] px-4 py-5 text-center text-xs text-muted">
                         Belum ada jawaban pada respons ini.
                     </p>
                 ) : (
@@ -172,7 +173,7 @@ export default function ResponseDetail({ submission, abilities, assetId, pageTit
                             return (
                                 <div
                                     key={`${answer.field_id}-${index}`}
-                                    className="rounded-xl border border-line bg-canvas/40 px-3 py-2.5"
+                                    className="rounded-2xl border border-black/5 bg-black/[0.02] px-3 py-2.5"
                                 >
                                     <dt className="text-xs font-semibold break-words text-ink/80">
                                         {answer.label.trim() || answer.field_id}
@@ -193,8 +194,10 @@ export default function ResponseDetail({ submission, abilities, assetId, pageTit
 
             {reviewReason !== '' ? (
                 <section aria-label="Alasan review" className={cardClasses}>
-                    <h2 className="font-display text-base font-bold text-ink">Riwayat alasan review</h2>
-                    <p className="mt-2 rounded-xl border border-line bg-canvas/40 px-3 py-2.5 text-sm break-words whitespace-pre-wrap text-ink/85">
+                    <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                        Riwayat alasan review
+                    </h2>
+                    <p className="mt-2 rounded-2xl border border-black/5 bg-black/[0.02] px-3 py-2.5 text-sm break-words whitespace-pre-wrap text-ink/85">
                         {reviewReason}
                     </p>
                 </section>
@@ -202,7 +205,9 @@ export default function ResponseDetail({ submission, abilities, assetId, pageTit
 
             <section aria-label="Aksi review" className={cardClasses}>
                 <div className="mb-3">
-                    <h2 className="font-display text-base font-bold text-ink">Aksi review</h2>
+                    <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                        Aksi review
+                    </h2>
                     <p className="mt-1 text-xs leading-relaxed text-muted">
                         Kelola tahap peninjauan dan keputusan untuk respons ini.
                     </p>
@@ -212,7 +217,7 @@ export default function ResponseDetail({ submission, abilities, assetId, pageTit
                     {actionError ? (
                         <div
                             role="alert"
-                            className="flex flex-col gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-800"
+                            className="flex flex-col gap-2 rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800"
                         >
                             <p className="leading-relaxed">{actionError}</p>
                             {conflict ? (
@@ -226,14 +231,14 @@ export default function ResponseDetail({ submission, abilities, assetId, pageTit
                     ) : null}
 
                     {!canReview ? (
-                        <p className="rounded-xl border border-line bg-canvas/60 px-3 py-2.5 text-xs leading-relaxed text-muted">
+                        <p className="rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2.5 text-xs leading-relaxed text-muted">
                             Mode baca saja: Anda hanya dapat melihat detail respons. Aksi review membutuhkan izin
                             review.
                         </p>
                     ) : null}
 
                     {!canDecide ? (
-                        <p className="rounded-xl border border-line bg-canvas/60 px-3 py-2.5 text-xs leading-relaxed text-muted">
+                        <p className="rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2.5 text-xs leading-relaxed text-muted">
                             Keputusan review (setujui, tolak, atau buka kembali) membutuhkan izin{' '}
                             <span className="font-mono">approve</span>.
                         </p>
@@ -252,10 +257,7 @@ export default function ResponseDetail({ submission, abilities, assetId, pageTit
                             {stage === 'in_review' && canDecide ? (
                                 <div className="flex flex-col gap-3">
                                     <div className="flex flex-col gap-1.5">
-                                        <label
-                                            htmlFor={reasonId}
-                                            className="text-xs font-semibold tracking-wide text-ink/80 uppercase"
-                                        >
+                                        <label htmlFor={reasonId} className="text-[13px] font-medium text-ink/80">
                                             Alasan review
                                         </label>
                                         <textarea
@@ -291,7 +293,7 @@ export default function ResponseDetail({ submission, abilities, assetId, pageTit
                                 <div className="flex flex-col gap-3">
                                     <label
                                         htmlFor={ackId}
-                                        className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-line bg-canvas/60 px-3 py-2.5 text-sm leading-relaxed text-ink"
+                                        className="flex cursor-pointer items-start gap-2.5 rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2.5 text-sm leading-relaxed text-ink"
                                     >
                                         <input
                                             id={ackId}
@@ -304,10 +306,7 @@ export default function ResponseDetail({ submission, abilities, assetId, pageTit
                                         <span>Saya memahami dampak pembukaan kembali</span>
                                     </label>
                                     <div className="flex flex-col gap-1.5">
-                                        <label
-                                            htmlFor={reasonId}
-                                            className="text-xs font-semibold tracking-wide text-ink/80 uppercase"
-                                        >
+                                        <label htmlFor={reasonId} className="text-[13px] font-medium text-ink/80">
                                             Alasan membuka kembali
                                         </label>
                                         <textarea
@@ -358,7 +357,9 @@ export default function ResponseDetail({ submission, abilities, assetId, pageTit
             {canDecide ? (
                 <section aria-label="Dokumen respons" className={cardClasses}>
                     <div className="mb-3">
-                        <h2 className="font-display text-base font-bold text-ink">Dokumen</h2>
+                        <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                            Dokumen
+                        </h2>
                         <p className="mt-1 text-xs leading-relaxed text-muted">
                             Terbitkan surat atau dokumen resmi dari respons ini menggunakan template halaman.
                         </p>

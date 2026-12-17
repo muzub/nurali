@@ -1,0 +1,271 @@
+# Checklist Implementasi Nuralink
+
+Status per **17 Desember 2026**.
+
+- Commit terakhir terverifikasi: `8582272` — *Add Google Sign-In, workspace OAuth settings, and UUID database sessions*
+- CI terakhir (self-hosted 4 runner): **run `49951617944` sukses** (Rust 57s, Frontend 19s)
+- Test suite commit terakhir: **430 passed, 0 failed**; working tree slice berikutnya sudah diverifikasi **450 passed, 0 failed**; `cargo clippy --all-targets -- -D warnings` bersih, `cargo fmt --check` bersih
+- Frontend commit terakhir: 131 file; working tree (redesign UI Apple HIG + Session Controls + panel Data Sample) sudah lolos `npm run types:check`, `npm run check` (135 file, 127 diperiksa), `npm run build`
+- Migrasi: **36** di working tree (`migrate:fresh --seed` sukses)
+- Catatan working tree (branch `feat/session-controls-ui-redesign`): Identity Session Controls, redesign UI Apple HIG + `DESIGN_SYSTEM.md`, Sample Data generator aman + panel UI, service `worker` Compose, dokumentasi, dan `CHECKLIST.md` sudah terverifikasi lokal (450 test, smoke generate/delete/regenerate sample data); siap commit/merge/CI/deploy ke server 155.
+
+## Legenda
+
+| Tanda | Arti |
+| --- | --- |
+| `[x]` | Selesai dan terverifikasi (test/CI) |
+| `[~]` | Sebagian diimplementasikan / ada deviasi parity yang terdokumentasi |
+| `[>]` | Sedang dikerjakan di working tree (belum commit/verifikasi final) |
+| `[ ]` | Belum diimplementasikan |
+
+---
+
+## 1. Fondasi, Autentikasi & Infrastruktur
+
+- [x] Framework resmi `laravel-rust 0.4.0` (Axum/Tokio, Rust 1.100.1), upgrade dari 0.3.0
+- [x] Arsitektur guardrail: handler tipis, service transport-agnostic di `src/services/`, DTO di `src/dto/` dicerminkan ke `resources/js/types/`, API parity `/api/v1` + web session
+- [x] Session guard web `NuralinkUsers` + `Principal`; bearer guard stateless `ApiTokens`
+- [x] Login web, logout, rate limit login 5/menit per `email + IP`
+- [x] Perbaikan kritis sesi database: migrasi 097 mengubah `sessions.user_id` menjadi `uuid` (live smoke login + `session_persistence` test)
+- [x] Role & permission catalog (`PERM_*`), isolasi workspace/proyek, `super_admin` bypass
+- [x] Seeder demo (`db:seed`) dan bootstrap produksi (`db:seed production --force`) tanpa data demo
+- [x] Global security headers: `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`
+- [x] CSP berbasis nonce saat `APP_DEBUG=false` + HSTS untuk request HTTPS
+- [x] Design system Apple HIG (token, primitives, shell, seluruh halaman) + `DESIGN_SYSTEM.md` — lolos `types:check`/`check`/`build`
+- [x] `TRUSTED_PROXIES` (env) + `ClientIp` extractor untuk IP klien di belakang reverse proxy
+- [x] Rate limit publik: login, unlock/submit halaman, unlock/resolve link, metadata link/halaman, QR publik, redirect `/s`/`/r`, undangan, redirect Google
+- [x] Error internal tidak bocor (`500 INTERNAL_ERROR` generik + log); redaksi metadata sensitif
+- [x] Docker multi-stage non-root, healthcheck `/up`, volume `nuralink_uploads`, `POSTGRES_PASSWORD` wajib, port `127.0.0.1:8000`, `no-new-privileges`, `cap_drop: ALL`, `tmpfs /tmp`
+- [x] Service `worker` (`./nuralink queue:work --sleep=3 --tries=3`) di `docker-compose.yml` + dokumentasi
+- [x] CI self-hosted 4 runner di `152.118.116.155` (label `nuralink`), concurrency DB, skip PR fork
+- [x] 100 fixture acceptance tersedia di `fixtures/`; sebagian besar belum dijadikan test parity penuh
+- [ ] Endpoint bootstrap publik `/api/v1/auth/bootstrap` (saat ini bootstrap lewat seeder produksi)
+- [ ] Pemilih workspace di sesi web (saat ini memakai membership aktif pertama)
+- [ ] E2E/browser test otomatis (Playwright/Cypress) di CI
+
+---
+
+## 2. Slice Fungsional yang Sudah Diimplementasikan
+
+- [x] **Slice 1 — Projects & Auth**: CRUD proyek, arsip/unarsip, scope proyek, API web + bearer
+- [x] **Slice 2 — Roles & Workspace Users**: CRUD role, permission, member workspace, proteksi eskalasi reset password `admin`/`super_admin`, UI People/Users & People/Roles + 9 role preset
+- [x] **Slice 3 — Settings & Features**: nama/slug/timezone/role default, 13 feature flag, Google OAuth settings (super admin)
+- [~] **Slice 4 — Short Links**: katalog/editor, draft optimistic lock, publish/deactivate, redirect `/s`/`/r`, interstitial, password, expiry, max clicks, fallback, UTM, QR SVG/PNG, traffic analytics
+  - Belum: antrean async traffic 5000 event/drop counter; body JSON malformed `unlock`/`resolve` memakai error 400 framework
+- [~] **Slice 5 — Master Data**: dataset berversi, import preview delimited, option list + publikasi, operator lookup, UI `/master-data`
+  - Belum: public lookup/OTP, `DATASET_IN_USE`, `MEMBER_PROFILE_OPTION_LIST_IN_USE`, `page-links` (`{}`), sinkronisasi Sheets
+- [~] **Slice 6 — Pages & Submissions**: form builder 15 tipe field, draft/revisi/publish/deactivate, halaman publik `/p/{slug}`, unlock password, submit idempoten, receipt/ticket/unique key, review `start`/`approve`/`reject`/`reopen`, UI Pages/Public/Responses
+  - Belum: branching/conditional logic, lampiran file, notes/timeline, OTP/Turnstile, officer assignment/SLA, anonymize/sample, status kustom, feature gate `pages`, template kit
+- [~] **Slice 7 — Reports & Exports**: export job CSV/XLSX/PDF (inline sinkron), direct export JSON/CSV, download token, UI `/reports`
+  - Belum: worker async/lease/recovery/cleanup, ZIP attachments (selalu failed), analytics query/dashboard, filtered response export, shared report, feature gate `reports`
+- [~] **Slice 8 — Message Templates**: 13 grup (3 selectable + 10 otomatis), validasi ketat, revisi atomik, render helper (termasuk Telegram 4096 rune), tab Templates
+  - Belum: pengiriman email/outbox/SMTP/Telegram/WhatsApp, integrasi ke alur submission/review, audit
+- [~] **Slice 9 — Invitations**: undangan staf, resend/revoke, aktivasi publik `/activate/{token}` (akun baru/existing)
+  - Belum: pengiriman email undangan, auto-login setelah accept, audit delivery
+- [~] **Slice 10 — Document Studio Settings & Templates**: settings dokumen workspace, CRUD template 9 blok, kondisi, rekomendasi, nomor pattern, tab Documents
+  - Belum: media/file library untuk template, HR presets/FEB-UI JPEG, usage tracking
+- [~] **Slice 11 — Document Issuance Print + DOCX**: preview terbit, nomor surat, penandatangan/signature, masking sensitif/PIN, replay `issue_key`, rate limit, print browser, render DOCX minimal, preview Word
+  - Belum: embed gambar/logo di DOCX, footer/letterhead Word, public supporting DOCX, PDF server, timeline/audit issuance lengkap, aturan HR single participant
+- [~] **Slice 12 — Workspace Audit Trail**: tabel `audit_events`, redaksi metadata, hook best-effort, API `/api/v1/workspace/audit`, tab Audit + CSV client
+  - Belum: retensi/cleanup, audit atomik transaksi, metadata lengkap untuk semua aksi
+- [x] **Slice 14 — API Token Management**: token `nrl_` + 40 hex tampil sekali, hash SHA-256, prefix, expiry, revoke idempoten, `last_used_at`, tab API Tokens
+  - Deviasi: token mewarisi seluruh hak user (tanpa scope per token)
+- [~] **Slice 15 — File Library**: upload raw binary lokal, allowlist PNG/JPEG/PDF/DOCX/XLSX/CSV/TXT, maks 10 MiB, list/get/download/delete, project scope, soft delete, UI `/library`
+  - Belum: multipart, file shares/publik, usage tracking, antivirus, kuota/kadaluarsa
+- [~] **Slice 16 — Identity Google**: konfigurasi OAuth workspace (secret terenkripsi `laravel::crypt`, write-only), normalisasi allowed domain, login Google operator via `laravel::auth::social` (PKCE/state, dynamic credentials workspace + fallback env), aturan domain/`hd`, tombol login Google + error banner, form OAuth di Settings, API publik status
+  - Belum: auto-create/auto-link akun, visitor Google session untuk halaman publik/microsite, refresh token/profil Google, `POST /api/v1/auth/google/start` API
+- [x] **Hardening audit lanjutan**: proteksi eskalasi password, generic internal error, permission Library, redaksi submission, gate izin halaman/asset, CI fork guard, Compose hardening, trusted proxy, rate limit publik, CSP/HSTS, atomic revision/idempotency, unique index, hapus `Box::leak`
+- [x] **Slice 17 — Identity Session Controls** (terverifikasi lokal, siap commit): change password web + API, revoke sesi lain web + API, forgot/reset password via `Passwords<Principal>` + email queue, tab Security, halaman Forgot/Reset Password
+  - Backend: 14 test `auth_security` lulus; Frontend: `types:check`, `check`, `build` lulus
+- [x] **Slice 18 — Sample Data Generator aman** (terverifikasi lokal, siap commit): registry `sample_data_items` (migrasi 098), generate idempoten 19 root item (project, 2 dataset, 2 option list, 6 halaman `sample-*`, 3 link + 30 traffic, 1 template, 4 file library, 60 submission `is_sample`), delete hanya ID registry workspace aktif dengan konfirmasi `acknowledge`, API Bearer + web route + tab Data Sample di Settings (ringkasan, tombol buat, modal konfirmasi hapus)
+  - Smoke lokal: generate 19 item → public page OK → settings HTML berisi `sample_data` → delete 19 item/9 asset/60 submission/project sample terhapus → regenerate OK; test membuktikan data real workspace & workspace lain tetap utuh
+- [x] **UI redesign Apple HIG**: token/font/palet modern, header frosted, kartu rounded-3xl shadow lembut, tombol pill, input filled, segmented tabs, modal sheet blur, restyle 80+ file halaman/komponen (termasuk halaman publik/auth) + `DESIGN_SYSTEM.md`
+
+---
+
+## 3. Ceklis per Domain Blueprint
+
+### Phase 0 — Identity, Workspace, People
+- [~] `identity-sessions` — login/logout web + sesi database UUID; bootstrap publik belum
+- [>] `identity-session-controls` — change password, revoke sessions, forgot/reset password (working tree)
+- [~] `workspace-permissions` — permission catalog & policy; beberapa gate fitur/master data belum konsisten
+- [x] `workspace-roles` — CRUD role + preset UI
+- [x] `workspace-projects` — proyek + arsip
+- [x] `workspace-settings` — settings + features + Google OAuth
+- [x] `workspace-users` — member management
+- [~] `identity-invitations` — alur token selesai, pengiriman email belum
+- [x] `identity-google-settings` — normalisasi domain + OAuth client workspace (visitor settings belum)
+- [~] `identity-google` — sign-in operator selesai; visitor session belum
+- [~] `people-members` — daftar/tambah/edit member dasar; profil lengkap belum
+- [ ] `people-profile` — profil diri (phone, avatar, preferensi) belum
+- [~] `page-catalog` — katalog Links/Pages ada; katalog aset terpadu belum penuh
+
+### Phase 1 — Short Links
+- [x] `shortlinks-access`
+- [x] `shortlinks-forwarding`
+- [~] `shortlinks-traffic` — sinkron di DB, belum antrean async
+- [x] `shortlinks-qr`
+
+### Phase 2 — Master Data, Integrasi & File
+- [~] `master-data-datasets` — versi + CRUD; cek pemakaian belum
+- [~] `master-data-import` — preview + parsing; kelanjutan parity penuh belum
+- [~] `master-data-editing`
+- [~] `master-data-options` — option list + publikasi
+- [~] `master-data-lookups` — lookup operator; lookup publik/OTP belum
+- [ ] `integration-sheets`
+- [~] `file-uploads` — upload raw binary lokal; multipart/scan belum
+- [~] `file-library` — library lokal CRUD; share/publik/usage/AV/kuota belum
+- [ ] `file-usage`
+- [ ] `file-shares`
+
+### Phase 3 — Pages Builder & Instalasi Suite
+- [~] `page-fields-templates` — 15 field type; conditional/branching & template penuh belum
+- [~] `page-working-copies` — draft/revisi/publish; working copies lanjutan belum
+- [ ] `page-template-kits`
+- [ ] `page-html-sandbox`
+- [ ] `page-readiness`
+- [~] `page-access` — password publik + unlock; OTP/Turnstile/Google visitor belum
+- [~] `page-publication` — publish/deactivate + jadwal; parity penuh belum
+- [ ] `operations-suite-install`
+
+### Phase 4 — Microsites (belum ada)
+- [ ] `microsite-layouts`
+- [ ] `microsite-layout-gallery`
+- [ ] `microsite-layout-presentation`
+- [ ] `microsite-design-patterns`
+- [ ] `microsite-design`
+- [ ] `microsite-blocks`
+- [ ] `microsite-block-maps`
+- [ ] `microsite-block-order`
+- [ ] `microsite-media`
+- [ ] `microsite-profile`
+- [ ] `microsite-publication`
+
+### Phase 5 — Submissions, Check-in, Demo, Tiket & Officer
+- [~] `submission-fields-and-drafts`
+- [~] `submission-intake` — submit publik, idempotensi, unique key, rate limit; OTP/Turnstile belum
+- [ ] `submission-attachments`
+- [ ] `submission-attachment-storage`
+- [~] `submission-review` — start/approve/reject/reopen; notes/timeline/signature belum
+- [~] `submission-workflow`
+- [ ] `submission-signed-actions`
+- [ ] `checkin-and-receipts` — receipt/ticket token ada; alur check-in belum
+- [ ] `demo-mode`
+- [ ] `tickets-tracking`
+- [ ] `tickets-clarification`
+- [ ] `tickets-clarification-replies`
+- [ ] `tickets-discussion`
+- [ ] `tickets-discussion-access`
+- [ ] `tickets-discussion-links`
+- [ ] `officer-assignment-sla`
+- [ ] `officer-kpi`
+- [ ] `officer-reassignment`
+
+### Phase 7 — Responses & Reports
+- [~] `response-details` — daftar/detail submission + modal
+- [~] `response-privacy` — redaksi sensitive/PIN/unique key/IP; anonymize/sample belum
+- [~] `response-filters`
+- [ ] `response-comparison`
+- [ ] `response-dashboards`
+- [ ] `response-insights`
+- [ ] `response-query`
+- [~] `reports-exports` — CSV/XLSX/PDF sinkron + direct export; async belum
+- [~] `reports-export-formats` — ZIP selalu failed, belum ada lampiran
+- [ ] `reports-export-lifecycle`
+- [ ] `reports-composition`
+- [ ] `reports-sharing`
+
+### Phase 8 — Documents & HR Service
+- [~] `document-settings`
+- [~] `document-templates`
+- [~] `document-variables`
+- [~] `document-issuance` — print + DOCX minimal; PDF server/public supporting belum
+- [~] `document-printing`
+- [~] `document-rendering` — DOCX tanpa gambar/footer/letterhead
+- [ ] `hr-service-catalog`
+- [ ] `hr-service-install`
+
+### Phase 9 — Notifications, Operations & Governance
+- [~] `notification-templates` — simpan/validasi/render + UI; pengiriman belum
+- [ ] `notification-channels` — email/Telegram/WhatsApp outbox terenkripsi + safe HTTP client
+- [ ] `notification-queues` — `email_queue`, worker, retry/status, test email
+- [ ] `notification-recipients` — pemilihan penerima officer/responden/klarifikasi/diskusi
+- [ ] `operations-audit` — audit workspace ada; operasi sistem belum (health/job/maintenance)
+- [ ] `operations-health-maintenance` — `/livez`, `/readyz`, `/healthz`, `/metrics`, health incidents, maintenance mode
+- [ ] `operations-job-center`
+- [ ] `operations-samples`
+- [ ] `operations-suite-install`
+- [ ] `governance-lifecycle`
+- [ ] `governance-recycle-bin`
+- [ ] `governance-snapshots`
+
+### Phase 10 — Backup & Restore
+- [ ] `backup-restore` (aplikatif; baru panduan manual `pg_dump`/restore di `DEPLOYMENT.md`)
+- [ ] `backup-transfer`
+- [ ] `backup-restore-providers`
+- [ ] `backup-restore-audit`
+- [ ] `backup-artifact-integrity`
+
+---
+
+## 4. Deviasi Parity pada Fitur yang Sudah Ada
+
+- [~] Validasi API memakai `422 VALIDATION_ERROR` / `422 VALIDATION_FAILED` (konvensi Laravel Rust); body JSON malformed pada route yang memakai extractor `Request` ditangani framework (`400 {"message": ...}` tanpa `code`).
+- [~] Feature gate belum konsisten: `pages`, `reports`, dan sebagian `master`/`documents` belum mengecek `workspace_features` di semua jalur.
+- [~] Permission master data masih campuran (`PERM_MASTER` vs `PERM_EDIT` vs `PERM_CREATE`/`PERM_DELETE_OWN`) — perlu penyelarasan aturan kepemilikan.
+- [~] Invitations: token mentah dikembalikan sekali di respons (belum kirim email); accept tidak auto-login; proyek archived masih diizinkan.
+- [~] Message templates: validasi panjang frontend memakai code point, backend byte; belum ada pengiriman/outbox.
+- [~] Master data: `page-links` masih `{}`, publik lookup/OTP belum ada, urutan option list `lower(name)` lalu `id`.
+- [~] Pages/Submissions: PIN di-hash SHA-256 deterministik (bukan salted); unlock stateless lewat body `unlock_token`; `tracking_token` belum ada.
+- [~] Reports/Exports: generate inline sinkron (POST langsung final), tanggal invalid diabaikan, kolom officer/SLA kosong.
+- [~] Document Studio/DOCX: blok gambar/signature menjadi placeholder teks; preview DOCX tanpa evaluasi kondisi; `allow_docx_preview_when_disabled` mengizinkan preview saat Word mati.
+- [~] Audit Trail: hook best-effort di luar transaksi utama; belum ada retensi/cleanup; CSV di-export di client.
+- [~] API Tokens: tanpa scope per token; `last_used_at` best-effort; tanpa rate limit per token.
+- [~] File Library: upload raw binary + `?name=` (bukan multipart); file dihapus best-effort saat soft delete; `project_id` sentinel nol.
+- [~] Google Sign-In: hanya anggota workspace aktif yang sudah ada; tidak auto-create/link; `configured == enabled`; visitor session belum ada; allowed domain default `ui.ac.id`.
+- [~] CORS `/api/*` default mengizinkan semua origin; produksi wajib set `CORS_ALLOWED_ORIGINS`.
+- [~] Framework `laravel-rust` tidak membundel transport SMTP; pengiriman email memakai `MAIL_MAILER=log` atau `resend` + `RESEND_API_KEY` (worker queue diperlukan).
+- [~] `SESSION_ENCRYPT=false` default di contoh env produksi; pertimbangkan `true`.
+
+---
+
+## 5. Checklist Kesiapan Produksi
+
+### Sudah
+- [x] `cargo test` 450 lulus (0 failed) di working tree siap commit
+- [x] `cargo clippy --all-targets -- -D warnings` bersih
+- [x] `cargo fmt --check` bersih
+- [x] `npm run types:check`, `npm run check`, `npm run build` bersih
+- [x] CI self-hosted 4 runner hijau untuk commit terakhir `8582272` (run `49951617944`)
+- [x] `migrate:fresh --seed` 36 migrasi sukses
+- [x] Live smoke: version, login database session, cookie project, library upload/download/delete, guest redirect, sample data generate/delete/regenerate + halaman Settings/Data Sample
+- [x] Docker production image multi-stage, non-root, healthcheck, volume uploads, security options
+- [x] Compose mewajibkan `POSTGRES_PASSWORD`, bind app ke `127.0.0.1:8000`, service `worker` queue
+- [x] Hardening keamanan audit utama (eskalasi password, error leak, redaksi, permission gate, trusted proxy, rate limit, CSP/HSTS, atomic concurrency)
+- [x] Backup database server 155 sebelum deploy: `/home/feb/nurali-backups/nurali-pre-deploy-20261217-091948.sql.gz`
+- [x] Dokumentasi `README.md`, `DEPLOYMENT.md`, `AGENTS.md`, `DESIGN_SYSTEM.md`, `.env.production.example`
+
+### Belum / Perlu Diselesaikan Sebelum Go-Live Penuh
+- [>] Commit/merge branch `feat/session-controls-ui-redesign` ke `main`, push, verifikasi CI 4 runner
+- [>] Deploy versi baru ke server `152.118.116.155` (`/home/feb/nurali`: fetch/reset `main`, `docker compose --env-file .env.production up -d --build`), verifikasi `/up`, `/api/v1/version`, login, dan generate Sample Data untuk testing user
+- [ ] Rebuild/update image produksi (`nuralink:latest` / `nuralink:ci`) setelah commit terakhir dan uji `docker compose up --build` di lingkungan lain bila perlu
+- [ ] Konfigurasi produksi final: `APP_KEY`, `POSTGRES_PASSWORD`, `APP_URL`, `CORS_ALLOWED_ORIGINS`, `TRUSTED_PROXIES`, `MAIL_MAILER=resend` + `RESEND_API_KEY`, Google OAuth (jika dipakai)
+- [ ] Uji kirim email nyata (reset password/undangan) melalui provider email + worker (server 155 saat ini `MAIL_MAILER=log`)
+- [ ] Backup & restore database aplikatif (saat ini baru panduan manual `pg_dump`/restore) + uji restore berkala
+- [ ] Monitoring/observability produksi: `/livez`, `/readyz`, `/metrics`, health incidents, maintenance mode
+- [ ] Antrean & worker untuk export/notifikasi (saat ini export inline; worker baru untuk queue framework)
+- [ ] Tutup deviasi parity prioritas (fitur gate, permission master data, ZIP export, dsb.)
+- [ ] Audit keamanan & QA final menyeluruh setelah semua modul inti selesai
+- [ ] Uji beban/performa dasar dan uji browser end-to-end
+
+---
+
+## 6. Urutan Pekerjaan Berikutnya yang Disarankan
+
+1. **Selesaikan Identity Session Controls** — jalankan full test/clippy/fmt, gabungkan dengan perubahan worker/docs, commit, push, verifikasi CI 4 runner, live smoke forgot/change password.
+2. **Notifications** — outbox `email_queue` + worker + SMTP/Resend + Template integration + Settings Email/test email + hook submission/review.
+3. **Operations Health & Maintenance** — `/livez`, `/readyz`, `/healthz`, `/metrics`, maintenance mode, job center, health snapshot.
+4. **Microsites** — layout/design/blocks/media/profile/publication (modul terbesar yang belum ada).
+5. **Backup & Restore aplikatif** — export/import workspace/server terenkripsi + audit restore.
+6. **Tutup deviasi parity** pada modul yang sudah ada: export ZIP/lampiran, feature gate, permission master data, PDF/DOCX media, public supporting DOCX, response dashboards/sharing.
+7. **Final QA & go-live** — E2E browser, uji email nyata, uji restore, review keamanan akhir, rebuild image produksi.

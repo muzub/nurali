@@ -69,9 +69,11 @@ export default function OptionListCreatePanel({ projects }: OptionListCreatePane
         <div className="flex min-w-0 flex-col gap-4">
             <section
                 aria-label="Option list baru"
-                className="rounded-2xl border border-line bg-white px-5 py-4 shadow-[0_1px_2px_rgba(38,51,42,0.04)]"
+                className="rounded-2xl border border-black/5 bg-white px-5 py-4 shadow-card"
             >
-                <h2 className="font-display text-lg font-bold text-ink">Option list baru</h2>
+                <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                    Option list baru
+                </h2>
                 <p className="mt-1 text-xs leading-relaxed text-muted">
                     Buat daftar opsi referensi. Setelah tersimpan, option list dapat dipublikasikan sebagai daftar resmi
                     dan diberikan grant ke proyek tertentu.
@@ -80,7 +82,9 @@ export default function OptionListCreatePanel({ projects }: OptionListCreatePane
 
             <form onSubmit={handleSubmit} noValidate className={cardClasses}>
                 <div className="mb-4">
-                    <h2 className="font-display text-base font-bold text-ink">Detail option list</h2>
+                    <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                        Detail option list
+                    </h2>
                     <p className="mt-1 text-xs text-muted">Nama, proyek pemilik opsional, dan daftar opsi.</p>
                 </div>
 

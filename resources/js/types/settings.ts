@@ -32,6 +32,21 @@ export interface SettingsAbilities {
     update_features: boolean;
 }
 
+// Mirrors `SampleDataStatusDto` in `src/dto/sample_data.rs`.
+export interface SampleDataStatus {
+    exists: boolean;
+    items_count: number;
+    published_pages_count: number;
+    links_count: number;
+    datasets_count: number;
+    option_lists_count: number;
+    library_assets_count: number;
+    document_templates_count: number;
+    submissions_count: number;
+    project_name: string | null;
+    generated_at: string | null;
+}
+
 export interface SettingsIndexProps {
     settings: WorkspaceSettings;
     features: FeatureFlag[];
@@ -40,6 +55,7 @@ export interface SettingsIndexProps {
     tab?: string;
     message_templates?: MessageTemplatesDocument;
     document_settings?: DocumentSettings;
+    sample_data?: SampleDataStatus;
     audit_events?: AuditEvent[];
     api_tokens?: ApiToken[];
     [key: string]: unknown;

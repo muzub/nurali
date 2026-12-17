@@ -776,7 +776,7 @@ export default function DocumentIssueModal({
 
     return (
         <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-0 sm:p-4"
+            className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/25 p-0 backdrop-blur-md sm:p-4"
             onMouseDown={(event) => {
                 if (event.target === event.currentTarget) {
                     onClose();
@@ -790,13 +790,13 @@ export default function DocumentIssueModal({
                 aria-labelledby="document-issue-title"
                 tabIndex={-1}
                 onKeyDown={handleDialogKeyDown}
-                className="relative flex h-full w-full max-w-6xl flex-col overflow-hidden border border-line bg-canvas shadow-2xl outline-none sm:h-[92vh] sm:rounded-2xl"
+                className="animate-scale-in relative flex h-full w-full max-w-6xl flex-col overflow-hidden border border-black/5 bg-canvas shadow-modal outline-none sm:h-[92vh] sm:rounded-[28px]"
             >
-                <header className="flex shrink-0 flex-wrap items-start justify-between gap-3 border-b border-line bg-white px-4 py-3.5 sm:px-6">
+                <header className="flex shrink-0 flex-wrap items-start justify-between gap-3 border-b border-black/5 bg-white/85 px-4 py-4 backdrop-blur-xl sm:px-6">
                     <div className="min-w-0">
                         <h2
                             id="document-issue-title"
-                            className="font-display text-lg font-extrabold tracking-tight text-ink"
+                            className="font-display text-[20px] leading-tight font-semibold tracking-[-0.02em] text-ink"
                         >
                             Terbitkan Dokumen
                         </h2>
@@ -832,7 +832,7 @@ export default function DocumentIssueModal({
                             className="flex flex-col items-center justify-center gap-3 py-16 text-sm text-muted"
                         >
                             <span
-                                className="h-6 w-6 animate-spin rounded-full border-2 border-line border-t-primary"
+                                className="h-6 w-6 animate-spin rounded-full border-2 border-black/10 border-t-primary"
                                 aria-hidden="true"
                             />
                             <span>Memuat data dokumen…</span>
@@ -841,7 +841,7 @@ export default function DocumentIssueModal({
                         <div className="flex flex-col items-start gap-3">
                             <div
                                 role="alert"
-                                className="w-full rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
+                                className="w-full rounded-2xl border border-rose-200/70 bg-rose-50 px-4 py-3 text-sm text-rose-800"
                             >
                                 {loadError}
                             </div>
@@ -859,7 +859,7 @@ export default function DocumentIssueModal({
                             {blocked ? (
                                 <div
                                     role="alert"
-                                    className="flex flex-col gap-1 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900"
+                                    className="flex flex-col gap-1 rounded-2xl border border-amber-200/70 bg-amber-50 px-4 py-3 text-amber-900"
                                 >
                                     <p className="text-sm font-semibold">Penerbitan dokumen tidak tersedia</p>
                                     <p className="text-xs leading-relaxed">{blockedReasonMessage(view)}</p>
@@ -869,14 +869,14 @@ export default function DocumentIssueModal({
                             {successMessage ? (
                                 <div
                                     role="status"
-                                    className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
+                                    className="rounded-2xl border border-emerald-200/70 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
                                 >
                                     {successMessage}
                                 </div>
                             ) : null}
 
                             {!blocked && templates.length === 0 ? (
-                                <div className="rounded-2xl border border-line bg-white p-5 shadow-[0_1px_2px_rgba(38,51,42,0.04)]">
+                                <div className="rounded-3xl border border-black/5 bg-white p-6 shadow-card">
                                     <p className="text-sm font-semibold text-ink">
                                         Belum ada template aktif untuk halaman ini.
                                     </p>
@@ -905,7 +905,7 @@ export default function DocumentIssueModal({
                                                                 className={`flex items-start gap-2.5 rounded-xl border px-3 py-2.5 transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus ${
                                                                     format === option.value
                                                                         ? 'border-primary bg-primary/5'
-                                                                        : 'border-line bg-canvas/50 hover:border-focus'
+                                                                        : 'border-black/5 bg-black/[0.025] hover:border-primary/25'
                                                                 } ${
                                                                     busy
                                                                         ? 'cursor-not-allowed opacity-60'
@@ -936,7 +936,7 @@ export default function DocumentIssueModal({
                                                 </fieldset>
 
                                                 {format === 'docx' ? (
-                                                    <div className="flex flex-col gap-1.5 rounded-xl border border-line/70 bg-canvas/50 px-3 py-2.5 text-xs text-muted">
+                                                    <div className="flex flex-col gap-1.5 rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2.5 text-xs text-muted">
                                                         <p className="leading-relaxed">
                                                             DOCX mengikuti template &amp; pengaturan (A4/F4, font,
                                                             margin); gambar tanda tangan/gambar hanya placeholder teks
@@ -988,7 +988,7 @@ export default function DocumentIssueModal({
                                                 </FieldShell>
 
                                                 {selectedTemplate ? (
-                                                    <div className="flex flex-col gap-2 rounded-xl border border-line/70 bg-canvas/50 px-3 py-2.5 text-xs text-muted">
+                                                    <div className="flex flex-col gap-2 rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2.5 text-xs text-muted">
                                                         <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
                                                             {selectedTemplate.id === view.recommended_template_id ? (
                                                                 <Badge tone="success">Direkomendasikan</Badge>
@@ -1016,7 +1016,7 @@ export default function DocumentIssueModal({
                                                         ) : null}
                                                     </div>
                                                 ) : (
-                                                    <p className="rounded-xl border border-dashed border-line bg-canvas/50 px-3 py-2.5 text-xs text-muted">
+                                                    <p className="rounded-2xl border border-dashed border-black/10 bg-black/[0.02] px-3 py-2.5 text-xs text-muted">
                                                         Pilih template untuk melihat ringkasannya.
                                                     </p>
                                                 )}
@@ -1232,7 +1232,7 @@ export default function DocumentIssueModal({
                                             {actionError ? (
                                                 <div
                                                     role="alert"
-                                                    className="flex flex-col gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-800"
+                                                    className="flex flex-col gap-2 rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800"
                                                 >
                                                     <p className="leading-relaxed">{actionError}</p>
                                                     {errorReload ? (
@@ -1280,7 +1280,7 @@ export default function DocumentIssueModal({
                                                 </Button>
                                             </div>
                                             {format === 'docx' ? (
-                                                <p className="text-[11px] leading-relaxed text-muted">
+                                                <p className="text-xs leading-relaxed text-muted">
                                                     Pratinjau Word mengunduh file .docx tanpa mencatat riwayat.
                                                     Terbitkan &amp; Unduh Word mencatat dokumen ke riwayat lalu
                                                     mengunduh file .docx.
@@ -1291,11 +1291,13 @@ export default function DocumentIssueModal({
 
                                     <section
                                         aria-label="Pratinjau dokumen"
-                                        className="flex min-w-0 flex-col gap-3 rounded-2xl border border-line bg-white p-4 shadow-[0_1px_2px_rgba(38,51,42,0.04)] sm:p-5 xl:sticky xl:top-0"
+                                        className="flex min-w-0 flex-col gap-3 rounded-3xl border border-black/5 bg-white p-5 shadow-card sm:p-5 xl:sticky xl:top-0"
                                     >
                                         <div className="flex flex-wrap items-start justify-between gap-2">
                                             <div>
-                                                <h3 className="font-display text-base font-bold text-ink">Pratinjau</h3>
+                                                <h3 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                                                    Pratinjau
+                                                </h3>
                                                 <p className="mt-0.5 text-xs text-muted">
                                                     {previewResponse
                                                         ? previewStale
@@ -1331,7 +1333,7 @@ export default function DocumentIssueModal({
                                         {printError ? (
                                             <div
                                                 role="alert"
-                                                className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-800"
+                                                className="rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800"
                                             >
                                                 {printError}
                                             </div>
@@ -1340,7 +1342,7 @@ export default function DocumentIssueModal({
                                         {previewResponse ? (
                                             <DocumentPaperPreview response={previewResponse} />
                                         ) : (
-                                            <div className="flex min-h-48 flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-line bg-canvas/50 px-4 py-8 text-center text-xs text-muted">
+                                            <div className="flex min-h-48 flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-black/10 bg-black/[0.02] px-4 py-8 text-center text-xs text-muted">
                                                 <p className="font-medium text-ink/75">
                                                     {format === 'docx' ? 'Pratinjau Word' : 'Belum ada pratinjau'}
                                                 </p>
@@ -1358,7 +1360,7 @@ export default function DocumentIssueModal({
                             <section aria-label="Riwayat dokumen terbit" className={documentCardClasses}>
                                 <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
                                     <div>
-                                        <h3 className="font-display text-base font-bold text-ink">
+                                        <h3 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
                                             Riwayat dokumen terbit
                                         </h3>
                                         <p className="mt-1 text-xs text-muted">
@@ -1378,7 +1380,7 @@ export default function DocumentIssueModal({
                                         {history.map((document) => (
                                             <li
                                                 key={document.id}
-                                                className="rounded-xl border border-line bg-canvas/40 px-3 py-3"
+                                                className="rounded-2xl border border-black/5 bg-black/[0.02] px-3 py-3"
                                             >
                                                 <div className="flex flex-wrap items-start justify-between gap-2">
                                                     <div className="min-w-0">
@@ -1396,7 +1398,7 @@ export default function DocumentIssueModal({
 
                                                 <dl className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
                                                     <div>
-                                                        <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">
+                                                        <dt className="text-xs font-medium text-muted">
                                                             Tanggal surat
                                                         </dt>
                                                         <dd className="mt-0.5 break-words text-ink/85">
@@ -1404,15 +1406,13 @@ export default function DocumentIssueModal({
                                                         </dd>
                                                     </div>
                                                     <div>
-                                                        <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">
-                                                            Kota
-                                                        </dt>
+                                                        <dt className="text-xs font-medium text-muted">Kota</dt>
                                                         <dd className="mt-0.5 break-words text-ink/85">
                                                             {document.issue_city.trim() || '—'}
                                                         </dd>
                                                     </div>
                                                     <div>
-                                                        <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">
+                                                        <dt className="text-xs font-medium text-muted">
                                                             Penanda tangan
                                                         </dt>
                                                         <dd className="mt-0.5 break-words text-ink/85">
@@ -1426,7 +1426,7 @@ export default function DocumentIssueModal({
                                                         </dd>
                                                     </div>
                                                     <div>
-                                                        <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">
+                                                        <dt className="text-xs font-medium text-muted">
                                                             Diterbitkan oleh
                                                         </dt>
                                                         <dd className="mt-0.5 break-words text-ink/85">
@@ -1434,9 +1434,7 @@ export default function DocumentIssueModal({
                                                         </dd>
                                                     </div>
                                                     <div className="col-span-2">
-                                                        <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">
-                                                            Waktu terbit
-                                                        </dt>
+                                                        <dt className="text-xs font-medium text-muted">Waktu terbit</dt>
                                                         <dd className="mt-0.5 text-ink/85">
                                                             <time
                                                                 dateTime={document.issued_at}

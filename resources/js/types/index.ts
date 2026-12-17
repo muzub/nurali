@@ -54,6 +54,12 @@ export type {
 export type { Project, ProjectAbilities, ProjectsIndexProps } from './project';
 export type { ExportJob, ReportAbilities, ReportsIndexProps } from './reports';
 export type { PermissionDto, Role, RoleAbilities, RoleListDto, RolesIndexProps } from './role';
-export type { FeatureFlag, SettingsAbilities, SettingsIndexProps, WorkspaceSettings } from './settings';
+export type {
+    FeatureFlag,
+    SampleDataStatus,
+    SettingsAbilities,
+    SettingsIndexProps,
+    WorkspaceSettings,
+} from './settings';
 export type { Asset, AssetDetail, AssetDraft, LinkSettings, LinksIndexProps, ShortLinkAbilities } from './shortlink';
 export type { UsersIndexProps, WorkspaceUser, WorkspaceUserAbilities, WorkspaceUserListDto } from './workspaceUser';

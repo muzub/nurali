@@ -262,7 +262,9 @@ export default function DocumentTemplateEditor({
         <div className="flex min-w-0 flex-col gap-4">
             {mode === 'create' ? (
                 <section aria-label="Template baru" className={`${documentCardClasses} px-5 py-4`}>
-                    <h2 className="font-display text-lg font-bold text-ink">Template baru</h2>
+                    <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                        Template baru
+                    </h2>
                     <p className="mt-1 text-xs leading-relaxed text-muted">
                         Susun metadata, letterhead, dan blok dokumen untuk halaman ini. Template baru akan disimpan
                         sebagai revisi 1.
@@ -276,7 +278,7 @@ export default function DocumentTemplateEditor({
                     <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="flex min-w-0 flex-col gap-1.5">
                             <div className="flex flex-wrap items-center gap-2">
-                                <h2 className="font-display text-lg font-bold break-words text-ink">
+                                <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] break-words text-ink">
                                     {template.name.trim() || 'Template tanpa nama'}
                                 </h2>
                                 {template.is_default ? <Badge tone="info">Default</Badge> : null}
@@ -309,7 +311,7 @@ export default function DocumentTemplateEditor({
                     {!editable ? (
                         <p
                             role="note"
-                            className="rounded-xl border border-line bg-canvas/60 px-3 py-2.5 leading-relaxed text-muted"
+                            className="rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2.5 leading-relaxed text-muted"
                         >
                             Mode baca saja: Anda dapat melihat konfigurasi template, tetapi perubahan membutuhkan izin{' '}
                             <span className="font-mono">edit</span>. Tombol simpan disembunyikan.
@@ -572,7 +574,7 @@ export default function DocumentTemplateEditor({
                             autoComplete="off"
                         />
 
-                        <div className="rounded-xl border border-line bg-canvas/40 p-3.5">
+                        <div className="rounded-2xl border border-black/5 bg-black/[0.02] p-3.5">
                             <DocumentConditionEditor
                                 idPrefix={`${idPrefix}-match-rule`}
                                 label="Aturan pencocokan (match rule)"
@@ -600,7 +602,7 @@ export default function DocumentTemplateEditor({
                         />
                     </DocumentSection>
                 ) : (
-                    <p className="rounded-xl border border-line bg-white/70 px-4 py-3 text-xs leading-relaxed text-muted">
+                    <p className="rounded-2xl border border-black/5 bg-black/[0.02] px-4 py-3 text-xs leading-relaxed text-muted">
                         Template ini memakai letterhead default workspace. Ubah letterhead workspace di Settings →
                         Documents atau pilih &ldquo;Letterhead kustom&rdquo;.
                     </p>

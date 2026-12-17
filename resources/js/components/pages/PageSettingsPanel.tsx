@@ -29,7 +29,9 @@ export default function PageSettingsPanel({
     return (
         <section aria-label="Pengaturan halaman" className={pageCardClasses}>
             <div className="mb-4">
-                <h2 className="font-display text-base font-bold text-ink">Pengaturan halaman</h2>
+                <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                    Pengaturan halaman
+                </h2>
                 <p className="mt-1 text-xs leading-relaxed text-muted">
                     Atur pengumpulan jawaban, jadwal, keamanan, dan alur respons.
                 </p>

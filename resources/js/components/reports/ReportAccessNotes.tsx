@@ -1,6 +1,7 @@
 import type { ReportAbilities } from '../../types';
 
-const noteCardClasses = 'rounded-xl border border-line bg-white/70 px-3.5 py-2.5 text-xs leading-relaxed text-muted';
+const noteCardClasses =
+    'rounded-2xl border border-black/5 bg-black/[0.02] px-3.5 py-2.5 text-xs leading-relaxed text-muted';
 
 export default function ReportAccessNotes({ abilities }: { abilities: ReportAbilities }) {
     return (

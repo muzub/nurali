@@ -78,7 +78,9 @@ export default function PageCreateForm({ projects }: PageCreateFormProps) {
     return (
         <section aria-label="Halaman baru" className={pageCardClasses}>
             <div className="mb-4">
-                <h2 className="font-display text-base font-bold text-ink">Halaman baru</h2>
+                <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                    Halaman baru
+                </h2>
                 <p className="mt-1 text-xs leading-relaxed text-muted">
                     Buat halaman formulir baru. Judul wajib diisi; slug akan disarankan otomatis dari judul dan dapat
                     diubah sebelum disimpan.

@@ -135,7 +135,7 @@ export default function CsvImportPanel({ idPrefix, disabled = false, onApply }: 
                     accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain"
                     onChange={handleFileChange}
                     disabled={disabled}
-                    className="block w-full cursor-pointer rounded-lg border border-line bg-white text-xs text-muted transition-colors file:mr-3 file:cursor-pointer file:rounded-l-lg file:border-0 file:border-r file:border-line file:bg-canvas file:px-3 file:py-2 file:text-xs file:font-medium file:text-ink hover:file:bg-line/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-60"
+                    className="block w-full cursor-pointer rounded-xl bg-black/[0.035] text-[13px] text-muted transition-colors file:mr-3 file:cursor-pointer file:rounded-xl file:border-0 file:bg-white file:px-4 file:py-2.5 file:text-[13px] file:font-medium file:text-ink file:shadow-sm file:ring-1 file:ring-black/5 hover:file:bg-black/[0.03] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-60"
                 />
             </FieldShell>
 
@@ -151,41 +151,43 @@ export default function CsvImportPanel({ idPrefix, disabled = false, onApply }: 
             {parseError ? (
                 <p
                     role="alert"
-                    className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs leading-relaxed text-rose-800"
+                    className="rounded-2xl border border-rose-200/70 bg-rose-50 px-3 py-2 text-xs leading-relaxed text-rose-800"
                 >
                     {parseError}
                 </p>
             ) : null}
 
             {preview && parsed ? (
-                <div className="flex flex-col gap-3 rounded-xl border border-line bg-canvas/50 p-4">
+                <div className="flex flex-col gap-3 rounded-2xl border border-black/5 bg-black/[0.025] p-4">
                     <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs sm:grid-cols-4">
                         <div>
-                            <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">Kolom</dt>
-                            <dd className="mt-0.5 font-display text-sm font-bold text-ink">{preview.columns.length}</dd>
+                            <dt className="text-xs font-medium text-muted">Kolom</dt>
+                            <dd className="mt-0.5 font-display text-[15px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                                {preview.columns.length}
+                            </dd>
                         </div>
                         <div>
-                            <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">Baris</dt>
-                            <dd className="mt-0.5 font-display text-sm font-bold text-ink">{preview.total_rows}</dd>
+                            <dt className="text-xs font-medium text-muted">Baris</dt>
+                            <dd className="mt-0.5 font-display text-[15px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                                {preview.total_rows}
+                            </dd>
                         </div>
                         <div>
-                            <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">Delimiter</dt>
+                            <dt className="text-xs font-medium text-muted">Delimiter</dt>
                             <dd className="mt-0.5 text-ink/85">{delimiterLabel(preview.delimiter)}</dd>
                         </div>
                         <div>
-                            <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">Header</dt>
+                            <dt className="text-xs font-medium text-muted">Header</dt>
                             <dd className="mt-0.5 text-ink/85">{preview.has_header ? 'Terdeteksi' : 'Tidak'}</dd>
                         </div>
                         <div>
-                            <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">
-                                Key terdeteksi
-                            </dt>
+                            <dt className="text-xs font-medium text-muted">Key terdeteksi</dt>
                             <dd className="mt-0.5 truncate font-mono text-[11px] text-ink" title={preview.detected_key}>
                                 {preview.detected_key || '—'}
                             </dd>
                         </div>
                         <div>
-                            <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">Key kosong</dt>
+                            <dt className="text-xs font-medium text-muted">Key kosong</dt>
                             <dd
                                 className={`mt-0.5 font-semibold ${
                                     preview.blank_keys > 0 ? 'text-amber-800' : 'text-ink/85'
@@ -195,7 +197,7 @@ export default function CsvImportPanel({ idPrefix, disabled = false, onApply }: 
                             </dd>
                         </div>
                         <div className="col-span-2">
-                            <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">Duplikat</dt>
+                            <dt className="text-xs font-medium text-muted">Duplikat</dt>
                             <dd className="mt-0.5 text-ink/85">
                                 {preview.duplicates.length === 0 ? (
                                     'Tidak ada duplikat kunci.'
@@ -221,26 +223,26 @@ export default function CsvImportPanel({ idPrefix, disabled = false, onApply }: 
                     </dl>
 
                     <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-[11px] font-semibold tracking-wide text-muted uppercase">Kolom</span>
+                        <span className="text-xs font-medium text-muted">Kolom</span>
                         {preview.columns.map((column, index) => (
                             <code
                                 key={`${column}-${index}`}
-                                className="rounded-md bg-white px-1.5 py-0.5 font-mono text-[11px] text-ink/80 ring-1 ring-line"
+                                className="rounded-md bg-white px-1.5 py-0.5 font-mono text-[11px] text-ink/80 ring-1 ring-black/5"
                             >
                                 {column}
                             </code>
                         ))}
                     </div>
 
-                    <div className="overflow-x-auto rounded-lg border border-line bg-white">
+                    <div className="overflow-x-auto rounded-2xl border border-black/5 bg-white">
                         <table className="min-w-full text-left text-xs">
-                            <thead className="bg-canvas">
+                            <thead className="bg-black/[0.025]">
                                 <tr>
                                     {preview.columns.map((column, index) => (
                                         <th
                                             key={`${column}-${index}`}
                                             scope="col"
-                                            className="px-3 py-2 text-[11px] font-semibold tracking-wide whitespace-nowrap text-muted uppercase"
+                                            className="px-3.5 py-3 text-xs font-medium whitespace-nowrap text-muted"
                                         >
                                             {column}
                                         </th>
@@ -249,7 +251,10 @@ export default function CsvImportPanel({ idPrefix, disabled = false, onApply }: 
                             </thead>
                             <tbody>
                                 {preview.sample_rows.slice(0, 10).map((row, rowIndex) => (
-                                    <tr key={rowIndex} className="border-t border-line/70">
+                                    <tr
+                                        key={rowIndex}
+                                        className="border-t border-black/5 transition-colors hover:bg-black/[0.02]"
+                                    >
                                         {preview.columns.map((column, columnIndex) => {
                                             const value = row[column] ?? '';
 

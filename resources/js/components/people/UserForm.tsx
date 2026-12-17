@@ -13,8 +13,7 @@ import type { Project, Role } from '../../types';
 import Button from '../ui/Button';
 import { FieldShell, TextField } from '../ui/Field';
 
-const selectClasses =
-    'h-10 w-full rounded-lg border border-line bg-white px-3 text-sm text-ink transition-colors focus:border-focus focus:outline-2 focus:outline-offset-0 focus:outline-focus/40 disabled:bg-canvas';
+const selectClasses = 'select-field h-11';
 
 interface UserFormProps {
     idPrefix: string;
@@ -149,7 +148,7 @@ export default function UserForm({
             />
 
             <div className="flex flex-col gap-2">
-                <span className="text-xs font-semibold tracking-wide text-ink/80 uppercase">Warna avatar</span>
+                <span className="text-[13px] font-medium text-ink/80">Warna avatar</span>
                 <div className="flex flex-wrap items-center gap-2">
                     <input
                         id={`${idPrefix}-color`}
@@ -157,7 +156,7 @@ export default function UserForm({
                         value={/^#[0-9a-fA-F]{6}$/.test(values.color) ? values.color : DEFAULT_USER_COLOR}
                         onChange={(event) => onChange({ color: event.target.value })}
                         aria-label="Pilih warna avatar"
-                        className="h-9 w-11 cursor-pointer rounded-lg border border-line bg-white p-1"
+                        className="h-9 w-11 cursor-pointer rounded-xl border border-black/5 bg-white p-1"
                     />
                     {USER_COLOR_PRESETS.map((preset) => (
                         <button
@@ -169,7 +168,7 @@ export default function UserForm({
                             className={`h-7 w-7 rounded-full border-2 transition-transform hover:scale-110 ${
                                 values.color.toLowerCase() === preset
                                     ? 'border-ink'
-                                    : 'border-white shadow-sm ring-1 ring-line'
+                                    : 'border-white shadow-sm ring-1 ring-black/5'
                             }`}
                             style={{ backgroundColor: preset }}
                         />
@@ -207,7 +206,7 @@ export default function UserForm({
             {mode === 'edit' ? (
                 <label
                     htmlFor={`${idPrefix}-active`}
-                    className="flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-canvas/60 px-3 py-2.5"
+                    className="flex cursor-pointer items-start gap-3 rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2.5"
                 >
                     <input
                         id={`${idPrefix}-active`}
@@ -230,13 +229,13 @@ export default function UserForm({
             {mode === 'create' ? passwordField : null}
 
             <fieldset className="flex flex-col gap-1.5">
-                <legend className="text-xs font-semibold tracking-wide text-ink/80 uppercase">Proyek</legend>
+                <legend className="text-[13px] font-medium text-ink/80">Proyek</legend>
                 {projects.length === 0 ? (
-                    <p className="rounded-lg border border-dashed border-line px-3 py-2 text-xs text-muted">
+                    <p className="rounded-2xl border border-dashed border-black/10 px-3 py-2 text-xs text-muted">
                         Belum ada proyek di workspace.
                     </p>
                 ) : (
-                    <div className="flex max-h-48 flex-col gap-0.5 overflow-y-auto rounded-lg border border-line bg-white p-1.5">
+                    <div className="flex max-h-48 flex-col gap-0.5 overflow-y-auto rounded-xl border border-black/5 bg-white p-1.5">
                         {projects.map((project) => {
                             const inputId = `${idPrefix}-project-${project.id.replace(/[^a-zA-Z0-9_-]/g, '-')}`;
                             const checked = selectedProjects.has(project.id);
@@ -245,7 +244,7 @@ export default function UserForm({
                                 <label
                                     key={project.id}
                                     htmlFor={inputId}
-                                    className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 transition-colors hover:bg-canvas"
+                                    className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 transition-colors hover:bg-black/[0.035]"
                                 >
                                     <input
                                         id={inputId}

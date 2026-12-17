@@ -1,11 +1,9 @@
 import type { PublicAnswerValue } from '../../schemas/publicPage';
 import type { PageField } from '../../types';
 
-const inputClasses =
-    'h-10 w-full rounded-lg border border-line bg-white px-3 text-sm text-ink placeholder:text-muted/70 transition-colors focus:border-focus focus:outline-2 focus:outline-offset-0 focus:outline-focus/40 disabled:bg-canvas disabled:text-muted';
+const inputClasses = 'input-field h-11';
 
-const textareaClasses =
-    'w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink placeholder:text-muted/70 transition-colors focus:border-focus focus:outline-2 focus:outline-offset-0 focus:outline-focus/40 disabled:bg-canvas disabled:text-muted';
+const textareaClasses = 'input-field min-h-[92px] py-2.5 leading-relaxed';
 
 interface PublicFormFieldProps {
     field: PageField;
@@ -24,13 +22,15 @@ export default function PublicFormField({ field, value, error, disabled, onChang
     const options = field.options ?? [];
 
     if (field.type === 'break') {
-        return <hr className="border-line" />;
+        return <hr className="border-black/8" />;
     }
 
     if (field.type === 'heading') {
         return (
             <div className="flex flex-col gap-1">
-                <h2 className="font-display text-xl font-bold break-words text-ink">{field.label}</h2>
+                <h2 className="font-display text-[20px] leading-tight font-semibold tracking-[-0.02em] break-words text-ink">
+                    {field.label}
+                </h2>
                 {field.description ? <p className="text-sm leading-relaxed text-muted">{field.description}</p> : null}
             </div>
         );
@@ -214,10 +214,10 @@ export default function PublicFormField({ field, value, error, disabled, onChang
                                 aria-pressed={active}
                                 disabled={disabled}
                                 onClick={() => onChange(active && !field.required ? '' : ratingValue)}
-                                className={`h-10 w-10 rounded-lg border text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-60 ${
+                                className={`h-11 w-11 rounded-full border text-[15px] font-semibold transition-[background-color,border-color,box-shadow,transform] duration-200 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-60 ${
                                     active
-                                        ? 'border-primary bg-primary text-white shadow-sm'
-                                        : 'border-line bg-white text-ink hover:border-focus hover:bg-canvas'
+                                        ? 'border-transparent bg-primary text-white shadow-sm'
+                                        : 'border-black/5 bg-white text-ink hover:border-primary/25 hover:bg-black/[0.02]'
                                 }`}
                             >
                                 {number}
@@ -256,7 +256,7 @@ export default function PublicFormField({ field, value, error, disabled, onChang
                     disabled={disabled}
                     aria-invalid={error ? true : undefined}
                     aria-describedby={describedBy}
-                    className={inputClasses}
+                    className="select-field h-11"
                 >
                     <option value="">{field.placeholder || 'Pilih…'}</option>
                     {options.map((option, optionIndex) => (

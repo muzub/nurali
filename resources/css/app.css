@@ -6,29 +6,223 @@
 @source not '../../storage';
 @source not '../../target';
 
+/*
+ * Nuralink design tokens — aligned with Apple's Human Interface Guidelines
+ * (https://developer.apple.com/design/human-interface-guidelines/):
+ * calm neutrals, one refined emerald brand tint, layered depth, brief eased motion.
+ */
 @theme {
+    /* Typography — SF Pro system stack first, Inter as the cross-platform web fallback. */
     --font-sans:
-        'Inter', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
-        'Noto Color Emoji';
-    --font-display: 'Manrope', 'Inter', ui-sans-serif, system-ui, sans-serif;
+        -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Inter', 'Helvetica Neue', Arial,
+        sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-display:
+        -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Inter', 'Helvetica Neue', Arial, sans-serif;
 
-    --color-canvas: #f7f8f5;
+    /* Color — semantic neutrals with a single accessible emerald accent. */
+    --color-canvas: #f5f5f7;
     --color-panel: #ffffff;
-    --color-ink: #26332a;
-    --color-primary: #346348;
-    --color-primary-hover: #2a513a;
-    --color-line: #e5eae0;
-    --color-focus: #72965f;
-    --color-muted: #6b776f;
+    --color-ink: #1d1d1f;
+    --color-primary: #0f7a4f;
+    --color-primary-hover: #0b6240;
+    --color-line: #e5e5ea;
+    --color-focus: #0f7a4f;
+    --color-muted: #6e6e73;
+
+    /* Depth — hairline border plus soft ambient shadow instead of heavy outlines. */
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04), 0 16px 40px -24px rgba(0, 0, 0, 0.18);
+    --shadow-card-hover: 0 1px 2px rgba(0, 0, 0, 0.05), 0 22px 48px -24px rgba(0, 0, 0, 0.22);
+    --shadow-float: 0 2px 6px rgba(0, 0, 0, 0.05), 0 18px 44px -18px rgba(0, 0, 0, 0.22);
+    --shadow-modal: 0 24px 80px -16px rgba(0, 0, 0, 0.35), 0 8px 24px -8px rgba(0, 0, 0, 0.14);
+    --shadow-segment: 0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 1px rgba(0, 0, 0, 0.04);
+
+    /* Motion — purposeful, brief, decelerating. Disabled under prefers-reduced-motion. */
+    --ease-apple: cubic-bezier(0.22, 1, 0.36, 1);
+
+    /* `backwards` (not `both`) so the finishing transform is released and `position: fixed`
+       overlays inside the page content stay anchored to the viewport. */
+    --animate-fade-up: fade-up 0.42s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    --animate-scale-in: scale-in 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+    --animate-fade-in: fade-in 0.28s ease-out both;
+    --animate-toast-in: toast-in 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+
+    @keyframes fade-up {
+        from {
+            opacity: 0;
+            transform: translateY(10px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    @keyframes scale-in {
+        from {
+            opacity: 0;
+            transform: scale(0.97) translateY(8px);
+        }
+        to {
+            opacity: 1;
+            transform: scale(1) translateY(0);
+        }
+    }
+
+    @keyframes fade-in {
+        from {
+            opacity: 0;
+        }
+        to {
+            opacity: 1;
+        }
+    }
+
+    @keyframes toast-in {
+        from {
+            opacity: 0;
+            transform: translateY(-8px) scale(0.98);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+    }
 }
 
 @layer base {
+    html {
+        -webkit-text-size-adjust: 100%;
+        text-size-adjust: 100%;
+        scroll-padding-top: 5.5rem;
+        scrollbar-color: rgb(0 0 0 / 0.22) transparent;
+    }
+
     body {
         background-color: var(--color-canvas);
         color: var(--color-ink);
         font-family: var(--font-sans);
-        font-size: 14px;
-        line-height: 1.5;
+        font-size: 15px;
+        line-height: 1.55;
         -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        text-rendering: optimizeLegibility;
+        font-feature-settings:
+            'cv02' 1,
+            'cv03' 1,
+            'cv04' 1,
+            'cv11' 1;
+    }
+
+    h1,
+    h2,
+    h3,
+    h4 {
+        text-wrap: balance;
+    }
+
+    p {
+        text-wrap: pretty;
+    }
+
+    ::selection {
+        background-color: rgb(15 122 79 / 0.16);
+        color: var(--color-ink);
+    }
+
+    * {
+        scrollbar-width: thin;
+    }
+
+    ::-webkit-scrollbar {
+        width: 10px;
+        height: 10px;
+    }
+
+    ::-webkit-scrollbar-track {
+        background: transparent;
+    }
+
+    ::-webkit-scrollbar-thumb {
+        border: 3px solid transparent;
+        border-radius: 9999px;
+        background-color: rgb(0 0 0 / 0.18);
+        background-clip: content-box;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+        background-color: rgb(0 0 0 / 0.3);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+            animation-duration: 0.01ms !important;
+            animation-iteration-count: 1 !important;
+            transition-duration: 0.01ms !important;
+            scroll-behavior: auto !important;
+        }
+    }
+}
+
+/* Elevated white surface: hairline border + soft ambient shadow (HIG depth). */
+@utility card-surface {
+    @apply rounded-3xl border border-black/5 bg-white shadow-card;
+}
+
+/* Quiet inset panel used inside cards for metadata, hints and nested groups. */
+@utility surface-inset {
+    @apply rounded-2xl border border-black/5 bg-black/[0.025];
+}
+
+/* Sentence-case field label, 13px medium. */
+@utility field-label {
+    @apply text-[13px] leading-5 font-medium text-ink/80;
+}
+
+/* Filled, grouped-inset form control with a soft emerald focus ring. */
+@utility input-field {
+    @apply w-full rounded-xl border border-transparent bg-black/[0.035] px-3.5 text-[15px] text-ink transition duration-200 placeholder:text-muted/60 hover:bg-black/[0.05] focus:border-primary/30 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:outline-none disabled:cursor-not-allowed disabled:bg-black/[0.025] disabled:text-muted;
+}
+
+/* Native select matching input-field, with an inline chevron indicator. */
+@utility select-field {
+    @apply w-full cursor-pointer appearance-none rounded-xl border border-transparent bg-black/[0.035] bg-no-repeat px-3.5 pr-10 text-[15px] text-ink transition duration-200 hover:bg-black/[0.05] focus:border-primary/30 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:outline-none disabled:cursor-not-allowed disabled:bg-black/[0.025] disabled:text-muted;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%236e6e73' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 8 4 4 4-4'/%3E%3C/svg%3E");
+    background-position: right 0.8rem center;
+    background-size: 1.05rem 1.05rem;
+}
+
+.select-field:disabled {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23aeaeb2' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 8 4 4 4-4'/%3E%3C/svg%3E");
+}
+
+/* Capsule segmented control (HIG Segmented controls). */
+@utility segmented {
+    @apply inline-flex max-w-full flex-wrap items-center gap-1 rounded-full bg-black/[0.045] p-1;
+}
+
+@utility segmented-item {
+    @apply inline-flex h-9 cursor-pointer items-center justify-center rounded-full px-4 text-[13px] font-medium whitespace-nowrap transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus;
+}
+
+@utility segmented-item-active {
+    @apply bg-white text-ink shadow-segment ring-1 ring-black/5;
+}
+
+@utility segmented-item-idle {
+    @apply text-muted hover:text-ink;
+}
+
+/* Capsule counter chip used for stats next to page headers. */
+@utility chip {
+    @apply inline-flex items-center gap-2 rounded-full bg-white px-3.5 py-1.5 text-xs text-muted shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 ring-black/5;
+}
+
+@utility no-scrollbar {
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+        display: none;
     }
 }

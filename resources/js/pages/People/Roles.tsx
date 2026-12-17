@@ -73,9 +73,11 @@ export default function Roles({ roles, permission_catalog, abilities }: RolesInd
                     </section>
 
                     {manage ? (
-                        <aside className="rounded-2xl border border-line bg-white p-5 shadow-[0_1px_2px_rgba(38,51,42,0.04)] lg:sticky lg:top-24">
+                        <aside className="rounded-3xl border border-black/5 bg-white p-6 shadow-card lg:sticky lg:top-24">
                             <div className="mb-4">
-                                <h2 className="font-display text-base font-bold text-ink">Role baru</h2>
+                                <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                                    Role baru
+                                </h2>
                                 <p className="mt-1 text-xs text-muted">
                                     Buat role kustom dengan memilih izin yang sesuai. Role bawaan tidak dapat diubah.
                                 </p>
@@ -83,7 +85,7 @@ export default function Roles({ roles, permission_catalog, abilities }: RolesInd
                             {createErrors.role ? (
                                 <p
                                     role="alert"
-                                    className="mb-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800"
+                                    className="mb-3 rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800"
                                 >
                                     {createErrors.role}
                                 </p>
@@ -102,7 +104,7 @@ export default function Roles({ roles, permission_catalog, abilities }: RolesInd
                             />
                         </aside>
                     ) : (
-                        <aside className="rounded-2xl border border-line bg-white/70 p-4 text-xs leading-relaxed text-muted">
+                        <aside className="rounded-3xl border border-black/5 bg-white/75 p-5 text-[13px] leading-relaxed text-muted">
                             Pengelolaan role membutuhkan izin <span className="font-mono">users</span>, jadi formulir
                             role baru dan aksi edit/hapus disembunyikan. Daftar role tetap dapat dilihat.
                         </aside>
@@ -115,9 +117,9 @@ export default function Roles({ roles, permission_catalog, abilities }: RolesInd
 
 function Stat({ label, value }: { label: string; value: number }) {
     return (
-        <div className="flex items-center gap-2 rounded-full border border-line bg-white px-3.5 py-1.5 text-xs">
+        <div className="chip">
             <span className="text-muted">{label}</span>
-            <span className="font-display text-sm font-bold text-ink">{value}</span>
+            <span className="text-[13px] font-semibold text-ink">{value}</span>
         </div>
     );
 }

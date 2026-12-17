@@ -58,9 +58,9 @@ export default function Index({ pages, selected, projects, abilities }: PagesInd
 
 function Stat({ label, value }: { label: string; value: number }) {
     return (
-        <div className="flex items-center gap-2 rounded-full border border-line bg-white px-3.5 py-1.5 text-xs">
+        <div className="chip">
             <span className="text-muted">{label}</span>
-            <span className="font-display text-sm font-bold text-ink">{value}</span>
+            <span className="text-[13px] font-semibold text-ink">{value}</span>
         </div>
     );
 }

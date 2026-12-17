@@ -4,8 +4,7 @@ import { useState, type FormEvent } from 'react';
 import Button from '../ui/Button';
 import { FieldShell, TextField } from '../ui/Field';
 
-const selectClasses =
-    'h-10 w-full rounded-lg border border-line bg-white px-3 text-sm text-ink transition-colors focus:border-focus focus:outline-2 focus:outline-offset-0 focus:outline-focus/40 disabled:bg-canvas disabled:text-muted';
+const selectClasses = 'select-field h-11';
 
 type ExportFormValues = {
     asset_id: string;
@@ -171,12 +170,11 @@ export default function ExportCreatePanel({ assetId }: ExportCreatePanelProps) {
     }
 
     return (
-        <section
-            aria-label="Buat export"
-            className="rounded-2xl border border-line bg-white p-5 shadow-[0_1px_2px_rgba(38,51,42,0.04)]"
-        >
+        <section aria-label="Buat export" className="rounded-3xl border border-black/5 bg-white p-6 shadow-card">
             <div className="mb-4">
-                <h2 className="font-display text-base font-bold text-ink">Buat export</h2>
+                <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                    Buat export
+                </h2>
                 <p className="mt-1 text-xs leading-relaxed text-muted">
                     Pilih format dan filter opsional. File export berlaku 24 jam sejak dibuat.
                 </p>
@@ -186,7 +184,7 @@ export default function ExportCreatePanel({ assetId }: ExportCreatePanelProps) {
                 {assetError ? (
                     <p
                         role="alert"
-                        className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800"
+                        className="rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800"
                     >
                         {assetError}
                     </p>
@@ -195,7 +193,7 @@ export default function ExportCreatePanel({ assetId }: ExportCreatePanelProps) {
                 {generalError ? (
                     <p
                         role="alert"
-                        className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800"
+                        className="rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800"
                     >
                         {generalError}
                     </p>
@@ -225,7 +223,7 @@ export default function ExportCreatePanel({ assetId }: ExportCreatePanelProps) {
                 {form.data.format === 'zip' ? (
                     <p
                         role="note"
-                        className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900"
+                        className="rounded-lg border border-amber-200/70 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900"
                     >
                         Saat ini belum ada lampiran file yang didukung. Export ZIP dapat gagal bila halaman tidak
                         memiliki lampiran; gunakan CSV, XLSX, atau PDF untuk data jawaban.
@@ -286,7 +284,7 @@ export default function ExportCreatePanel({ assetId }: ExportCreatePanelProps) {
                     {form.processing ? 'Memproses…' : 'Buat export'}
                 </Button>
 
-                <p className="rounded-lg border border-line/70 bg-canvas/50 px-3 py-2 text-[11px] leading-relaxed text-muted">
+                <p className="rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2 text-xs leading-relaxed text-muted">
                     File export berlaku 24 jam. Unduhan tersedia di daftar export setelah status completed.
                 </p>
             </form>

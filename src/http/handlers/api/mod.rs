@@ -1,6 +1,7 @@
 pub mod api_tokens;
 pub mod assets;
 pub mod audit;
+pub mod auth_security;
 pub mod document_issuance;
 pub mod documents;
 pub mod google_auth;
@@ -14,6 +15,7 @@ pub mod public_links;
 pub mod public_pages;
 pub mod reports;
 pub mod roles;
+pub mod sample_data;
 pub mod submissions;
 pub mod workspace_settings;
 pub mod workspace_users;

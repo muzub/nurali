@@ -68,15 +68,17 @@ export default function RoleCard({ role, permissionCatalog, canManage }: RoleCar
 
     return (
         <article
-            className={`rounded-2xl border bg-white p-5 shadow-[0_1px_2px_rgba(38,51,42,0.04)] transition-colors ${
-                editing ? 'border-focus/60' : 'border-line hover:border-focus/60'
+            className={`rounded-3xl border border-black/5 bg-white p-6 shadow-card transition-[border-color,box-shadow] duration-200 hover:shadow-card-hover ${
+                editing ? 'border-primary/40' : 'hover:border-primary/25'
             }`}
         >
             {editing ? (
                 <div className="flex flex-col gap-4">
                     <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                            <h3 className="font-display text-base font-bold text-ink">Edit role</h3>
+                            <h3 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                                Edit role
+                            </h3>
                             <p className="mt-0.5 font-mono text-[11px] text-muted">{role.id}</p>
                         </div>
                         <Badge tone={role.is_builtin ? 'info' : 'neutral'}>
@@ -87,7 +89,7 @@ export default function RoleCard({ role, permissionCatalog, canManage }: RoleCar
                     {editErrors.role ? (
                         <p
                             role="alert"
-                            className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800"
+                            className="rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800"
                         >
                             {editErrors.role}
                         </p>
@@ -114,7 +116,9 @@ export default function RoleCard({ role, permissionCatalog, canManage }: RoleCar
                 <div className="flex flex-col gap-3">
                     <div className="flex flex-col gap-1">
                         <div className="flex flex-wrap items-center gap-2">
-                            <h3 className="font-display text-base font-bold break-words text-ink">{role.name}</h3>
+                            <h3 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] break-words text-ink">
+                                {role.name}
+                            </h3>
                             {role.is_builtin ? <Badge tone="info">Bawaan</Badge> : <Badge tone="neutral">Kustom</Badge>}
                         </div>
                         <p className="font-mono text-[11px] text-muted">{role.id}</p>
@@ -125,9 +129,7 @@ export default function RoleCard({ role, permissionCatalog, canManage }: RoleCar
                     </p>
 
                     <div className="flex flex-col gap-1.5">
-                        <span className="text-[11px] font-semibold tracking-wide text-muted uppercase">
-                            Izin ({role.permissions.length})
-                        </span>
+                        <span className="text-xs font-medium text-muted">Izin ({role.permissions.length})</span>
                         {role.permissions.length === 0 ? (
                             <p className="text-xs text-muted italic">Belum ada izin yang ditetapkan.</p>
                         ) : (
@@ -136,7 +138,7 @@ export default function RoleCard({ role, permissionCatalog, canManage }: RoleCar
                                     <li
                                         key={permissionId}
                                         title={permissionId}
-                                        className="inline-flex items-center rounded-full border border-line bg-canvas px-2.5 py-0.5 text-[11px] font-medium text-ink/80"
+                                        className="inline-flex items-center rounded-full bg-black/[0.055] px-2.5 py-1 text-xs font-medium text-ink/75"
                                     >
                                         {permissionLabels.get(permissionId) ?? permissionId}
                                     </li>
@@ -146,7 +148,7 @@ export default function RoleCard({ role, permissionCatalog, canManage }: RoleCar
                     </div>
 
                     {canModify ? (
-                        <div className="flex flex-col gap-2 border-t border-line/70 pt-3">
+                        <div className="flex flex-col gap-2 border-t border-black/8 pt-3">
                             <div className="flex flex-wrap items-center gap-2">
                                 <Button
                                     variant="secondary"
@@ -168,7 +170,7 @@ export default function RoleCard({ role, permissionCatalog, canManage }: RoleCar
                             </div>
 
                             {confirmingDelete ? (
-                                <div className="flex flex-col gap-2 rounded-xl border border-rose-200 bg-rose-50/60 p-3">
+                                <div className="flex flex-col gap-2 rounded-2xl border border-rose-200/70 bg-rose-50 p-3.5">
                                     <p className="text-xs leading-relaxed text-rose-900">
                                         Hapus role <span className="font-semibold">{role.name}</span>? Tindakan ini
                                         tidak dapat dibatalkan.

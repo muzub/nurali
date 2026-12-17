@@ -9,8 +9,7 @@ import { FieldShell } from '../../components/ui/Field';
 import WorkspaceLayout from '../../layouts/WorkspaceLayout';
 import type { ExportJob, ReportsIndexProps } from '../../types';
 
-const selectClasses =
-    'h-10 w-full rounded-lg border border-line bg-white px-3 text-sm text-ink transition-colors focus:border-focus focus:outline-2 focus:outline-offset-0 focus:outline-focus/40 disabled:bg-canvas disabled:text-muted';
+const selectClasses = 'select-field h-11';
 
 function normalizeStatus(status: string): string {
     return (status || '').trim().toLowerCase();
@@ -65,7 +64,7 @@ export default function Index({ pages, selected_page_id, jobs, abilities }: Repo
             >
                 <section
                     aria-label="Filter halaman"
-                    className="rounded-2xl border border-line bg-white p-5 shadow-[0_1px_2px_rgba(38,51,42,0.04)]"
+                    className="rounded-3xl border border-black/5 bg-white p-6 shadow-card"
                 >
                     <div className="grid gap-3 sm:grid-cols-[minmax(0,340px)_minmax(0,1fr)] sm:items-end">
                         <FieldShell
@@ -94,7 +93,7 @@ export default function Index({ pages, selected_page_id, jobs, abilities }: Repo
                         </FieldShell>
 
                         {selectedPage ? (
-                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-xl border border-line/70 bg-canvas/50 px-3 py-2.5 text-xs text-muted sm:justify-between">
+                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2.5 text-xs text-muted sm:justify-between">
                                 <span className="min-w-0">
                                     <span className="font-semibold text-ink/70">Halaman:</span>{' '}
                                     <span className="text-ink">
@@ -108,7 +107,7 @@ export default function Index({ pages, selected_page_id, jobs, abilities }: Repo
                                 </span>
                             </div>
                         ) : missingSelectedPage ? (
-                            <p className="rounded-xl border border-line/70 bg-canvas/50 px-3 py-2.5 text-xs leading-relaxed text-muted">
+                            <p className="rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2.5 text-xs leading-relaxed text-muted">
                                 Halaman terpilih tidak ditemukan di daftar halaman yang dapat diakses; menampilkan
                                 riwayat berdasarkan ID halaman.
                             </p>
@@ -162,9 +161,9 @@ export default function Index({ pages, selected_page_id, jobs, abilities }: Repo
 
 function SummaryStat({ label, value }: { label: string; value: number | string }) {
     return (
-        <div className="flex items-center gap-2 rounded-full border border-line bg-white px-3.5 py-1.5 text-xs">
+        <div className="chip">
             <span className="text-muted">{label}</span>
-            <span className="font-display text-sm font-bold text-ink">{value}</span>
+            <span className="text-[13px] font-semibold text-ink">{value}</span>
         </div>
     );
 }

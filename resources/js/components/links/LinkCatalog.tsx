@@ -166,9 +166,11 @@ export default function LinkCatalog({ links, selected, projects, abilities }: Li
                 </section>
 
                 {abilities.create ? (
-                    <aside className="rounded-2xl border border-line bg-white p-5 shadow-[0_1px_2px_rgba(38,51,42,0.04)] lg:sticky lg:top-24">
+                    <aside className="rounded-3xl border border-black/5 bg-white p-6 shadow-card lg:sticky lg:top-24">
                         <div className="mb-4">
-                            <h2 className="font-display text-base font-bold text-ink">Buat tautan</h2>
+                            <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                                Buat tautan
+                            </h2>
                             <p className="mt-1 text-xs leading-relaxed text-muted">
                                 Masukkan URL tujuan. Judul dan slug opsional; pengaturan lanjutan dapat diubah di editor
                                 setelah tautan dibuat.
@@ -187,7 +189,7 @@ export default function LinkCatalog({ links, selected, projects, abilities }: Li
                         />
                     </aside>
                 ) : (
-                    <aside className="rounded-2xl border border-line bg-white/70 p-4 text-xs leading-relaxed text-muted">
+                    <aside className="rounded-3xl border border-black/5 bg-white/75 p-5 text-[13px] leading-relaxed text-muted">
                         Peran Anda tidak memiliki izin <span className="font-mono">create</span>, jadi formulir tautan
                         baru disembunyikan.
                     </aside>
@@ -199,9 +201,9 @@ export default function LinkCatalog({ links, selected, projects, abilities }: Li
 
 function Stat({ label, value }: { label: string; value: number }) {
     return (
-        <div className="flex items-center gap-2 rounded-full border border-line bg-white px-3.5 py-1.5 text-xs">
+        <div className="chip">
             <span className="text-muted">{label}</span>
-            <span className="font-display text-sm font-bold text-ink">{value}</span>
+            <span className="text-[13px] font-semibold text-ink">{value}</span>
         </div>
     );
 }

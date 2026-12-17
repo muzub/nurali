@@ -167,12 +167,12 @@ export default function DatasetEditor({ detail, abilities }: DatasetEditorProps)
         <div className="flex min-w-0 flex-col gap-4">
             <section
                 aria-label="Ringkasan dataset"
-                className="flex flex-col gap-3 rounded-2xl border border-line bg-white px-5 py-4 text-xs shadow-[0_1px_2px_rgba(38,51,42,0.04)]"
+                className="flex flex-col gap-3 rounded-3xl border border-black/5 bg-white px-5 py-4 text-xs shadow-card"
             >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="flex min-w-0 flex-col gap-1.5">
                         <div className="flex flex-wrap items-center gap-2">
-                            <h2 className="font-display text-lg font-bold break-words text-ink">
+                            <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] break-words text-ink">
                                 {dataset.title.trim() || 'Tanpa judul'}
                             </h2>
                             <Badge tone="info">v{dataset.version}</Badge>
@@ -211,7 +211,7 @@ export default function DatasetEditor({ detail, abilities }: DatasetEditorProps)
                     <div
                         role="alertdialog"
                         aria-label="Konfirmasi arsipkan dataset"
-                        className="flex flex-col gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-3 text-xs text-rose-900"
+                        className="flex flex-col gap-2 rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-3 text-xs text-rose-900"
                     >
                         <p className="leading-relaxed">
                             Arsipkan dataset ini? Dataset tidak lagi tampil sebagai data aktif, tetapi riwayat versinya
@@ -236,7 +236,7 @@ export default function DatasetEditor({ detail, abilities }: DatasetEditorProps)
             </section>
 
             {!editable ? (
-                <p className="rounded-xl border border-line bg-white/70 px-4 py-3 text-xs leading-relaxed text-muted">
+                <p className="rounded-2xl border border-black/5 bg-black/[0.02] px-4 py-3 text-xs leading-relaxed text-muted">
                     Anda hanya dapat melihat dataset ini. Perubahan membutuhkan izin{' '}
                     <span className="font-mono">edit</span>; tombol simpan dan arsipkan disembunyikan.
                 </p>
@@ -245,7 +245,9 @@ export default function DatasetEditor({ detail, abilities }: DatasetEditorProps)
             <form onSubmit={handleFormSubmit} noValidate className="flex flex-col gap-4">
                 <section aria-label="Metadata dataset" className={cardClasses}>
                     <div className="mb-4">
-                        <h2 className="font-display text-base font-bold text-ink">Metadata</h2>
+                        <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                            Metadata
+                        </h2>
                         <p className="mt-1 text-xs text-muted">Judul, deskripsi, dan kolom kunci dataset.</p>
                     </div>
 
@@ -317,13 +319,11 @@ export default function DatasetEditor({ detail, abilities }: DatasetEditorProps)
 
                         {form.data.columns.length > 0 ? (
                             <div className="flex flex-wrap items-center gap-1.5">
-                                <span className="text-[11px] font-semibold tracking-wide text-muted uppercase">
-                                    Kolom
-                                </span>
+                                <span className="text-xs font-medium text-muted">Kolom</span>
                                 {form.data.columns.map((column, index) => (
                                     <code
                                         key={`${column}-${index}`}
-                                        className="rounded-md bg-canvas px-1.5 py-0.5 font-mono text-[11px] text-ink/80 ring-1 ring-line"
+                                        className="rounded-md bg-black/[0.05] px-1.5 py-0.5 font-mono text-[11px] text-ink/80"
                                     >
                                         {column}
                                     </code>
@@ -336,7 +336,9 @@ export default function DatasetEditor({ detail, abilities }: DatasetEditorProps)
                 {editable ? (
                     <section aria-label="Impor data" className={cardClasses}>
                         <div className="mb-4">
-                            <h2 className="font-display text-base font-bold text-ink">Impor / ganti data</h2>
+                            <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                                Impor / ganti data
+                            </h2>
                             <p className="mt-1 text-xs leading-relaxed text-muted">
                                 Tempel data CSV/TSV atau unggah berkas, lalu pratinjau sebelum mengganti seluruh kolom
                                 dan baris di editor. Data lama baru berubah setelah Anda menekan Simpan perubahan.
@@ -349,7 +351,9 @@ export default function DatasetEditor({ detail, abilities }: DatasetEditorProps)
                 <section aria-label="Data dataset" className={cardClasses}>
                     <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
                         <div>
-                            <h2 className="font-display text-base font-bold text-ink">Data</h2>
+                            <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                                Data
+                            </h2>
                             <p className="mt-1 text-xs leading-relaxed text-muted">
                                 Edit nilai sel langsung di tabel. Halaman menampilkan 25 baris; gunakan tombol
                                 Sebelumnya/Berikutnya untuk berpindah halaman.

@@ -210,7 +210,7 @@ export default function RoleForm({
             />
 
             <fieldset className="flex flex-col gap-2">
-                <legend className="text-xs font-semibold tracking-wide text-ink/80 uppercase">
+                <legend className="text-[13px] font-medium text-ink/80">
                     Izin ({values.permissions.length} dipilih)
                 </legend>
                 {matchedPreset ? (
@@ -219,11 +219,11 @@ export default function RoleForm({
                     </div>
                 ) : null}
                 {permissionCatalog.length === 0 ? (
-                    <p className="rounded-lg border border-dashed border-line px-3 py-2 text-xs text-muted">
+                    <p className="rounded-2xl border border-dashed border-black/10 px-3 py-2 text-xs text-muted">
                         Katalog izin belum tersedia.
                     </p>
                 ) : (
-                    <div className="flex max-h-64 flex-col gap-0.5 overflow-y-auto rounded-lg border border-line bg-white p-1.5">
+                    <div className="flex max-h-64 flex-col gap-0.5 overflow-y-auto rounded-xl border border-black/5 bg-white p-1.5">
                         {permissionCatalog.map((permission) => {
                             const inputId = `${idPrefix}-permission-${permission.id.replace(/[^a-zA-Z0-9_-]/g, '-')}`;
                             const checked = selectedPermissions.has(permission.id);
@@ -232,7 +232,7 @@ export default function RoleForm({
                                 <label
                                     key={permission.id}
                                     htmlFor={inputId}
-                                    className="flex cursor-pointer items-start gap-2.5 rounded-md px-2 py-1.5 transition-colors hover:bg-canvas"
+                                    className="flex cursor-pointer items-start gap-2.5 rounded-md px-2 py-1.5 transition-colors hover:bg-black/[0.035]"
                                 >
                                     <input
                                         id={inputId}
@@ -264,7 +264,7 @@ export default function RoleForm({
             {dependencyIssues.length > 0 ? (
                 <div
                     role="status"
-                    className="flex flex-col gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-900"
+                    className="flex flex-col gap-2 rounded-2xl border border-amber-200/70 bg-amber-50 px-3 py-2.5 text-xs text-amber-900"
                 >
                     <div className="flex flex-col gap-1">
                         <p className="font-semibold">Peringatan ketergantungan izin</p>

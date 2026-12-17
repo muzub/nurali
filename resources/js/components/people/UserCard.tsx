@@ -94,15 +94,17 @@ export default function UserCard({ user, roles, projects, abilities, timezone = 
 
     return (
         <article
-            className={`rounded-2xl border bg-white p-5 shadow-[0_1px_2px_rgba(38,51,42,0.04)] transition-colors ${
-                editing ? 'border-focus/60' : 'border-line hover:border-focus/60'
+            className={`rounded-3xl border border-black/5 bg-white p-6 shadow-card transition-[border-color,box-shadow] duration-200 hover:shadow-card-hover ${
+                editing ? 'border-primary/40' : 'hover:border-primary/25'
             }`}
         >
             {editing ? (
                 <div className="flex flex-col gap-4">
                     <div className="flex items-center justify-between gap-3">
                         <div className="min-w-0">
-                            <h3 className="font-display text-base font-bold text-ink">Edit anggota</h3>
+                            <h3 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                                Edit anggota
+                            </h3>
                             <p className="mt-0.5 truncate text-xs text-muted">{user.email}</p>
                         </div>
                         <span className="shrink-0 font-mono text-[11px] text-muted">{user.id.slice(0, 8)}</span>
@@ -137,7 +139,9 @@ export default function UserCard({ user, roles, projects, abilities, timezone = 
                                 {getInitials(user.name)}
                             </span>
                             <div className="min-w-0">
-                                <h3 className="font-display text-base font-bold break-words text-ink">{user.name}</h3>
+                                <h3 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] break-words text-ink">
+                                    {user.name}
+                                </h3>
                                 <p className="mt-0.5 text-xs break-all text-muted">{user.email}</p>
                                 {phone ? <p className="mt-0.5 text-xs text-muted">Telepon: {phone}</p> : null}
                                 {joinedAt ? (
@@ -156,7 +160,7 @@ export default function UserCard({ user, roles, projects, abilities, timezone = 
                     </div>
 
                     <div className="flex flex-col gap-1.5">
-                        <span className="text-[11px] font-semibold tracking-wide text-muted uppercase">Proyek</span>
+                        <span className="text-xs font-medium text-muted">Proyek</span>
                         {user.project_ids.length === 0 ? (
                             <p className="text-xs text-muted italic">Belum ada proyek</p>
                         ) : (
@@ -167,7 +171,7 @@ export default function UserCard({ user, roles, projects, abilities, timezone = 
                                     return (
                                         <li
                                             key={projectId}
-                                            className="inline-flex items-center gap-1.5 rounded-full border border-line bg-canvas px-2.5 py-0.5 text-[11px] font-medium text-ink/80"
+                                            className="inline-flex items-center gap-1.5 rounded-full bg-black/[0.055] px-2.5 py-1 text-xs font-medium text-ink/75"
                                         >
                                             <span
                                                 className="h-2 w-2 shrink-0 rounded-full"
@@ -186,7 +190,7 @@ export default function UserCard({ user, roles, projects, abilities, timezone = 
                     </div>
 
                     {abilities.update ? (
-                        <div className="flex flex-wrap items-center gap-2 border-t border-line/70 pt-3">
+                        <div className="flex flex-wrap items-center gap-2 border-t border-black/8 pt-3">
                             <Button variant="secondary" size="sm" onClick={startEditing}>
                                 Edit
                             </Button>

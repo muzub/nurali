@@ -58,12 +58,12 @@ export default function OptionListEditor({ list, projects, abilities }: OptionLi
         <div className="flex min-w-0 flex-col gap-4">
             <section
                 aria-label="Ringkasan option list"
-                className="flex flex-col gap-3 rounded-2xl border border-line bg-white px-5 py-4 text-xs shadow-[0_1px_2px_rgba(38,51,42,0.04)]"
+                className="flex flex-col gap-3 rounded-3xl border border-black/5 bg-white px-5 py-4 text-xs shadow-card"
             >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="flex min-w-0 flex-col gap-1.5">
                         <div className="flex flex-wrap items-center gap-2">
-                            <h2 className="font-display text-lg font-bold break-words text-ink">
+                            <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] break-words text-ink">
                                 {list.name.trim() || 'Tanpa nama'}
                             </h2>
                             {list.publication.official ? (
@@ -109,7 +109,7 @@ export default function OptionListEditor({ list, projects, abilities }: OptionLi
                     <div
                         role="alertdialog"
                         aria-label="Konfirmasi hapus option list"
-                        className="flex flex-col gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-3 text-xs text-rose-900"
+                        className="flex flex-col gap-2 rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-3 text-xs text-rose-900"
                     >
                         <p className="leading-relaxed">Hapus option list ini? Tindakan ini tidak dapat dibatalkan.</p>
                         <div className="flex flex-wrap items-center gap-2">
@@ -202,14 +202,16 @@ function OptionListEditSection({ list, editable }: { list: OptionList; editable:
     return (
         <section aria-label="Detail option list" className={cardClasses}>
             <div className="mb-4">
-                <h2 className="font-display text-base font-bold text-ink">Detail option list</h2>
+                <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                    Detail option list
+                </h2>
                 <p className="mt-1 text-xs text-muted">
                     Ubah nama dan daftar opsi. Perubahan disimpan dengan pengecekan versi (optimistic lock).
                 </p>
             </div>
 
             {!editable ? (
-                <p className="mb-4 rounded-xl border border-line bg-white/70 px-4 py-3 text-xs leading-relaxed text-muted">
+                <p className="mb-4 rounded-2xl border border-black/5 bg-black/[0.02] px-4 py-3 text-xs leading-relaxed text-muted">
                     Perubahan option list membutuhkan izin <span className="font-mono">edit</span>, jadi formulir ini
                     hanya dapat dilihat.
                 </p>
@@ -289,7 +291,9 @@ function PublicationSection({
         return (
             <section aria-label="Publikasi option list" className={cardClasses}>
                 <div className="mb-4">
-                    <h2 className="font-display text-base font-bold text-ink">Publikasi</h2>
+                    <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                        Publikasi
+                    </h2>
                     <p className="mt-1 text-xs leading-relaxed text-muted">
                         Pengaturan publikasi hanya dapat diubah dengan izin <span className="font-mono">publish</span>.
                         Berikut informasi publikasi saat ini.
@@ -312,7 +316,7 @@ function PublicationReadOnly({ publication, projects }: { publication: OptionLis
     return (
         <dl className="flex flex-col gap-3 text-xs">
             <div className="flex flex-col gap-0.5">
-                <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">Status</dt>
+                <dt className="text-xs font-medium text-muted">Status</dt>
                 <dd>
                     <Badge tone={publication.official ? 'success' : 'neutral'}>
                         {publication.official ? 'Resmi (official)' : 'Belum resmi'}
@@ -320,23 +324,23 @@ function PublicationReadOnly({ publication, projects }: { publication: OptionLis
                 </dd>
             </div>
             <div>
-                <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">Alias</dt>
+                <dt className="text-xs font-medium text-muted">Alias</dt>
                 <dd className="mt-0.5 break-words text-ink/85">{aliases.length > 0 ? aliases.join(', ') : '—'}</dd>
             </div>
             <div>
-                <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">Grant proyek</dt>
+                <dt className="text-xs font-medium text-muted">Grant proyek</dt>
                 <dd className="mt-0.5 break-words text-ink/85">
                     {grants.length > 0 ? grants.map((id) => projectNames.get(id) ?? id).join(', ') : '—'}
                 </dd>
             </div>
             <div>
-                <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">Pemetaan parent</dt>
+                <dt className="text-xs font-medium text-muted">Pemetaan parent</dt>
                 <dd className="mt-0.5 text-ink/85">
                     {parentEntries.length > 0 ? (
                         <ul className="flex flex-col gap-0.5">
                             {parentEntries.map(([key, parent]) => (
                                 <li key={key}>
-                                    <code className="rounded bg-canvas px-1 py-0.5 font-mono text-[11px] text-ink/85">
+                                    <code className="rounded bg-black/[0.05] px-1 py-0.5 font-mono text-[11px] text-ink/85">
                                         {key}
                                     </code>{' '}
                                     → {parent}
@@ -444,7 +448,9 @@ function PublicationFormSection({ list, projects }: { list: OptionList; projects
     return (
         <section aria-label="Publikasi option list" className={cardClasses}>
             <div className="mb-4">
-                <h2 className="font-display text-base font-bold text-ink">Publikasi</h2>
+                <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                    Publikasi
+                </h2>
                 <p className="mt-1 text-xs leading-relaxed text-muted">
                     Jadikan option list resmi agar dapat dipakai lintas proyek lewat grant, alias, dan pemetaan parent.
                 </p>
@@ -481,13 +487,13 @@ function PublicationFormSection({ list, projects }: { list: OptionList; projects
                         hint="Pilih proyek yang boleh memakai option list resmi ini."
                     >
                         {projects.length === 0 ? (
-                            <p className="rounded-lg border border-line bg-canvas/60 px-3 py-2 text-xs text-muted">
+                            <p className="rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2 text-xs text-muted">
                                 Belum ada proyek di workspace ini.
                             </p>
                         ) : (
                             <div
                                 id={`${idPrefix}-projects`}
-                                className="flex max-h-48 flex-col gap-1.5 overflow-y-auto rounded-lg border border-line bg-white px-3 py-2"
+                                className="flex max-h-48 flex-col gap-1.5 overflow-y-auto rounded-xl border border-black/5 bg-white px-3 py-2"
                             >
                                 {projects.map((project) => (
                                     <label
@@ -501,7 +507,7 @@ function PublicationFormSection({ list, projects }: { list: OptionList; projects
                                             checked={form.data.projects.includes(project.id)}
                                             onChange={(event) => toggleProject(project.id, event.target.checked)}
                                             disabled={fieldsDisabled}
-                                            className="h-4 w-4 rounded border-line accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed"
+                                            className="h-4 w-4 rounded border-black/8 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed"
                                         />
                                         <span>
                                             {project.name}
