@@ -3,7 +3,7 @@
 Status per **17 Desember 2026**.
 
 - Commit terakhir terverifikasi: `ebcdb8a` — *Add response overview insights API and analytics page* (`bbf5d37` docs; `2a4dbb5` check-in migration fix; `cdb0819` check-in & receipts; `1728a83` Telegram/WhatsApp channels; `9991933` reports async/ZIP; `1a9f44f` auto notifications; `fe7e243` microsites; `c1577e2` backup/restore; `861a35d` operations)
-- CI terakhir (self-hosted 4 runner): **run `49996858256` sukses** (Rust 1m19s, Frontend 18s)
+- CI terakhir (self-hosted 4 runner): **run `50027408688` sukses** (Rust 1m43s, Frontend 17s)
 - Test suite: **549 passed, 0 failed** (61 target test); `cargo clippy --all-targets -- -D warnings` bersih, `cargo fmt --check` bersih
 - Frontend: `npm run types:check`, `npm run check` (178 file, 170 diperiksa), `npm run build` bersih
 - Migrasi: **43** (`migrate:fresh --seed` sukses; + `report_grants`)
