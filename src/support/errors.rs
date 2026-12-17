@@ -239,6 +239,15 @@ pub enum AppError {
     #[error("issuance inputs or render changed")]
     #[status(409)]
     IssuanceInputsChanged,
+    #[error("file is too large")]
+    #[status(413)]
+    FileTooLarge,
+    #[error("file not found")]
+    #[status(404)]
+    LibraryAssetNotFound,
+    #[error("unsupported file type")]
+    #[status(400)]
+    UnsupportedFileType,
     #[error("An internal error occurred")]
     #[status(500)]
     InternalError,
@@ -327,6 +336,9 @@ impl AppError {
             Self::SubmissionRejected => "SUBMISSION_REJECTED",
             Self::ApprovalRequired => "APPROVAL_REQUIRED",
             Self::IssuanceInputsChanged => "ISSUANCE_INPUTS_CHANGED",
+            Self::FileTooLarge => "FILE_TOO_LARGE",
+            Self::LibraryAssetNotFound => "NOT_FOUND",
+            Self::UnsupportedFileType => "UNSUPPORTED_FILE_TYPE",
             Self::InternalError | Self::Internal(_) => "INTERNAL_ERROR",
         }
     }
@@ -404,6 +416,8 @@ pub fn web_validation(error: AppError) -> laravel::Error {
             .with("general", "issuance inputs or render changed")
             .into(),
         AppError::ExportTooLarge => InvalidInput::new().with("general", "export too large").into(),
+        AppError::FileTooLarge => InvalidInput::new().with("general", "file is too large").into(),
+        AppError::UnsupportedFileType => InvalidInput::new().with("general", "unsupported file type").into(),
         error => error.into(),
     }
 }
@@ -452,9 +466,19 @@ pub fn render_app_error(error: &AppError, request: &Request, status: StatusCode)
         return None;
     }
 
+    let message = match error {
+        AppError::Internal(detail) => {
+            let request_id = request_id(request);
+            tracing::error!(%request_id, error = %detail, "internal server error");
+            "Internal server error.".to_owned()
+        }
+        AppError::InternalError => "Internal server error.".to_owned(),
+        other => other.to_string(),
+    };
+
     let mut body = serde_json::json!({
         "code": error.code(),
-        "message": error.to_string(),
+        "message": message,
         "request_id": request_id(request),
     });
 

@@ -5,6 +5,8 @@ pub mod document_issuance;
 pub mod document_support;
 pub mod documents;
 pub mod invitations;
+pub mod library;
+pub mod library_support;
 pub mod links;
 pub mod master_data;
 pub mod master_data_support;

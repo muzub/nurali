@@ -21,6 +21,7 @@ export type {
     SignatoryPreset,
 } from './documents';
 export type { IssueDocumentRequest, IssueResponse, IssuedDocument, SubmissionDocumentsView } from './documentIssuance';
+export type { LibraryAbilities, LibraryAsset, LibraryIndexProps } from './library';
 export type {
     DataRow,
     Dataset,

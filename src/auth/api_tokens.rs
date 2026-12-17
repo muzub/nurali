@@ -25,7 +25,7 @@ struct TokenRow {
 impl RequestGuard for ApiTokens {
     type User = Principal;
 
-    async fn user(&self, request: &Request) -> laravel::Result<Option<Principal>> {
+    async fn user(&self, request: &mut Request) -> laravel::Result<Option<Principal>> {
         let Some(token) = request.bearer_token().map(str::trim).filter(|token| !token.is_empty()) else {
             return Ok(None);
         };

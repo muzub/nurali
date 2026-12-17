@@ -824,6 +824,13 @@ pub async fn list_assets(auth: &AuthUser, query: AssetQuery) -> Result<AssetList
 }
 
 pub async fn get_asset(auth: &AuthUser, asset_id: Uuid) -> Result<AssetDetailDto, AppError> {
+    if !(auth.has_permission(crate::auth::PERM_CREATE)
+        || auth.has_permission(crate::auth::PERM_EDIT)
+        || auth.has_permission(crate::auth::PERM_PUBLISH)
+        || auth.has_permission(crate::auth::PERM_RESPONSES))
+    {
+        return Err(AppError::Forbidden);
+    }
     let asset = find_asset(auth.workspace_id, asset_id).await?;
     ensure_asset_access(auth, &asset)?;
     let draft = load_draft(asset_id).await?;

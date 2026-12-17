@@ -3,8 +3,8 @@ use laravel::http::middleware::LimitBody;
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    auth, document_issuance, documents, invitations, links, master_data, pages, people_users, project_archives,
-    projects, public_pages, reports, responses, roles, settings,
+    auth, document_issuance, documents, invitations, library, links, master_data, pages, people_users,
+    project_archives, projects, public_pages, reports, responses, roles, settings,
 };
 
 pub fn routes(route: &mut Router) {
@@ -81,6 +81,13 @@ pub fn routes(route: &mut Router) {
         route.get("/reports", reports::index);
         route.post("/reports/exports", reports::store_export);
         route.get("/reports/download/{token}", reports::download);
+
+        route.get("/library", library::index);
+        route
+            .post("/library-assets", library::store)
+            .middleware(LimitBody::megabytes(12));
+        route.get("/library-assets/{id}/download", library::download);
+        route.delete("/library-assets/{id}", library::destroy);
 
         route.get("/master-data", master_data::index);
         route

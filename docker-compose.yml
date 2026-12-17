@@ -8,8 +8,7 @@
 #
 # Selalu jalankan dengan `--env-file .env.production` agar interpolasi
 # ${POSTGRES_PASSWORD} di bawah mengambil password dari .env.production.
-# Tanpa itu `docker compose up -d --build` tetap jalan memakai fallback
-# `change-me-in-production` untuk db & app - JANGAN dipakai di produksi.
+# Tanpa --env-file, Compose gagal cepat karena POSTGRES_PASSWORD wajib diisi.
 
 services:
     db:
@@ -17,7 +16,7 @@ services:
         environment:
             POSTGRES_DB: nuralink
             POSTGRES_USER: nuralink
-            POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-in-production}
+            POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env.production}
         volumes:
             - nuralink_pgdata:/var/lib/postgresql/data
         healthcheck:
@@ -38,12 +37,14 @@ services:
             - .env.production
         environment:
             APP_ENV: production
-            DATABASE_URL: postgres://nuralink:${POSTGRES_PASSWORD:-change-me-in-production}@db:5432/nuralink
+            DATABASE_URL: postgres://nuralink:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env.production}@db:5432/nuralink
         depends_on:
             db:
                 condition: service_healthy
         ports:
-            - '8000:8000'
+            # Hanya bind localhost; pasang reverse proxy TLS di host yang sama
+            # (nginx/Caddy) untuk mengakses dari luar.
+            - '127.0.0.1:8000:8000'
         volumes:
             # Artefak export (CSV/XLSX/PDF/DOCX) disimpan di /app/uploads dan harus
             # bertahan antar-deploy serta dibagi bila replica app ditambah.

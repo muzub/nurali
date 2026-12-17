@@ -297,13 +297,14 @@ pub async fn set_password(auth: &AuthUser, user_id: Uuid, password: String) -> R
     }
 
     let workspace_id = auth.workspace_id;
-    let is_member: Option<bool> = db::query!(
-        "SELECT EXISTS(SELECT 1 FROM memberships WHERE workspace_id = {workspace_id} AND user_id = {user_id}) AS member"
-    )
-    .select_one_as::<bool>()
-    .await?;
-    if !is_member.unwrap_or(false) {
+    let Some(target) = find_member(workspace_id, user_id).await? else {
         return Err(AppError::WorkspaceUserNotFound);
+    };
+    if target.role_id == ROLE_SUPER_ADMIN && auth.role_id != ROLE_SUPER_ADMIN {
+        return Err(AppError::Forbidden);
+    }
+    if target.role_id == ROLE_ADMIN && !matches!(auth.role_id.as_str(), ROLE_SUPER_ADMIN | ROLE_ADMIN) {
+        return Err(AppError::Forbidden);
     }
 
     validate_password_bytes(&password)?;

@@ -720,6 +720,13 @@ pub async fn list_pages(auth: &AuthUser) -> Result<PageListDto, AppError> {
 }
 
 pub async fn get_page(auth: &AuthUser, asset_id: Uuid) -> Result<PageDetailDto, AppError> {
+    if !(auth.has_permission(crate::auth::PERM_CREATE)
+        || auth.has_permission(crate::auth::PERM_EDIT)
+        || auth.has_permission(crate::auth::PERM_PUBLISH)
+        || auth.has_permission(crate::auth::PERM_RESPONSES))
+    {
+        return Err(AppError::Forbidden);
+    }
     let asset = find_page_asset(auth.workspace_id, asset_id).await?;
     ensure_page_view_access(auth, &asset)?;
     load_page_detail_internal(auth.workspace_id, asset_id).await
@@ -1691,10 +1698,10 @@ fn submission_row_to_dto(row: SubmissionRow, auth: &AuthUser) -> Result<Submissi
         review_reason,
         receipt_number: row.receipt_number,
         idempotency_key: row.idempotency_key,
-        unique_key_value: row.unique_key_value,
+        unique_key_value: if can_sensitive { row.unique_key_value } else { None },
         answers,
-        client_ip: row.client_ip,
-        user_agent: row.user_agent,
+        client_ip: if can_sensitive { row.client_ip } else { String::new() },
+        user_agent: if can_sensitive { row.user_agent } else { String::new() },
         assigned_officer_id: None,
         assigned_officer_name: None,
         assigned_officer_email: None,

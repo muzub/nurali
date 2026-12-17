@@ -88,6 +88,9 @@ export default function WorkspaceLayout({ title, description, actions, children 
                                     Documents
                                 </NavLink>
                             ) : null}
+                            <NavLink href="/library" active={isActive(url, '/library')}>
+                                Library
+                            </NavLink>
                             {canViewLinks ? (
                                 <NavLink href="/links" active={isActive(url, '/links')}>
                                     Links

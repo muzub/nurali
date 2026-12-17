@@ -2,13 +2,13 @@
 
 Nuralink adalah platform workspace untuk mengelola layanan digital institusi: proyek, formulir (pages), microsite, tautan pendek, pustaka berkas, data referensi, pengajuan, tiket layanan, laporan, dan dokumen. Aplikasi dibangun **Web-First, Mobile-Ready**: seluruh logika bisnis hidup di service layer Rust yang transport-agnostic, sehingga handler Inertia web dan endpoint JSON `/api/v1` untuk Android/iOS memanggil service dan DTO yang sama.
 
-Implementasi berada di repo ini (folder `nurali`), yang sebelumnya hanya berisi spesifikasi (`BLUEPRINT.md`, `DATA_MODEL.md`, `SYSTEM_CONTRACT.md`, `UI_SPEC.md`, `domains/`, `fixtures/`). Basis kode memakai official Laravel for Rust application skeleton dari `github.com/laravel/rust` dengan crate `laravel-rust 0.3.0`.
+Implementasi berada di repo ini (folder `nurali`), yang sebelumnya hanya berisi spesifikasi (`BLUEPRINT.md`, `DATA_MODEL.md`, `SYSTEM_CONTRACT.md`, `UI_SPEC.md`, `domains/`, `fixtures/`). Basis kode memakai official Laravel for Rust application skeleton dari `github.com/laravel/rust` dengan crate `laravel-rust 0.4.0`.
 
 ## Stack Terdeteksi
 
 | Lapisan | Versi / Konvensi |
 | --- | --- |
-| Backend | `laravel-rust 0.3.0` (Axum/Tokio, edition 2024, MSRV 1.99), Rust toolchain 1.100.1 |
+| Backend | `laravel-rust 0.4.0` (Axum/Tokio, edition 2024, MSRV 1.99), Rust toolchain 1.100.1 |
 | Database | PostgreSQL 16 (`database-postgres`, SQLx) |
 | Frontend | Inertia v3 (`@inertiajs/react`), React 19, TypeScript 5.9, Tailwind CSS v4, Vite Plus |
 | Auth web | Session guard Laravel Rust dengan `UserProvider` kustom (`NuralinkUsers` → `Principal`) |
@@ -60,7 +60,8 @@ nurali/
 │  │  ├─ document_docx.rs    # helper DOCX: mm_to_twips, placeholder, sanitasi XML, render DOCX (ZIP STORE + CRC32)
 │  │  ├─ document_issuance.rs # view dokumen submission, preview/issue print/docx, replay issue_key, riwayat issued_documents
 │  │  ├─ audit.rs            # redaksi metadata sensitif, rekam event, daftar event workspace (paging/isolasi)
-│  │  └─ api_tokens.rs       # generate/hash token nrl_, list/create/revoke token workspace + audit hook
+│  │  ├─ api_tokens.rs       # generate/hash token nrl_, list/create/revoke token workspace + audit hook
+│  │  └─ library.rs          # upload/download/list/delete file lokal uploads/library (allowlist MIME, max 10 MiB)
 │  ├─ support/               # AppError + render error JSON/validasi
 │  ├─ models/                # Model ORM + factory (User, Project)
 │  ├─ http/handlers/         # Thin handlers
@@ -79,8 +80,9 @@ nurali/
 │  │  ├─ invitations.rs      # halaman People/Invitations + aktivasi publik /activate/{token}
 │  │  ├─ documents.rs        # halaman /documents (studio template) + tab Settings documents
 │  │  ├─ document_issuance.rs # JSON sesi GET/POST /responses/{asset}/{submission}/documents
+│  │  ├─ library.rs          # halaman /library + upload/download/delete file sesi
 │  │  ├─ redirect_links.rs   # /s/{slug} & /r/{slug} native redirect + interstitial
-│  │  └─ api/                # handler JSON /api/v1 (projects, ..., invitations, documents, document_issuance, audit)
+│  │  └─ api/                # handler JSON /api/v1 (projects, ..., invitations, documents, document_issuance, audit, api_tokens, library)
 │  ├─ http/middleware/       # HandleInertiaRequests, security headers (Referrer/Permissions/XCTO/XFO)
 │  ├─ http/middleware/       # HandleInertiaRequests (shared props)
 │  ├─ routes/                # web.rs, api.rs (prefix /api/v1), channels.rs
@@ -90,7 +92,7 @@ nurali/
 │  ├─ migrations/            # users, workspaces, roles, memberships, projects, api_tokens, ...
 │  └─ seeders/mod.rs         # role bawaan + workspace demo + token demo
 ├─ resources/js/
-│  ├─ types/                 # mirror DTO Rust (project, auth, role, workspaceUser, settings, shortlink, masterData, pages, reports, messageTemplates, invitations, documents, documentIssuance, audit, apiTokens)
+│  ├─ types/                 # mirror DTO Rust (project, auth, role, workspaceUser, settings, shortlink, masterData, pages, reports, messageTemplates, invitations, documents, documentIssuance, audit, apiTokens, library)
 │  ├─ schemas/               # validasi form (project, role, workspaceUser, settings, shortlink, masterData, pages, publicPage, responses, invitations)
 │  ├─ lib/                   # helper murni (format, access, masterCsv, optionCatalog, reportExport, messageTemplates, documents, documentIssuance, documentPrint, audit, rolePresets)
 │  ├─ components/ui/         # komponen murni (Button, Field, Badge, EmptyState)
@@ -104,8 +106,9 @@ nurali/
 │  ├─ components/settings/   # editor message templates, panel document settings, audit log panel, API tokens panel
 │  ├─ components/invitations/ # form undangan, kartu undangan, kartu tautan terbaru
 │  ├─ components/documents/  # katalog template, editor template/block/letterhead/condition, modal issue + paper preview
-│  ├─ layouts/               # WorkspaceLayout (navigasi Projects/Pages/Documents/Links/Master Data/Responses/Reports/Users/Invitations/Roles/Settings)
-│  └─ pages/                 # Projects/Index, Pages/Index, Pages/Public, Documents/Index, Links/Index, MasterData/Index, Responses/Index, Reports/Index, People/Users, People/Invitations, Invitations/Activate, People/Roles, Settings/Index, Auth/Login, Error
+│  ├─ components/library/    # upload panel (dropzone/progres), kartu aset, helper tipe/error file
+│  ├─ layouts/               # WorkspaceLayout (navigasi Projects/Pages/Documents/Library/Links/Master Data/Responses/Reports/Users/Invitations/Roles/Settings)
+│  └─ pages/                 # Projects/Index, Pages/Index, Pages/Public, Documents/Index, Library/Index, Links/Index, MasterData/Index, Responses/Index, Reports/Index, People/Users, People/Invitations, Invitations/Activate, People/Roles, Settings/Index, Auth/Login, Error
 ├─ database/migrations/ + seeders/
 ├─ ci/runner/                # self-hosted GitHub Actions runner (Dockerfile, compose.yaml, entrypoint)
 ├─ tests/                    # feature test: auth, projects, roles, workspace_users, workspace_settings, hardening
@@ -266,12 +269,22 @@ Modul **People** melengkapi fondasi Phase 0: pengelolaan peran dan anggota works
 - **Frontend**: panel API Tokens dengan form buat (nama + kedaluwarsa opsional), kartu token baru sekali tampil + CopyButton + peringatan, daftar token (prefix mono, badge Aktif/Dicabut/Kedaluwarsa, pemilik, dibuat/kedaluwarsa/terakhir dipakai), tombol Cabut dengan konfirmasi, ringkasan & empty state, mode read-only tanpa izin settings.
 - **Belum termasuk slice ini**: scope/permission per token (token mewarisi hak user saat ini), rotasi otomatis, rate limit per token, UI pemilih workspace untuk token, dan `last_used_at` akurat tinggi (best-effort).
 
+## Vertical Slice 15: File Library (Local Uploads)
+
+- **Penyimpanan lokal**: tabel `library_assets` (`workspace_id`, `project_id` sentinel nol, `uploaded_by`, `name`, `original_name`, `mime_type`, `size_bytes`, `sha256`, `storage_path`, `deleted_at`); file disimpan di `uploads/library/{id}.{ext}` (relatif terhadap working dir, berada di volume `nuralink_uploads` pada Compose produksi). Batas 10 MiB (body route 12 MB), allowlist MIME berbasis magic bytes/ekstensi: PNG, JPEG, PDF, DOCX, XLSX, CSV, TXT (SVG/HTML/JS/zip biasa ditolak `400 UNSUPPORTED_FILE_TYPE`); file kosong/terlalu besar → `400 INVALID_INPUT`/`413 FILE_TOO_LARGE`.
+- **API Bearer**: `GET/POST /api/v1/library-assets?name=`, `GET /api/v1/library-assets/{id}`, `GET /api/v1/library-assets/{id}/download`, `DELETE /api/v1/library-assets/{id}` — upload raw binary body (tanpa multipart), 201 `LibraryAssetDto`; list/get/download workspace-scoped + project scope (project nil/semua/assigned); download attachment dengan `Content-Type`, `Content-Disposition`, `nosniff`, `private, no-store`. Hapus butuh `deleteOwn` (pemilik) atau `deleteOthers`; soft delete + hapus file best-effort; audit `library_asset_uploaded`/`library_asset_deleted`.
+- **Web session**: `GET /library` (Inertia `Library/Index` props `assets`, `abilities`, `max_size_bytes`), `POST /library-assets?name=` (raw binary, JSON 201), `GET /library-assets/{id}/download`, `DELETE /library-assets/{id}` (redirect `/library` + flash toast).
+- **Frontend**: halaman `/library` dengan dropzone/pilih file multi, validasi ukuran/empty, upload berurutan via fetch binary + progres, pencarian nama/MIME, statistik jumlah & total ukuran, grid kartu (preview gambar/ikon tipe file, ukuran, MIME, uploader, tanggal), tombol Unduh & Hapus dengan konfirmasi inline, empty state; navigasi **Library** untuk semua user authenticated.
+- **Hardening audit terbaru**: `workspace_users::set_password` menolak eskalasi reset password target `super_admin`/`admin`; error internal tidak lagi dibocorkan ke klien (`500 INTERNAL_ERROR` pesan generik + log `tracing::error!`); Library mewajibkan izin (`create`/`edit` untuk upload, izin modul untuk lihat/unduh); `unique_key_value`/`client_ip`/`user_agent` submission diredaksi tanpa izin `sensitive`; halaman/asset detail butuh izin modul; job CI self-hosted di-skip untuk PR dari fork; Compose mewajibkan `POSTGRES_PASSWORD` dan mem-bind port app ke `127.0.0.1:8000`.
+- **Belum termasuk slice ini**: upload multipart, file shares/publik, usage tracking, pemindaian antivirus, dan kadaluarsa/kuota penyimpanan.
+
 ## Production Hardening
 
 - **Security headers** global: `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: geolocation=(), microphone=(), camera=(self)`.
 - **Login rate limit**: 5 percobaan/menit per kombinasi `email + IP` (framework rate limiter; `429` saat terlampaui).
 - **CORS**: `/api/*` default mengizinkan semua origin untuk klien non-browser; set `CORS_ALLOWED_ORIGINS` (dipisah koma) untuk membatasi origin browser yang diizinkan.
 - **Bootstrap produksi**: `db:seed production --force` (`database/seeders/production.rs`) hanya membuat role bawaan, satu workspace, dan satu `super_admin` aktif dari env `BOOTSTRAP_ADMIN_EMAIL`/`BOOTSTRAP_ADMIN_PASSWORD` (opsional `BOOTSTRAP_ADMIN_NAME`, `BOOTSTRAP_WORKSPACE_NAME`, `BOOTSTRAP_WORKSPACE_SLUG`); idempoten, tanpa workspace/proyek/user/token demo. Seeder default tetap untuk demo/staging saja. Detail di `DEPLOYMENT.md`.
+- **CI runners**: 4 runner self-hosted di server 152.118.116.155 (`nuralink-feb`, `nuralink-feb-2`, `nuralink-feb-3`, `nuralink-feb-4`); job self-hosted di-skip untuk PR dari fork.
 - **Deploy**: lihat `DEPLOYMENT.md`, `Dockerfile`, `docker-compose.yml`, `.env.production.example`, dan `ci/runner/` untuk self-hosted GitHub Actions runner di server `152.118.116.155`.
 
 ## Menjalankan Lokal
@@ -323,7 +336,7 @@ curl.exe -X POST http://localhost:8000/api/v1/workspace/roles `
 ## Verifikasi
 
 ```powershell
-cargo test                 # 396 feature test (auth, bootstrap, projects, roles, workspace_users, invitations, workspace_settings, shortlinks, master_data, pages, submissions, reports, message_templates, documents, document_issuance, document_docx, audit, api_tokens, hardening)
+cargo test                 # 411 feature test (auth, bootstrap, projects, roles, workspace_users, invitations, workspace_settings, shortlinks, master_data, pages, submissions, reports, message_templates, documents, document_issuance, document_docx, audit, api_tokens, library, hardening)
 cargo clippy --all-targets
 cargo fmt --check
 npm run types:check
@@ -348,4 +361,5 @@ npm run build
 - Document DOCX: render Word minimal tanpa embed gambar/logo nyata (blok image/signature jadi teks/placeholder), footer/letterhead tidak dirender di Word, preview DOCX memakai blok langsung tanpa evaluasi kondisi dan mengisi token 20 underscore (kecuali `workspace_name`), public supporting DOCX belum ada, dan `allow_docx_preview_when_disabled` mengizinkan preview meski ekspor Word mati.
 - Role Presets: 9 starter permission presets + dependency hints di form People/Roles (`lib/rolePresets.ts`, `components/people/RolePresetsPicker.tsx`); client-side, tidak membuat role built-in baru.
 - API Tokens: token mentah `nrl_` + 40 hex hanya tampil sekali; token mewarisi seluruh hak user saat ini (tanpa scope per token), list mencakup semua token workspace, revoke idempotent, `last_used_at` best-effort, dan metadata audit `token_prefix` teredaksi karena mengandung kata `token`.
-- Belum ada fitur di luar Projects, Roles (+ preset UI), Workspace Users, Invitations, API Tokens, Settings/Features, Short Links, Master Data, Pages/Submissions, Reports/Exports, Message Templates, Document Studio (Settings/Templates/Issuance Print & DOCX), dan Audit Trail. Modul berikutnya sesuai blueprint: Notifications (outbox/queues/channels), Microsites, File library/uploads, Backup, Identity Google/Sessions, dan penutupan deviasi parity.
+- File Library: upload berupa raw binary body + query `?name=` (bukan multipart), allowlist MIME PNG/JPEG/PDF/DOCX/XLSX/CSV/TXT, maks 10 MiB, penyimpanan lokal `uploads/library` (tanpa shares/publik, usage tracking, antivirus, atau kuota); file dihapus best-effort saat soft delete.
+- Belum ada fitur di luar Projects, Roles (+ preset UI), Workspace Users, Invitations, API Tokens, Settings/Features, Short Links, Master Data, Pages/Submissions, Reports/Exports, Message Templates, Document Studio (Settings/Templates/Issuance Print & DOCX), Audit Trail, dan File Library. Modul berikutnya sesuai blueprint: Notifications (outbox/queues/channels), Microsites, Backup, Identity Google/Sessions, dan penutupan deviasi parity.

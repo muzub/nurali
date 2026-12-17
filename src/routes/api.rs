@@ -5,8 +5,8 @@ use serde_json::json;
 
 use crate::auth::ApiTokens;
 use crate::http::handlers::api::{
-    api_tokens, assets, audit, document_issuance, documents, invitations, master_data, message_templates, pages,
-    projects, public_links, public_pages, reports, roles, submissions, workspace_settings, workspace_users,
+    api_tokens, assets, audit, document_issuance, documents, invitations, library, master_data, message_templates,
+    pages, projects, public_links, public_pages, reports, roles, submissions, workspace_settings, workspace_users,
 };
 
 pub fn routes(route: &mut Router) {
@@ -116,6 +116,14 @@ pub fn routes(route: &mut Router) {
             master_data::publish_option_list,
         );
         route.delete("/option-lists/{option_list}", master_data::destroy_option_list);
+
+        route.get("/library-assets", library::index);
+        route
+            .post("/library-assets", library::store)
+            .middleware(LimitBody::megabytes(12));
+        route.get("/library-assets/{id}", library::show);
+        route.get("/library-assets/{id}/download", library::download);
+        route.delete("/library-assets/{id}", library::destroy);
     });
 
     route.get("/public/links/{slug}", public_links::show);
