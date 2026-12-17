@@ -17,6 +17,7 @@ pub mod operations;
 pub mod pages;
 pub mod projects;
 pub mod reports;
+pub mod response_insights;
 pub mod roles;
 pub mod sample_data;
 pub mod shortlinks;

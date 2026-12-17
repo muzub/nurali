@@ -1,3 +1,4 @@
+pub mod analytics;
 pub mod api;
 pub mod api_tokens_support;
 pub mod auth;

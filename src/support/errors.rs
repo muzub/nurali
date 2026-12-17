@@ -72,6 +72,12 @@ pub enum AppError {
     #[error("{0}")]
     #[status(400)]
     InvalidRequest(String),
+    #[error("Choose a valid project")]
+    #[status(400)]
+    InvalidProject,
+    #[error("Workspace insights are unavailable. Retry; no illustrative data is substituted.")]
+    #[status(503)]
+    OverviewUnavailable,
     #[error("Message templates could not be loaded")]
     #[status(503)]
     TemplatesUnavailable,
@@ -352,6 +358,8 @@ impl AppError {
             Self::Conflict => "CONFLICT",
             Self::InvalidJson => "INVALID_JSON",
             Self::InvalidRequest(_) => "INVALID_REQUEST",
+            Self::InvalidProject => "INVALID_PROJECT",
+            Self::OverviewUnavailable => "OVERVIEW_UNAVAILABLE",
             Self::TemplatesUnavailable => "TEMPLATES_UNAVAILABLE",
             Self::TemplatesNotSaved => "TEMPLATES_NOT_SAVED",
             Self::QrError => "QR_ERROR",

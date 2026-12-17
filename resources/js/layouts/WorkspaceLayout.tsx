@@ -119,6 +119,11 @@ export default function WorkspaceLayout({ title, description, actions, children 
                                     Responses
                                 </NavLink>
                             ) : null}
+                            {canViewResponses ? (
+                                <NavLink href="/analytics" active={isActive(url, '/analytics')}>
+                                    Analytics
+                                </NavLink>
+                            ) : null}
                             {canCheckin ? (
                                 <NavLink href="/check-in" active={isActive(url, '/check-in')}>
                                     Check-in

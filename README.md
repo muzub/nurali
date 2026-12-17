@@ -376,6 +376,14 @@ Modul **People** melengkapi fondasi Phase 0: pengelolaan peran dan anggota works
 - **Test**: `checkin_receipts` 11 test (helper policy, settings PIN/hash, verifikasi publik tanpa bocor, check-in token/submission, approval required, mismatch event + penyembunyian judul, policy unavailable, revoke + permission, feature gate, rate limit, route web); total 525 test, 42 migrasi.
 - **Belum termasuk**: timeline event submission khusus (memakai audit best-effort), scanner QR kamera/barcode di layar check-in, kode `tracking_token`, dan aturan kapasitas/kuota event.
 
+## Vertical Slice 27: Response Insights / Analytics Overview
+
+- **API**: `GET /api/v1/response-overview?project_id=&days=&timezone=` (Bearer/session, izin `responses`) mengembalikan `{ total_responses, actionable_pending, page_counts, page_pending_counts, time_series, data_as_of, timezone }`. `project_id` invalid/tidak dapat diakses → `400 INVALID_PROJECT`; `days` hanya `7`/`30`/`90` (hilang/tidak parsable → 30, angka lain mis. 8 → `503 OVERVIEW_UNAVAILABLE`); timezone IANA invalid → `503 OVERVIEW_UNAVAILABLE`; tanpa izin → `403 FORBIDDEN`; tanpa auth → `401 UNAUTHORIZED`.
+- **Logika**: project non-archived dalam scope (admin/super_admin semua, lainnya hanya `assigned_project_ids`), halaman non-deleted dengan fitur `pages` aktif; `page_counts`/`page_pending_counts` memuat semua halaman termasuk nol respons; pending dihitung hanya bila status pending, `approval=true` di draft DAN snapshot published aktif, fitur `pages` aktif; `actionable_pending`/pending hanya terekspos untuk `approve`/`super_admin`; submission `is_sample=true` dieksklusi dari counts/pending/series. Time series sepanjang `2 × days` hari berakhir hari ini di timezone requested: respons per tanggal dari `submissions.created_at`, views/clicks dari `traffic_events` tautan dalam scope (event sample `source='sample'` diabaikan).
+- **Web/UI**: `GET /analytics` (Inertia `Analytics/Index`, props `overview`, `projects`, `filters`, `page_summaries`, `error`) dengan filter proyek/periode/timezone via `router.get`; halaman Apple HIG: kartu ringkasan, grafik aktivitas SVG responsif (bar respons + klik, scrub pointer/keyboard, aria-label, tooltip), tabel ringkasan halaman bertautan ke `/responses?asset=...`; invalid filter menampilkan error banner `role="alert"` dengan overview kosong; nav **Analytics** tampil untuk izin `responses`.
+- **Test**: `response_insights` 6 test (401/403, 400 invalid project, 503 days/timezone, default 30, permission approve, scoping proyek, zero-response page, approval draft+published, sample exclusion, time series panjang & konversi timezone, klik traffic events, halaman web). Total 531 test, 42 migrasi.
+- **Belum termasuk**: page/microsite view events harian (views saat ini dari `traffic_events` tautan), dashboard widget kustom/privat, response query engine versi lanjutan, perbandingan/insight per pertanyaan lengkap, dan export laporan bersama.
+
 ## UI / Design System (Apple HIG)
 
 - **Referensi**: Apple Human Interface Guidelines (`https://developer.apple.com/design/human-interface-guidelines/`) — prinsip clarity, deference, depth; tipografi SF Pro/system stack dengan Inter fallback; palet netral `#f5f5f7`/`#1d1d1f`/`#6e6e73` + emerald `#0f7a4f` (kontras WCAG AA); permukaan `rounded-3xl` dengan hairline + soft ambient shadow; header frosted glass; tombol pill, input filled 44px, segmented tabs; modal sheet dengan backdrop blur; motion singkat yang menghormati `prefers-reduced-motion`.
@@ -442,7 +450,7 @@ curl.exe -X POST http://localhost:8000/api/v1/workspace/roles `
 ## Verifikasi
 
 ```powershell
-cargo test                 # 525 feature test (auth, bootstrap, projects, roles, workspace_users, invitations, workspace_settings, shortlinks, master_data, pages, submissions, reports, message_templates, documents, document_issuance, document_docx, audit, api_tokens, library, google_auth, session_persistence, auth_security, sample_data, notifications, notifications_auto, notification_channels, checkin_receipts, operations, backup_restore, microsites, hardening)
+cargo test                 # 531 feature test (auth, bootstrap, projects, roles, workspace_users, invitations, workspace_settings, shortlinks, master_data, pages, submissions, reports, message_templates, documents, document_issuance, document_docx, audit, api_tokens, library, google_auth, session_persistence, auth_security, sample_data, notifications, notifications_auto, notification_channels, checkin_receipts, response_insights, operations, backup_restore, microsites, hardening)
 cargo clippy --all-targets
 cargo fmt --check
 npm run types:check

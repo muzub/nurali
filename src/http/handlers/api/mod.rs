@@ -1,3 +1,4 @@
+pub mod analytics;
 pub mod api_tokens;
 pub mod assets;
 pub mod audit;

@@ -5,9 +5,10 @@ use serde_json::json;
 
 use crate::auth::ApiTokens;
 use crate::http::handlers::api::{
-    api_tokens, assets, audit, auth_security, backups, checkin, document_issuance, documents, google_auth, invitations,
-    library, master_data, message_templates, microsites, notifications, operations, pages, projects, public_links,
-    public_microsites, public_pages, reports, roles, sample_data, submissions, workspace_settings, workspace_users,
+    analytics, api_tokens, assets, audit, auth_security, backups, checkin, document_issuance, documents, google_auth,
+    invitations, library, master_data, message_templates, microsites, notifications, operations, pages, projects,
+    public_links, public_microsites, public_pages, reports, roles, sample_data, submissions, workspace_settings,
+    workspace_users,
 };
 
 pub fn routes(route: &mut Router) {
@@ -17,6 +18,7 @@ pub fn routes(route: &mut Router) {
     route.get("/public/maintenance", operations::public_maintenance);
 
     route.middleware(Authenticate::via::<ApiTokens>()).group(|route| {
+        route.get("/response-overview", analytics::overview);
         route.post("/auth/change-password", auth_security::change_password);
         route.post("/auth/revoke-sessions", auth_security::revoke_sessions);
 
