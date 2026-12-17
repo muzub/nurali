@@ -38,6 +38,42 @@ pub struct EnqueueEmailInput {
     pub purpose: Option<String>,
 }
 
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct NotificationSettingsDto {
+    pub officer_notifications_enabled: bool,
+    pub respondent_receipt_enabled: bool,
+    pub review_notifications_enabled: bool,
+    pub officer_recipients: String,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct UpdateNotificationSettingsRequest {
+    pub officer_notifications_enabled: bool,
+    pub respondent_receipt_enabled: bool,
+    pub review_notifications_enabled: bool,
+    pub officer_recipients: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct UpdateNotificationSettingsInput {
+    pub officer_notifications_enabled: bool,
+    pub respondent_receipt_enabled: bool,
+    pub review_notifications_enabled: bool,
+    pub officer_recipients: String,
+}
+
+impl From<UpdateNotificationSettingsRequest> for UpdateNotificationSettingsInput {
+    fn from(request: UpdateNotificationSettingsRequest) -> Self {
+        Self {
+            officer_notifications_enabled: request.officer_notifications_enabled,
+            respondent_receipt_enabled: request.respondent_receipt_enabled,
+            review_notifications_enabled: request.review_notifications_enabled,
+            officer_recipients: request.officer_recipients,
+        }
+    }
+}
+
 #[laravel::query]
 pub struct EmailOutboxQuery {
     pub limit: Option<i64>,

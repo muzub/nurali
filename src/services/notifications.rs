@@ -1,12 +1,22 @@
+use std::collections::{BTreeMap, HashSet};
+
 use laravel::db;
 use laravel::mail::{self, Message};
 use laravel::str::Uuid;
 use laravel::time::{Dates, Timestamp};
+use serde_json::Value;
 
 use crate::auth::{AuthUser, PERM_SETTINGS, ROLE_ADMIN, ROLE_SUPER_ADMIN};
-use crate::dto::notifications::{EmailOutboxItemDto, EmailOutboxListDto, EmailSettingsDto, EnqueueEmailInput};
+use crate::dto::message_templates::TemplateDto;
+use crate::dto::notifications::{
+    EmailOutboxItemDto, EmailOutboxListDto, EmailSettingsDto, EnqueueEmailInput, NotificationSettingsDto,
+    UpdateNotificationSettingsInput,
+};
+use crate::dto::pages::{FieldDto, SubmissionAnswerDto};
 use crate::jobs::SendOutboxEmailJob;
+use crate::services::audit;
 use crate::services::message_templates;
+use crate::services::pages::is_input_field;
 use crate::support::AppError;
 
 const DEFAULT_LIMIT: i64 = 50;
@@ -15,9 +25,19 @@ const MAX_RECIPIENT_CHARS: usize = 320;
 const MAX_SUBJECT_CHARS: usize = 255;
 const MAX_PURPOSE_CHARS: usize = 64;
 const MAX_ERROR_CHARS: usize = 500;
+const MAX_OFFICER_RECIPIENTS: usize = 50;
+const MAX_OFFICER_RECIPIENT_CHARS: usize = 4000;
+const MAX_FALLBACK_OFFICER_RECIPIENTS: usize = 20;
 const STATUS_PENDING: &str = "pending";
 const DEFAULT_PURPOSE: &str = "system";
 const PURPOSE_SYSTEM_TEST: &str = "system_test";
+const PURPOSE_OFFICER_NOTIFICATION: &str = "officer_notification";
+const PURPOSE_RESPONDENT_RECEIPT: &str = "respondent_receipt";
+const PURPOSE_REVIEW_DECISION: &str = "review_decision";
+const TEMPLATE_OFFICER_NOTIFICATION: &str = "officer_notification";
+const TEMPLATE_RESPONDENT_RECEIPT: &str = "respondent_receipt";
+const REDACTED_SENSITIVE: &str = "[REDACTED]";
+const REDACTED_PIN: &str = "••••••";
 const TEST_EMAIL_SUBJECT: &str = "Tes email Nuralink";
 
 #[derive(db::FromRow)]
@@ -47,6 +67,55 @@ struct TestRecipientRow {
     email: String,
     name: String,
     workspace_name: String,
+}
+
+#[derive(db::FromRow)]
+struct NotificationSettingsRow {
+    officer_notifications_enabled: bool,
+    respondent_receipt_enabled: bool,
+    review_notifications_enabled: bool,
+    officer_recipients: String,
+}
+
+impl NotificationSettingsRow {
+    fn into_dto(self) -> NotificationSettingsDto {
+        NotificationSettingsDto {
+            officer_notifications_enabled: self.officer_notifications_enabled,
+            respondent_receipt_enabled: self.respondent_receipt_enabled,
+            review_notifications_enabled: self.review_notifications_enabled,
+            officer_recipients: self.officer_recipients,
+        }
+    }
+}
+
+#[derive(db::FromRow)]
+struct OfficerRecipientRow {
+    email: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct SubmissionNotificationContext {
+    pub workspace_id: Uuid,
+    pub asset_id: Uuid,
+    pub submission_id: Uuid,
+    pub page_title: String,
+    pub slug: String,
+    pub receipt_number: String,
+    pub submitted_at: Timestamp,
+    pub fields: Vec<FieldDto>,
+    pub answers: BTreeMap<String, SubmissionAnswerDto>,
+}
+
+#[derive(Debug, Clone)]
+pub struct ReviewNotificationContext {
+    pub workspace_id: Uuid,
+    pub page_title: String,
+    pub slug: String,
+    pub receipt_number: String,
+    pub status: String,
+    pub reason: String,
+    pub fields: Vec<FieldDto>,
+    pub answers: BTreeMap<String, SubmissionAnswerDto>,
 }
 
 impl OutboxItemRow {
@@ -99,6 +168,136 @@ pub async fn mail_settings() -> EmailSettingsDto {
     }
 }
 
+pub async fn get_settings(auth: &AuthUser) -> Result<NotificationSettingsDto, AppError> {
+    if !auth.has_permission(PERM_SETTINGS) {
+        return Err(AppError::Forbidden);
+    }
+
+    load_settings_for_workspace(auth.workspace_id).await
+}
+
+pub async fn load_settings_for_workspace(workspace_id: Uuid) -> Result<NotificationSettingsDto, AppError> {
+    let row = db::query!(
+        "SELECT officer_notifications_enabled, respondent_receipt_enabled, review_notifications_enabled,
+                officer_recipients
+         FROM workspace_notification_settings
+         WHERE workspace_id = {workspace_id}"
+    )
+    .select_one_as::<NotificationSettingsRow>()
+    .await?;
+
+    Ok(row.map(NotificationSettingsRow::into_dto).unwrap_or_default())
+}
+
+pub async fn update_settings(
+    auth: &AuthUser,
+    input: UpdateNotificationSettingsInput,
+) -> Result<NotificationSettingsDto, AppError> {
+    if !auth.has_permission(PERM_SETTINGS) {
+        return Err(AppError::Forbidden);
+    }
+
+    let officer_recipients = normalize_officer_recipients(&input.officer_recipients)?;
+    let recipient_count = if officer_recipients.is_empty() {
+        0
+    } else {
+        officer_recipients.split(',').count()
+    };
+    let settings = NotificationSettingsDto {
+        officer_notifications_enabled: input.officer_notifications_enabled,
+        respondent_receipt_enabled: input.respondent_receipt_enabled,
+        review_notifications_enabled: input.review_notifications_enabled,
+        officer_recipients,
+    };
+
+    let workspace_id = auth.workspace_id;
+    let updated_by = Some(auth.id);
+    let officer_notifications_enabled = settings.officer_notifications_enabled;
+    let respondent_receipt_enabled = settings.respondent_receipt_enabled;
+    let review_notifications_enabled = settings.review_notifications_enabled;
+    let officer_recipients = settings.officer_recipients.clone();
+
+    db::query!(
+        "INSERT INTO workspace_notification_settings
+         (workspace_id, officer_notifications_enabled, respondent_receipt_enabled, review_notifications_enabled,
+          officer_recipients, updated_at, updated_by)
+         VALUES ({workspace_id}, {officer_notifications_enabled}, {respondent_receipt_enabled},
+                 {review_notifications_enabled}, {officer_recipients}, clock_timestamp(), {updated_by})
+         ON CONFLICT (workspace_id) DO UPDATE
+         SET officer_notifications_enabled = EXCLUDED.officer_notifications_enabled,
+             respondent_receipt_enabled = EXCLUDED.respondent_receipt_enabled,
+             review_notifications_enabled = EXCLUDED.review_notifications_enabled,
+             officer_recipients = EXCLUDED.officer_recipients,
+             updated_at = clock_timestamp(),
+             updated_by = EXCLUDED.updated_by"
+    )
+    .insert()
+    .await?;
+
+    let _ = audit::record_for(
+        auth,
+        "notification_settings_updated",
+        "workspace",
+        &workspace_id.to_string(),
+        serde_json::json!({
+            "officer_notifications_enabled": officer_notifications_enabled,
+            "respondent_receipt_enabled": respondent_receipt_enabled,
+            "review_notifications_enabled": review_notifications_enabled,
+            "recipient_count": recipient_count,
+        }),
+    )
+    .await;
+
+    Ok(settings)
+}
+
+fn normalize_officer_recipients(raw: &str) -> Result<String, AppError> {
+    if raw.chars().count() > MAX_OFFICER_RECIPIENT_CHARS {
+        return Err(officer_recipients_error(
+            "officer recipients may not be greater than 4000 characters",
+        ));
+    }
+
+    let mut seen = HashSet::new();
+    let mut recipients = Vec::new();
+    for part in raw.split(',') {
+        let candidate = part.trim().to_lowercase();
+        if candidate.is_empty() {
+            continue;
+        }
+        if !validate_email(&candidate) {
+            return Err(officer_recipients_error(
+                "officer recipients must be valid email addresses",
+            ));
+        }
+        if !seen.insert(candidate.clone()) {
+            continue;
+        }
+        recipients.push(candidate);
+        if recipients.len() > MAX_OFFICER_RECIPIENTS {
+            return Err(officer_recipients_error(
+                "officer recipients may not contain more than 50 email addresses",
+            ));
+        }
+    }
+
+    let joined = recipients.join(",");
+    if joined.chars().count() > MAX_OFFICER_RECIPIENT_CHARS {
+        return Err(officer_recipients_error(
+            "officer recipients may not be greater than 4000 characters",
+        ));
+    }
+
+    Ok(joined)
+}
+
+fn officer_recipients_error(message: &str) -> AppError {
+    AppError::Validation {
+        field: "officer_recipients",
+        message: message.to_owned(),
+    }
+}
+
 pub async fn list_outbox(auth: &AuthUser, limit: Option<i64>) -> Result<EmailOutboxListDto, AppError> {
     if !auth.has_permission(PERM_SETTINGS) {
         return Err(AppError::Forbidden);
@@ -127,6 +326,14 @@ pub async fn list_outbox(auth: &AuthUser, limit: Option<i64>) -> Result<EmailOut
 }
 
 pub async fn enqueue(auth: &AuthUser, input: EnqueueEmailInput) -> Result<EmailOutboxItemDto, AppError> {
+    enqueue_for_workspace(auth.workspace_id, Some(auth.id), input).await
+}
+
+pub async fn enqueue_for_workspace(
+    workspace_id: Uuid,
+    sender_user_id: Option<Uuid>,
+    input: EnqueueEmailInput,
+) -> Result<EmailOutboxItemDto, AppError> {
     let recipient = input.recipient.trim();
     if recipient.is_empty() {
         return Err(AppError::Validation {
@@ -185,8 +392,6 @@ pub async fn enqueue(auth: &AuthUser, input: EnqueueEmailInput) -> Result<EmailO
     }
 
     let outbox_id = laravel::str::uuid7();
-    let workspace_id = auth.workspace_id;
-    let sender_user_id = auth.id;
 
     db::query!(
         "INSERT INTO email_outbox
@@ -263,6 +468,368 @@ pub async fn send_test_email(auth: &AuthUser) -> Result<EmailOutboxItemDto, AppE
         },
     )
     .await
+}
+
+pub async fn notify_submission_created(context: SubmissionNotificationContext) -> Result<(), AppError> {
+    let settings = load_settings_for_workspace(context.workspace_id).await?;
+    if !settings.officer_notifications_enabled && !settings.respondent_receipt_enabled {
+        return Ok(());
+    }
+
+    let templates = message_templates::templates_for_workspace(context.workspace_id).await;
+    let form_title = context.page_title.trim().to_owned();
+    let receipt_number = context.receipt_number.trim().to_owned();
+    let submitted_at = context.submitted_at.format("%Y-%m-%d %H:%M:%S UTC");
+    let response_details = build_response_details(&context.fields, &context.answers);
+    let response_url = absolute_app_url(&format!(
+        "/responses?asset={}&submission={}",
+        context.asset_id, context.submission_id
+    ));
+    let verify_url = absolute_app_url(&format!("/p/{}?receipt={receipt_number}", context.slug.trim()));
+
+    if settings.officer_notifications_enabled {
+        let recipients = match resolve_officer_recipients(context.workspace_id, &settings.officer_recipients).await {
+            Ok(recipients) => recipients,
+            Err(error) => {
+                tracing::warn!(%error, "officer notification recipients could not be resolved");
+                Vec::new()
+            }
+        };
+        let values = template_values(&[
+            ("form_title", form_title.clone()),
+            ("receipt_number", receipt_number.clone()),
+            ("submitted_at", submitted_at.clone()),
+            ("status", "Pending".to_owned()),
+            ("response_details", response_details.clone()),
+            ("response_url", response_url),
+        ]);
+        let (subject, body_text) = render_email_template(&templates, TEMPLATE_OFFICER_NOTIFICATION, &values);
+        for recipient in recipients {
+            enqueue_best_effort(
+                context.workspace_id,
+                PURPOSE_OFFICER_NOTIFICATION,
+                recipient,
+                subject.clone(),
+                body_text.clone(),
+            )
+            .await;
+        }
+    }
+
+    if settings.respondent_receipt_enabled
+        && let Some(recipient) = respondent_email_from_answers(&context.fields, &context.answers)
+    {
+        let values = template_values(&[
+            ("form_title", form_title),
+            ("receipt_number", receipt_number),
+            ("submitted_at", submitted_at),
+            ("status", "Pending".to_owned()),
+            ("response_details", response_details),
+            ("verify_url", verify_url),
+        ]);
+        let (subject, body_text) = render_email_template(&templates, TEMPLATE_RESPONDENT_RECEIPT, &values);
+        enqueue_best_effort(
+            context.workspace_id,
+            PURPOSE_RESPONDENT_RECEIPT,
+            recipient,
+            subject,
+            body_text,
+        )
+        .await;
+    }
+
+    Ok(())
+}
+
+pub async fn notify_review_updated(context: ReviewNotificationContext) -> Result<(), AppError> {
+    let settings = load_settings_for_workspace(context.workspace_id).await?;
+    if !settings.review_notifications_enabled {
+        return Ok(());
+    }
+    let Some(status_label) = review_status_label(&context.status) else {
+        return Ok(());
+    };
+    let Some(recipient) = respondent_email_from_answers(&context.fields, &context.answers) else {
+        return Ok(());
+    };
+
+    let form_title = context.page_title.trim();
+    let receipt_number = context.receipt_number.trim();
+    let verify_url = absolute_app_url(&format!("/p/{}?receipt={receipt_number}", context.slug.trim()));
+    let subject = sanitize_subject(&format!("Update pengajuan: {form_title} (#{receipt_number})"));
+
+    let mut body_text =
+        format!("Halo,\n\nPengajuan {form_title} (#{receipt_number}) telah diperbarui.\nStatus: {status_label}");
+    if context.status == "rejected" {
+        let reason = context.reason.trim();
+        if !reason.is_empty() {
+            body_text.push_str(&format!("\nAlasan: {reason}"));
+        }
+    }
+    body_text.push_str(&format!("\n\nLihat pengajuan: {verify_url}"));
+
+    enqueue_best_effort(
+        context.workspace_id,
+        PURPOSE_REVIEW_DECISION,
+        recipient,
+        subject,
+        body_text,
+    )
+    .await;
+
+    Ok(())
+}
+
+pub fn respondent_email_from_answers(
+    fields: &[FieldDto],
+    answers: &BTreeMap<String, SubmissionAnswerDto>,
+) -> Option<String> {
+    for field in fields {
+        if is_input_field(&field.field_type)
+            && field.field_type == "email"
+            && let Some(email) = answers.get(&field.id).and_then(answer_email)
+        {
+            return Some(email);
+        }
+    }
+
+    for field in fields {
+        if is_input_field(&field.field_type)
+            && field.label.to_lowercase().contains("email")
+            && let Some(email) = answers.get(&field.id).and_then(answer_email)
+        {
+            return Some(email);
+        }
+    }
+
+    None
+}
+
+fn answer_email(answer: &SubmissionAnswerDto) -> Option<String> {
+    if answer.pin_protected {
+        return None;
+    }
+    let Value::String(raw) = &answer.value else {
+        return None;
+    };
+    let candidate = raw.trim();
+    validate_email(candidate).then(|| candidate.to_owned())
+}
+
+async fn resolve_officer_recipients(workspace_id: Uuid, configured: &str) -> Result<Vec<String>, AppError> {
+    let mut recipients = Vec::new();
+    let mut seen = HashSet::new();
+    for part in configured.split(',') {
+        let candidate = part.trim().to_lowercase();
+        if candidate.is_empty() || !validate_email(&candidate) || !seen.insert(candidate.clone()) {
+            continue;
+        }
+        recipients.push(candidate);
+        if recipients.len() >= MAX_OFFICER_RECIPIENTS {
+            break;
+        }
+    }
+    if !recipients.is_empty() {
+        return Ok(recipients);
+    }
+
+    let limit = i64::try_from(MAX_FALLBACK_OFFICER_RECIPIENTS).unwrap_or(20);
+    let rows = db::query!(
+        "SELECT DISTINCT u.email
+         FROM memberships m
+         JOIN users u ON u.id = m.user_id
+         WHERE m.workspace_id = {workspace_id}
+           AND m.is_active = true
+           AND u.is_active = true
+           AND m.role_id IN ('super_admin', 'admin')
+         ORDER BY u.email
+         LIMIT {limit}"
+    )
+    .select_as::<OfficerRecipientRow>()
+    .await?;
+
+    let mut fallback = Vec::new();
+    let mut seen = HashSet::new();
+    for row in rows {
+        let candidate = row.email.trim().to_lowercase();
+        if candidate.is_empty() || !validate_email(&candidate) || !seen.insert(candidate.clone()) {
+            continue;
+        }
+        fallback.push(candidate);
+        if fallback.len() >= MAX_FALLBACK_OFFICER_RECIPIENTS {
+            break;
+        }
+    }
+
+    Ok(fallback)
+}
+
+fn build_response_details(fields: &[FieldDto], answers: &BTreeMap<String, SubmissionAnswerDto>) -> String {
+    let mut lines = Vec::new();
+    for field in fields {
+        if !is_input_field(&field.field_type) {
+            continue;
+        }
+        let fallback_label = answers
+            .get(&field.id)
+            .map(|answer| answer.label.as_str())
+            .filter(|label| !label.trim().is_empty())
+            .unwrap_or(field.id.as_str());
+        let raw_label = if field.label.trim().is_empty() {
+            fallback_label
+        } else {
+            field.label.as_str()
+        };
+        let label: String = raw_label
+            .chars()
+            .map(|character| {
+                if matches!(character, '\r' | '\n') {
+                    ' '
+                } else {
+                    character
+                }
+            })
+            .collect();
+        let label = label.trim();
+        let value = match answers.get(&field.id) {
+            Some(answer) if answer.pin_protected => REDACTED_PIN.to_owned(),
+            Some(answer) if answer.sensitive => REDACTED_SENSITIVE.to_owned(),
+            Some(answer) => display_answer_value(&answer.value),
+            None => "-".to_owned(),
+        };
+        lines.push(format!("{label}: {value}"));
+    }
+
+    if lines.is_empty() {
+        "-".to_owned()
+    } else {
+        lines.join("\n")
+    }
+}
+
+fn display_answer_value(value: &Value) -> String {
+    let text = match value {
+        Value::Null => String::new(),
+        Value::String(text) => text.clone(),
+        Value::Bool(true) => "Ya".to_owned(),
+        Value::Bool(false) => "Tidak".to_owned(),
+        Value::Number(number) => number.to_string(),
+        Value::Array(items) => items
+            .iter()
+            .map(display_answer_value)
+            .filter(|item| item.as_str() != "-")
+            .collect::<Vec<_>>()
+            .join(", "),
+        other => other.to_string(),
+    };
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
+        "-".to_owned()
+    } else {
+        trimmed.to_owned()
+    }
+}
+
+fn template_values(entries: &[(&str, String)]) -> BTreeMap<String, String> {
+    entries
+        .iter()
+        .map(|(key, value)| ((*key).to_owned(), value.clone()))
+        .collect()
+}
+
+fn render_email_template(
+    templates: &[TemplateDto],
+    group_id: &str,
+    values: &BTreeMap<String, String>,
+) -> (String, String) {
+    let template = find_email_template(templates, group_id);
+    let rendered_subject = sanitize_subject(&message_templates::render_subject(&template.subject, values));
+    let subject = if rendered_subject.is_empty() {
+        sanitize_subject(&format!(
+            "Notifikasi pengajuan: {} (#{})",
+            values.get("form_title").map(String::as_str).unwrap_or_default(),
+            values.get("receipt_number").map(String::as_str).unwrap_or_default()
+        ))
+    } else {
+        rendered_subject
+    };
+    let mut body_text = message_templates::render_body(&template.id, &template.body, values);
+    if body_text.trim().is_empty() {
+        body_text =
+            message_templates::render_template("{{form_title}} (#{{receipt_number}})\n\n{{response_details}}", values);
+    }
+
+    (subject, body_text)
+}
+
+fn find_email_template(templates: &[TemplateDto], group_id: &str) -> TemplateDto {
+    templates
+        .iter()
+        .find(|template| template.id == group_id)
+        .or_else(|| templates.iter().find(|template| template.group == group_id))
+        .cloned()
+        .or_else(|| {
+            message_templates::stock_templates()
+                .into_iter()
+                .find(|template| template.group == group_id)
+        })
+        .unwrap_or_else(|| TemplateDto {
+            id: group_id.to_owned(),
+            group: group_id.to_owned(),
+            name: group_id.to_owned(),
+            subject: "Notifikasi pengajuan: {{form_title}} (#{{receipt_number}})".to_owned(),
+            body: "{{form_title}} (#{{receipt_number}})\n\n{{response_details}}".to_owned(),
+        })
+}
+
+async fn enqueue_best_effort(
+    workspace_id: Uuid,
+    purpose: &'static str,
+    recipient: String,
+    subject: String,
+    body_text: String,
+) {
+    let input = EnqueueEmailInput {
+        recipient,
+        subject,
+        body_html: message_templates::render_email_html(&body_text),
+        body_text: Some(body_text),
+        purpose: Some(purpose.to_owned()),
+    };
+    if let Err(error) = enqueue_for_workspace(workspace_id, None, input).await {
+        tracing::warn!(%error, purpose, "automatic notification email could not be enqueued");
+    }
+}
+
+fn review_status_label(status: &str) -> Option<&'static str> {
+    match status {
+        "approved" => Some("Disetujui"),
+        "rejected" => Some("Ditolak"),
+        _ => None,
+    }
+}
+
+fn sanitize_subject(raw: &str) -> String {
+    let single_line: String = raw
+        .chars()
+        .map(|character| {
+            if matches!(character, '\r' | '\n') {
+                ' '
+            } else {
+                character
+            }
+        })
+        .collect();
+    single_line.trim().chars().take(MAX_SUBJECT_CHARS).collect()
+}
+
+fn absolute_app_url(path: &str) -> String {
+    let base = laravel::config().app.url.trim().trim_end_matches('/').to_owned();
+    if base.starts_with("http://") || base.starts_with("https://") {
+        format!("{base}{path}")
+    } else {
+        path.to_owned()
+    }
 }
 
 pub async fn send_outbox_item(outbox_id: Uuid) -> Result<(), AppError> {

@@ -14,7 +14,11 @@ export default function ToggleField({ id, label, description, checked, onChange,
                 <span id={`${id}-label`} className="text-sm font-medium text-ink">
                     {label}
                 </span>
-                {description ? <span className="text-xs leading-relaxed text-muted">{description}</span> : null}
+                {description ? (
+                    <span id={`${id}-description`} className="text-xs leading-relaxed text-muted">
+                        {description}
+                    </span>
+                ) : null}
             </span>
             <button
                 id={id}
@@ -22,6 +26,7 @@ export default function ToggleField({ id, label, description, checked, onChange,
                 role="switch"
                 aria-checked={checked}
                 aria-labelledby={`${id}-label`}
+                aria-describedby={description ? `${id}-description` : undefined}
                 disabled={disabled}
                 onClick={() => onChange(!checked)}
                 className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors duration-200 before:absolute before:-inset-2 before:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50 ${

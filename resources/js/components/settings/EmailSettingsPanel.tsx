@@ -1,22 +1,109 @@
-import { router, usePage } from '@inertiajs/react';
-import { useState } from 'react';
+import { router, useForm, usePage } from '@inertiajs/react';
+import { useEffect, useState, type FormEvent } from 'react';
 
 import { formatDate } from '../../lib/format';
-import type { EmailOutboxItem, EmailSettings, SharedPageProps } from '../../types';
+import type { EmailOutboxItem, EmailSettings, NotificationSettings, SharedPageProps } from '../../types';
+import ToggleField from '../links/ToggleField';
 import Badge from '../ui/Badge';
 import Button from '../ui/Button';
 import EmptyState from '../ui/EmptyState';
+import { TextareaField } from '../ui/Field';
 
 interface EmailSettingsPanelProps {
     settings: EmailSettings;
     items: EmailOutboxItem[];
     canManage: boolean;
     timezone?: string;
+    notificationSettings: NotificationSettings;
 }
 
 type BadgeTone = 'neutral' | 'success' | 'warning' | 'danger';
 
+type NotificationToggleKey =
+    | 'officer_notifications_enabled'
+    | 'respondent_receipt_enabled'
+    | 'review_notifications_enabled';
+
 const FALLBACK_TIMEZONE = 'Asia/Jakarta';
+const MAX_OFFICER_RECIPIENTS = 50;
+const MAX_OFFICER_RECIPIENTS_LENGTH = 4000;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+$/;
+
+const NOTIFICATION_TOGGLES: ReadonlyArray<{
+    key: NotificationToggleKey;
+    id: string;
+    label: string;
+    description: string;
+}> = [
+    {
+        key: 'officer_notifications_enabled',
+        id: 'email-notification-officer',
+        label: 'Notifikasi petugas',
+        description: 'Kirim email ke petugas saat ada pengajuan baru.',
+    },
+    {
+        key: 'respondent_receipt_enabled',
+        id: 'email-notification-respondent-receipt',
+        label: 'Tanda terima responden',
+        description: 'Kirim email tanda terima ke alamat email responden bila tersedia.',
+    },
+    {
+        key: 'review_notifications_enabled',
+        id: 'email-notification-review',
+        label: 'Update review responden',
+        description: 'Kirim email saat pengajuan disetujui atau ditolak.',
+    },
+];
+
+function parseRecipientList(value: string): string[] {
+    return value
+        .split(',')
+        .map((entry) => entry.trim())
+        .filter((entry) => entry !== '');
+}
+
+function validateOfficerRecipients(value: string): string | null {
+    const trimmed = value.trim();
+
+    if (trimmed.length > MAX_OFFICER_RECIPIENTS_LENGTH) {
+        return `Daftar penerima maksimal ${MAX_OFFICER_RECIPIENTS_LENGTH} karakter.`;
+    }
+
+    const entries = parseRecipientList(trimmed);
+
+    if (entries.length > MAX_OFFICER_RECIPIENTS) {
+        return `Maksimal ${MAX_OFFICER_RECIPIENTS} alamat email penerima (saat ini ${entries.length} alamat).`;
+    }
+
+    const invalid = entries.filter((entry) => !EMAIL_PATTERN.test(entry));
+
+    if (invalid.length > 0) {
+        const preview = invalid.slice(0, 3).join(', ');
+        const remainder = invalid.length > 3 ? ', …' : '';
+
+        return `Format email penerima tidak valid: ${preview}${remainder}. Pisahkan setiap alamat dengan koma.`;
+    }
+
+    return null;
+}
+
+function collectGeneralNotificationErrors(errors: Record<string, string | undefined>): string[] {
+    const messages: string[] = [];
+
+    for (const [key, value] of Object.entries(errors)) {
+        if (key === 'officer_recipients' || typeof value !== 'string') {
+            continue;
+        }
+
+        const message = value.trim();
+
+        if (message !== '' && !messages.includes(message)) {
+            messages.push(message);
+        }
+    }
+
+    return messages;
+}
 
 function MailIcon({ className }: { className?: string }) {
     return (
@@ -105,10 +192,47 @@ function mailerState(mailer: string): {
     return { isLog: false, isConfigured: true, badgeLabel: 'Terkonfigurasi', badgeTone: 'success' };
 }
 
-export default function EmailSettingsPanel({ settings, items, canManage, timezone }: EmailSettingsPanelProps) {
+export default function EmailSettingsPanel({
+    settings,
+    items,
+    canManage,
+    timezone,
+    notificationSettings,
+}: EmailSettingsPanelProps) {
     const page = usePage<SharedPageProps>();
     const [sending, setSending] = useState(false);
     const [sendError, setSendError] = useState<string | null>(null);
+
+    const form = useForm<NotificationSettings>({
+        officer_notifications_enabled: notificationSettings.officer_notifications_enabled,
+        respondent_receipt_enabled: notificationSettings.respondent_receipt_enabled,
+        review_notifications_enabled: notificationSettings.review_notifications_enabled,
+        officer_recipients: notificationSettings.officer_recipients,
+    });
+    const [recipientsClientError, setRecipientsClientError] = useState<string | null>(null);
+
+    useEffect(() => {
+        form.setData({
+            officer_notifications_enabled: notificationSettings.officer_notifications_enabled,
+            respondent_receipt_enabled: notificationSettings.respondent_receipt_enabled,
+            review_notifications_enabled: notificationSettings.review_notifications_enabled,
+            officer_recipients: notificationSettings.officer_recipients,
+        });
+        setRecipientsClientError(null);
+        form.clearErrors();
+    }, [
+        notificationSettings.officer_notifications_enabled,
+        notificationSettings.respondent_receipt_enabled,
+        notificationSettings.review_notifications_enabled,
+        notificationSettings.officer_recipients,
+    ]);
+
+    const serverErrors = form.errors as Record<string, string | undefined>;
+    const serverRecipientsError =
+        typeof serverErrors.officer_recipients === 'string' ? serverErrors.officer_recipients.trim() : '';
+    const recipientsError = recipientsClientError ?? (serverRecipientsError !== '' ? serverRecipientsError : undefined);
+    const generalNotificationErrors = collectGeneralNotificationErrors(serverErrors);
+    const savedRecipients = parseRecipientList(notificationSettings.officer_recipients);
 
     const mailer = settings.mailer.trim();
     const mailerInfo = mailerState(mailer);
@@ -135,6 +259,38 @@ export default function EmailSettingsPanel({ settings, items, canManage, timezon
                 },
             },
         );
+    }
+
+    function handleSaveNotifications(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+
+        if (!canManage || form.processing) {
+            return;
+        }
+
+        form.clearErrors();
+
+        const clientError = validateOfficerRecipients(form.data.officer_recipients);
+        setRecipientsClientError(clientError);
+
+        if (clientError !== null) {
+            return;
+        }
+
+        form.transform((data) => ({
+            officer_notifications_enabled: data.officer_notifications_enabled === true,
+            respondent_receipt_enabled: data.respondent_receipt_enabled === true,
+            review_notifications_enabled: data.review_notifications_enabled === true,
+            officer_recipients: data.officer_recipients.trim(),
+        }));
+
+        form.post('/settings/email/notifications', {
+            preserveScroll: true,
+            onSuccess: () => {
+                setRecipientsClientError(null);
+                form.clearErrors();
+            },
+        });
     }
 
     return (
@@ -293,6 +449,127 @@ export default function EmailSettingsPanel({ settings, items, canManage, timezon
                     )}
                 </section>
             </div>
+
+            <section aria-label="Notifikasi otomatis" className="card-surface flex flex-col gap-4 p-6">
+                <div className="min-w-0">
+                    <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                        Notifikasi otomatis
+                    </h2>
+                    <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted">
+                        Atur email otomatis untuk pengajuan baru, tanda terima responden, dan pembaruan review. Semua
+                        opsi nonaktif secara default.
+                    </p>
+                </div>
+
+                <p role="note" className="surface-inset px-3.5 py-2.5 text-[13px] leading-relaxed text-muted">
+                    Semua email otomatis masuk ke outbox dan memerlukan queue worker yang berjalan agar terkirim.
+                    Kegagalan pengiriman tidak menghalangi pengajuan maupun review, dan setiap email dapat dipantau di
+                    daftar Antrean &amp; riwayat email di bawah.
+                </p>
+
+                {canManage ? (
+                    <form onSubmit={handleSaveNotifications} noValidate className="flex flex-col gap-4">
+                        <div className="flex flex-col gap-3">
+                            {NOTIFICATION_TOGGLES.map((toggle) => (
+                                <ToggleField
+                                    key={toggle.key}
+                                    id={toggle.id}
+                                    label={toggle.label}
+                                    description={toggle.description}
+                                    checked={form.data[toggle.key]}
+                                    onChange={(checked) => {
+                                        form.setData(toggle.key, checked);
+                                        form.clearErrors();
+                                    }}
+                                    disabled={form.processing}
+                                />
+                            ))}
+                        </div>
+
+                        <TextareaField
+                            id="email-notification-officer-recipients"
+                            label="Penerima notifikasi petugas (opsional)"
+                            placeholder="admin@example.com, petugas@example.com"
+                            value={form.data.officer_recipients}
+                            onChange={(event) => {
+                                form.setData('officer_recipients', event.target.value);
+                                form.clearErrors();
+                                setRecipientsClientError(null);
+                            }}
+                            error={recipientsError}
+                            hint="Pisahkan dengan koma. Kosongkan untuk mengirim ke semua Admin/Super Admin aktif workspace."
+                            rows={2}
+                            disabled={form.processing}
+                            autoComplete="off"
+                            spellCheck={false}
+                            className="font-mono"
+                        />
+
+                        {generalNotificationErrors.length > 0 ? (
+                            <div
+                                role="alert"
+                                className="rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-[13px] leading-relaxed text-rose-800"
+                            >
+                                {generalNotificationErrors.map((message) => (
+                                    <p key={message}>{message}</p>
+                                ))}
+                            </div>
+                        ) : null}
+
+                        <div className="flex flex-wrap items-center gap-3 pt-1">
+                            <Button type="submit" disabled={!canManage || form.processing} aria-busy={form.processing}>
+                                {form.processing ? 'Menyimpan…' : 'Simpan pengaturan notifikasi'}
+                            </Button>
+                        </div>
+                    </form>
+                ) : (
+                    <div className="flex flex-col gap-4">
+                        <dl className="flex flex-col gap-2.5">
+                            {NOTIFICATION_TOGGLES.map((toggle) => {
+                                const enabled = notificationSettings[toggle.key];
+
+                                return (
+                                    <div
+                                        key={toggle.key}
+                                        className="flex items-start justify-between gap-4 rounded-2xl border border-black/5 bg-black/[0.025] px-4 py-3"
+                                    >
+                                        <div className="min-w-0">
+                                            <dt className="text-sm font-medium text-ink">{toggle.label}</dt>
+                                            <dd className="mt-0.5 text-xs leading-relaxed text-muted">
+                                                {toggle.description}
+                                            </dd>
+                                        </div>
+                                        <Badge tone={enabled ? 'success' : 'neutral'}>
+                                            {enabled ? 'Aktif' : 'Nonaktif'}
+                                        </Badge>
+                                    </div>
+                                );
+                            })}
+
+                            <div className="surface-inset flex flex-col gap-1 px-4 py-3">
+                                <dt className="text-sm font-medium text-ink">Penerima notifikasi petugas</dt>
+                                <dd className="text-xs leading-relaxed text-muted">
+                                    {savedRecipients.length > 0 ? (
+                                        <span className="font-mono break-all text-ink/85">
+                                            {savedRecipients.join(', ')}
+                                        </span>
+                                    ) : (
+                                        'Semua Admin/Super Admin aktif'
+                                    )}
+                                </dd>
+                            </div>
+                        </dl>
+
+                        <p
+                            role="note"
+                            className="rounded-2xl border border-black/5 bg-black/[0.02] px-4 py-3 text-xs leading-relaxed text-muted"
+                        >
+                            Hanya Admin atau Super Admin dengan izin pengaturan yang dapat mengubah pengaturan
+                            notifikasi.
+                        </p>
+                    </div>
+                )}
+            </section>
 
             <section aria-label="Antrean dan riwayat email" className="card-surface flex flex-col gap-4 p-6">
                 <div className="flex flex-wrap items-start justify-between gap-3">

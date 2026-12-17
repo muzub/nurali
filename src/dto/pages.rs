@@ -352,6 +352,7 @@ pub struct SubmissionListQuery {
 #[laravel::query]
 pub struct ResponsesPageQuery {
     pub page: Option<String>,
+    pub asset: Option<String>,
     pub submission: Option<String>,
     pub page_no: Option<i64>,
 }

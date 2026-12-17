@@ -340,6 +340,16 @@ Modul **People** melengkapi fondasi Phase 0: pengelolaan peran dan anggota works
 - **Frontend**: navigasi **Microsites**, katalog + filter status/proyek/search, form buat, editor profil/tema/block builder (urut naik/turun, tambah/hapus item, validasi klien + error server per-field), tombol simpan draf/terbitkan/nonaktifkan/lihat halaman, halaman publik bertema (hero, teks, tautan, kontak, statistik, FAQ `<details>`, kontras aksara aman, link `noopener noreferrer`), desain Apple HIG responsif.
 - **Belum termasuk slice ini**: layout gallery/presets lanjutan, block maps/embed HTML/iframe sandbox, media library upload untuk microsite (hanya URL), analytics microsite, domain kustom, dan dukungan multi-bahasa.
 
+## Vertical Slice 23: Automatic Notifications (Email Triggers)
+
+- **Pengaturan workspace**: tabel `workspace_notification_settings` (migrasi 102) menyimpan `officer_notifications_enabled`, `respondent_receipt_enabled`, `review_notifications_enabled` (default nonaktif) dan `officer_recipients` (opsional, CSV email; dinormalisasi lowercase, dedupe, maks 50, validasi email). API `GET/PUT /api/v1/workspace/notification-settings` (Bearer, izin `settings`), web `POST /settings/email/notifications` + prop `notification_settings` di Settings, UI bagian **Notifikasi otomatis** di tab Email (3 toggle, input penerima, simpan, read-only non-manager), audit `notification_settings_updated`.
+- **Trigger submission baru**: best-effort (tidak pernah menggagalkan submit) setelah insert sukses:
+  - `officer_notifications_enabled` → email ke `officer_recipients` atau fallback semua member aktif role `super_admin`/`admin` (maks 20), purpose `officer_notification`, template workspace `officer_notification` (fallback stok), nilai `form_title`, `receipt_number`, `submitted_at`, `status=Pending`, `response_details` (label: nilai; item sensitif `[REDACTED]`, PIN `••••••`, kosong `-`), `response_url` `/responses?asset=...&submission=...`.
+  - `respondent_receipt_enabled` + jawaban field email valid → email tanda terima ke responden, purpose `respondent_receipt`, template `respondent_receipt`, `verify_url` `/p/{slug}?receipt=...`.
+- **Trigger review**: `review_notifications_enabled` + aksi `approve`/`reject` sukses → email ke responden (purpose `review_decision`, subjek `Update pengajuan: {form_title} (#{receipt_number})`, status Disetujui/Ditolak + alasan untuk reject + tautan pengajuan); aksi `start`/`reopen` tidak mengirim. Semua email lewat outbox + job queue yang sudah ada, tercatat di daftar Email Outbox.
+- **Tambahan**: query `/responses` menerima alias `asset` selain `page` agar tautan email berfungsi; `message_templates::templates_for_workspace` dipakai untuk fallback stok; test flaky `document_issuance_view` diperbaiki dengan memindahkan `travel_to` sebelum submit pertama.
+- **Belum termasuk**: kanal Telegram/WhatsApp, notifikasi ke petugas saat review, preferensi per halaman, retry manual outbox, dan pengiriman nyata tanpa konfigurasi `MAIL_MAILER=resend` + `RESEND_API_KEY`.
+
 ## UI / Design System (Apple HIG)
 
 - **Referensi**: Apple Human Interface Guidelines (`https://developer.apple.com/design/human-interface-guidelines/`) — prinsip clarity, deference, depth; tipografi SF Pro/system stack dengan Inter fallback; palet netral `#f5f5f7`/`#1d1d1f`/`#6e6e73` + emerald `#0f7a4f` (kontras WCAG AA); permukaan `rounded-3xl` dengan hairline + soft ambient shadow; header frosted glass; tombol pill, input filled 44px, segmented tabs; modal sheet dengan backdrop blur; motion singkat yang menghormati `prefers-reduced-motion`.
@@ -406,7 +416,7 @@ curl.exe -X POST http://localhost:8000/api/v1/workspace/roles `
 ## Verifikasi
 
 ```powershell
-cargo test                 # 489 feature test (auth, bootstrap, projects, roles, workspace_users, invitations, workspace_settings, shortlinks, master_data, pages, submissions, reports, message_templates, documents, document_issuance, document_docx, audit, api_tokens, library, google_auth, session_persistence, auth_security, sample_data, notifications, operations, backup_restore, microsites, hardening)
+cargo test                 # 497 feature test (auth, bootstrap, projects, roles, workspace_users, invitations, workspace_settings, shortlinks, master_data, pages, submissions, reports, message_templates, documents, document_issuance, document_docx, audit, api_tokens, library, google_auth, session_persistence, auth_security, sample_data, notifications, notifications_auto, operations, backup_restore, microsites, hardening)
 cargo clippy --all-targets
 cargo fmt --check
 npm run types:check

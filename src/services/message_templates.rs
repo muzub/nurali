@@ -573,6 +573,48 @@ pub async fn load(auth: &AuthUser) -> Result<MessageTemplatesDocumentDto, AppErr
     })
 }
 
+/// Loads the workspace's saved email templates, falling back to the stock
+/// templates when the workspace has not saved any or the stored document is
+/// unreadable. Used by automatic email triggers, which must never fail on
+/// template storage problems.
+pub async fn templates_for_workspace(workspace_id: Uuid) -> Vec<TemplateDto> {
+    let stored: Option<String> = match db::query!(
+        "SELECT message_templates::text AS message_templates
+         FROM workspaces
+         WHERE id = {workspace_id}"
+    )
+    .select_one_as::<String>()
+    .await
+    {
+        Ok(stored) => stored,
+        Err(error) => {
+            tracing::warn!(%error, "workspace message templates could not be loaded; using stock templates");
+            return stock_templates();
+        }
+    };
+    let Some(raw) = stored else {
+        return stock_templates();
+    };
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(&raw) else {
+        return stock_templates();
+    };
+    let revision = value
+        .get("revision")
+        .and_then(serde_json::Value::as_i64)
+        .unwrap_or(0)
+        .max(0);
+    if revision <= 0 {
+        return stock_templates();
+    }
+    let Some(raw_templates) = value.get("templates").cloned() else {
+        return stock_templates();
+    };
+    match serde_json::from_value::<Vec<TemplateDto>>(raw_templates) {
+        Ok(templates) if !templates.is_empty() => templates,
+        _ => stock_templates(),
+    }
+}
+
 pub fn ensure_save_permission(auth: &AuthUser) -> Result<(), AppError> {
     if auth.has_permission(PERM_SETTINGS) {
         Ok(())

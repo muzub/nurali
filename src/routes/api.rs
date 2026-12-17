@@ -63,6 +63,14 @@ pub fn routes(route: &mut Router) {
         route.patch("/workspace/features/{key}", workspace_settings::update_feature);
         route.get("/workspace/message-templates", message_templates::index);
         route.put("/workspace/message-templates", message_templates::update);
+        route.get(
+            "/workspace/notification-settings",
+            notifications::notification_settings_show,
+        );
+        route.put(
+            "/workspace/notification-settings",
+            notifications::notification_settings_update,
+        );
         route.get("/workspace/email-outbox", notifications::index);
         route.post("/workspace/email-outbox/test", notifications::send_test_email);
 

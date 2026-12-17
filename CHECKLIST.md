@@ -2,12 +2,12 @@
 
 Status per **17 Desember 2026**.
 
-- Commit terakhir terverifikasi: `c1577e2` — *Add safe workspace backup and restore with Settings Backup tab* (`861a35d` operations; `fb0a19c` email outbox; `ca71175` trusted hosts; `41672c7` session controls/UI/sample data; `aa06bc0`/`98c71d0` CI & worker fixes)
-- CI terakhir (self-hosted 4 runner): **run `49974561474` sukses** (Rust 1m27s, Frontend 17s)
-- Test suite: **489 passed, 0 failed** (55 target test, termasuk `microsites`); `cargo clippy --all-targets -- -D warnings` bersih, `cargo fmt --check` bersih
+- Commit terakhir terverifikasi: `fe7e243` — *Add microsites editor, publish flow, and public pages* (`c1577e2` backup/restore; `861a35d` operations; `fb0a19c` email outbox; `ca71175` trusted hosts; `41672c7` session controls/UI/sample data; `aa06bc0`/`98c71d0` CI & worker fixes)
+- CI terakhir (self-hosted 4 runner): **run `49978489996` sukses** (Microsites)
+- Test suite: **497 passed, 0 failed** (56 target test, termasuk `notifications_auto`); `cargo clippy --all-targets -- -D warnings` bersih, `cargo fmt --check` bersih
 - Frontend: `npm run types:check`, `npm run check` (158 file, 150 diperiksa), `npm run build` bersih
-- Migrasi: **39** (`migrate:fresh --seed` sukses; + `microsites` tables)
-- Deploy server `152.118.116.155` (`/home/feb/nurali`): HEAD `c1577e2`, container `nurali-app-1` healthy, `nurali-db-1` healthy, `nurali-worker-1` up (`queue:work --sleep=3`), `/up` 200, `/livez` 200 `ok`, `/readyz` 200, `/api/v1/health` healthy (database+storage ok), `/metrics` 401 tanpa token (sesuai konfigurasi produksi), `/api/v1/public/maintenance` off, `/api/v1/version` 0.4.0, migrasi 098–100 jalan, Sample Data ter-generate (19 item/60 submission), `/settings/backup` + export attachment JSON (`nuralink-backup-*.json`, schema v1, counts projects/datasets/options/assets/submissions/templates) terverifikasi live. Backup sebelum deploy: `/home/feb/nurali-backups/nurali-pre-deploy-20261217-094439.sql.gz`.
+- Migrasi: **40** (`migrate:fresh --seed` sukses; + `workspace_notification_settings`)
+- Deploy server `152.118.116.155` (`/home/feb/nurali`): HEAD `fe7e243`, container `nurali-app-1` healthy, `nurali-db-1` healthy, `nurali-worker-1` up (`queue:work --sleep=3`), `/up` 200, `/livez` 200 `ok`, `/readyz` 200, `/api/v1/health` healthy (database+storage ok), `/metrics` 401 tanpa token (sesuai konfigurasi produksi), `/api/v1/public/maintenance` off, `/api/v1/version` 0.4.0, migrasi 098–101 jalan, Sample Data ter-generate (19 item/60 submission), `/settings/backup` + export attachment JSON terverifikasi, `/microsites` guest 302, `/api/v1/public/microsites/tidak-ada` 404, `/m/tidak-ada` 200. Backup sebelum deploy: `/home/feb/nurali-backups/nurali-pre-deploy-*.sql.gz`.
 - **URL testing yang bekerja penuh**: `http://nurali.152.118.116.155.nip.io` (NPM proxy host 10 → `nurali-app-1:8000`; `TRUSTED_HOSTS=nurali.152.118.116.155.nip.io` & `CORS_ALLOWED_ORIGINS` sudah diisi di server). Login admin memakai kredensial di `/home/feb/nurali/.bootstrap-admin.txt` (server-side). `/up`, `/login`, `/forgot-password`, `/api/v1/version`, `/api/v1/public/pages/sample-beasiswa-2026`, login → `/projects` 200, `/settings/sample-data` menampilkan 19 item sample semuanya terverifikasi.
 
 ## Legenda
@@ -94,6 +94,9 @@ Status per **17 Desember 2026**.
 
 - [x] **Slice 22 — Microsites**: migrasi 101 (`microsites`, `microsite_drafts`, `microsite_published_versions`), konten tervalidasi (profil/tema/6 tipe blok), draft optimistic lock, publish/deactivate + unique active slug, feature gate & permission mirror Pages, audit, API Bearer + web + publik `/m/{slug}` (rate limit), UI katalog/editor/block builder + halaman publik bertema Apple HIG. Belum: block embed HTML/media upload/analytics/domain kustom.
   - Verifikasi: 12 test `microsites` lulus (total 489), frontend checks lulus, migrasi 39 sukses
+
+- [x] **Slice 23 — Automatic Notifications (Email Triggers)**: tabel `workspace_notification_settings` (migrasi 102), API `GET/PUT /api/v1/workspace/notification-settings`, web `POST /settings/email/notifications` + UI toggle di tab Email; trigger best-effort saat submission baru (email petugas via template `officer_notification` + tanda terima responden via `respondent_receipt`) dan review approve/reject (email update ke responden), semua lewat outbox + queue job; test `notifications_auto`; alias query `/responses?asset=`; fix flaky test `document_issuance_view` (travel_to sebelum submit pertama). Belum: Telegram/WhatsApp, notif petugas saat review, retry manual, pengiriman nyata tanpa Resend.
+  - Verifikasi: 8 test `notifications_auto` lulus (total 497), frontend checks lulus, migrasi 40 sukses
 
 ## 3. Ceklis per Domain Blueprint
 

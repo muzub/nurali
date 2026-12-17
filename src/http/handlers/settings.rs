@@ -6,11 +6,13 @@ use laravel::rate_limit::{self, Limit};
 
 use crate::auth::{PERM_SETTINGS, PERM_USERS, Principal};
 use crate::dto::auth_security::ChangePasswordRequest;
+use crate::dto::notifications::{NotificationSettingsDto, UpdateNotificationSettingsRequest};
 use crate::dto::sample_data::SampleDataStatusDto;
 use crate::dto::workspace_settings::{
     SetFeatureInput, UpdateFeatureRequest, UpdateWorkspaceSettingsInput, UpdateWorkspaceSettingsRequest,
 };
 use crate::http::handlers::api_tokens_support::decode_create_request;
+use crate::http::handlers::master_data_support::decode_json;
 use crate::http::handlers::message_templates_support::decode_save_request;
 use crate::http::handlers::{document_support, operations_support, sample_data_support};
 use crate::services::{
@@ -273,6 +275,21 @@ pub async fn send_test_email(Authenticated(principal): Authenticated<Principal>)
     Ok(Redirect::to("/settings/email"))
 }
 
+pub async fn update_notification_settings(
+    Authenticated(principal): Authenticated<Principal>,
+    body: Bytes,
+) -> laravel::Result<Redirect> {
+    let auth = principal.auth_user();
+    let request: UpdateNotificationSettingsRequest = decode_json(body.as_ref()).map_err(web_validation)?;
+    notifications::update_settings(&auth, request.into())
+        .await
+        .map_err(web_validation)?;
+
+    inertia::flash("toast", "Pengaturan notifikasi disimpan.")?;
+
+    Ok(Redirect::to("/settings/email"))
+}
+
 async fn render_settings(principal: Principal, tab: &str) -> laravel::Result<Page> {
     let auth = principal.auth_user();
     let settings = workspace_settings::get(&auth).await?;
@@ -304,6 +321,19 @@ async fn render_settings(principal: Principal, tab: &str) -> laravel::Result<Pag
         SampleDataStatusDto::default()
     };
     let email_settings = notifications::mail_settings().await;
+    let notification_settings = if auth.has_permission(PERM_SETTINGS) {
+        match notifications::get_settings(&auth).await {
+            Ok(settings) => settings,
+            Err(error) => {
+                if !matches!(error, AppError::Forbidden) {
+                    tracing::warn!(%error, "notification settings could not be loaded for settings");
+                }
+                NotificationSettingsDto::default()
+            }
+        }
+    } else {
+        NotificationSettingsDto::default()
+    };
     let email_outbox = if auth.has_permission(PERM_SETTINGS) {
         notifications::list_outbox(&auth, Some(50))
             .await
@@ -344,6 +374,7 @@ async fn render_settings(principal: Principal, tab: &str) -> laravel::Result<Pag
             abilities,
             sample_data,
             email_settings,
+            notification_settings,
             email_outbox,
             audit_events,
             api_tokens,

@@ -2,7 +2,7 @@ import type { ApiToken } from './apiTokens';
 import type { AuditEvent } from './audit';
 import type { DocumentSettings } from './documents';
 import type { MessageTemplatesDocument } from './messageTemplates';
-import type { EmailOutboxItem, EmailSettings } from './notifications';
+import type { EmailOutboxItem, EmailSettings, NotificationSettings } from './notifications';
 import type { MaintenanceSnapshot, SystemHealth } from './operations';
 import type { Role } from './role';
 
@@ -60,6 +60,7 @@ export interface SettingsIndexProps {
     sample_data?: SampleDataStatus;
     email_settings?: EmailSettings;
     email_outbox?: EmailOutboxItem[];
+    notification_settings?: NotificationSettings;
     system_health?: SystemHealth;
     maintenance?: MaintenanceSnapshot;
     audit_events?: AuditEvent[];

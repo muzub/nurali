@@ -20,7 +20,13 @@ pub async fn index(
     let auth = principal.auth_user();
     page_service::ensure_responses_permission(&auth)?;
     let pages = page_service::list_pages(&auth).await?.pages;
-    let selected_page_id = match query.page.as_deref().map(str::trim).filter(|value| !value.is_empty()) {
+    let selected_page_id = match query
+        .page
+        .as_deref()
+        .or(query.asset.as_deref())
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    {
         Some(raw) => Some(parse_uuid(raw)?),
         None => None,
     };

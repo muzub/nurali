@@ -696,6 +696,7 @@ async fn document_view_lists_active_templates_sorted_and_redacts_history_metadat
 #[laravel::test]
 async fn document_view_recommends_template_and_suggests_workspace_year_number(app: Application) -> laravel::Result<()> {
     seed_demo(&app).await;
+    app.travel_to(ts("2026-12-17T05:00:00Z"));
     let workspace_id = demo_id(DEMO_WORKSPACE_ID);
     create_api_token(demo_id(DEMO_EDITOR_ID), workspace_id, "view-reco-editor-token").await?;
     let page_body = json!({
@@ -740,7 +741,6 @@ async fn document_view_recommends_template_and_suggests_workspace_year_number(ap
         .to_owned();
     let match_id = match_template["template"]["id"].as_str().expect("match id").to_owned();
 
-    app.travel_to(ts("2026-12-17T05:00:00Z"));
     let view_url = format!("/api/v1/assets/{asset_id}/submissions/{submission_id}/documents");
     let admin_view = app.get(&view_url).token(DEMO_API_TOKEN).await;
     admin_view

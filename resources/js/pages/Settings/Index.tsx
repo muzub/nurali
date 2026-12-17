@@ -31,6 +31,7 @@ import type {
     FeatureFlag,
     MaintenanceSnapshot,
     MessageTemplatesDocument,
+    NotificationSettings,
     SampleDataStatus,
     SettingsIndexProps,
     SharedPageProps,
@@ -78,6 +79,13 @@ const EMPTY_EMAIL_SETTINGS: EmailSettings = {
     from_address: 'hello@example.com',
     from_name: 'Nuralink',
     queue_connection: 'database',
+};
+
+const EMPTY_NOTIFICATION_SETTINGS: NotificationSettings = {
+    officer_notifications_enabled: false,
+    respondent_receipt_enabled: false,
+    review_notifications_enabled: false,
+    officer_recipients: '',
 };
 
 const EMPTY_SYSTEM_HEALTH: SystemHealth = {
@@ -195,6 +203,7 @@ export default function Settings({
     sample_data,
     email_settings,
     email_outbox,
+    notification_settings,
     system_health,
     maintenance,
     audit_events,
@@ -216,6 +225,7 @@ export default function Settings({
     const sampleData = sample_data ?? EMPTY_SAMPLE_DATA;
     const emailSettings = email_settings ?? EMPTY_EMAIL_SETTINGS;
     const emailOutbox: EmailOutboxItem[] = email_outbox ?? [];
+    const notificationSettings = notification_settings ?? EMPTY_NOTIFICATION_SETTINGS;
     const systemHealth = system_health ?? EMPTY_SYSTEM_HEALTH;
     const maintenanceState = maintenance ?? EMPTY_MAINTENANCE;
     const currentRole = page.props.auth?.user?.role_id ?? '';
@@ -490,6 +500,7 @@ export default function Settings({
                             items={emailOutbox}
                             canManage={canManageEmail}
                             timezone={settings.timezone}
+                            notificationSettings={notificationSettings}
                         />
                     </div>
                 ) : activeTab === 'health' ? (

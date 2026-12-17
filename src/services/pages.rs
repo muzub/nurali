@@ -17,6 +17,7 @@ use crate::dto::pages::{
     UpdatePageDraftInput,
 };
 use crate::dto::shortlinks::AssetDto;
+use crate::services::notifications;
 use crate::support::AppError;
 
 const ALLOWED_FIELD_TYPES: &[&str] = &[
@@ -1589,7 +1590,7 @@ pub async fn submit_page(
     idempotency_key: Option<&str>,
     ctx: SubmissionContext,
 ) -> Result<SubmitResponseDto, AppError> {
-    let (_public_page, settings, fields, asset_id, workspace_id, project_id, _owner, version, _title) =
+    let (public_page, settings, fields, asset_id, workspace_id, project_id, _owner, version, title) =
         load_public_page(slug).await?;
     if !settings.collect_responses {
         return Err(AppError::FormClosed);
@@ -1704,6 +1705,22 @@ pub async fn submit_page(
             None => AppError::Internal("submission insert failed".to_owned()),
         });
     };
+
+    if let Err(error) = notifications::notify_submission_created(notifications::SubmissionNotificationContext {
+        workspace_id,
+        asset_id,
+        submission_id,
+        page_title: title,
+        slug: public_page.slug,
+        receipt_number: receipt_number.clone(),
+        submitted_at,
+        fields,
+        answers: answers_stored,
+    })
+    .await
+    {
+        tracing::warn!(%error, "submission notification failed");
+    }
 
     Ok(SubmitResponseDto {
         success: true,
@@ -1937,7 +1954,104 @@ pub async fn review_submission(
         return Err(AppError::ReviewConflict);
     }
 
+    if matches!(action.as_str(), "approve" | "reject") {
+        let reason = if action == "reject" { new_reason.as_str() } else { "" };
+        notify_review_decision(workspace_id, asset_id, &asset, &row, &new_status, reason).await;
+    }
+
     get_submission(auth, asset_id, submission_id).await
+}
+
+async fn notify_review_decision(
+    workspace_id: Uuid,
+    asset_id: Uuid,
+    asset: &AssetDto,
+    row: &SubmissionRow,
+    new_status: &str,
+    reason: &str,
+) {
+    match notifications::load_settings_for_workspace(workspace_id).await {
+        Ok(settings) if settings.review_notifications_enabled => {}
+        Ok(_) => return,
+        Err(error) => {
+            tracing::warn!(%error, "review notification settings could not be loaded");
+            return;
+        }
+    }
+
+    let answers = match parse_json_column::<BTreeMap<String, SubmissionAnswerDto>>(&row.answers, "submission answers") {
+        Ok(answers) => answers,
+        Err(error) => {
+            tracing::warn!(%error, "review notification skipped: submission answers could not be parsed");
+            return;
+        }
+    };
+    let fields = load_review_notification_fields(asset_id, row.version).await;
+    let context = notifications::ReviewNotificationContext {
+        workspace_id,
+        page_title: asset.title.clone(),
+        slug: asset.slug.clone(),
+        receipt_number: row.receipt_number.clone(),
+        status: new_status.to_owned(),
+        reason: reason.to_owned(),
+        fields,
+        answers,
+    };
+    if let Err(error) = notifications::notify_review_updated(context).await {
+        tracing::warn!(%error, "review notification failed");
+    }
+}
+
+#[derive(db::FromRow)]
+struct PublishedFieldsRow {
+    fields_snapshot: String,
+}
+
+async fn load_review_notification_fields(asset_id: Uuid, version: i32) -> Vec<FieldDto> {
+    let mut snapshot: Option<String> = match db::query!(
+        "SELECT fields_snapshot::text AS fields_snapshot
+         FROM asset_published_versions
+         WHERE asset_id = {asset_id} AND version = {version}
+         LIMIT 1"
+    )
+    .select_one_as::<PublishedFieldsRow>()
+    .await
+    {
+        Ok(row) => row.map(|row| row.fields_snapshot),
+        Err(error) => {
+            tracing::warn!(%error, "submitted page version could not be loaded for review notification");
+            None
+        }
+    };
+    if snapshot.is_none() {
+        snapshot = match db::query!(
+            "SELECT fields_snapshot::text AS fields_snapshot
+             FROM asset_published_versions
+             WHERE asset_id = {asset_id} AND status = 'active'
+             ORDER BY published_at DESC, id DESC
+             LIMIT 1"
+        )
+        .select_one_as::<PublishedFieldsRow>()
+        .await
+        {
+            Ok(row) => row.map(|row| row.fields_snapshot),
+            Err(error) => {
+                tracing::warn!(%error, "active published page could not be loaded for review notification");
+                None
+            }
+        };
+    }
+
+    let Some(snapshot) = snapshot else {
+        return Vec::new();
+    };
+    match serde_json::from_str::<Vec<FieldDto>>(&snapshot) {
+        Ok(fields) => fields,
+        Err(error) => {
+            tracing::warn!(%error, "published page fields could not be parsed for review notification");
+            Vec::new()
+        }
+    }
 }
 
 pub async fn review_submission_by_id(
