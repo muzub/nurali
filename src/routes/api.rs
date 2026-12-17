@@ -5,12 +5,14 @@ use serde_json::json;
 
 use crate::auth::ApiTokens;
 use crate::http::handlers::api::{
-    api_tokens, assets, audit, document_issuance, documents, invitations, library, master_data, message_templates,
-    pages, projects, public_links, public_pages, reports, roles, submissions, workspace_settings, workspace_users,
+    api_tokens, assets, audit, document_issuance, documents, google_auth, invitations, library, master_data,
+    message_templates, pages, projects, public_links, public_pages, reports, roles, submissions, workspace_settings,
+    workspace_users,
 };
 
 pub fn routes(route: &mut Router) {
     route.get("/version", async || Json(json!({ "laravel": laravel::VERSION })));
+    route.get("/auth/google/status", google_auth::status);
 
     route.middleware(Authenticate::via::<ApiTokens>()).group(|route| {
         route.get("/projects", projects::index);

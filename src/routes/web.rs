@@ -3,7 +3,7 @@ use laravel::http::middleware::LimitBody;
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    auth, document_issuance, documents, invitations, library, links, master_data, pages, people_users,
+    auth, document_issuance, documents, google_auth, invitations, library, links, master_data, pages, people_users,
     project_archives, projects, public_pages, reports, responses, roles, settings,
 };
 
@@ -13,6 +13,8 @@ pub fn routes(route: &mut Router) {
     route.middleware(RedirectIfAuthenticated).group(|route| {
         route.get("/login", auth::show_login);
         route.post("/login", auth::login);
+        route.get("/auth/google/redirect", google_auth::redirect);
+        route.get("/auth/google/callback", google_auth::callback);
     });
 
     route.middleware(Authenticate).group(|route| {

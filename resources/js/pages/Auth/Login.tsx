@@ -1,11 +1,31 @@
-import { Form, Head } from '@inertiajs/react';
+import { Form, Head, usePage } from '@inertiajs/react';
 
 import { buttonClasses } from '../../components/ui/Button';
+import type { SharedPageProps } from '../../types';
 
 const inputClasses =
     'h-11 w-full rounded-lg border border-line bg-white px-3 text-sm text-ink placeholder:text-muted/70 transition-colors focus:border-focus focus:outline-2 focus:outline-offset-0 focus:outline-focus/40';
 
+const GOOGLE_AUTH_ERROR_MESSAGES: Record<string, string> = {
+    invalid_state: 'Sesi login Google tidak valid atau sudah kedaluwarsa. Silakan coba lagi.',
+    access_denied: 'Akses Google dibatalkan.',
+    provider_error: 'Gagal memproses login Google. Silakan coba lagi.',
+    domain_rejected: 'Akun Google Anda tidak diizinkan untuk workspace ini.',
+    account_not_linked: 'Akun Google ini belum terhubung ke anggota workspace aktif.',
+    google_unavailable: 'Login Google belum dikonfigurasi atau tidak aktif.',
+};
+
+const GOOGLE_AUTH_ERROR_FALLBACK = 'Gagal masuk dengan Google. Silakan coba lagi.';
+
 export default function Login() {
+    const page = usePage<SharedPageProps>();
+    const googleAuth = page.props.google_auth;
+    const googleAuthError = page.props.google_auth_error;
+    const googleErrorMessage = googleAuthError
+        ? (GOOGLE_AUTH_ERROR_MESSAGES[googleAuthError] ?? GOOGLE_AUTH_ERROR_FALLBACK)
+        : null;
+    const showGoogleSignIn = Boolean(googleAuth?.configured && googleAuth?.enabled);
+
     return (
         <>
             <Head title="Masuk · Nuralink" />
@@ -47,7 +67,20 @@ export default function Login() {
                         <h1 className="font-display text-2xl font-extrabold tracking-tight">Masuk</h1>
                         <p className="mt-1 text-sm text-muted">Gunakan email dan kata sandi akun workspace Anda.</p>
 
-                        <Form action="/login" method="post" className="mt-6 flex flex-col gap-4">
+                        {googleErrorMessage ? (
+                            <div
+                                role="alert"
+                                className="mt-6 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs leading-relaxed text-rose-800"
+                            >
+                                {googleErrorMessage}
+                            </div>
+                        ) : null}
+
+                        <Form
+                            action="/login"
+                            method="post"
+                            className={`${googleErrorMessage ? 'mt-4' : 'mt-6'} flex flex-col gap-4`}
+                        >
                             {({ errors, processing }) => (
                                 <>
                                     <div className="flex flex-col gap-1.5">
@@ -106,6 +139,22 @@ export default function Login() {
                                 </>
                             )}
                         </Form>
+
+                        {showGoogleSignIn ? (
+                            <>
+                                <div className="mt-5 flex items-center gap-3" aria-hidden="true">
+                                    <span className="h-px flex-1 bg-line" />
+                                    <span className="text-xs font-medium text-muted">atau</span>
+                                    <span className="h-px flex-1 bg-line" />
+                                </div>
+                                <a
+                                    href="/auth/google/redirect"
+                                    className={buttonClasses('secondary', 'md', 'mt-4 h-11 w-full')}
+                                >
+                                    Masuk dengan Google
+                                </a>
+                            </>
+                        ) : null}
 
                         <div className="mt-6 rounded-xl border border-line bg-canvas px-4 py-3 text-xs leading-relaxed text-muted">
                             <span className="font-semibold text-ink">Akun demo lokal:</span> admin@nuralink.test ·

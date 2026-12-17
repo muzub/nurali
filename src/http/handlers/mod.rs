@@ -4,6 +4,7 @@ pub mod auth;
 pub mod document_issuance;
 pub mod document_support;
 pub mod documents;
+pub mod google_auth;
 pub mod invitations;
 pub mod library;
 pub mod library_support;

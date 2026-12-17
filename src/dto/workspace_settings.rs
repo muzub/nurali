@@ -43,6 +43,10 @@ pub struct UpdateWorkspaceSettingsInput {
     pub name: Option<String>,
     pub timezone: Option<String>,
     pub default_role_id: Option<String>,
+    pub google_auth_allowed_domain: Option<String>,
+    pub google_oauth_client_id: Option<String>,
+    pub google_oauth_client_secret: Option<String>,
+    pub google_oauth_redirect_uri: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -59,6 +63,14 @@ pub struct UpdateWorkspaceSettingsRequest {
     pub timezone: Sometimes<Option<String>>,
     #[validate(max_length(64))]
     pub default_role_id: Sometimes<Option<String>>,
+    #[validate(max_length(1024))]
+    pub google_auth_allowed_domain: Sometimes<Option<String>>,
+    #[validate(max_length(512))]
+    pub google_oauth_client_id: Sometimes<Option<String>>,
+    #[validate(max_length(512))]
+    pub google_oauth_client_secret: Sometimes<Option<String>>,
+    #[validate(max_length(2048))]
+    pub google_oauth_redirect_uri: Sometimes<Option<String>>,
 }
 
 impl From<UpdateWorkspaceSettingsRequest> for UpdateWorkspaceSettingsInput {
@@ -67,6 +79,10 @@ impl From<UpdateWorkspaceSettingsRequest> for UpdateWorkspaceSettingsInput {
             name: sent_value(request.name),
             timezone: sent_value(request.timezone),
             default_role_id: sent_value(request.default_role_id),
+            google_auth_allowed_domain: sent_value(request.google_auth_allowed_domain),
+            google_oauth_client_id: sent_value(request.google_oauth_client_id),
+            google_oauth_client_secret: sent_value(request.google_oauth_client_secret),
+            google_oauth_redirect_uri: sent_value(request.google_oauth_redirect_uri),
         }
     }
 }

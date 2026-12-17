@@ -182,6 +182,14 @@ pub async fn update(auth: &AuthUser, input: UpdateWorkspaceSettingsInput) -> Res
         return Err(AppError::Forbidden);
     }
 
+    let touches_google = input.google_auth_allowed_domain.is_some()
+        || input.google_oauth_client_id.is_some()
+        || input.google_oauth_client_secret.is_some()
+        || input.google_oauth_redirect_uri.is_some();
+    if touches_google && auth.role_id != ROLE_SUPER_ADMIN {
+        return Err(AppError::Forbidden);
+    }
+
     let workspace_id = auth.workspace_id;
     let current = find_workspace(workspace_id).await?.ok_or(AppError::WorkspaceNotFound)?;
 
@@ -197,12 +205,35 @@ pub async fn update(auth: &AuthUser, input: UpdateWorkspaceSettingsInput) -> Res
 
     let new_default_role_id = match input.default_role_id.as_deref() {
         Some(raw) => validate_default_role(workspace_id, raw).await?,
-        None => current.default_role_id.unwrap_or_default(),
+        None => current.default_role_id.clone().unwrap_or_default(),
     };
+
+    let new_google_auth_allowed_domain = match input.google_auth_allowed_domain.as_deref() {
+        Some(raw) => normalize_google_auth_domain(raw)?,
+        None => current.google_auth_allowed_domain.clone(),
+    };
+
+    let touches_oauth_config = input.google_oauth_client_id.is_some()
+        || input.google_oauth_client_secret.is_some()
+        || input.google_oauth_redirect_uri.is_some();
+    let (new_google_oauth_client_id, new_google_oauth_client_secret_enc, new_google_oauth_redirect_uri) =
+        if touches_oauth_config {
+            resolve_google_oauth_config(&current, &input)?
+        } else {
+            (
+                current.google_oauth_client_id.clone(),
+                current.google_oauth_client_secret_enc.clone(),
+                current.google_oauth_redirect_uri.clone(),
+            )
+        };
 
     db::query!(
         "UPDATE workspaces
          SET name = {new_name}, timezone = {new_timezone}, default_role_id = {new_default_role_id},
+             google_auth_allowed_domain = {new_google_auth_allowed_domain},
+             google_oauth_client_id = {new_google_oauth_client_id},
+             google_oauth_client_secret_enc = {new_google_oauth_client_secret_enc},
+             google_oauth_redirect_uri = {new_google_oauth_redirect_uri},
              updated_at = now()
          WHERE id = {workspace_id}"
     )
@@ -219,6 +250,160 @@ pub async fn update(auth: &AuthUser, input: UpdateWorkspaceSettingsInput) -> Res
     )
     .await;
     Ok(updated)
+}
+
+pub fn normalize_google_auth_domain(raw: &str) -> Result<String, AppError> {
+    let entries: Vec<String> = raw
+        .split(',')
+        .filter_map(|part| {
+            let lowered = part.trim().to_lowercase();
+            let stripped = lowered.strip_prefix('@').unwrap_or(&lowered);
+            (!stripped.is_empty()).then(|| stripped.to_owned())
+        })
+        .collect();
+
+    if entries.iter().any(|entry| entry == "*") {
+        return Ok("*".to_owned());
+    }
+
+    let mut normalized: Vec<String> = Vec::new();
+    for entry in entries {
+        validate_google_auth_domain_entry(&entry)?;
+        if !normalized.contains(&entry) {
+            normalized.push(entry);
+        }
+    }
+
+    let joined = normalized.join(",");
+    if joined.len() > 253 {
+        return Err(google_domain_error(
+            "google auth allowed domain list may not be greater than 253 characters",
+        ));
+    }
+
+    Ok(joined)
+}
+
+fn validate_google_auth_domain_entry(entry: &str) -> Result<(), AppError> {
+    if entry
+        .chars()
+        .any(|character| character.is_whitespace() || character == '@')
+    {
+        return Err(google_domain_error("invalid google auth allowed domain"));
+    }
+    if !entry.contains('.') {
+        return Err(google_domain_error("invalid google auth allowed domain"));
+    }
+    for label in entry.split('.') {
+        if label.is_empty()
+            || label.len() > 63
+            || label.starts_with('-')
+            || label.ends_with('-')
+            || !label
+                .chars()
+                .all(|character| character.is_ascii_alphanumeric() || character == '-')
+        {
+            return Err(google_domain_error("invalid google auth allowed domain"));
+        }
+    }
+
+    Ok(())
+}
+
+fn google_domain_error(message: &str) -> AppError {
+    AppError::Validation {
+        field: "google_auth_allowed_domain",
+        message: message.to_owned(),
+    }
+}
+
+fn resolve_google_oauth_config(
+    current: &WorkspaceSettingsRow,
+    input: &UpdateWorkspaceSettingsInput,
+) -> Result<(String, String, String), AppError> {
+    let new_client_id = match input.google_oauth_client_id.as_deref() {
+        Some(raw) => raw.trim().to_owned(),
+        None => current.google_oauth_client_id.clone(),
+    };
+
+    if new_client_id.trim().is_empty() {
+        return Ok((String::new(), String::new(), String::new()));
+    }
+
+    let secret_enc = match input
+        .google_oauth_client_secret
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    {
+        Some(secret) => laravel::crypt::encrypt_string(secret)?,
+        None => current.google_oauth_client_secret_enc.clone(),
+    };
+    if secret_enc.trim().is_empty() {
+        return Err(AppError::Validation {
+            field: "google_oauth_client_secret",
+            message: "google oauth client secret is required".to_owned(),
+        });
+    }
+
+    let redirect_uri = match input
+        .google_oauth_redirect_uri
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    {
+        Some(value) => value.to_owned(),
+        None => {
+            let current_redirect = current.google_oauth_redirect_uri.trim();
+            if current_redirect.is_empty() {
+                default_google_oauth_redirect_uri()
+            } else {
+                current_redirect.to_owned()
+            }
+        }
+    };
+    validate_google_oauth_redirect_uri(&redirect_uri)?;
+
+    Ok((new_client_id, secret_enc, redirect_uri))
+}
+
+fn default_google_oauth_redirect_uri() -> String {
+    let app_url = laravel::config().app.url.trim().trim_end_matches('/').to_owned();
+    format!("{app_url}/auth/google/callback")
+}
+
+fn validate_google_oauth_redirect_uri(raw: &str) -> Result<(), AppError> {
+    let invalid = || AppError::Validation {
+        field: "google_oauth_redirect_uri",
+        message: "invalid google oauth redirect uri".to_owned(),
+    };
+
+    let url = url::Url::parse(raw).map_err(|_| invalid())?;
+    if !matches!(url.scheme(), "http" | "https") {
+        return Err(invalid());
+    }
+    let Some(host) = url.host_str().filter(|host| !host.is_empty()) else {
+        return Err(invalid());
+    };
+    if !url.username().is_empty() || url.password().is_some() {
+        return Err(invalid());
+    }
+    if url.query().is_some() || url.fragment().is_some() {
+        return Err(invalid());
+    }
+    if url.path() != "/auth/google/callback" {
+        return Err(invalid());
+    }
+
+    if let Ok(app_url) = url::Url::parse(&laravel::config().app.url)
+        && !app_url.scheme().is_empty()
+        && let Some(app_host) = app_url.host_str().filter(|host| !host.is_empty())
+        && (!url.scheme().eq_ignore_ascii_case(app_url.scheme()) || !host.eq_ignore_ascii_case(app_host))
+    {
+        return Err(invalid());
+    }
+
+    Ok(())
 }
 
 pub async fn list_features(auth: &AuthUser) -> Result<FeatureListDto, AppError> {

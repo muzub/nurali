@@ -9,6 +9,12 @@ export interface AuthUser {
     permissions: string[];
 }
 
+export interface GoogleAuthShared {
+    configured: boolean;
+    enabled: boolean;
+    allowed_domain: string;
+}
+
 // Shared Inertia props from `HandleInertiaRequests::share`.
 export interface SharedPageProps {
     name: string;
@@ -16,5 +22,7 @@ export interface SharedPageProps {
     auth: {
         user: AuthUser | null;
     };
+    google_auth?: GoogleAuthShared;
+    google_auth_error?: string | null;
     [key: string]: unknown;
 }

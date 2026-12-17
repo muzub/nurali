@@ -3,6 +3,7 @@ pub mod audit;
 pub mod document_docx;
 pub mod document_issuance;
 pub mod documents;
+pub mod google_auth;
 pub mod invitations;
 pub mod library;
 pub mod master_data;

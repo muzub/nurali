@@ -1,4 +1,4 @@
-import { Head, router, useForm } from '@inertiajs/react';
+import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useState, type FormEvent } from 'react';
 
 import ApiTokensPanel from '../../components/settings/ApiTokensPanel';
@@ -18,7 +18,13 @@ import {
     type SettingsFormErrors,
     type SettingsFormValues,
 } from '../../schemas/settings';
-import type { DocumentSettings, FeatureFlag, MessageTemplatesDocument, SettingsIndexProps } from '../../types';
+import type {
+    DocumentSettings,
+    FeatureFlag,
+    MessageTemplatesDocument,
+    SettingsIndexProps,
+    SharedPageProps,
+} from '../../types';
 
 type SettingsTab = 'general' | 'features' | 'templates' | 'documents' | 'audit' | 'api-tokens';
 
@@ -88,8 +94,8 @@ export default function Settings({
     }, [tab]);
 
     const googleOAuthConfigured =
-        settings.google_oauth_client_secret_set &&
         settings.google_oauth_client_id.trim() !== '' &&
+        settings.google_oauth_client_secret_set &&
         settings.google_oauth_redirect_uri.trim() !== '';
 
     const updatedAt = formatUpdatedAt(settings.updated_at, settings.timezone);
@@ -434,9 +440,73 @@ function GoogleIntegrationCard({
     settings: SettingsIndexProps['settings'];
     configured: boolean;
 }) {
-    const clientId = settings.google_oauth_client_id.trim() || '—';
-    const redirectUri = settings.google_oauth_redirect_uri.trim() || '—';
-    const allowedDomain = settings.google_auth_allowed_domain.trim() || '—';
+    const page = usePage<SharedPageProps>();
+    const isSuperAdmin = page.props.auth?.user?.role_id === 'super_admin';
+
+    const [origin, setOrigin] = useState('');
+    const [allowedDomain, setAllowedDomain] = useState(settings.google_auth_allowed_domain);
+    const [clientId, setClientId] = useState(settings.google_oauth_client_id);
+    const [clientSecret, setClientSecret] = useState('');
+    const [redirectUri, setRedirectUri] = useState(settings.google_oauth_redirect_uri);
+    const [processing, setProcessing] = useState(false);
+    const [errors, setErrors] = useState<Record<string, string>>({});
+
+    useEffect(() => {
+        setOrigin(window.location.origin);
+    }, []);
+
+    useEffect(() => {
+        setAllowedDomain(settings.google_auth_allowed_domain);
+        setClientId(settings.google_oauth_client_id);
+        setClientSecret('');
+        setRedirectUri(settings.google_oauth_redirect_uri);
+        setErrors({});
+    }, [
+        settings.google_auth_allowed_domain,
+        settings.google_oauth_client_id,
+        settings.google_oauth_client_secret_set,
+        settings.google_oauth_redirect_uri,
+        settings.updated_at,
+    ]);
+
+    const savedEffectiveDomain = settings.google_auth_allowed_domain.trim() || 'ui.ac.id';
+    const editedEffectiveDomain = allowedDomain.trim() || 'ui.ac.id';
+    const callbackPlaceholder = `${origin}/auth/google/callback`;
+
+    function handleSubmit(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+
+        if (!isSuperAdmin || processing) {
+            return;
+        }
+
+        const secret = clientSecret.trim();
+        const payload: Record<string, string> = {
+            google_auth_allowed_domain: allowedDomain.trim(),
+            google_oauth_client_id: clientId.trim(),
+            google_oauth_redirect_uri: redirectUri.trim(),
+        };
+
+        if (secret !== '') {
+            payload.google_oauth_client_secret = secret;
+        }
+
+        router.patch('/settings', payload, {
+            preserveScroll: true,
+            onStart: () => {
+                setProcessing(true);
+                setErrors({});
+            },
+            onFinish: () => setProcessing(false),
+            onSuccess: () => {
+                setClientSecret('');
+                setErrors({});
+            },
+            onError: (nextErrors) => {
+                setErrors(nextErrors as Record<string, string>);
+            },
+        });
+    }
 
     return (
         <aside
@@ -447,7 +517,7 @@ function GoogleIntegrationCard({
                 <div>
                     <h2 className="font-display text-base font-bold text-ink">Integrasi Google</h2>
                     <p className="mt-1 text-xs leading-relaxed text-muted">
-                        Status konfigurasi OAuth workspace untuk login Google.
+                        Konfigurasi OAuth workspace untuk login Google.
                     </p>
                 </div>
                 <Badge tone={configured ? 'success' : 'warning'}>
@@ -455,24 +525,118 @@ function GoogleIntegrationCard({
                 </Badge>
             </div>
 
-            <dl className="mt-4 flex flex-col gap-3 border-t border-line/70 pt-4">
-                <div className="flex flex-col gap-0.5">
-                    <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">Client ID</dt>
-                    <dd className="font-mono text-xs break-all text-ink/85">{clientId}</dd>
-                </div>
-                <div className="flex flex-col gap-0.5">
-                    <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">Redirect URI</dt>
-                    <dd className="font-mono text-xs break-all text-ink/85">{redirectUri}</dd>
-                </div>
-                <div className="flex flex-col gap-0.5">
-                    <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">Allowed domain</dt>
-                    <dd className="font-mono text-xs break-all text-ink/85">{allowedDomain}</dd>
-                </div>
-            </dl>
+            {isSuperAdmin ? (
+                <form
+                    onSubmit={handleSubmit}
+                    noValidate
+                    className="mt-4 flex flex-col gap-4 border-t border-line/70 pt-4"
+                >
+                    <TextField
+                        id="settings-google-allowed-domain"
+                        label="Allowed domain"
+                        placeholder="ui.ac.id"
+                        value={allowedDomain}
+                        onChange={(event) => setAllowedDomain(event.target.value)}
+                        error={errors.google_auth_allowed_domain}
+                        hint="Kosong = default ui.ac.id; pisahkan beberapa domain dengan koma; * untuk semua domain"
+                        disabled={processing}
+                        autoComplete="off"
+                        spellCheck={false}
+                        className="font-mono"
+                    />
 
-            <p className="mt-4 rounded-xl border border-line bg-canvas px-3 py-2.5 text-xs leading-relaxed text-muted">
-                Konfigurasi OAuth Google dikelola pada fase berikutnya.
-            </p>
+                    <TextField
+                        id="settings-google-client-id"
+                        label="Client ID"
+                        placeholder="xxxx.apps.googleusercontent.com"
+                        value={clientId}
+                        onChange={(event) => setClientId(event.target.value)}
+                        error={errors.google_oauth_client_id}
+                        disabled={processing}
+                        autoComplete="off"
+                        spellCheck={false}
+                        className="font-mono"
+                    />
+
+                    <TextField
+                        id="settings-google-client-secret"
+                        label="Client secret"
+                        type="password"
+                        placeholder={
+                            settings.google_oauth_client_secret_set
+                                ? 'Tersimpan — kosongkan untuk mempertahankan'
+                                : 'Belum diisi'
+                        }
+                        value={clientSecret}
+                        onChange={(event) => setClientSecret(event.target.value)}
+                        error={errors.google_oauth_client_secret}
+                        disabled={processing}
+                        autoComplete="new-password"
+                    />
+
+                    <TextField
+                        id="settings-google-redirect-uri"
+                        label="Redirect URI"
+                        placeholder={callbackPlaceholder}
+                        value={redirectUri}
+                        onChange={(event) => setRedirectUri(event.target.value)}
+                        error={errors.google_oauth_redirect_uri}
+                        hint="Harus berakhiran /auth/google/callback dan cocok dengan APP_URL"
+                        disabled={processing}
+                        autoComplete="off"
+                        spellCheck={false}
+                        className="font-mono"
+                    />
+
+                    <p className="text-xs leading-relaxed text-muted">
+                        Allowed domain efektif:{' '}
+                        <span className="font-mono break-all text-ink/85">{editedEffectiveDomain}</span>
+                    </p>
+
+                    <div className="flex items-center gap-2 pt-1">
+                        <Button type="submit" disabled={processing}>
+                            {processing ? 'Menyimpan…' : 'Simpan konfigurasi Google'}
+                        </Button>
+                    </div>
+                </form>
+            ) : (
+                <>
+                    <dl className="mt-4 flex flex-col gap-3 border-t border-line/70 pt-4">
+                        <div className="flex flex-col gap-0.5">
+                            <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">Client ID</dt>
+                            <dd className="font-mono text-xs break-all text-ink/85">
+                                {settings.google_oauth_client_id.trim() || '—'}
+                            </dd>
+                        </div>
+                        <div className="flex flex-col gap-0.5">
+                            <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">
+                                Client secret
+                            </dt>
+                            <dd className="font-mono text-xs break-all text-ink/85">
+                                {settings.google_oauth_client_secret_set ? 'Tersimpan' : 'Belum diisi'}
+                            </dd>
+                        </div>
+                        <div className="flex flex-col gap-0.5">
+                            <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">
+                                Redirect URI
+                            </dt>
+                            <dd className="font-mono text-xs break-all text-ink/85">
+                                {settings.google_oauth_redirect_uri.trim() || '—'}
+                            </dd>
+                        </div>
+                        <div className="flex flex-col gap-0.5">
+                            <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">
+                                Allowed domain
+                            </dt>
+                            <dd className="font-mono text-xs break-all text-ink/85">{savedEffectiveDomain}</dd>
+                        </div>
+                    </dl>
+
+                    <p className="mt-4 rounded-xl border border-line bg-canvas px-3 py-2.5 text-xs leading-relaxed text-muted">
+                        Hanya Super Admin yang dapat mengubah konfigurasi OAuth Google.
+                    </p>
+                </>
+            )}
         </aside>
     );
 }

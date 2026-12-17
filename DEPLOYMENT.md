@@ -148,6 +148,10 @@ curl -fsS http://127.0.0.1:8000/up   # OK
 
 - Health check ini membuktikan proses hidup dan aplikasi bisa boot, **bukan** kesiapan database untuk query bisnis. Pantau juga `/login` dan log error; pertimbangkan monitoring eksternal (uptime probe ke `/up` via reverse proxy atau langsung ke port lokal).
 
+### Login Google (opsional)
+
+Login Google dapat dikonfigurasi per workspace oleh `super_admin` di **Settings → General → Integrasi Google** (Client ID, Client secret write-only yang dienkripsi dengan `APP_KEY`, Allowed domain, Redirect URI) lalu aktifkan fitur `googleSignIn` di tab Features. Redirect URI harus `https://domain-anda/auth/google/callback` dan didaftarkan di Google Cloud Console. Alternatif fallback server: isi `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` di `.env.production`. Login hanya untuk anggota workspace aktif yang email Google-nya terverifikasi dan sesuai allowed domain (default `ui.ac.id`; `*` untuk semua; `gmail.com` exempt dari klaim `hd`). Sesi web memakai `SESSION_DRIVER=database`; migrasi 097 mengubah `sessions.user_id` menjadi `uuid` agar sesi user UUID tersimpan benar.
+
 ## 8. Reverse proxy TLS dan header keamanan
 
 Aplikasi mendengarkan HTTP polos di `0.0.0.0:8000` di dalam jaringan container. Terminasi TLS dilakukan reverse proxy di host (atau load balancer) yang meneruskan ke `127.0.0.1:8000`.
