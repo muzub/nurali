@@ -12,6 +12,7 @@ use crate::dto::pages::{FieldDto, SubmissionAnswerDto};
 pub use crate::dto::reports::ReportDownloadDto;
 use crate::dto::reports::{ExportJobDto, ExportJobInput, ExportJobListDto, ExportJobResponseDto, ReportAbilitiesDto};
 use crate::dto::shortlinks::AssetDto;
+use crate::jobs::ProcessExportJob;
 use crate::services::pages as page_service;
 use crate::services::shortlinks as shortlink_service;
 use crate::support::AppError;
@@ -25,7 +26,6 @@ const MAX_EXPORT_CELLS: usize = 200_000;
 const MAX_EXPORT_CELL_BYTES: usize = 8 * 1024 * 1024;
 const MAX_EXPORT_OUTPUT_BYTES: usize = 32 * 1024 * 1024;
 const TOO_LARGE_ERROR: &str = "export too large";
-const ZIP_EMPTY_ERROR: &str = "No accessible submitted files found.";
 const EXPORT_FAILED_MESSAGE: &str = "Failed to export submissions";
 const EXPORT_FILE_DIR: &str = "uploads/exports";
 const PDF_ROWS_PER_PAGE: usize = 22;
@@ -322,22 +322,17 @@ pub async fn create_export_job(
         return Err(AppError::UnsupportedFormat);
     };
 
-    let (status_filter, date_from, date_to) = if format == "zip" {
-        (String::new(), None, None)
-    } else {
-        let status_filter = normalize_status_filter(input.status_filter.as_deref());
-        let date_from = parse_optional_timestamp(input.date_from.as_deref());
-        let date_to = parse_optional_timestamp(input.date_to.as_deref());
-        if let (Some(from), Some(to)) = (date_from, date_to)
-            && from > to
-        {
-            return Err(AppError::ValidationFailed {
-                field: "date_to".to_owned(),
-                message: "date_to must be after date_from".to_owned(),
-            });
-        }
-        (status_filter, date_from, date_to)
-    };
+    let status_filter = normalize_status_filter(input.status_filter.as_deref());
+    let date_from = parse_optional_timestamp(input.date_from.as_deref());
+    let date_to = parse_optional_timestamp(input.date_to.as_deref());
+    if let (Some(from), Some(to)) = (date_from, date_to)
+        && from > to
+    {
+        return Err(AppError::ValidationFailed {
+            field: "date_to".to_owned(),
+            message: "date_to must be after date_from".to_owned(),
+        });
+    }
 
     let published_snapshot = if asset.status == "Published" {
         load_published_active_snapshot(asset_id).await?
@@ -422,7 +417,10 @@ pub async fn create_export_job(
         return Err(AppError::ExportQueueFull);
     }
 
-    process_export_job(job_id).await?;
+    if let Err(error) = (ProcessExportJob { job_id }).dispatch().await {
+        let _ = mark_export_failed(job_id, EXPORT_FAILED_MESSAGE).await;
+        return Err(AppError::from(error));
+    }
     let job = find_export_job_by_id(job_id)
         .await?
         .ok_or_else(|| AppError::Internal("export job missing after creation".to_owned()))?;
@@ -637,13 +635,16 @@ fn answer_export_text(answer: Option<&SubmissionAnswerDto>, field_sensitive: boo
     format_json_value(&answer.value)
 }
 
-fn direct_answer_value<'a>(field: &FieldDto, answer: &'a SubmissionAnswerDto) -> Option<&'a Value> {
+fn direct_answer_value<'a>(
+    field: &FieldDto,
+    answer: &'a SubmissionAnswerDto,
+    include_sensitive: bool,
+) -> Option<&'a Value> {
     if answer.value.is_null()
         || answer.pin_protected
-        || answer.sensitive
-        || field.sensitive
         || field.field_type.eq_ignore_ascii_case("pin")
         || answer.field_type.eq_ignore_ascii_case("pin")
+        || ((field.sensitive || answer.sensitive) && !include_sensitive)
     {
         None
     } else {
@@ -658,6 +659,31 @@ struct DirectExportItem {
     status: String,
     created_at: String,
     answers: serde_json::Map<String, Value>,
+}
+
+fn build_direct_export_item(
+    row: &ExportSubmissionRow,
+    answers: &BTreeMap<String, SubmissionAnswerDto>,
+    export_fields: &[FieldDto],
+    include_sensitive: bool,
+) -> DirectExportItem {
+    let mut exported = serde_json::Map::new();
+    for field in export_fields {
+        let Some(answer) = answers.get(&field.id) else {
+            continue;
+        };
+        let Some(value) = direct_answer_value(field, answer, include_sensitive) else {
+            continue;
+        };
+        exported.insert(field.id.clone(), value.clone());
+    }
+    DirectExportItem {
+        id: row.id,
+        receipt_number: row.receipt_number.clone(),
+        status: row.status.clone(),
+        created_at: row.created_at.to_string(),
+        answers: exported,
+    }
 }
 
 pub async fn export_submissions_direct(
@@ -696,23 +722,7 @@ pub async fn export_submissions_direct(
         for row in rows {
             let answers: BTreeMap<String, SubmissionAnswerDto> =
                 serde_json::from_str(&row.answers).map_err(|_| AppError::ExportFailed)?;
-            let mut exported = serde_json::Map::new();
-            for field in &export_fields {
-                let Some(answer) = answers.get(&field.id) else {
-                    continue;
-                };
-                let Some(value) = direct_answer_value(field, answer) else {
-                    continue;
-                };
-                exported.insert(field.id.clone(), value.clone());
-            }
-            items.push(DirectExportItem {
-                id: row.id,
-                receipt_number: row.receipt_number,
-                status: row.status,
-                created_at: row.created_at.to_string(),
-                answers: exported,
-            });
+            items.push(build_direct_export_item(&row, &answers, &export_fields, false));
         }
         let body = serde_json::to_string_pretty(&items).map_err(|_| AppError::ExportFailed)?;
         if body.len() > MAX_EXPORT_CELL_BYTES {
@@ -743,7 +753,7 @@ pub async fn export_submissions_direct(
         for field in &export_fields {
             let value = answers
                 .get(&field.id)
-                .and_then(|answer| direct_answer_value(field, answer))
+                .and_then(|answer| direct_answer_value(field, answer, false))
                 .map(format_json_value)
                 .unwrap_or_default();
             cells.push(value);
@@ -777,6 +787,49 @@ struct ExportJobProcessRow {
     fields_snapshot: String,
 }
 
+#[derive(db::FromRow)]
+struct ExportAssetRow {
+    title: String,
+    slug: String,
+}
+
+#[derive(Serialize)]
+struct ZipManifestField<'a> {
+    id: &'a str,
+    label: &'a str,
+    #[serde(rename = "type")]
+    field_type: &'a str,
+}
+
+#[derive(Serialize)]
+struct ZipManifest<'a> {
+    schema_version: u8,
+    generated_at: String,
+    workspace_id: Uuid,
+    asset_id: Uuid,
+    asset_title: &'a str,
+    asset_slug: &'a str,
+    format: &'a str,
+    include_sensitive: bool,
+    status_filter: &'a str,
+    date_from: Option<String>,
+    date_to: Option<String>,
+    row_count: i32,
+    fields: Vec<ZipManifestField<'a>>,
+}
+
+const ZIP_README: &str = "Nuralink Export Archive
+=======================
+
+Arsip ZIP ini berisi / This ZIP archive contains:
+- manifest.json    : metadata ekspor (workspace, halaman, filter, jumlah baris) / export metadata
+- submissions.csv  : data submission dalam format CSV / submissions as CSV
+- submissions.json : data submission dalam format JSON / submissions as JSON
+
+Lampiran file submission belum tersedia pada build ini.
+Submission file attachments are not available in this build.
+";
+
 struct ExportRenderRow {
     receipt_number: String,
     created_at: Timestamp,
@@ -789,7 +842,18 @@ enum ExportOutcome {
     Failed(String),
 }
 
-async fn process_export_job(job_id: Uuid) -> Result<(), AppError> {
+pub async fn process_export_job(job_id: Uuid) -> Result<(), AppError> {
+    let claimed = db::query!(
+        "UPDATE export_jobs
+         SET status = 'processing',
+             updated_at = GREATEST(clock_timestamp(), updated_at + interval '1 microsecond')
+         WHERE id = {job_id} AND status IN ('queued', 'processing')"
+    )
+    .update()
+    .await?;
+    if claimed == 0 {
+        return Ok(());
+    }
     let job: Option<ExportJobProcessRow> = db::query!(
         "SELECT format, asset_id, workspace_id, status_filter, date_from, date_to, include_sensitive,
                 fields_snapshot::text AS fields_snapshot
@@ -812,7 +876,7 @@ async fn process_export_job(job_id: Uuid) -> Result<(), AppError> {
                          SET status = 'completed', file_size = {file_size}, row_count = {row_count},
                              storage_path = {storage_path}, error_message = '',
                              updated_at = GREATEST(clock_timestamp(), updated_at + interval '1 microsecond')
-                         WHERE id = {job_id}"
+                         WHERE id = {job_id} AND status = 'processing'"
                     )
                     .update()
                     .await?;
@@ -831,7 +895,7 @@ async fn mark_export_failed(job_id: Uuid, message: &str) -> Result<(), AppError>
         "UPDATE export_jobs
          SET status = 'failed', error_message = {message}, storage_path = '', file_size = 0, row_count = 0,
              updated_at = GREATEST(clock_timestamp(), updated_at + interval '1 microsecond')
-         WHERE id = {job_id}"
+         WHERE id = {job_id} AND status IN ('queued', 'processing')"
     )
     .update()
     .await?;
@@ -858,9 +922,6 @@ fn save_export_file(job_id: Uuid, format: &str, bytes: &[u8]) -> Result<String, 
 }
 
 async fn generate_export(job: &ExportJobProcessRow) -> Result<ExportOutcome, AppError> {
-    if job.format == "zip" {
-        return Ok(ExportOutcome::Failed(ZIP_EMPTY_ERROR.to_owned()));
-    }
     let fields: Vec<FieldDto> = match serde_json::from_str(&job.fields_snapshot) {
         Ok(fields) => fields,
         Err(_) => return Ok(ExportOutcome::Failed(EXPORT_FAILED_MESSAGE.to_owned())),
@@ -909,6 +970,7 @@ async fn generate_export(job: &ExportJobProcessRow) -> Result<ExportOutcome, App
     let mut total_cell_bytes: usize = headers.iter().map(String::len).sum();
 
     let mut render_rows = Vec::with_capacity(filtered.len());
+    let mut zip_items: Vec<DirectExportItem> = Vec::new();
     for row in filtered {
         let answers: BTreeMap<String, SubmissionAnswerDto> = match serde_json::from_str(&row.answers) {
             Ok(answers) => answers,
@@ -928,6 +990,9 @@ async fn generate_export(job: &ExportJobProcessRow) -> Result<ExportOutcome, App
         if total_cell_bytes > MAX_EXPORT_CELL_BYTES {
             return Ok(ExportOutcome::Failed(TOO_LARGE_ERROR.to_owned()));
         }
+        if job.format == "zip" {
+            zip_items.push(build_direct_export_item(&row, &answers, &fields, job.include_sensitive));
+        }
         render_rows.push(ExportRenderRow {
             receipt_number: row.receipt_number,
             created_at: row.created_at,
@@ -937,10 +1002,10 @@ async fn generate_export(job: &ExportJobProcessRow) -> Result<ExportOutcome, App
     }
 
     let now = laravel::now().timestamp();
-    let asset_title: String = db::query!("SELECT title FROM assets WHERE id = {asset_id}")
-        .scalar::<String>()
-        .await?
-        .unwrap_or_default();
+    let asset_row: Option<ExportAssetRow> = db::query!("SELECT title, slug FROM assets WHERE id = {asset_id}")
+        .select_one_as::<ExportAssetRow>()
+        .await?;
+    let (asset_title, asset_slug) = asset_row.map(|row| (row.title, row.slug)).unwrap_or_default();
     let date_from_text = job.date_from.as_ref().map(ToString::to_string).unwrap_or_default();
     let date_to_text = job.date_to.as_ref().map(ToString::to_string).unwrap_or_default();
     let bytes = match job.format.as_str() {
@@ -960,6 +1025,41 @@ async fn generate_export(job: &ExportJobProcessRow) -> Result<ExportOutcome, App
             build_xlsx(&headers, &render_rows, &context)
         }
         "pdf" => build_pdf(&asset_title, &fields, &render_rows, now),
+        "zip" => {
+            let row_count = i32::try_from(render_rows.len()).unwrap_or(i32::MAX);
+            let manifest = ZipManifest {
+                schema_version: 1,
+                generated_at: now.to_string(),
+                workspace_id,
+                asset_id,
+                asset_title: &asset_title,
+                asset_slug: &asset_slug,
+                format: &job.format,
+                include_sensitive: job.include_sensitive,
+                status_filter: &job.status_filter,
+                date_from: job.date_from.as_ref().map(ToString::to_string),
+                date_to: job.date_to.as_ref().map(ToString::to_string),
+                row_count,
+                fields: fields
+                    .iter()
+                    .map(|field| ZipManifestField {
+                        id: &field.id,
+                        label: &field.label,
+                        field_type: &field.field_type,
+                    })
+                    .collect(),
+            };
+            let manifest_json = serde_json::to_string_pretty(&manifest).map_err(|_| AppError::ExportFailed)?;
+            let submissions_csv = build_csv(&headers, &render_rows);
+            let submissions_json = serde_json::to_string_pretty(&zip_items).map_err(|_| AppError::ExportFailed)?;
+            let entries: Vec<(&str, Vec<u8>)> = vec![
+                ("manifest.json", manifest_json.into_bytes()),
+                ("submissions.csv", submissions_csv),
+                ("submissions.json", submissions_json.into_bytes()),
+                ("README.txt", ZIP_README.as_bytes().to_vec()),
+            ];
+            build_zip(&entries)
+        }
         _ => return Ok(ExportOutcome::Failed(EXPORT_FAILED_MESSAGE.to_owned())),
     };
     if bytes.len() > MAX_EXPORT_OUTPUT_BYTES {

@@ -1,5 +1,6 @@
 mod support;
 
+use app::jobs::ProcessExportJob;
 use app::seeders::{
     DEMO_ADMIN_ID, DEMO_API_TOKEN, DEMO_EDITOR_ID, DEMO_PROJECT_KEMAHASISWAAN_ID, DEMO_PROJECT_PRODI_ID,
     DEMO_WORKSPACE_ID,
@@ -10,7 +11,7 @@ use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
 use support::{
     create_api_token, create_member, create_page_api, create_published_page, create_role, create_workspace, demo_id,
-    parse_csv, seed_demo, submit_public_page,
+    parse_csv, seed_demo, submit_public_page, zip_stored_entries,
 };
 
 struct SeedJob<'a> {
@@ -745,8 +746,20 @@ async fn export_job_uses_published_snapshot_honors_export_veto_and_draft_fallbac
 
     let zip_job = create_export_job(&app, DEMO_API_TOKEN, &asset_id, json!({ "format": "zip" })).await;
     assert_eq!(zip_job["format"], "zip");
-    assert_eq!(zip_job["status"], "failed");
-    assert_eq!(zip_job["error_message"], "No accessible submitted files found.");
+    assert_eq!(zip_job["status"], "completed");
+    assert_eq!(zip_job["row_count"], 1);
+    assert!(zip_job["file_size"].as_i64().expect("zip size") > 0);
+    assert!(zip_job.get("error_message").is_none());
+    let zip_download = download_job(&app, DEMO_API_TOKEN, &zip_job).await;
+    zip_download
+        .assert_ok()
+        .assert_header("content-type", "application/zip");
+    let zip_entries = zip_stored_entries(zip_download.bytes());
+    let zip_manifest: serde_json::Value =
+        serde_json::from_slice(&zip_entries["manifest.json"]).expect("valid zip manifest");
+    assert_eq!(zip_manifest["asset_title"], "Published Snapshot");
+    assert_eq!(zip_manifest["row_count"], 1);
+    assert_eq!(zip_manifest["fields"][0]["label"], "Published Name");
 
     app.post(format!("/api/v1/pages/{asset_id}/deactivate"))
         .token(DEMO_API_TOKEN)
@@ -762,7 +775,7 @@ async fn export_job_uses_published_snapshot_honors_export_veto_and_draft_fallbac
 }
 
 #[laravel::test]
-async fn export_jobs_generate_valid_csv_xlsx_and_pdf_files_and_failed_zip(app: Application) -> laravel::Result<()> {
+async fn export_jobs_generate_valid_csv_xlsx_and_pdf_files_and_working_zip(app: Application) -> laravel::Result<()> {
     seed_demo(&app).await;
     let (asset_id, slug) = create_published_page(
         &app,
@@ -880,6 +893,8 @@ async fn export_jobs_generate_valid_csv_xlsx_and_pdf_files_and_failed_zip(app: A
     assert!(pdf_text.contains("Format: Test/One?*[A]"));
     assert!(pdf_text.contains("Format: PDF"));
 
+    let zip_from_expected: Timestamp = "2026-01-01T00:00:00Z".parse().expect("zip date_from");
+    let zip_to_expected: Timestamp = "2026-12-31T00:00:00Z".parse().expect("zip date_to");
     let zip_job = create_export_job(
         &app,
         DEMO_API_TOKEN,
@@ -893,10 +908,10 @@ async fn export_jobs_generate_valid_csv_xlsx_and_pdf_files_and_failed_zip(app: A
     )
     .await;
     assert_eq!(zip_job["format"], "zip");
-    assert_eq!(zip_job["status"], "failed");
-    assert_eq!(zip_job["error_message"], "No accessible submitted files found.");
+    assert_eq!(zip_job["status"], "completed");
     assert_eq!(zip_job["row_count"], 0);
-    assert_eq!(zip_job["file_size"], 0);
+    assert!(zip_job.get("error_message").is_none());
+    assert!(zip_job["file_size"].as_i64().expect("zip size") > 0);
     assert!(zip_job["file_name"].as_str().expect("zip file").ends_with(".zip"));
     assert!(
         zip_job["download_token"]
@@ -908,7 +923,7 @@ async fn export_jobs_generate_valid_csv_xlsx_and_pdf_files_and_failed_zip(app: A
     let zip_filter: Option<String> = db::query!("SELECT status_filter FROM export_jobs WHERE id = {zip_id}")
         .scalar::<String>()
         .await?;
-    assert_eq!(zip_filter.as_deref(), Some(""));
+    assert_eq!(zip_filter.as_deref(), Some("approved"));
     let zip_from: Option<Timestamp> = db::query!("SELECT date_from FROM export_jobs WHERE id = {zip_id}")
         .scalar::<Option<Timestamp>>()
         .await?
@@ -917,12 +932,90 @@ async fn export_jobs_generate_valid_csv_xlsx_and_pdf_files_and_failed_zip(app: A
         .scalar::<Option<Timestamp>>()
         .await?
         .flatten();
-    assert_eq!(zip_from, None);
-    assert_eq!(zip_to, None);
-    download_job(&app, DEMO_API_TOKEN, &zip_job)
-        .await
-        .assert_not_found()
-        .assert_json_path("code", "NOT_FOUND");
+    assert_eq!(zip_from, Some(zip_from_expected));
+    assert_eq!(zip_to, Some(zip_to_expected));
+
+    let zip_simple = zip_id.to_string().replace('-', "");
+    let zip_file_name = format!("format-test-export-{}.zip", &zip_simple[..8]);
+    assert_eq!(zip_job["file_name"], zip_file_name.as_str());
+    let zip_download = download_job(&app, DEMO_API_TOKEN, &zip_job).await;
+    zip_download
+        .assert_ok()
+        .assert_header("content-type", "application/zip")
+        .assert_header(
+            "content-disposition",
+            &format!("attachment; filename=\"{zip_file_name}\""),
+        )
+        .assert_header("x-content-type-options", "nosniff")
+        .assert_header_contains("cache-control", "no-store");
+    let zip_entries = zip_stored_entries(zip_download.bytes());
+    for entry in ["manifest.json", "submissions.csv", "submissions.json", "README.txt"] {
+        assert!(zip_entries.contains_key(entry), "zip archive missing {entry}");
+    }
+    let manifest: serde_json::Value =
+        serde_json::from_slice(&zip_entries["manifest.json"]).expect("valid manifest json");
+    assert_eq!(manifest["schema_version"], 1);
+    assert_eq!(manifest["workspace_id"], DEMO_WORKSPACE_ID);
+    assert_eq!(manifest["asset_id"], asset_id.as_str());
+    assert_eq!(manifest["asset_title"], "Format: Test/One?*[A]");
+    assert_eq!(manifest["asset_slug"], "format-test");
+    assert_eq!(manifest["format"], "zip");
+    assert_eq!(manifest["include_sensitive"], true);
+    assert_eq!(manifest["status_filter"], "approved");
+    assert_eq!(
+        manifest["date_from"]
+            .as_str()
+            .expect("manifest date_from")
+            .parse::<Timestamp>()
+            .expect("valid date_from"),
+        zip_from_expected
+    );
+    assert_eq!(
+        manifest["date_to"]
+            .as_str()
+            .expect("manifest date_to")
+            .parse::<Timestamp>()
+            .expect("valid date_to"),
+        zip_to_expected
+    );
+    assert!(
+        manifest["generated_at"]
+            .as_str()
+            .expect("manifest generated_at")
+            .parse::<Timestamp>()
+            .is_ok()
+    );
+    assert_eq!(manifest["row_count"], 0);
+    let manifest_fields = manifest["fields"].as_array().expect("manifest fields");
+    assert_eq!(manifest_fields.len(), 2);
+    assert_eq!(
+        manifest_fields[0],
+        json!({ "id": "f_name", "label": "Name", "type": "short" })
+    );
+    assert_eq!(
+        manifest_fields[1],
+        json!({ "id": "f_q", "label": "Q&A", "type": "short" })
+    );
+
+    let zip_csv_rows = parse_csv(&String::from_utf8(zip_entries["submissions.csv"].clone()).expect("zip csv utf8"));
+    assert_eq!(
+        zip_csv_rows,
+        vec![vec![
+            "Receipt Number".to_owned(),
+            "Submission Date".to_owned(),
+            "Status".to_owned(),
+            "Name".to_owned(),
+            "Q&A".to_owned(),
+        ]]
+    );
+    let zip_json: serde_json::Value =
+        serde_json::from_slice(&zip_entries["submissions.json"]).expect("valid submissions json");
+    assert_eq!(zip_json, json!([]));
+    let zip_readme = String::from_utf8(zip_entries["README.txt"].clone()).expect("zip readme utf8");
+    assert!(zip_readme.contains("manifest.json"));
+    assert!(zip_readme.contains("submissions.csv"));
+    assert!(zip_readme.contains("submissions.json"));
+    assert!(zip_readme.contains("Lampiran"));
 
     Ok(())
 }
@@ -1267,11 +1360,11 @@ async fn export_download_headers_expiry_and_access_rules(app: Application) -> la
         .assert_json_path("code", "NOT_FOUND");
 
     let zip_job = create_export_job(&app, DEMO_API_TOKEN, &asset_id, json!({ "format": "zip" })).await;
-    assert_eq!(zip_job["status"], "failed");
+    assert_eq!(zip_job["status"], "completed");
     download_job(&app, DEMO_API_TOKEN, &zip_job)
         .await
-        .assert_not_found()
-        .assert_json_path("code", "NOT_FOUND");
+        .assert_ok()
+        .assert_header("content-type", "application/zip");
 
     db::query!("UPDATE export_jobs SET expires_at = now() - interval '1 hour' WHERE id = {admin_job_id}")
         .update()
@@ -1706,6 +1799,292 @@ async fn export_admission_rejects_when_workspace_has_128_pending_jobs(app: Appli
     .scalar::<i64>()
     .await?;
     assert_eq!(admin_queued, Some(0));
+
+    Ok(())
+}
+
+fn app_with_database_queue() -> Application {
+    app::testing::configure()
+        .with_env("QUEUE_CONNECTION", "database")
+        .create()
+}
+
+#[laravel::test(app = app_with_database_queue)]
+async fn export_job_is_queued_on_database_connection_and_processed_by_job(app: Application) -> laravel::Result<()> {
+    seed_demo(&app).await;
+    let (asset_id, slug) = create_published_page(
+        &app,
+        json!({
+            "project_id": DEMO_PROJECT_PRODI_ID,
+            "title": "Async Zip Export",
+            "slug": "async-zip-export",
+            "initial_draft": {
+                "fields": [
+                    { "id": "f_name", "type": "short", "label": "Name", "required": true }
+                ]
+            }
+        }),
+    )
+    .await;
+    submit_public_page(&app, &slug, json!({ "f_name": "Alice" })).await;
+
+    let job = create_export_job(&app, DEMO_API_TOKEN, &asset_id, json!({ "format": "zip" })).await;
+    assert_eq!(job["format"], "zip");
+    assert_eq!(job["status"], "queued");
+    assert_eq!(job["file_size"], 0);
+    assert_eq!(job["row_count"], 0);
+    assert!(job.get("error_message").is_none());
+    let job_id = Uuid::parse_str(job["id"].as_str().expect("job id")).expect("uuid");
+
+    app.get(format!("/api/v1/assets/{asset_id}/exports/{job_id}"))
+        .token(DEMO_API_TOKEN)
+        .await
+        .assert_ok()
+        .assert_json_path("job.status", "queued");
+    app.get(format!("/api/v1/assets/{asset_id}/exports"))
+        .token(DEMO_API_TOKEN)
+        .await
+        .assert_ok()
+        .assert_json_path("jobs.0.status", "queued");
+
+    let queued_count: Option<i64> = db::query!("SELECT count(*) AS count FROM jobs").scalar::<i64>().await?;
+    assert_eq!(queued_count, Some(1));
+    let payload: Option<String> = db::query!("SELECT payload FROM jobs LIMIT 1").select_one_as().await?;
+    let payload = payload.expect("queued job payload exists");
+    assert!(
+        payload.contains("ProcessExportJob"),
+        "queued payload names the job: {payload}"
+    );
+    assert!(
+        payload.contains(&job_id.to_string()),
+        "queued payload carries the export job id: {payload}"
+    );
+    download_job(&app, DEMO_API_TOKEN, &job)
+        .await
+        .assert_not_found()
+        .assert_json_path("code", "NOT_FOUND");
+
+    app.job(ProcessExportJob { job_id }).await.assert_succeeded();
+    app.get(format!("/api/v1/assets/{asset_id}/exports/{job_id}"))
+        .token(DEMO_API_TOKEN)
+        .await
+        .assert_ok()
+        .assert_json_path("job.status", "completed")
+        .assert_json_path("job.row_count", 1);
+
+    let download = download_job(&app, DEMO_API_TOKEN, &job).await;
+    download.assert_ok().assert_header("content-type", "application/zip");
+    let entries = zip_stored_entries(download.bytes());
+    let manifest: serde_json::Value = serde_json::from_slice(&entries["manifest.json"]).expect("valid manifest json");
+    assert_eq!(manifest["row_count"], 1);
+    let items: serde_json::Value =
+        serde_json::from_slice(&entries["submissions.json"]).expect("valid submissions json");
+    assert_eq!(items.as_array().expect("items array").len(), 1);
+    assert_eq!(items[0]["answers"]["f_name"], "Alice");
+
+    app.job(ProcessExportJob { job_id }).await.assert_succeeded();
+    let status: Option<String> = db::query!("SELECT status FROM export_jobs WHERE id = {job_id}")
+        .scalar::<String>()
+        .await?;
+    assert_eq!(status.as_deref(), Some("completed"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn export_zip_contains_filtered_submissions_and_applies_sensitive_redaction(
+    app: Application,
+) -> laravel::Result<()> {
+    seed_demo(&app).await;
+    let workspace_id = demo_id(DEMO_WORKSPACE_ID);
+    let prodi = demo_id(DEMO_PROJECT_PRODI_ID);
+    let (asset_id, slug) = create_published_page(
+        &app,
+        json!({
+            "project_id": DEMO_PROJECT_PRODI_ID,
+            "title": "Zip Export Page",
+            "slug": "zip-export-page",
+            "initial_draft": {
+                "fields": [
+                    { "id": "f_head", "type": "heading", "label": "Section" },
+                    { "id": "f_name", "type": "short", "label": "Name", "required": true },
+                    { "id": "f_email", "type": "email", "label": "Email", "sensitive": true },
+                    { "id": "f_pin", "type": "pin", "label": "PIN" },
+                    {
+                        "id": "f_tags",
+                        "type": "checkboxes",
+                        "label": "Tags",
+                        "options": [
+                            { "id": "c1", "label": "C1" },
+                            { "id": "c2", "label": "C2" }
+                        ]
+                    },
+                    { "id": "f_formula", "type": "short", "label": "=Formula" }
+                ]
+            }
+        }),
+    )
+    .await;
+    let approved = submit_public_page(
+        &app,
+        &slug,
+        json!({
+            "f_name": "Alice",
+            "f_email": "secret@example.test",
+            "f_pin": "1234",
+            "f_tags": ["c1", "c2"],
+            "f_formula": "=SUM(A1)"
+        }),
+    )
+    .await;
+    let pending = submit_public_page(&app, &slug, json!({ "f_name": "Bob", "f_tags": ["c2"] })).await;
+    let approved_id = Uuid::parse_str(approved["submission_id"].as_str().expect("approved id")).expect("uuid");
+    let pending_id = Uuid::parse_str(pending["submission_id"].as_str().expect("pending id")).expect("uuid");
+    let approved_receipt = approved["receipt_number"]
+        .as_str()
+        .expect("approved receipt")
+        .to_owned();
+    db::query!("UPDATE submissions SET status = 'approved' WHERE id = {approved_id}")
+        .update()
+        .await?;
+    db::query!("UPDATE submissions SET status = 'pending' WHERE id = {pending_id}")
+        .update()
+        .await?;
+
+    let admin_job = create_export_job(
+        &app,
+        DEMO_API_TOKEN,
+        &asset_id,
+        json!({ "format": "zip", "status_filter": "approved" }),
+    )
+    .await;
+    assert_eq!(admin_job["format"], "zip");
+    assert_eq!(admin_job["status"], "completed");
+    assert_eq!(admin_job["row_count"], 1);
+    assert!(admin_job["file_size"].as_i64().expect("zip size") > 0);
+    let admin_download = download_job(&app, DEMO_API_TOKEN, &admin_job).await;
+    admin_download
+        .assert_ok()
+        .assert_header("content-type", "application/zip");
+    let admin_entries = zip_stored_entries(admin_download.bytes());
+
+    let admin_manifest: serde_json::Value =
+        serde_json::from_slice(&admin_entries["manifest.json"]).expect("valid manifest json");
+    assert_eq!(admin_manifest["schema_version"], 1);
+    assert_eq!(admin_manifest["workspace_id"], DEMO_WORKSPACE_ID);
+    assert_eq!(admin_manifest["asset_id"], asset_id.as_str());
+    assert_eq!(admin_manifest["asset_title"], "Zip Export Page");
+    assert_eq!(admin_manifest["asset_slug"], "zip-export-page");
+    assert_eq!(admin_manifest["format"], "zip");
+    assert_eq!(admin_manifest["include_sensitive"], true);
+    assert_eq!(admin_manifest["status_filter"], "approved");
+    assert!(admin_manifest["date_from"].is_null());
+    assert!(admin_manifest["date_to"].is_null());
+    assert_eq!(admin_manifest["row_count"], 1);
+    let manifest_fields = admin_manifest["fields"].as_array().expect("manifest fields");
+    let manifest_field_ids: Vec<&str> = manifest_fields
+        .iter()
+        .map(|field| field["id"].as_str().expect("manifest field id"))
+        .collect();
+    assert_eq!(
+        manifest_field_ids,
+        vec!["f_name", "f_email", "f_pin", "f_tags", "f_formula"]
+    );
+    assert_eq!(
+        manifest_fields[1],
+        json!({ "id": "f_email", "label": "Email", "type": "email" })
+    );
+
+    let admin_csv_rows =
+        parse_csv(&String::from_utf8(admin_entries["submissions.csv"].clone()).expect("admin zip csv utf8"));
+    assert_eq!(admin_csv_rows.len(), 2);
+    assert_eq!(
+        admin_csv_rows[0],
+        vec![
+            "Receipt Number".to_owned(),
+            "Submission Date".to_owned(),
+            "Status".to_owned(),
+            "Name".to_owned(),
+            "Email".to_owned(),
+            "PIN".to_owned(),
+            "Tags".to_owned(),
+            "'=Formula".to_owned(),
+        ]
+    );
+    assert_eq!(admin_csv_rows[1][0], approved_receipt);
+    assert_eq!(admin_csv_rows[1][2], "approved");
+    assert_eq!(admin_csv_rows[1][3], "Alice");
+    assert_eq!(admin_csv_rows[1][4], "secret@example.test");
+    assert_eq!(admin_csv_rows[1][5], "");
+    assert_eq!(admin_csv_rows[1][6], "c1, c2");
+    assert_eq!(admin_csv_rows[1][7], "'=SUM(A1)");
+
+    let admin_items: serde_json::Value =
+        serde_json::from_slice(&admin_entries["submissions.json"]).expect("valid submissions json");
+    let admin_items = admin_items.as_array().expect("admin items array");
+    assert_eq!(admin_items.len(), 1);
+    let admin_item = &admin_items[0];
+    assert_eq!(admin_item["id"], approved_id.to_string());
+    assert_eq!(admin_item["receipt_number"], approved_receipt.as_str());
+    assert_eq!(admin_item["status"], "approved");
+    assert!(
+        admin_item["created_at"]
+            .as_str()
+            .expect("created_at")
+            .parse::<Timestamp>()
+            .is_ok()
+    );
+    let admin_answers = admin_item["answers"].as_object().expect("admin answers object");
+    assert_eq!(admin_answers["f_name"], "Alice");
+    assert_eq!(admin_answers["f_email"], "secret@example.test");
+    assert_eq!(admin_answers["f_tags"], json!(["c1", "c2"]));
+    assert_eq!(admin_answers["f_formula"], "=SUM(A1)");
+    assert!(!admin_answers.contains_key("f_pin"));
+
+    create_role(
+        workspace_id,
+        "zip_no_sensitive",
+        "Zip No Sensitive",
+        &["responses", "export"],
+    )
+    .await?;
+    let member = create_member(
+        workspace_id,
+        "zip.no.sensitive@nuralink.test",
+        "Zip No Sensitive",
+        "zip_no_sensitive",
+        &[prodi],
+    )
+    .await?;
+    create_api_token(member.user.id, workspace_id, "zip-no-sensitive-token").await?;
+    let restricted_job = create_export_job(
+        &app,
+        "zip-no-sensitive-token",
+        &asset_id,
+        json!({ "format": "zip", "status_filter": "approved" }),
+    )
+    .await;
+    assert_eq!(restricted_job["status"], "completed");
+    assert_eq!(restricted_job["row_count"], 1);
+    let restricted_download = download_job(&app, "zip-no-sensitive-token", &restricted_job).await;
+    restricted_download.assert_ok();
+    let restricted_entries = zip_stored_entries(restricted_download.bytes());
+    let restricted_manifest: serde_json::Value =
+        serde_json::from_slice(&restricted_entries["manifest.json"]).expect("valid manifest json");
+    assert_eq!(restricted_manifest["include_sensitive"], false);
+    assert_eq!(restricted_manifest["row_count"], 1);
+    let restricted_csv_text =
+        String::from_utf8(restricted_entries["submissions.csv"].clone()).expect("restricted zip csv utf8");
+    assert!(!restricted_csv_text.contains("secret@example.test"));
+    let restricted_csv_rows = parse_csv(&restricted_csv_text);
+    assert_eq!(restricted_csv_rows[1][4], "");
+    let restricted_json_text =
+        String::from_utf8(restricted_entries["submissions.json"].clone()).expect("restricted zip json utf8");
+    assert!(!restricted_json_text.contains("secret@example.test"));
+    let restricted_items: serde_json::Value =
+        serde_json::from_slice(&restricted_entries["submissions.json"]).expect("valid submissions json");
+    assert!(restricted_items[0]["answers"].get("f_email").is_none());
+    assert_eq!(restricted_items[0]["answers"]["f_name"], "Alice");
 
     Ok(())
 }

@@ -350,6 +350,13 @@ Modul **People** melengkapi fondasi Phase 0: pengelolaan peran dan anggota works
 - **Tambahan**: query `/responses` menerima alias `asset` selain `page` agar tautan email berfungsi; `message_templates::templates_for_workspace` dipakai untuk fallback stok; test flaky `document_issuance_view` diperbaiki dengan memindahkan `travel_to` sebelum submit pertama.
 - **Belum termasuk**: kanal Telegram/WhatsApp, notifikasi ke petugas saat review, preferensi per halaman, retry manual outbox, dan pengiriman nyata tanpa konfigurasi `MAIL_MAILER=resend` + `RESEND_API_KEY`.
 
+## Vertical Slice 24: Reports Async Worker & Working ZIP Export
+
+- **Export async**: `POST /api/v1/assets/{asset}/exports` & web `POST /reports/exports` kini mengantrekan `ProcessExportJob` (framework queue) setelah insert; dengan `QUEUE_CONNECTION=sync` (test) job berjalan inline, di produksi worker `queue:work` memproses status `queued`→`processing`→`completed`/`failed`. `process_export_job` idempoten (klaim atomik hanya untuk status queued/processing, job terminal/missing di-skip); jika dispatch gagal baris ditandai failed. Batas antrean per requester/workspace/global tetap berlaku.
+- **ZIP berfungsi**: format `zip` tidak lagi selalu gagal; menghasilkan arsip ZIP valid (stored) berisi `manifest.json` (schema v1, metadata asset, filter, row_count, daftar field), `submissions.csv` (format & sanitasi identik export CSV), `submissions.json` (bentuk sama direct JSON, redaksi PIN/sensitive sesuai izin `include_sensitive`), dan `README.txt`. Filter status/tanggal & batas baris/cell/ukuran berlaku sama seperti format lain; submission kosong tetap menghasilkan ZIP valid (`row_count: 0`).
+- **Test**: test lama ZIP failed diperbarui; ditambah test antrean database (`queued` + payload `jobs` lalu diproses) dan test isi/redaksi ZIP; total 499 test.
+- **Belum termasuk**: lampiran file submission di dalam ZIP (modul lampiran belum ada), lease/recovery worker export, cleanup artefak kedaluwarsa otomatis, dan dashboard/query analytics.
+
 ## UI / Design System (Apple HIG)
 
 - **Referensi**: Apple Human Interface Guidelines (`https://developer.apple.com/design/human-interface-guidelines/`) — prinsip clarity, deference, depth; tipografi SF Pro/system stack dengan Inter fallback; palet netral `#f5f5f7`/`#1d1d1f`/`#6e6e73` + emerald `#0f7a4f` (kontras WCAG AA); permukaan `rounded-3xl` dengan hairline + soft ambient shadow; header frosted glass; tombol pill, input filled 44px, segmented tabs; modal sheet dengan backdrop blur; motion singkat yang menghormati `prefers-reduced-motion`.
@@ -416,7 +423,7 @@ curl.exe -X POST http://localhost:8000/api/v1/workspace/roles `
 ## Verifikasi
 
 ```powershell
-cargo test                 # 497 feature test (auth, bootstrap, projects, roles, workspace_users, invitations, workspace_settings, shortlinks, master_data, pages, submissions, reports, message_templates, documents, document_issuance, document_docx, audit, api_tokens, library, google_auth, session_persistence, auth_security, sample_data, notifications, notifications_auto, operations, backup_restore, microsites, hardening)
+cargo test                 # 499 feature test (auth, bootstrap, projects, roles, workspace_users, invitations, workspace_settings, shortlinks, master_data, pages, submissions, reports, message_templates, documents, document_issuance, document_docx, audit, api_tokens, library, google_auth, session_persistence, auth_security, sample_data, notifications, notifications_auto, operations, backup_restore, microsites, hardening)
 cargo clippy --all-targets
 cargo fmt --check
 npm run types:check
