@@ -54,8 +54,12 @@ export type { EmailOutboxItem, EmailSettings, NotificationSettings } from './not
 export type {
     HealthComponent,
     HealthQueues,
+    JobFilters,
+    JobItem,
+    JobPage,
     MaintenanceSnapshot,
     MaintenanceState,
+    OperationsIndexProps,
     PublicMaintenanceStatus,
     SystemHealth,
 } from './operations';

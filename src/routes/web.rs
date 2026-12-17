@@ -4,8 +4,8 @@ use laravel::prelude::*;
 
 use crate::http::handlers::{
     analytics, auth, backups, checkin, document_issuance, documents, google_auth, invitations, library, links,
-    master_data, microsites, pages, people_users, project_archives, projects, public_microsites, public_pages, reports,
-    responses, roles, settings,
+    master_data, microsites, operations, pages, people_users, project_archives, projects, public_microsites,
+    public_pages, reports, responses, roles, settings,
 };
 
 pub fn routes(route: &mut Router) {
@@ -116,6 +116,9 @@ pub fn routes(route: &mut Router) {
         route.get("/reports", reports::index);
         route.post("/reports/exports", reports::store_export);
         route.get("/reports/download/{token}", reports::download);
+
+        route.get("/operations", operations::index);
+        route.post("/operations/jobs/{kind}/{id}/{action}", operations::action);
 
         route.get("/library", library::index);
         route

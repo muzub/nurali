@@ -245,6 +245,15 @@ pub enum AppError {
     #[error("Export job not found.")]
     #[status(404)]
     ExportJobNotFound,
+    #[error("Job not found.")]
+    #[status(404)]
+    JobNotFound,
+    #[error("Job changed. Reload and try again.")]
+    #[status(409)]
+    JobConflict,
+    #[error("Retry may deliver the email twice. Confirm duplicate delivery to continue.")]
+    #[status(422)]
+    DuplicateDeliveryRisk,
     #[error("{0}")]
     #[status(400)]
     AcceptFailed(String),
@@ -411,7 +420,9 @@ impl AppError {
             Self::ExportFailed => "EXPORT_FAILED",
             Self::ExportDownloadForbidden => "FORBIDDEN",
             Self::ExportFileNotFound => "NOT_FOUND",
-            Self::ExportJobNotFound => "NOT_FOUND",
+            Self::ExportJobNotFound | Self::JobNotFound => "NOT_FOUND",
+            Self::JobConflict => "JOB_CONFLICT",
+            Self::DuplicateDeliveryRisk => "DUPLICATE_DELIVERY_RISK",
             Self::InvalidInvitation(_) => "INVALID_INVITATION",
             Self::InvitationNotFound => "INVITATION_NOT_FOUND",
             Self::InvitationNotPending => "INVITATION_NOT_PENDING",

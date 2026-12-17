@@ -6,9 +6,9 @@ use serde_json::json;
 use crate::auth::ApiTokens;
 use crate::http::handlers::api::{
     analytics, api_tokens, assets, audit, auth_security, backups, checkin, document_issuance, documents, google_auth,
-    invitations, library, master_data, message_templates, microsites, notifications, operations, pages, projects,
-    public_links, public_microsites, public_pages, reports, roles, sample_data, submissions, workspace_settings,
-    workspace_users,
+    invitations, job_center, library, master_data, message_templates, microsites, notifications, operations, pages,
+    projects, public_links, public_microsites, public_pages, reports, roles, sample_data, submissions,
+    workspace_settings, workspace_users,
 };
 
 pub fn routes(route: &mut Router) {
@@ -80,6 +80,10 @@ pub fn routes(route: &mut Router) {
         route.get("/system-health", operations::system_health);
         route.get("/maintenance", operations::maintenance);
         route.post("/maintenance/{action}", operations::maintenance_action);
+
+        route.get("/operation-jobs", job_center::index);
+        route.get("/operation-jobs/{kind}/{id}", job_center::show);
+        route.post("/operation-jobs/{kind}/{id}/{action}", job_center::action);
 
         route.get("/workspace/document-settings", documents::settings_show);
         route.put("/workspace/document-settings", documents::settings_update);

@@ -50,3 +50,44 @@ export interface PublicMaintenanceStatus {
     blocked: boolean;
     message?: string | null;
 }
+
+// Mirrors the operations job center DTOs in `src/dto/` (backend).
+// Job DTOs never include sensitive email details (recipient, subject, body, raw errors).
+export interface JobItem {
+    kind: 'export' | 'email' | (string & {});
+    id: string;
+    status: string;
+    created_at: string;
+    updated_at: string;
+    project_id?: string | null;
+    resource_id?: string | null;
+    resource_type: string;
+    attempts: number;
+    code?: string | null;
+    steps_done: number;
+    steps_total: number;
+    actions: string[];
+    request_id?: string | null;
+}
+
+export interface JobPage {
+    items: JobItem[];
+    next_cursor?: string | null;
+    sheets_jobs_available: boolean;
+}
+
+export interface JobFilters {
+    kind: string | null;
+    status: string | null;
+    project_id: string | null;
+    from: string | null;
+    until: string | null;
+    limit: number;
+}
+
+export interface OperationsIndexProps {
+    jobs: JobPage;
+    filters: JobFilters;
+    error?: string | null;
+    [key: string]: unknown;
+}

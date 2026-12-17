@@ -56,6 +56,8 @@ export default function WorkspaceLayout({ title, description, actions, children 
     const canViewResponses = hasPermission(user, 'responses');
     const canCheckin = hasPermission(user, 'checkin');
     const canViewReports = hasPermission(user, 'responses') && hasPermission(user, 'export');
+    const canViewOperations =
+        hasPermission(user, 'create') || hasPermission(user, 'export') || hasPermission(user, 'settings');
 
     return (
         <div className="min-h-screen bg-canvas font-sans text-ink">
@@ -122,6 +124,11 @@ export default function WorkspaceLayout({ title, description, actions, children 
                             {canViewResponses ? (
                                 <NavLink href="/analytics" active={isActive(url, '/analytics')}>
                                     Analytics
+                                </NavLink>
+                            ) : null}
+                            {canViewOperations ? (
+                                <NavLink href="/operations" active={isActive(url, '/operations')}>
+                                    Operations
                                 </NavLink>
                             ) : null}
                             {canCheckin ? (
