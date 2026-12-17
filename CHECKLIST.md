@@ -2,12 +2,12 @@
 
 Status per **17 Desember 2026**.
 
-- Commit terakhir terverifikasi: `8582272` — *Add Google Sign-In, workspace OAuth settings, and UUID database sessions*
-- CI terakhir (self-hosted 4 runner): **run `49951617944` sukses** (Rust 57s, Frontend 19s)
-- Test suite commit terakhir: **430 passed, 0 failed**; working tree slice berikutnya sudah diverifikasi **450 passed, 0 failed**; `cargo clippy --all-targets -- -D warnings` bersih, `cargo fmt --check` bersih
-- Frontend commit terakhir: 131 file; working tree (redesign UI Apple HIG + Session Controls + panel Data Sample) sudah lolos `npm run types:check`, `npm run check` (135 file, 127 diperiksa), `npm run build`
-- Migrasi: **36** di working tree (`migrate:fresh --seed` sukses)
-- Catatan working tree (branch `feat/session-controls-ui-redesign`): Identity Session Controls, redesign UI Apple HIG + `DESIGN_SYSTEM.md`, Sample Data generator aman + panel UI, service `worker` Compose, dokumentasi, dan `CHECKLIST.md` sudah terverifikasi lokal (450 test, smoke generate/delete/regenerate sample data); siap commit/merge/CI/deploy ke server 155.
+- Commit terakhir terverifikasi: `aa06bc0` — *Use per-runner Cargo target cache in CI* (fungsional: `41672c7`, fix worker: `98c71d0`)
+- CI terakhir (self-hosted 4 runner): **run `49962370169` sukses** (Rust 1m51s dengan cache per-runner, Frontend 24s); sebelumnya run `49961612179` juga sukses
+- Test suite: **450 passed, 0 failed** (51 target test); `cargo clippy --all-targets -- -D warnings` bersih, `cargo fmt --check` bersih
+- Frontend: `npm run types:check`, `npm run check` (135 file, 127 diperiksa), `npm run build` bersih
+- Migrasi: **36** (`migrate:fresh --seed` sukses)
+- Deploy server `152.118.116.155` (`/home/feb/nurali`): HEAD `aa06bc0`, container `nurali-app-1` healthy, `nurali-db-1` healthy, `nurali-worker-1` up (`queue:work --sleep=3`), `/up` 200, `/api/v1/version` 0.4.0, migrasi 098 jalan, Sample Data ter-generate (registry 19, 60 submission sample). Backup sebelum deploy: `/home/feb/nurali-backups/nurali-pre-deploy-20261217-094439.sql.gz`.
 
 ## Legenda
 
@@ -232,23 +232,24 @@ Status per **17 Desember 2026**.
 ## 5. Checklist Kesiapan Produksi
 
 ### Sudah
-- [x] `cargo test` 450 lulus (0 failed) di working tree siap commit
+- [x] `cargo test` 450 lulus (0 failed) di commit terverifikasi
 - [x] `cargo clippy --all-targets -- -D warnings` bersih
 - [x] `cargo fmt --check` bersih
 - [x] `npm run types:check`, `npm run check`, `npm run build` bersih
-- [x] CI self-hosted 4 runner hijau untuk commit terakhir `8582272` (run `49951617944`)
+- [x] CI self-hosted 4 runner hijau (run `49962370169` untuk `aa06bc0`; cache Cargo per-runner mencegah binary test membawa path workspace runner lain)
 - [x] `migrate:fresh --seed` 36 migrasi sukses
-- [x] Live smoke: version, login database session, cookie project, library upload/download/delete, guest redirect, sample data generate/delete/regenerate + halaman Settings/Data Sample
+- [x] Live smoke lokal: version, login database session, cookie project, library upload/download/delete, guest redirect, sample data generate/delete/regenerate + halaman Settings/Data Sample
+- [x] Deploy baru di server `152.118.116.155`: image dibangun ulang, migrasi 098, app healthy, worker queue jalan, `/up`/`/login`/`/api/v1/version` OK, Sample Data (19 item, 60 submission) sudah di-generate untuk testing
+- [x] Backup database server 155 sebelum deploy: `/home/feb/nurali-backups/nurali-pre-deploy-20261217-091948.sql.gz` dan `...-094439.sql.gz`
 - [x] Docker production image multi-stage, non-root, healthcheck, volume uploads, security options
-- [x] Compose mewajibkan `POSTGRES_PASSWORD`, bind app ke `127.0.0.1:8000`, service `worker` queue
+- [x] Compose mewajibkan `POSTGRES_PASSWORD`, bind app ke `127.0.0.1:8000`, service `worker` queue (healthcheck HTTP dinonaktifkan)
 - [x] Hardening keamanan audit utama (eskalasi password, error leak, redaksi, permission gate, trusted proxy, rate limit, CSP/HSTS, atomic concurrency)
-- [x] Backup database server 155 sebelum deploy: `/home/feb/nurali-backups/nurali-pre-deploy-20261217-091948.sql.gz`
 - [x] Dokumentasi `README.md`, `DEPLOYMENT.md`, `AGENTS.md`, `DESIGN_SYSTEM.md`, `.env.production.example`
 
 ### Belum / Perlu Diselesaikan Sebelum Go-Live Penuh
-- [>] Commit/merge branch `feat/session-controls-ui-redesign` ke `main`, push, verifikasi CI 4 runner
-- [>] Deploy versi baru ke server `152.118.116.155` (`/home/feb/nurali`: fetch/reset `main`, `docker compose --env-file .env.production up -d --build`), verifikasi `/up`, `/api/v1/version`, login, dan generate Sample Data untuk testing user
-- [ ] Rebuild/update image produksi (`nuralink:latest` / `nuralink:ci`) setelah commit terakhir dan uji `docker compose up --build` di lingkungan lain bila perlu
+- [x] Commit/merge ke `main` (`41672c7`, `98c71d0`, `aa06bc0`), push, verifikasi CI 4 runner hijau
+- [x] Deploy versi baru ke server `152.118.116.155` (`/home/feb/nurali`: fetch/reset `main`, `docker compose --env-file .env.production up -d --build`)
+- [ ] Cek gateway depan untuk domain publik `nurali.152.118.148.150.nip.io`: via jalur eksternal 148.150, `/login` & `/up` menyajikan app baru tetapi `/api/*` masih dijawab layanan legacy (`API endpoint not found` / `PAGE_NOT_FOUND`, header `Server: nginx`); via NPM 116.155 (Host header) `/api/v1/version` & halaman publik sample 200 OK. Perlu koreksi routing `/api/` di gateway/NAT depan atau pakai hostname langsung ke 116.155.
 - [ ] Konfigurasi produksi final: `APP_KEY`, `POSTGRES_PASSWORD`, `APP_URL`, `CORS_ALLOWED_ORIGINS`, `TRUSTED_PROXIES`, `MAIL_MAILER=resend` + `RESEND_API_KEY`, Google OAuth (jika dipakai)
 - [ ] Uji kirim email nyata (reset password/undangan) melalui provider email + worker (server 155 saat ini `MAIL_MAILER=log`)
 - [ ] Backup & restore database aplikatif (saat ini baru panduan manual `pg_dump`/restore) + uji restore berkala
