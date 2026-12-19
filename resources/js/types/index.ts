@@ -102,6 +102,7 @@ export type {
     PublicPage,
     PublicPageSettings,
     PublicReply,
+    ReviewCriterion,
     SharedReportSettings,
     SharedReportSettingsInput,
     ResponseAbilities,

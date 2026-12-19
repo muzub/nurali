@@ -1,7 +1,17 @@
-import type { Choice, PageDetail, PageField, PageOfficer, PageSettings, SharedReportSettings } from '../types/pages';
+import type {
+    Choice,
+    PageDetail,
+    PageField,
+    PageOfficer,
+    PageSettings,
+    ReviewCriterion,
+    SharedReportSettings,
+} from '../types/pages';
 import { CHECKIN_PIN_PATTERN } from './checkin';
 
 export const MAX_PAGE_FIELDS = 200;
+export const MAX_REVIEW_CRITERIA = 12;
+const REVIEW_CRITERION_ID_PATTERN = /^[a-z0-9_-]{1,64}$/;
 export const MAX_GOOGLE_ALLOWED_DOMAINS = 20;
 export const MAX_GOOGLE_ALLOWED_DOMAINS_LENGTH = 1000;
 
@@ -246,6 +256,17 @@ export function normalizeGoogleAllowedDomains(raw: string | null | undefined): s
     return parseGoogleAllowedDomains(raw).normalized;
 }
 
+export type ReviewCriterionFormValues = {
+    id: string;
+    label: string;
+    field_ids: string[];
+    allow_not_applicable: boolean;
+};
+
+export function createEmptyReviewCriterion(): ReviewCriterionFormValues {
+    return { id: '', label: '', field_ids: [], allow_not_applicable: false };
+}
+
 export type PageSettingsFormValues = {
     locale: string;
     collect_responses: boolean;
@@ -275,6 +296,7 @@ export type PageSettingsFormValues = {
     escalate_to_email: string;
     escalation_timeout_hours: number;
     shared_report: SharedReportSettingsFormValues;
+    review_criteria: ReviewCriterionFormValues[];
 };
 
 export type PageEditorFormValues = {
@@ -384,6 +406,28 @@ function sharedReportValuesFromSettings(
     };
 }
 
+function reviewCriteriaValuesFromSettings(raw: ReviewCriterion[] | null | undefined): ReviewCriterionFormValues[] {
+    if (!Array.isArray(raw)) {
+        return [];
+    }
+
+    return raw.map((criterion) => ({
+        id: typeof criterion?.id === 'string' ? criterion.id : '',
+        label: typeof criterion?.label === 'string' ? criterion.label : '',
+        field_ids: Array.isArray(criterion?.field_ids)
+            ? Array.from(
+                  new Set(
+                      criterion.field_ids
+                          .filter((id): id is string => typeof id === 'string')
+                          .map((id) => id.trim())
+                          .filter((id) => id !== ''),
+                  ),
+              )
+            : [],
+        allow_not_applicable: Boolean(criterion?.allow_not_applicable),
+    }));
+}
+
 export function pageEditorValuesFromDetail(detail: PageDetail): PageEditorFormValues {
     const { draft } = detail;
     const settings: Partial<PageSettings> = draft.settings ?? {};
@@ -463,6 +507,7 @@ export function pageEditorValuesFromDetail(detail: PageDetail): PageEditorFormVa
                     ? settings.escalation_timeout_hours
                     : 0,
             shared_report: sharedReportValuesFromSettings(settings.shared_report),
+            review_criteria: reviewCriteriaValuesFromSettings(settings.review_criteria),
         },
     };
 }
@@ -724,6 +769,8 @@ export function validatePageEditorForm(
         errors.shared_report = sharedReportError;
     }
 
+    validateReviewCriteria(settings.review_criteria, errors);
+
     const googleAllowedDomains = parseGoogleAllowedDomains(settings.google_allowed_domains ?? '');
 
     if (googleAllowedDomains.invalidEntries.length > 0) {
@@ -737,6 +784,41 @@ export function validatePageEditorForm(
     }
 
     return errors;
+}
+
+function validateReviewCriteria(criteria: ReviewCriterionFormValues[] | undefined, errors: PageEditorErrors): void {
+    if (!Array.isArray(criteria) || criteria.length === 0) {
+        return;
+    }
+
+    if (criteria.length > MAX_REVIEW_CRITERIA) {
+        errors.review_criteria = `Maksimal ${MAX_REVIEW_CRITERIA} kriteria tinjauan.`;
+        return;
+    }
+
+    const seenIds = new Set<string>();
+
+    criteria.forEach((criterion, index) => {
+        const id = (criterion.id ?? '').trim().toLowerCase();
+        const label = (criterion.label ?? '').trim();
+
+        if (!REVIEW_CRITERION_ID_PATTERN.test(id)) {
+            errors[`review_criterion-${index}-id`] =
+                'ID kriteria wajib 1–64 karakter: huruf kecil, angka, garis bawah, atau tanda hubung.';
+        } else if (seenIds.has(id)) {
+            errors[`review_criterion-${index}-id`] = 'ID kriteria harus unik.';
+        }
+
+        if (id !== '') {
+            seenIds.add(id);
+        }
+
+        const labelLength = Array.from(label).length;
+
+        if (labelLength === 0 || labelLength > 200) {
+            errors[`review_criterion-${index}-label`] = 'Label kriteria wajib 1–200 karakter.';
+        }
+    });
 }
 
 function validateSharedReportSettings(
@@ -888,6 +970,14 @@ export function buildDraftPayload(values: PageEditorFormValues, expectedRevision
                 visible_fields: sharedVisibleFields,
                 allow_export: Boolean(sharedReport?.allow_export),
             },
+            review_criteria: (settings.review_criteria ?? []).map((criterion) => ({
+                id: criterion.id.trim().toLowerCase(),
+                label: criterion.label.trim(),
+                field_ids: Array.from(
+                    new Set((criterion.field_ids ?? []).map((id) => id.trim()).filter((id) => id !== '')),
+                ),
+                allow_not_applicable: Boolean(criterion.allow_not_applicable),
+            })),
         },
     };
 }
@@ -1048,6 +1138,14 @@ export function normalizePageServerErrors(
         } else if (key === 'shared_report' || key.startsWith('shared_report.') || key.startsWith('shared_report[')) {
             if (!errors.shared_report) {
                 errors.shared_report = message;
+            }
+        } else if (
+            key === 'review_criteria' ||
+            key.startsWith('review_criteria.') ||
+            key.startsWith('review_criteria[')
+        ) {
+            if (!errors.review_criteria) {
+                errors.review_criteria = message;
             }
         } else if (key === 'form' || key === 'general' || key === 'error') {
             if (!errors.form) {

@@ -1109,3 +1109,194 @@ async fn clarification_dispatched_email_enqueued_only_when_applicant_notificatio
 
     Ok(())
 }
+
+#[derive(db::FromRow)]
+struct ReplyOutboxRow {
+    recipient: String,
+    subject: String,
+    body_text: String,
+}
+
+async fn reply_outbox_rows(workspace_id: laravel::str::Uuid) -> laravel::Result<Vec<ReplyOutboxRow>> {
+    db::query!(
+        "SELECT recipient, subject, body_text FROM email_outbox
+         WHERE workspace_id = {workspace_id} AND purpose = 'clarification_replied'
+         ORDER BY created_at ASC, recipient ASC"
+    )
+    .select_as::<ReplyOutboxRow>()
+    .await
+}
+
+#[laravel::test]
+async fn clarification_reply_notifies_review_owner_and_active_roster(app: Application) -> laravel::Result<()> {
+    seed_demo(&app).await;
+    // Tuesday 10:00 WIB: the Monday-only scheduled officer is off duty but still notified.
+    app.travel_to(ts("2026-06-02T03:00:00Z"));
+    let workspace_id = demo_id(DEMO_WORKSPACE_ID);
+    let (asset_id, slug) = create_published_page(
+        &app,
+        json!({
+            "project_id": DEMO_PROJECT_PRODI_ID,
+            "title": "Clarification Reply Email Page",
+            "slug": "clarification-reply-email-page",
+            "initial_draft": {
+                "fields": [
+                    { "id": "f_name", "type": "short", "label": "Nama", "required": true },
+                    { "id": "f_email", "type": "email", "label": "Email", "required": true }
+                ],
+                "settings": {
+                    "officers": [
+                        {
+                            "id": "officer-active",
+                            "email": "Active.Officer@Example.test",
+                            "name": "Petugas Aktif",
+                            "start_time": "",
+                            "end_time": "",
+                            "days": [],
+                            "active": true
+                        },
+                        {
+                            "id": "officer-scheduled",
+                            "email": "scheduled.officer@example.test",
+                            "name": "Petugas Terjadwal",
+                            "start_time": "08:00",
+                            "end_time": "12:00",
+                            "days": ["monday"],
+                            "active": true
+                        },
+                        {
+                            "id": "officer-inactive",
+                            "email": "inactive.officer@example.test",
+                            "name": "Petugas Nonaktif",
+                            "start_time": "",
+                            "end_time": "",
+                            "days": [],
+                            "active": false
+                        }
+                    ]
+                }
+            }
+        }),
+    )
+    .await;
+
+    db::query!(
+        "INSERT INTO workspace_notification_settings (workspace_id, officer_notifications_enabled, updated_at)
+         VALUES ({workspace_id}, true, now())
+         ON CONFLICT (workspace_id) DO UPDATE SET officer_notifications_enabled = true, updated_at = now()"
+    )
+    .insert()
+    .await?;
+
+    let receipt = submit_public_page(&app, &slug, json!({ "f_name": "Siti", "f_email": "siti@example.test" })).await;
+    let submission_id = receipt["submission_id"].as_str().expect("submission id").to_owned();
+    let started = app
+        .patch(format!("/api/v1/assets/{asset_id}/submissions/{submission_id}/status"))
+        .token(DEMO_API_TOKEN)
+        .json(json!({ "action": "start", "expected_revision": 1 }))
+        .await;
+    started.assert_ok();
+    let revision = started.json()["review_revision"].as_i64().expect("review revision");
+    let created = create_clarification(
+        &app,
+        &asset_id,
+        &submission_id,
+        json!({
+            "expected_revision": revision,
+            "officer_message": "Kirim bukti tambahan",
+            "recipient_name": "Siti",
+            "recipient_phone": "0812 3456 7890"
+        }),
+    )
+    .await;
+    created.assert_created();
+    let (token, _, _) = clarification_fields(&created.json());
+    let uploaded = app
+        .post(format!("/api/v1/public/clarifications/{token}/upload"))
+        .attach(
+            "file",
+            Attachment::from_data(PNG_BYTES.to_vec(), "bukti.png").mime("image/png"),
+        )
+        .await;
+    uploaded.assert_created();
+    let file_id = uploaded.json()["file_id"].as_str().expect("file id").to_owned();
+
+    app.post(format!("/api/v1/public/clarifications/{token}/reply"))
+        .json(json!({ "reply_text": "Berikut bukti tambahan", "file_ids": [file_id] }))
+        .await
+        .assert_ok();
+
+    let rows = reply_outbox_rows(workspace_id).await?;
+    assert_eq!(rows.len(), 3, "owner + active roster should be notified");
+    let mut recipients: Vec<String> = rows.iter().map(|row| row.recipient.clone()).collect();
+    recipients.sort();
+    assert_eq!(
+        recipients,
+        vec![
+            "active.officer@example.test",
+            "admin@nuralink.test",
+            "scheduled.officer@example.test"
+        ]
+    );
+    for row in &rows {
+        assert!(row.subject.contains("Balasan klarifikasi"), "subject={}", row.subject);
+        assert!(
+            row.body_text.contains("Berikut bukti tambahan"),
+            "body={}",
+            row.body_text
+        );
+        assert!(row.body_text.contains("1 berkas"), "body={}", row.body_text);
+        assert!(row.body_text.contains("Siti"), "body={}", row.body_text);
+        assert!(
+            row.body_text.contains("Clarification Reply Email Page"),
+            "body={}",
+            row.body_text
+        );
+        assert!(
+            row.body_text
+                .contains(&format!("/responses?asset={asset_id}&submission={submission_id}")),
+            "body={}",
+            row.body_text
+        );
+    }
+
+    // Replaying the single-use reply is rejected and does not send extra emails.
+    app.post(format!("/api/v1/public/clarifications/{token}/reply"))
+        .json(json!({ "reply_text": "again" }))
+        .await
+        .assert_conflict()
+        .assert_json_path("code", "ALREADY_USED");
+    assert_eq!(reply_outbox_rows(workspace_id).await?.len(), 3);
+
+    // Disabling officer notifications suppresses subsequent reply emails.
+    db::query!(
+        "UPDATE workspace_notification_settings
+         SET officer_notifications_enabled = false, updated_at = now()
+         WHERE workspace_id = {workspace_id}"
+    )
+    .update()
+    .await?;
+    let revision = app
+        .get(format!("/api/v1/assets/{asset_id}/submissions/{submission_id}"))
+        .token(DEMO_API_TOKEN)
+        .await
+        .json()["review_revision"]
+        .as_i64()
+        .expect("review revision");
+    let second = create_clarification(
+        &app,
+        &asset_id,
+        &submission_id,
+        json!({ "expected_revision": revision, "officer_message": "Tindak lanjut" }),
+    )
+    .await;
+    second.assert_created();
+    let (second_token, _, _) = clarification_fields(&second.json());
+    app.post(format!("/api/v1/public/clarifications/{second_token}/reply"))
+        .json(json!({ "reply_text": "Sudah lengkap" }))
+        .await
+        .assert_ok();
+    assert_eq!(reply_outbox_rows(workspace_id).await?.len(), 3);
+
+    Ok(())
+}

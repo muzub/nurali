@@ -1,14 +1,19 @@
 import {
+    createEmptyReviewCriterion,
     fieldTypeLabel,
+    isContentFieldType,
     isSharedReportSelectableField,
     isUniqueFieldCandidate,
+    MAX_REVIEW_CRITERIA,
     type PageEditorErrors,
     type PageSettingsFormValues,
+    type ReviewCriterionFormValues,
     type SharedReportSettingsFormValues,
 } from '../../schemas/pages';
 import type { PageField } from '../../types';
 import ToggleField from '../links/ToggleField';
 import Badge from '../ui/Badge';
+import Button from '../ui/Button';
 import { FieldShell, TextField, TextareaField } from '../ui/Field';
 import { pageCardClasses, pageSelectClasses } from './shared';
 
@@ -44,6 +49,49 @@ export default function PageSettingsPanel({
     const uniqueDisabled = disabled || !settings.unique_key || uniqueCandidates.length === 0;
     const sharedReport = settings.shared_report;
     const selectableSharedFields = fields.filter(isSharedReportSelectableField);
+    const reviewCriteria = settings.review_criteria ?? [];
+    const reviewFieldCandidates = fields.filter((field) => field.id.trim() !== '' && !isContentFieldType(field.type));
+
+    function updateReviewCriteria(next: ReviewCriterionFormValues[]) {
+        onChange({ review_criteria: next });
+    }
+
+    function addReviewCriterion() {
+        if (disabled || reviewCriteria.length >= MAX_REVIEW_CRITERIA) {
+            return;
+        }
+        updateReviewCriteria([...reviewCriteria, createEmptyReviewCriterion()]);
+    }
+
+    function updateReviewCriterion(index: number, patch: Partial<ReviewCriterionFormValues>) {
+        updateReviewCriteria(
+            reviewCriteria.map((criterion, currentIndex) =>
+                currentIndex === index ? { ...criterion, ...patch } : criterion,
+            ),
+        );
+    }
+
+    function removeReviewCriterion(index: number) {
+        updateReviewCriteria(reviewCriteria.filter((_, currentIndex) => currentIndex !== index));
+    }
+
+    function toggleReviewCriterionField(index: number, fieldId: string, checked: boolean) {
+        const criterion = reviewCriteria[index];
+
+        if (!criterion) {
+            return;
+        }
+
+        const selected = new Set(criterion.field_ids);
+
+        if (checked) {
+            selected.add(fieldId);
+        } else {
+            selected.delete(fieldId);
+        }
+
+        updateReviewCriterion(index, { field_ids: Array.from(selected) });
+    }
 
     function updateSharedReport(patch: Partial<SharedReportSettingsFormValues>) {
         onChange({ shared_report: { ...sharedReport, ...patch } });
@@ -376,6 +424,168 @@ export default function PageSettingsPanel({
                             disabled={disabled}
                             className="font-mono"
                         />
+                    </div>
+                </div>
+
+                <div className="flex flex-col gap-3 border-t border-black/5 pt-4">
+                    <div>
+                        <h3
+                            id="page-setting-review-criteria-heading"
+                            className="font-display text-[15px] leading-snug font-semibold tracking-[-0.01em] text-ink"
+                        >
+                            Kriteria tinjauan
+                        </h3>
+                        <p className="mt-0.5 text-xs leading-relaxed text-muted">
+                            Daftar kelengkapan yang dapat diminta petugas saat mengirim klarifikasi kepada responden.
+                            Maksimal {MAX_REVIEW_CRITERIA} kriteria.
+                        </p>
+                    </div>
+
+                    {errors.review_criteria ? (
+                        <p id="page-setting-review-criteria-error" role="alert" className="alert alert-danger">
+                            {errors.review_criteria}
+                        </p>
+                    ) : null}
+
+                    {reviewCriteria.length === 0 ? (
+                        <p className="surface-inset border-dashed px-3 py-2.5 text-xs text-muted">
+                            Belum ada kriteria tinjauan. Tambahkan kriteria agar petugas dapat memilih kelengkapan yang
+                            diminta.
+                        </p>
+                    ) : (
+                        <ol className="flex flex-col gap-3">
+                            {reviewCriteria.map((criterion, index) => {
+                                const selectedFields = new Set(criterion.field_ids);
+
+                                return (
+                                    <li
+                                        key={index}
+                                        className="flex flex-col gap-3 surface-inset p-3.5"
+                                        aria-label={`Kriteria tinjauan ${index + 1}`}
+                                    >
+                                        <div className="grid gap-3 md:grid-cols-2">
+                                            <TextField
+                                                id={`page-setting-review-criterion-${index}-id`}
+                                                label="ID kriteria"
+                                                placeholder="berkas"
+                                                value={criterion.id}
+                                                onChange={(event) =>
+                                                    updateReviewCriterion(index, { id: event.target.value })
+                                                }
+                                                error={errors[`review_criterion-${index}-id`]}
+                                                hint="Huruf kecil, angka, garis bawah, atau tanda hubung (maks. 64)."
+                                                autoComplete="off"
+                                                spellCheck={false}
+                                                disabled={disabled}
+                                                className="font-mono"
+                                            />
+                                            <TextField
+                                                id={`page-setting-review-criterion-${index}-label`}
+                                                label="Label kriteria"
+                                                placeholder="Kelengkapan berkas"
+                                                value={criterion.label}
+                                                onChange={(event) =>
+                                                    updateReviewCriterion(index, { label: event.target.value })
+                                                }
+                                                error={errors[`review_criterion-${index}-label`]}
+                                                autoComplete="off"
+                                                disabled={disabled}
+                                            />
+                                        </div>
+
+                                        <div className="flex flex-col gap-2">
+                                            <span className="field-label">Field terkait (opsional)</span>
+                                            {reviewFieldCandidates.length === 0 ? (
+                                                <p className="text-xs leading-relaxed text-muted">
+                                                    Belum ada field input yang dapat dihubungkan.
+                                                </p>
+                                            ) : (
+                                                <div className="grid gap-2 sm:grid-cols-2">
+                                                    {reviewFieldCandidates.map((field) => {
+                                                        const fieldId = field.id.trim();
+                                                        const checkboxId = `page-setting-review-criterion-${index}-field-${fieldId}`;
+
+                                                        return (
+                                                            <label
+                                                                key={fieldId}
+                                                                htmlFor={checkboxId}
+                                                                className={`flex items-start gap-2 rounded-xl border border-black/5 bg-white px-3 py-2 text-sm text-ink transition-colors ${
+                                                                    disabled
+                                                                        ? 'cursor-not-allowed opacity-60'
+                                                                        : 'cursor-pointer hover:border-primary/20'
+                                                                }`}
+                                                            >
+                                                                <input
+                                                                    id={checkboxId}
+                                                                    type="checkbox"
+                                                                    checked={selectedFields.has(fieldId)}
+                                                                    onChange={(event) =>
+                                                                        toggleReviewCriterionField(
+                                                                            index,
+                                                                            fieldId,
+                                                                            event.target.checked,
+                                                                        )
+                                                                    }
+                                                                    disabled={disabled}
+                                                                    className="mt-0.5 h-4 w-4 shrink-0 accent-primary disabled:cursor-not-allowed"
+                                                                />
+                                                                <span className="min-w-0">
+                                                                    <span className="block font-medium break-words">
+                                                                        {field.label.trim() || fieldId}
+                                                                    </span>
+                                                                    <span className="mt-0.5 block text-[11px] text-muted">
+                                                                        {fieldTypeLabel(field.type)} ·{' '}
+                                                                        <code className="font-mono">{fieldId}</code>
+                                                                    </span>
+                                                                </span>
+                                                            </label>
+                                                        );
+                                                    })}
+                                                </div>
+                                            )}
+                                        </div>
+
+                                        <div className="flex flex-wrap items-end justify-between gap-3">
+                                            <div className="min-w-0 flex-1">
+                                                <ToggleField
+                                                    id={`page-setting-review-criterion-${index}-allow-na`}
+                                                    label="Izinkan tidak berlaku"
+                                                    description="Petugas dapat menandai kriteria ini tidak relevan untuk respons tertentu."
+                                                    checked={criterion.allow_not_applicable}
+                                                    onChange={(checked) =>
+                                                        updateReviewCriterion(index, {
+                                                            allow_not_applicable: checked,
+                                                        })
+                                                    }
+                                                    disabled={disabled}
+                                                />
+                                            </div>
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="sm"
+                                                onClick={() => removeReviewCriterion(index)}
+                                                disabled={disabled}
+                                            >
+                                                Hapus kriteria
+                                            </Button>
+                                        </div>
+                                    </li>
+                                );
+                            })}
+                        </ol>
+                    )}
+
+                    <div>
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            onClick={addReviewCriterion}
+                            disabled={disabled || reviewCriteria.length >= MAX_REVIEW_CRITERIA}
+                        >
+                            Tambah kriteria
+                        </Button>
                     </div>
                 </div>
 

@@ -990,6 +990,25 @@ async fn resolve_officer_recipients(workspace_id: Uuid, configured: &str) -> Res
     Ok(fallback)
 }
 
+/// Resolves the current officer notification recipients using the workspace
+/// settings (configured recipient list, falling back to active admins).
+pub async fn officer_notification_recipients(workspace_id: Uuid) -> Vec<String> {
+    let settings = match load_settings_for_workspace(workspace_id).await {
+        Ok(settings) => settings,
+        Err(error) => {
+            tracing::warn!(%error, "officer notification settings could not be loaded");
+            return Vec::new();
+        }
+    };
+    match resolve_officer_recipients(workspace_id, &settings.officer_recipients).await {
+        Ok(recipients) => recipients,
+        Err(error) => {
+            tracing::warn!(%error, "officer notification recipients could not be resolved");
+            Vec::new()
+        }
+    }
+}
+
 fn build_response_detail_lines(fields: &[FieldDto], answers: &BTreeMap<String, SubmissionAnswerDto>) -> Vec<String> {
     let mut lines = Vec::new();
     for field in fields {

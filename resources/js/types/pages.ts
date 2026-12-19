@@ -78,6 +78,13 @@ export interface PageOfficer {
     active: boolean;
 }
 
+export interface ReviewCriterion {
+    id: string;
+    label: string;
+    field_ids?: string[];
+    allow_not_applicable?: boolean;
+}
+
 export interface PageSettings {
     locale: string;
     collect_responses: boolean;
@@ -107,6 +114,7 @@ export interface PageSettings {
     escalate_to_email?: string | null;
     escalation_timeout_hours?: number;
     shared_report: SharedReportSettings;
+    review_criteria?: ReviewCriterion[];
 }
 
 export interface PageDraft {

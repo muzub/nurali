@@ -18,7 +18,7 @@ use crate::dto::message_templates::TemplateDto;
 use crate::dto::notifications::EnqueueEmailInput;
 use crate::dto::pages::{FieldDto, SubmissionAnswerDto};
 use crate::dto::tickets::StageTagDto;
-use crate::services::{audit, message_templates, notifications, ticket_sla, workspace_settings};
+use crate::services::{audit, discussion, message_templates, notifications, ticket_sla, workspace_settings};
 use crate::support::AppError;
 
 const MAX_FILE_BYTES: usize = 10 * 1024 * 1024;
@@ -1183,6 +1183,133 @@ async fn send_clarification_email(
     }
 }
 
+#[derive(db::FromRow)]
+struct ClarificationReplyEmailRow {
+    receipt_number: String,
+    title: String,
+    review_owner_id: Option<Uuid>,
+}
+
+fn push_unique_recipient(recipients: &mut Vec<String>, seen: &mut HashSet<String>, raw: &str) {
+    let candidate = raw.trim().to_ascii_lowercase();
+    if candidate.is_empty() || !notifications::validate_email(&candidate) || !seen.insert(candidate.clone()) {
+        return;
+    }
+    recipients.push(candidate);
+}
+
+async fn clarification_reply_recipients(
+    workspace_id: Uuid,
+    asset_id: Uuid,
+    review_owner_id: Option<Uuid>,
+) -> Vec<String> {
+    let mut recipients = Vec::new();
+    let mut seen = HashSet::new();
+    if let Some(owner_id) = review_owner_id
+        && let Some(owner) = load_user_contact(owner_id).await
+    {
+        push_unique_recipient(&mut recipients, &mut seen, &owner.email);
+    }
+    if let Ok(page_settings) = discussion::load_settings(asset_id).await {
+        for officer in page_settings.officers.iter().filter(|officer| officer.active) {
+            push_unique_recipient(&mut recipients, &mut seen, &officer.email);
+        }
+    }
+    if recipients.is_empty() {
+        for email in notifications::officer_notification_recipients(workspace_id).await {
+            push_unique_recipient(&mut recipients, &mut seen, &email);
+        }
+    }
+    recipients
+}
+
+async fn notify_clarification_replied(
+    workspace_id: Uuid,
+    asset_id: Uuid,
+    submission_id: Uuid,
+    respondent_name: String,
+    reply_text: String,
+    file_count: i64,
+) {
+    let Ok(settings) = notifications::load_settings_for_workspace(workspace_id).await else {
+        return;
+    };
+    if !settings.officer_notifications_enabled {
+        return;
+    }
+    let context: Option<ClarificationReplyEmailRow> = db::query!(
+        "SELECT s.receipt_number, a.title, s.review_owner_id
+         FROM submissions s
+         JOIN assets a ON a.id = s.asset_id AND a.workspace_id = s.workspace_id
+         WHERE s.id = {submission_id} AND s.asset_id = {asset_id} AND s.workspace_id = {workspace_id}
+         LIMIT 1"
+    )
+    .select_one_as::<ClarificationReplyEmailRow>()
+    .await
+    .ok()
+    .flatten();
+    let Some(context) = context else {
+        return;
+    };
+    let recipients = clarification_reply_recipients(workspace_id, asset_id, context.review_owner_id).await;
+    if recipients.is_empty() {
+        return;
+    }
+    let templates = message_templates::templates_for_workspace(workspace_id).await;
+    let template = templates
+        .into_iter()
+        .find(|template| template.group == "clarification_replied" || template.id == "clarification_replied")
+        .or_else(|| {
+            message_templates::stock_templates()
+                .into_iter()
+                .find(|template| template.group == "clarification_replied")
+        })
+        .unwrap_or(TemplateDto {
+            id: "clarification_replied".to_owned(),
+            group: "clarification_replied".to_owned(),
+            name: "Balasan klarifikasi".to_owned(),
+            subject: "Balasan klarifikasi diterima: {{form_title}} (#{{receipt_number}})".to_owned(),
+            body: "Halo,\n\nBalasan klarifikasi dari {{respondent_name}} untuk {{form_title}} (#{{receipt_number}}) telah diterima dengan {{file_count}} berkas.\n\nBalasan:\n{{reply_text}}\n\nLihat di: {{response_url}}".to_owned(),
+        });
+    let respondent_name = if respondent_name.trim().is_empty() {
+        "Respondent".to_owned()
+    } else {
+        respondent_name.trim().to_owned()
+    };
+    let reply_text = if reply_text.trim().is_empty() {
+        "-".to_owned()
+    } else {
+        reply_text.trim().to_owned()
+    };
+    let response_url =
+        notifications::absolute_app_url(&format!("/responses?asset={asset_id}&submission={submission_id}"));
+    let mut values = BTreeMap::new();
+    values.insert("form_title".to_owned(), context.title.trim().to_owned());
+    values.insert("receipt_number".to_owned(), context.receipt_number.trim().to_owned());
+    values.insert("respondent_name".to_owned(), respondent_name);
+    values.insert("reply_text".to_owned(), reply_text);
+    values.insert("file_count".to_owned(), file_count.to_string());
+    values.insert("response_url".to_owned(), response_url);
+    let subject = notifications::sanitize_subject(&message_templates::render_subject(&template.subject, &values));
+    let body_text = message_templates::render_body(&template.id, &template.body, &values);
+    if subject.trim().is_empty() || body_text.trim().is_empty() {
+        return;
+    }
+    let body_html = message_templates::render_email_html(&body_text);
+    for recipient in recipients {
+        let input = EnqueueEmailInput {
+            recipient,
+            subject: subject.clone(),
+            body_html: body_html.clone(),
+            body_text: Some(body_text.clone()),
+            purpose: Some("clarification_replied".to_owned()),
+        };
+        if let Err(error) = notifications::enqueue_for_workspace(workspace_id, None, input).await {
+            tracing::warn!(%error, "clarification reply email could not be enqueued");
+        }
+    }
+}
+
 async fn resolve_public_clarification(token: &str) -> Result<PublicClarificationRow, AppError> {
     let trimmed = token.trim();
     if trimmed.is_empty() {
@@ -1584,6 +1711,15 @@ pub async fn reply_public_clarification(
             "asset_id": asset_id,
             "file_count": file_ids.len(),
         }),
+    )
+    .await;
+    notify_clarification_replied(
+        workspace_id,
+        asset_id,
+        submission_id,
+        updated_row.recipient_name.clone(),
+        updated_row.reply_text.trim().to_owned(),
+        i64::try_from(file_ids.len()).unwrap_or(i64::MAX),
     )
     .await;
 
