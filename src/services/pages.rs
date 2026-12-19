@@ -17,6 +17,7 @@ use crate::dto::pages::{
     UnlockPageResponse, UpdatePageDraftInput,
 };
 use crate::dto::shortlinks::AssetDto;
+use crate::services::master_data;
 use crate::services::notifications;
 use crate::services::visitor_sessions;
 use crate::services::workspace_settings;
@@ -25,6 +26,7 @@ use crate::support::AppError;
 const ALLOWED_FIELD_TYPES: &[&str] = &[
     "short",
     "paragraph",
+    "lookup",
     "dropdown",
     "choice",
     "checkboxes",
@@ -1306,8 +1308,13 @@ pub async fn publish_page(auth: &AuthUser, asset_id: Uuid) -> Result<PageDetailD
     let title = asset.title.clone();
     let description = asset.description.clone();
     let draft_revision = draft_row.revision;
+    let page_project_id = asset.project_id;
 
     let outcome: Result<(), AppError> = db::transaction(async |_| {
+        if let Err(error) = master_data::validate_publish_lookup_bindings(workspace_id, page_project_id, &fields).await
+        {
+            return Ok(Err(error));
+        }
         db::query!(
             "UPDATE asset_published_versions
              SET status = 'superseded'
@@ -1783,7 +1790,7 @@ fn validate_submission_answers(
 
         let mut pin_protected = false;
         let value = match field.field_type.as_str() {
-            "short" | "paragraph" => {
+            "short" | "paragraph" | "lookup" => {
                 let Some(text) = raw.as_str() else {
                     return Err(validate_dynamic_field(field, "invalid answer"));
                 };

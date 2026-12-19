@@ -61,6 +61,13 @@ export function parsePageField(value: unknown): PageField | null {
     const options = Array.isArray(value.options)
         ? value.options.map(parseChoice).filter((option): option is Choice => option !== null)
         : [];
+    const masterId = asString(value.master_id, asString(value.masterId)).trim();
+    const rawMasterVersion = value.master_version ?? value.masterVersion;
+    const masterVersion =
+        typeof rawMasterVersion === 'number' && Number.isFinite(rawMasterVersion) ? rawMasterVersion : null;
+    const keyColumn = asString(value.key_column, asString(value.keyColumn)).trim();
+    const lookupField = asString(value.lookup_field, asString(value.lookupField)).trim();
+    const lookupColumn = asString(value.lookup_column, asString(value.lookupColumn)).trim();
 
     return {
         id,
@@ -72,6 +79,77 @@ export function parsePageField(value: unknown): PageField | null {
         options,
         sensitive: asBoolean(value.sensitive, false),
         default_value: asString(value.default_value),
+        ...(masterId !== ''
+            ? {
+                  master_id: masterId,
+                  master_version: masterVersion,
+                  key_column: keyColumn,
+                  lookup_field: lookupField,
+                  lookup_column: lookupColumn,
+              }
+            : {}),
+    };
+}
+
+export function isPublicLookupField(field: PageField): boolean {
+    return (
+        typeof field.master_id === 'string' &&
+        field.master_id.trim() !== '' &&
+        field.master_id.trim() !== '00000000-0000-0000-0000-000000000000'
+    );
+}
+
+export interface PublicLookupResult {
+    found: boolean;
+    key: string;
+    dataset_id: string;
+    version: number;
+    field_values: Record<string, string>;
+}
+
+export interface PublicLookupOtpStart {
+    challenge_id: string;
+    message: string;
+}
+
+export function parsePublicLookupResult(value: unknown): PublicLookupResult | null {
+    if (!isRecord(value) || typeof value.found !== 'boolean') {
+        return null;
+    }
+
+    const fieldValues: Record<string, string> = {};
+
+    if (isRecord(value.field_values)) {
+        for (const [fieldId, raw] of Object.entries(value.field_values)) {
+            if (fieldId !== '' && typeof raw === 'string') {
+                fieldValues[fieldId] = raw;
+            }
+        }
+    }
+
+    return {
+        found: value.found,
+        key: asString(value.key),
+        dataset_id: asString(value.dataset_id),
+        version: typeof value.version === 'number' && Number.isFinite(value.version) ? value.version : 0,
+        field_values: fieldValues,
+    };
+}
+
+export function parsePublicLookupOtpStart(value: unknown): PublicLookupOtpStart | null {
+    if (!isRecord(value)) {
+        return null;
+    }
+
+    const challengeId = asString(value.challenge_id);
+
+    if (challengeId === '') {
+        return null;
+    }
+
+    return {
+        challenge_id: challengeId,
+        message: asString(value.message),
     };
 }
 

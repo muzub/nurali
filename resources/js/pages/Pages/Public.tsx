@@ -2,6 +2,7 @@ import { Head } from '@inertiajs/react';
 import { useEffect, useState, type FormEvent } from 'react';
 
 import PublicFormField from '../../components/pages/PublicFormField';
+import PublicLookupControl from '../../components/pages/PublicLookupControl';
 import PublicVerifyPanel from '../../components/pages/PublicVerifyPanel';
 import Button, { buttonClasses } from '../../components/ui/Button';
 import { formatDate } from '../../lib/format';
@@ -11,6 +12,7 @@ import {
     buildInitialAnswers,
     buildPublicAnswersPayload,
     createIdempotencyKey,
+    isPublicLookupField,
     parseApiError,
     parsePublicPage,
     parseSubmitResponse,
@@ -286,6 +288,33 @@ export default function Public({ slug }: PublicPageProps) {
         if (!reloadRequired) {
             setFormError(null);
         }
+    }
+
+    function applyLookupValues(values: Record<string, string>) {
+        const allowed = new Set((page?.fields ?? []).map((field) => field.id));
+
+        setAnswers((previous) => {
+            const next = { ...previous };
+
+            for (const [fieldId, value] of Object.entries(values)) {
+                if (allowed.has(fieldId)) {
+                    next[fieldId] = value;
+                }
+            }
+
+            return next;
+        });
+        setFieldErrors((previous) => {
+            const next: Record<string, string> = {};
+
+            for (const [key, value] of Object.entries(previous)) {
+                if (!allowed.has(key)) {
+                    next[key] = value;
+                }
+            }
+
+            return next;
+        });
     }
 
     async function submitAnswers(fields: PageField[], currentPage: PublicPage) {
@@ -729,16 +758,31 @@ export default function Public({ slug }: PublicPageProps) {
                                             Formulir ini belum memiliki pertanyaan.
                                         </p>
                                     ) : (
-                                        fields.map((field) => (
-                                            <PublicFormField
-                                                key={field.id}
-                                                field={field}
-                                                value={answers[field.id]}
-                                                error={fieldErrorFor(field, fieldErrors)}
-                                                disabled={submitting}
-                                                onChange={(value) => handleAnswerChange(field.id, value)}
-                                            />
-                                        ))
+                                        fields.map((field) => {
+                                            const answer = answers[field.id];
+                                            const lookupKey = typeof answer === 'string' ? answer : '';
+
+                                            return (
+                                                <div key={field.id} className="flex flex-col gap-2.5">
+                                                    <PublicFormField
+                                                        field={field}
+                                                        value={answer}
+                                                        error={fieldErrorFor(field, fieldErrors)}
+                                                        disabled={submitting}
+                                                        onChange={(value) => handleAnswerChange(field.id, value)}
+                                                    />
+                                                    {isPublicLookupField(field) ? (
+                                                        <PublicLookupControl
+                                                            slug={slug}
+                                                            field={field}
+                                                            lookupKey={lookupKey}
+                                                            disabled={submitting}
+                                                            onApplyValues={applyLookupValues}
+                                                        />
+                                                    ) : null}
+                                                </div>
+                                            );
+                                        })
                                     )}
 
                                     {formError ? (

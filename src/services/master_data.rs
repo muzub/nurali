@@ -17,9 +17,13 @@ use crate::services::workspace_settings;
 use crate::support::AppError;
 
 mod parser;
+mod public_lookup;
 mod validation;
 
 pub use parser::{ParsedImport, parse_delimited, preview_import};
+pub use public_lookup::{
+    VerifiedLookupOtp, public_lookup, start_lookup_otp, validate_publish_lookup_bindings, verify_lookup_otp,
+};
 pub use validation::{ValidatedDataset, ValidatedRow, validate_dataset, validate_dataset_parts};
 
 const MAX_OPTION_ALIASES: usize = 20;
@@ -1054,11 +1058,14 @@ pub async fn lookup_key(auth: &AuthUser, dataset_id: Uuid, query: LookupQuery) -
         return Err(AppError::Forbidden);
     }
 
-    let project_id: Option<Uuid> =
-        db::query!("SELECT project_id FROM datasets WHERE id = {dataset_id} AND workspace_id = {workspace_id}")
-            .select_one_as::<Uuid>()
-            .await
-            .map_err(|_| AppError::LookupFailed)?;
+    let project_id: Option<Uuid> = db::query!(
+        "SELECT project_id FROM datasets
+             WHERE id = {dataset_id} AND workspace_id = {workspace_id}
+               AND archived = false AND deleted_at IS NULL"
+    )
+    .select_one_as::<Uuid>()
+    .await
+    .map_err(|_| AppError::LookupFailed)?;
     let Some(project_id) = project_id else {
         return Err(AppError::DatasetNotFound);
     };
@@ -1074,6 +1081,7 @@ pub async fn lookup_key(auth: &AuthUser, dataset_id: Uuid, query: LookupQuery) -
             dataset_id,
             version,
             data: None,
+            field_values: None,
         });
     }
 
@@ -1089,6 +1097,7 @@ pub async fn lookup_key(auth: &AuthUser, dataset_id: Uuid, query: LookupQuery) -
             dataset_id,
             version,
             data: None,
+            field_values: None,
         });
     };
 
@@ -1116,5 +1125,6 @@ pub async fn lookup_key(auth: &AuthUser, dataset_id: Uuid, query: LookupQuery) -
         dataset_id,
         version,
         data,
+        field_values: None,
     })
 }

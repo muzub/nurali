@@ -15,6 +15,7 @@ export interface FieldTypeOption {
 export const PAGE_FIELD_TYPES: readonly FieldTypeOption[] = [
     { value: 'short', label: 'Short text' },
     { value: 'paragraph', label: 'Paragraf' },
+    { value: 'lookup', label: 'Lookup data master' },
     { value: 'dropdown', label: 'Dropdown' },
     { value: 'choice', label: 'Pilihan tunggal' },
     { value: 'checkboxes', label: 'Kotak centang' },
@@ -33,6 +34,7 @@ export const PAGE_FIELD_TYPES: readonly FieldTypeOption[] = [
 const FIELD_TYPE_LABELS: Record<string, string> = {
     short: 'Short text',
     paragraph: 'Paragraf',
+    lookup: 'Lookup data master',
     dropdown: 'Dropdown',
     choice: 'Pilihan tunggal',
     checkboxes: 'Kotak centang',
@@ -68,7 +70,7 @@ export function isUniqueFieldCandidate(type: string): boolean {
 }
 
 export function supportsPlaceholder(type: string): boolean {
-    return ['short', 'paragraph', 'date', 'email', 'number', 'phone', 'pin'].includes(type);
+    return ['short', 'paragraph', 'lookup', 'date', 'email', 'number', 'phone', 'pin'].includes(type);
 }
 
 export function supportsDefaultValue(type: string): boolean {

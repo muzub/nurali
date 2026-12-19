@@ -99,6 +99,26 @@ pub struct LookupResultDto {
     pub version: i32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub data: Option<BTreeMap<String, String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub field_values: Option<BTreeMap<String, String>>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct PublicLookupRequest {
+    pub field_id: String,
+    pub key: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct LookupOtpStartResponse {
+    pub challenge_id: Uuid,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct LookupOtpVerifyResponse {
+    pub verified: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -297,6 +317,12 @@ pub struct LookupQuery {
     pub key: Option<String>,
     pub key_column: Option<String>,
     pub version: Option<i64>,
+}
+
+#[laravel::query]
+pub struct PublicLookupQuery {
+    pub field_id: Option<String>,
+    pub key: Option<String>,
 }
 
 #[laravel::query]

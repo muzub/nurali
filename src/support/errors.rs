@@ -123,6 +123,24 @@ pub enum AppError {
     #[error("Failed to perform dataset lookup")]
     #[status(500)]
     LookupFailed,
+    #[error("Field is not a configured master lookup field")]
+    #[status(400)]
+    InvalidField,
+    #[error("This lookup is temporarily unavailable. Please try again later.")]
+    #[status(503)]
+    LookupUnavailable,
+    #[error("Email verification is unavailable for this lookup")]
+    #[status(503)]
+    LookupOtpUnavailable,
+    #[error("Email verification is temporarily unavailable")]
+    #[status(503)]
+    LookupOtpTemporary,
+    #[error("Verify your email before using this lookup")]
+    #[status(403)]
+    LookupAuthRequired,
+    #[error("The code is invalid or expired")]
+    #[status(403)]
+    InvalidCode,
     #[error("Page not found.")]
     #[status(404)]
     PageNotFound,
@@ -450,6 +468,10 @@ impl AppError {
             Self::InvalidPublication => "INVALID_PUBLICATION",
             Self::DatasetInUse => "DATASET_IN_USE",
             Self::LookupFailed => "LOOKUP_FAILED",
+            Self::InvalidField => "INVALID_FIELD",
+            Self::LookupUnavailable | Self::LookupOtpUnavailable | Self::LookupOtpTemporary => "LOOKUP_UNAVAILABLE",
+            Self::LookupAuthRequired => "LOOKUP_AUTH_REQUIRED",
+            Self::InvalidCode => "INVALID_CODE",
             Self::PageNotFound => "PAGE_NOT_FOUND",
             Self::MicrositeNotFound => "MICROSITE_NOT_FOUND",
             Self::ScheduleClosed => "SCHEDULE_CLOSED",

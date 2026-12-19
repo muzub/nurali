@@ -7,8 +7,8 @@ use crate::auth::ApiTokens;
 use crate::http::handlers::api::{
     analytics, api_tokens, assets, audit, auth_security, backups, checkin, document_issuance, documents, google_auth,
     invitations, job_center, library, master_data, message_templates, microsites, notifications, operations, pages,
-    projects, public_links, public_microsites, public_pages, public_reports, recycle_bin, report_grants, reports,
-    roles, sample_data, submissions, workspace_settings, workspace_users,
+    projects, public_links, public_lookup, public_microsites, public_pages, public_reports, recycle_bin, report_grants,
+    reports, roles, sample_data, submissions, workspace_settings, workspace_users,
 };
 
 pub fn routes(route: &mut Router) {
@@ -209,6 +209,14 @@ pub fn routes(route: &mut Router) {
     route.get("/public/pages/{slug}", public_pages::show);
     route.post("/public/pages/{slug}/unlock", public_pages::unlock);
     route.post("/public/pages/{slug}/submit", public_pages::submit);
+    route
+        .get("/public/pages/{slug}/lookup", public_lookup::show)
+        .middleware(Authenticate::via::<ApiTokens>().optional());
+    route
+        .post("/public/pages/{slug}/lookup", public_lookup::lookup)
+        .middleware(Authenticate::via::<ApiTokens>().optional());
+    route.post("/public/pages/{slug}/lookup/otp", public_lookup::otp_start);
+    route.post("/public/pages/{slug}/lookup/verify", public_lookup::otp_verify);
     route.get("/public/pages/{slug}/receipts/{receipt}", checkin::public_receipt);
     route.get("/public/pages/{slug}/tickets/{token}", checkin::public_ticket);
 
