@@ -15,3 +15,16 @@ export function hasPermission(user: AuthUser | null, permission: string): boolea
 
     return user.permissions.some((item) => item.toLowerCase() === target);
 }
+
+// Mirrors the backend asset delete rule: `deleteOthers` OR (owner AND `deleteOwn`).
+export function canDeleteAsset(user: AuthUser | null, ownerId: string | null | undefined): boolean {
+    if (!user) {
+        return false;
+    }
+
+    if (hasPermission(user, 'deleteOthers')) {
+        return true;
+    }
+
+    return hasPermission(user, 'deleteOwn') && typeof ownerId === 'string' && ownerId === user.id;
+}

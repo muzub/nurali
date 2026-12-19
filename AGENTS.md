@@ -1,70 +1,106 @@
-# Laravel for Rust Application
+# AGENTS.md — Nuralink (Laravel for Rust + Inertia React/TS)
 
-This is a full-stack Laravel for Rust application with an Inertia + React + TypeScript + Tailwind frontend.
+Panduan ini untuk percakapan baru: arsitektur, perintah verifikasi, aturan pengembangan, CI, deploy, testing server, dan status modul. **Sumber status terbaru: baca `CHECKLIST.md` (header = commit/CI/deploy terakhir terverifikasi) dan `git log --oneline -5`.**
 
-## Project Layout
+## Ringkasan Proyek
 
-- `src/app.rs` — Application configuration (`Application::configure()`), migrations, auth, routing, and middleware.
-- `src/routes/` — Route definitions (`web.rs`, `api.rs`, `channels.rs`).
-- `src/http/handlers/` — Request handlers organized by resource.
-- `src/http/middleware/` — Application middleware (including `HandleInertiaRequests`).
-- `src/models/` — Database models and factories.
-- `src/config/` — Application configuration structs.
-- `src/console/` — Console commands.
-- `src/events/` & `src/listeners/` — Application events and listeners.
-- `database/migrations/` — Database migrations.
-- `resources/js/pages/` — Inertia React page components.
-- `tests/` — Feature and direct component tests (`#[laravel::test]`).
+- Aplikasi: **Nuralink** (`C:\Users\MSI\nurali`), Rust `laravel-rust 0.4.0` + PostgreSQL + Inertia React/TypeScript/Tailwind (Vite Plus), UI berbahasa Indonesia mengikuti **Apple HIG** (`DESIGN_SYSTEM.md`).
+- Repo: `https://github.com/muzub/nurali`, branch utama `main`, worktree utama `C:\Users\MSI\nurali`.
+- Tujuan aktif: menjadikan aplikasi production-ready dan bug-free; modul inti diimplementasikan bertahap per slice (commit terverifikasi → CI → deploy server 155 → smoke test).
+- Dokumen penting:
+  - `CHECKLIST.md` — status per slice, ceklis domain blueprint, deviasi parity, kesiapan produksi.
+  - `README.md` — dokumentasi fitur per slice + catatan deviasi.
+  - `DESIGN_SYSTEM.md` — token Apple HIG, komponen, aturan UI (wajib dibaca sebelum mengubah frontend).
+  - `DEPLOYMENT.md`, `.env.production.example`, `docker-compose.yml`, `Dockerfile` — deployment.
+  - `domains/*.md` + `fixtures/*.json` — sumber spesifikasi domain (kontrak LOCK, wire fields, error matrix, acceptance scenario). Selalu rujuk domain terkait sebelum slicing fitur; catat deviasi dengan jelas.
+  - `DATA_MODEL.md`, `SYSTEM_CONTRACT.md`, `UI_SPEC.md`, `BLUEPRINT.md` — referensi arsitektur/blueprint.
+- Skills framework ada di `.agents/skills/`; docs `laravel-rust 0.4.0` terpasang juga tersedia di `C:\Users\MSI\AppData\Local\Temp\opencode\lr040\laravel-rust-0.4.0\docs\` (cek API exact: `social-login.md`, `cookies.md`, `session.md`, `queues.md`, `queries.md`, `testing.md`, `http-client.md`, dll.). Jangan menebak API dari Laravel PHP.
 
-## Commands
+## Arsitektur & Guardrails
 
-- Run tests: `cargo test` (filter by name, e.g. `cargo test posts`)
-- Run app commands: `laravel <command>` (e.g. `laravel route:list`, `laravel list`, `laravel migrate`), or `cargo run -- <command>` if the `laravel` CLI is not installed
-- Lint Rust: `cargo clippy --all-targets`
-- Format Rust: `cargo fmt`
-- Typecheck frontend: `npm run types:check`
-- Lint/format frontend: `npm run check` / `npm run check:fix`
-- Build frontend assets: `npm run build` (or `npm run build:ssr` for SSR)
+- **Handler tipis**: `src/http/handlers/` (web Inertia) dan `src/http/handlers/api/` (JSON `/api/v1`) hanya decode/validasi/transport; logika bisnis di `src/services/`.
+- **Service transport-agnostic**: fungsi `pub async fn(..., auth: &AuthUser/..., input) -> Result<Dto, AppError>` tanpa tipe HTTP/Inertia/cookie browser.
+- **DTO-only boundary**: struct di `src/dto/` (Serialize/Deserialize) dicerminkan ke `resources/js/types/` (snake_case). Jangan serialisasi row DB langsung.
+- **Auth/otorisasi**: `src/auth/` (`AuthUser`, `PERM_*`, `ROLE_*`, `Principal` session web, bearer token stateless `/api/v1`). Cek `has_permission`, `can_access_project`, role super_admin/admin, dan feature flag `workspace_settings::is_feature_enabled`.
+- **Error**: `AppError` di `src/support/errors.rs` (status/code/pesan/extra fields/header Retry-After); web memakai `web_validation`/`InvalidInput` Inertia errors (`field_errors.general` dll.); internal error generik tanpa bocor detail.
+- **API parity**: setiap fitur web harus punya pasangan service + DTO yang bisa dipakai `/api/v1`; banyak route API memakai `Authenticated<Principal>` bearer guard. Fitur publik di group `/api/v1/public/...`.
+- **Database**: PostgreSQL, migrasi forward-only di `database/migrations/` (nomor terakhir 107 saat ini). Query via `db::query!` macro. Di dalam `db::transaction(async |_| {...})` panggilan query builder memakai transaksi. Raw SQL `tx.query` hanya menerima `SqlSafeStr` (gunakan `AssertSqlSafe(format!(...))`); placeholder `?`/bind tidak diterjemahkan di raw transaction SQL — gunakan literal tervalidasi atau query macro. **Uji migrasi yang mem-backfill data existing secara manual** (data produksi/server bisa berisi baris lama).
+- **Queue/jobs**: `src/jobs/` (`SendOutboxEmailJob`, `ProcessExportJob`, `SendChannelAlertJob`), worker menjalankan `./nuralink queue:work --sleep=3` dengan `QUEUE_CONNECTION=database`. Test memakai `QUEUE_CONNECTION=sync`; untuk menguji status queued gunakan app factory `.with_env("QUEUE_CONNECTION", "database")` (lihat `tests/notifications.rs`).
+- **Audit**: `services::audit::record_for/record_event` best-effort; metadata diredaksi.
+- **Frontend**: React/TS Inertia v3 di `resources/js/`; halaman di `pages/`, komponen domain di `components/<domain>/`, primitive UI di `components/ui/`, tipe di `types/` (re-export `types/index.ts`), validasi/parser di `schemas/`, helper di `lib/`. Apple HIG: `card-surface`, `surface-inset`, `input-field`, `select-field`, tombol pill, badge, modal `role="alertdialog"` dengan focus trap; ikuti pola yang ada. Tidak ada library chart eksternal (SVG inline).
+- **Keamanan**: cookie sesi web framework; cookie visitor `nuralink_visitor` dikecualikan dari enkripsi karena token opaque acak yang divalidasi server-side; secret (OAuth client secret, token Telegram, API key WhatsApp, password share report) dienkripsi/hash dan write-only (DTO hanya `*_set`/`password_set`); rate limit framework `laravel::rate_limit::attempt`; `Cache-Control: private, no-store` untuk respons publik sensitif.
+- **Testing conventions**: test fitur HTTP `#[laravel::test] async fn ... (app: Application)` di `tests/`; helper bersama di `tests/support/mod.rs` (`seed_demo`, `principal`, `create_member`, `create_role`, `create_api_token`, `demo_id`, dll.). Jangan jalankan dua proses `cargo test` bersamaan (DB test Postgres shared). Hindari `cargo test ... | Select-Object -First N` di PowerShell (menghentikan proses; redirect ke file log lalu parsing).
 
-## Conventions
+## Perintah Verifikasi (wajib sebelum commit/push)
 
-- Check the installed framework docs first. Never guess Laravel for Rust APIs from Laravel PHP or other Rust frameworks—use the `writing-laravel-rust-apps` skill to locate and read the exact Markdown docs for the installed `laravel-rust` version.
-- Check sibling files before adding new code and match the application's existing patterns. Be disciplined about creating new folders—organize cleanly by domain, keep a model's factory and policy in the same file as the model, and group small sets of events or listeners together rather than splitting every type into its own file.
-- Keep handlers lean and resource-oriented, using standard CRUD actions (`index`, `show`, `create`, `store`, `edit`, `update`, `destroy`). When an operation doesn't fit those verbs, create a focused sub-resource handler module rather than adding custom verb functions to an existing resource.
-- Write expressive, direct, idiomatic Rust. Favor clear domain names, short cohesive functions, and shallow structure over layers of indirection (no speculative repositories or abstract wrappers). Use comments sparingly—only for a non-obvious *why*, never to narrate what the code does.
-- Keep tests straightforward and focused on app behavior. Write HTTP feature tests (`app.get`, `app.post`, etc.) with subsystem fakes (`queue::fake`, `mail::fake`, etc.), and test jobs, listeners, and scheduled logic directly in their own test files. Verify changes with real tests rather than throwaway scripts, and do not test framework behavior itself.
+```powershell
+cd C:\Users\MSI\nurali
+cargo fmt                       # lalu cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test                      # full suite; redirect ke file log jika perlu parsing
+cargo run -- migrate:fresh --seed
+npm run types:check
+npm run check                   # jika gagal format: npm run check:fix lalu npm run check
+npm run build
+```
 
-## Skills
+Sebelum `git add -A`: pastikan tidak ada `.env`, `.env.production`, `target/`, `node_modules/`, `public/build`, `uploads/`, `.bootstrap-admin.txt` yang ikut ter-stage. `Cargo.lock`/`Cargo.toml` boleh berubah bila memang menambah dependency.
 
-Load the relevant skill under `.agents/skills/` when working on these areas:
+## Lingkungan Lokal
 
-- `writing-laravel-rust-apps` — Locating version-matched framework docs, application structure, resource handlers, action functions, and Rust style.
-- `database-and-models` — Models, typed queries, relationships, forward-only migrations, schema builder, and factories.
-- `validation-and-input` — Typed request bodies (`Valid<T>`), query structs (`Query<T>`), authorization hooks, and custom rules.
-- `auth-and-authorization` — Session/request authentication, auth pages, `#[policy]` structs, and permission checks.
-- `queues-and-workflows` — Queued jobs, durable workflows, events, listeners, and scheduled tasks.
-- `testing-laravel-rust-apps` — Writing feature tests, database/factory/seeder setup, faking subsystems, and testing jobs and scheduled code directly.
-- `inertia-frontend` — Building Inertia v3 + React + TypeScript pages, forms, shared props, and Vite Plus assets.
-- `upgrading-laravel-rust` — Upgrading `laravel-rust` to the latest release and applying applicable changes from the bundled `docs/upgrade.md`.
+- Postgres lokal: container Docker `nuralink-postgres` di `127.0.0.1:5435` (user/pass/db `postgres`/`postgres`/`nuralink`; lihat `.env` `DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5435/nuralink`).
+  - Jika Docker Desktop mati setelah restart mesin: `Start-Process 'C:\Program Files\Docker\Docker\Docker Desktop.exe'`, tunggu daemon siap.
+  - Jika container belum ada: `docker run -d --name nuralink-postgres -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=nuralink -p 127.0.0.1:5435:5432 postgres:16-alpine`.
+- Data demo lokal (`migrate:fresh --seed`): login `admin@nuralink.test` / `password` (admin), `editor@nuralink.test` / `password` (content editor proyek Prodi); token API demo `nuralink-demo-token`; workspace demo `01900000-0000-7000-8000-000000000001`; admin `...0011`; project Prodi `01900000-0000-7000-8000-000000000101`.
+- Test memakai database Postgres yang sama/di-reset per test; `cargo test` membutuhkan Postgres hidup.
 
-## Architecture Guardrails (Web-First, Mobile-Ready)
+## CI & Push
 
-- **No Business Logic in Handlers:** Inertia web handlers and future `/api/v1` handlers must stay thin. All business logic belongs in `src/services/` (or `src/actions/`).
-- **Transport-Agnostic Services:** Services must never depend on HTTP request/response types, Inertia helpers, or browser session cookies. Pass plain input structs + `AuthUser` context and return typed `Result<DTO, AppError>`.
-- **DTO-Only Boundaries:** Never serialize raw DB models directly to Inertia props or JSON responses. Always map through explicit structs in `src/dto/` and mirror their shapes in `resources/js/types/`.
-- **Mobile-Safe Auth & Assets:** Authorization checks depend only on `AuthUser`, never on web session state. All exposed media/file fields must resolve to absolute or signed URLs.
-- **API Parity Check:** Whenever adding a new feature for Inertia Web, verify that the underlying Service and DTO can be exposed directly via a stateless `/api/v1` JSON endpoint with zero refactoring.
+- Workflow: `.github/workflows/ci.yml` di **4 self-hosted runner** server `152.118.116.155` (label `nuralink`, nama `nuralink-feb*`), job Rust diserialisasi via concurrency `nuralink-ci-rust-db`, cache Cargo per-runner (`CARGO_TARGET_DIR` di luar workspace) untuk mencegah kebocoran path compile. PR dari fork di-skip.
+- Sebelum push: pastikan akun gh aktif `muzub` (sering berubah ke `adeism` → 403):
+  ```powershell
+  gh auth switch --hostname github.com --user muzub
+  git -c credential.helper= -c credential.helper="!gh auth git-credential" push origin main
+  gh run list --repo muzub/nurali --workflow CI --limit 3
+  gh run watch <run-id> --repo muzub/nurali --exit-status --interval 10
+  ```
+- Pola kerja slice: buat branch `feat/<slice>` → implementasi (boleh subagent backend+frontend paralel dengan kontrak eksplisit) → verifikasi penuh → update `README.md`, `AGENTS.md` (jika perlu), `CHECKLIST.md` → commit → `git switch main && git merge --ff-only feat/<slice>` → push → watch CI hijau → deploy server 155 → smoke/probe → update header `CHECKLIST.md` (commit terakhir, run CI, status deploy) → commit dokumentasi & push.
+- Karena limit penggunaan subagent bisa habis, siap lanjutkan sendiri jika subagent error: cek `git status`, `cargo fmt`/`cargo check`/`cargo clippy`, lengkapi test yang belum ditulis, verifikasi, commit.
 
-## Nuralink Slice Map
+## Server 155: Deploy, Probes, Testing Browser
 
-- `src/auth/` — neutral `AuthUser`, permission catalog/policy, session user provider (`Principal`), and stateless bearer-token guard.
-- `src/dto/` — request and response contracts shared by Inertia and `/api/v1` transports; mirrored in `resources/js/types/`.
-- `src/services/` - transport-agnostic business operations returning `Result<DTO, AppError>` (`projects`, `roles`, `workspace_users`, `workspace_settings`, `shortlinks`, `qr`, `traffic`, `master_data`, `pages`, `checkin`, `response_insights`, `job_center`, `shared_reports`, `visitor_sessions`, `microsites`, `reports`, `message_templates`, `invitations`, `documents`, `document_docx`, `document_issuance`, `audit`, `api_tokens`, `library`, `google_auth`, `auth_security`, `sample_data`, `notifications`, `notification_channels`, `operations`, `backup`).
-- `src/jobs/` - queued jobs (framework `Queueable`/`#[job]`): `SendOutboxEmailJob`, `ProcessExportJob`, dan `SendChannelAlertJob`, diproses `queue:work`.
-- `DESIGN_SYSTEM.md` - Apple HIG-aligned design tokens, typography, surfaces, controls, motion, and usage rules for UI work.
-- `src/support/` - `AppError`, error-to-HTTP rendering, and the `ClientIp` extractor (client IP resolved by global middleware from `request.ip()`, honoring `TRUSTED_PROXIES`).
-- `src/http/handlers/` — thin Inertia handlers (`auth.rs`, `projects.rs`, `project_archives.rs`, `roles.rs`, `people_users.rs`, `invitations.rs`, `settings.rs`, `links.rs`, `master_data.rs`, `pages.rs`, `responses.rs`, `reports.rs`, `documents.rs`, `document_issuance.rs`) plus public page renderer (`public_pages.rs`), public native redirect handlers (`redirect_links.rs`) and JSON API handlers (`api/`).
-- `src/http/middleware/` — `HandleInertiaRequests` and global security headers.
-- `resources/js/` — `types/` (mirrors of Rust DTOs), `schemas/` (form validation), `lib/` (`format`, `access`, `masterCsv`, `optionCatalog`, `reportExport`, `messageTemplates`, `documents`, `documentIssuance`, `documentPrint`, `audit`, `rolePresets`), `components/ui/` (pure UI), `components/projects/`, `components/people/`, `components/invitations/`, `components/links/`, `components/master/`, `components/pages/`, `components/responses/`, `components/reports/`, `components/settings/` (audit log & API tokens panels), `components/documents/`, `components/library/`, `layouts/`, and Inertia page wrappers in `pages/` (`Projects/Index`, `Pages/Index`, `Pages/Public`, `Documents/Index`, `Library/Index`, `Links/Index`, `MasterData/Index`, `Responses/Index`, `Reports/Index`, `People/Users`, `People/Invitations`, `Invitations/Activate`, `People/Roles`, `Settings/Index`, `Auth/Login`).
-- `ci/runner/` — self-hosted GitHub Actions runner used for CI on `152.118.116.155`.
-- `database/seeders/production.rs` — production bootstrap seeder without demo data.
+- Akses: `ssh server-feb` (user `feb@152.118.116.155`, BatchMode ambil config SSH). Direktori deploy `/home/feb/nurali`; container `nurali-app-1`, `nurali-db-1`, `nurali-worker-1`.
+- **File yang harus dipertahankan di server**: `.env.production`, `.bootstrap-admin.txt` (kredensial admin bootstrap; jangan dicetak ke chat), `docker-compose.override.yml` (healthcheck app pakai Host header tepercaya). Jangan pernah menghapus volume DB.
+- URL testing yang bekerja: **`http://nurali.152.118.116.155.nip.io`** (NPM proxy host 10 → `nurali-app-1:8000`). Domain lama `http://nurali.152.118.148.150.nip.io` lewat gateway luar yang salah route `/api/*` (di luar server 155) — jangan gunakan untuk testing API; catat sebagai isu eksternal.
+- `.env.production` server saat ini: `APP_URL=http://nurali.152.118.148.150.nip.io` (legacy), `SESSION_DRIVER=database`, `MAIL_MAILER=log` (email hanya di log; butuh `MAIL_MAILER=resend`+`RESEND_API_KEY` untuk kirim nyata), `TRUSTED_PROXIES=172.16.0.0/12,127.0.0.1,::1`, `TRUSTED_HOSTS=nurali.152.118.116.155.nip.io`, `CORS_ALLOWED_ORIGINS=http://nurali.152.118.148.150.nip.io,http://nurali.152.118.116.155.nip.io`, `RUN_MIGRATIONS=true`, `METRICS_TOKEN` kosong (`/metrics` 401), Google OAuth belum dikonfigurasi (visitor redirect → `visitor_error=google_unavailable`).
+- **Deploy (lakukan backup DB dulu)**: jalankan script remote via base64 PowerShell untuk menghindari quoting:
+  ```bash
+  cd /home/feb/nurali
+  f="/home/feb/nurali-backups/nurali-pre-deploy-$(date +%Y%m%d-%H%M%S).sql.gz"
+  docker exec nurali-db-1 pg_dump -U nuralink -d nuralink --clean --if-exists | gzip > "$f"
+  git fetch origin main && git reset --hard origin/main
+  docker compose --env-file .env.production up -d --build
+  # tunggu healthy: docker inspect nurali-app-1 --format '{{.State.Health.Status}}'
+  ```
+  Migrasi berjalan otomatis di entrypoint app. Setelah deploy cek `docker compose --env-file .env.production ps`, log app (migrasi sukses), lalu probes `/up`, `/livez`, `/readyz`, `/api/v1/health`, `/api/v1/version`, dan endpoint slice baru.
+- **Testing via browser / login**: user mengizinkan kita login sendiri tanpa bertanya. Ambil kredensial admin dari server `/home/feb/nurali/.bootstrap-admin.txt` (`sed -n 's/^email:[[:space:]]*//p' .bootstrap-admin.txt` dan baris `password:`), atau reset password jika perlu dan **beritahu user di chat** bila mereset. Untuk curl: POST `/login` form-urlencoded `email`+`password` dengan header `Origin`, `Referer`, `Sec-Fetch-Site: same-origin` ke jar cookie, lalu akses halaman dengan cookie jar. Untuk browser tools: buka `http://nurali.152.118.116.155.nip.io/login`, login, uji halaman slice baru; jangan mencetak password ke output/chat.
+- **Pitfall deploy**: migrasi yang gagal membuat `nurali-app-1` restart loop (502). Cek `docker compose --env-file .env.production logs --tail=80 app`; perbaiki migrasi (uji dengan data existing lokal), commit/push/deploy ulang. Jangan biarkan server dalam kondisi restart.
+- Backup lama tersimpan di `/home/feb/nurali-backups/`; sebutkan nama file backup terbaru di laporan/CHECKLIST.
+
+## Status Slice & Peta Modul
+
+Lihat `CHECKLIST.md` untuk daftar lengkap. Slice yang sudah terverifikasi & ter-deploy di main (per 19 Des 2026): Projects/Auth, Roles & Workspace Users, Settings & Features, Short Links, Master Data, Pages & Submissions, Reports & Exports (async worker + ZIP), Message Templates, Invitations, Document Studio/Templates/Variables/Issuance Print+DOCX, Audit Trail, API Tokens, File Library, Google OAuth operator, Identity Session Controls, Sample Data generator, Email Outbox + Test Email, Automatic Email Notifications (submission/review), Notification Channels Telegram/WhatsApp (secret terenkripsi, alert submission), Operations Health/Maintenance (`/livez`,`/readyz`,`/healthz`,`/api/v1/health`,`/metrics`,`system-health`, maintenance write gate), Workspace Backup/Restore (JSON), Microsites, Check-in & Receipts (verifikasi publik receipt/tiket, PIN petugas ter-hash+expiry, rate limit 30/menit, revoke tiket, halaman `/check-in`), Response Insights (`/api/v1/response-overview`, `/analytics`), Operations Job Center (`/api/v1/operation-jobs`, `/operations`, retry/cancel export & email job), Reports Sharing (`/shared-report/{slug}`, `/api/v1/public/reports/...`, grant per-record, ekspor CSV/XLSX/PDF), Google Visitor Sessions (`require_ui_sign_in`, `google_allowed_domains`, cookie `nuralink_visitor`, `/auth/google/visitor/redirect|callback`).
+- **Slice 31 (sudah diimplementasikan, menunggu verifikasi/commit/deploy)**: Governance Recycle Bin/Trash — migrasi 107 (`assets.deleted_by/purge_after`, kolom deleted `datasets`, `trash_policies`), soft delete aset, `/api/v1/trash` + policy + restore/purge, `/api/v1/governance/recycle-bin` + restore/purge, web `/recycle-bin` + hapus halaman, UI `Trash/Index` dan tombol hapus di PageEditor, test `governance_recycle_bin` 6 lulus. Frasa purge: trash `DELETE PERMANENTLY`, governance `PERMANENT DELETE`.
+
+### Peta file service & handler utama
+
+- `src/services/`: `projects`, `roles`, `workspace_users`, `workspace_settings`, `shortlinks`, `qr`, `traffic`, `master_data`, `pages`, `checkin`, `response_insights`, `job_center`, `shared_reports`, `visitor_sessions`, `recycle_bin`, `microsites`, `reports`, `message_templates`, `invitations`, `documents`, `document_docx`, `document_issuance`, `audit`, `api_tokens`, `library`, `google_auth`, `auth_security`, `sample_data`, `notifications`, `notification_channels`, `operations`, `backup`.
+- `src/http/handlers/`: web handlers per domain (`projects.rs`, `pages.rs`, `responses.rs`, `reports.rs`, `settings.rs`, `documents.rs`, `document_issuance.rs`, `checkin.rs`, `operations.rs`, `analytics.rs`, `recycle_bin.rs`, `visitor_auth.rs`, `shared_reports_public.rs`, `public_pages.rs`, `public_microsites.rs`, dll.) dan API handler di `src/http/handlers/api/`.
+- `resources/js/pages/`: `Projects/Index`, `Pages/Index`, `Pages/Public`, `Microsites/Index`, `Microsites/Public`, `CheckIn/Index`, `Analytics/Index`, `Operations/Index`, `SharedReport/Public`, `Trash/Index`, `Responses/Index`, `Reports/Index`, `MasterData/Index`, `Library/Index`, `Links/Index`, `Documents/Index`, `People/Users`, `People/Roles`, `People/Invitations`, `Invitations/Activate`, `Settings/Index`, `Auth/Login`, `Auth/ForgotPassword`, `Auth/ResetPassword`.
+- `resources/js/components/`: `ui/` (termasuk `ConfirmDialog`), `projects`, `people`, `invitations`, `links`, `master`, `pages`, `responses`, `reports`, `settings`, `documents`, `library`, `analytics`, `operations`, `trash`.
+- `ci/runner/` — runner CI self-hosted. `database/seeders/production.rs` — seeder produksi tanpa data demo.
+
+## Sisa Pekerjaan / Backlog Utama
+
+- Modul inti belum lengkap: Tickets tracking/clarification/discussion, Officer assignment/SLA/KPI/reassignment, Governance lifecycle & snapshots (factory reset, dll.), HR service catalog/install, Response query/dashboards/comparison lanjutan, Reports composition, File shares/usage/scoped serving, People profile/member grants, demo mode/operations samples (sample workspace + purge flagged sample responses), Operations suite install, microsite layouts/blocks lanjutan/media, template kits/html sandbox/readiness, master data parity (public lookup/OTP, Sheets, DATASET_IN_USE, page-links), feature gate & permission consistency, PARITY yang terdokumentasi di `CHECKLIST.md` §4.
+- Produksi: email nyata (set `MAIL_MAILER=resend` + `RESEND_API_KEY` di server), `METRICS_TOKEN`, konfigurasi Google OAuth, routing `/api/*` di gateway depan 148.150 (di luar server 155), E2E browser QA, uji load/performa, uji restore berkala, review keamanan akhir.

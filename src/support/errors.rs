@@ -344,6 +344,12 @@ pub enum AppError {
     #[error("Report grant not found")]
     #[status(404)]
     ReportGrantNotFound,
+    #[error("Trash is unavailable. Retry after a moment.")]
+    #[status(503)]
+    TrashUnavailable,
+    #[error("Confirmation phrase does not match.")]
+    #[status(400)]
+    PhraseMismatch,
     #[error("Invalid asset UUID")]
     #[status(400)]
     InvalidAssetId,
@@ -513,6 +519,8 @@ impl AppError {
             Self::ChannelDeliveryFailed(_) => "CHANNEL_DELIVERY_FAILED",
             Self::ReportNotPublished => "REPORT_NOT_PUBLISHED",
             Self::ReportGrantNotFound => "NOT_FOUND",
+            Self::TrashUnavailable => "TRASH_UNAVAILABLE",
+            Self::PhraseMismatch => "PHRASE_MISMATCH",
             Self::InvalidAssetId | Self::InvalidGrantId => "INVALID_ID",
             Self::InvalidSlug => "INVALID_SLUG",
             Self::ReportDisabled | Self::ReportNotEnabled => "REPORT_DISABLED",
@@ -574,6 +582,9 @@ pub fn web_validation(error: AppError) -> laravel::Error {
             .into(),
         AppError::InvalidId => InvalidInput::new().with("general", "Invalid identifier.").into(),
         AppError::InvalidInput(message) => InvalidInput::new().with("general", message).into(),
+        AppError::PhraseMismatch => InvalidInput::new()
+            .with("general", "Confirmation phrase does not match.")
+            .into(),
         AppError::RevisionConflict => InvalidInput::new().with("general", "revision conflict").into(),
         AppError::MicrositeNotFound => InvalidInput::new()
             .with("general", "Published microsite not found.")

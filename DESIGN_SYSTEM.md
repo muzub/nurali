@@ -146,6 +146,7 @@ Defined with `@utility` in `resources/css/app.css`:
 - **EmptyState** (`EmptyState.tsx`): centered soft dashed surface (`rounded-3xl border-dashed border-black/10 bg-white/70`) that reads well both standalone and nested inside a card, with a soft emerald circular illustration, 17px headline, description and optional action.
 - **Field** (`Field.tsx`): `FieldShell` (label + `role="alert"` error or hint) and `TextField` / `TextareaField` built on `input-field` (`h-11`). Use `FieldShell` + `select-field h-11` for selects.
 - **Switches** (feature flags, `ToggleField`): `role="switch"`, track `h-7 w-12 rounded-full` (`bg-primary` on, `bg-black/15` off), white `h-5 w-5` knob with `ease-apple` translation.
+- **ConfirmDialog** (`ConfirmDialog.tsx`): accessible `role="alertdialog"` confirmation sheet (bottom sheet on mobile, centered dialog on `sm+`) with soft icon circle, title, description, optional summary/field `children`, `role="alert"` error slot (with optional action such as "Muat ulang halaman"), busy confirm button, focus trap, focus restore, body scroll lock and Escape/backdrop close while idle. Used for recycle-bin restore/purge and page delete confirmations.
 
 ## Patterns
 

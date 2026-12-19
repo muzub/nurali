@@ -17,6 +17,7 @@ pub mod notifications;
 pub mod operations;
 pub mod pages;
 pub mod projects;
+pub mod recycle_bin;
 pub mod reports;
 pub mod response_insights;
 pub mod roles;

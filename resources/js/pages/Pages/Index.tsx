@@ -1,4 +1,4 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 
 import PageCatalog from '../../components/pages/PageCatalog';
 import PageCreateForm from '../../components/pages/PageCreateForm';
@@ -6,9 +6,13 @@ import PageEditor from '../../components/pages/PageEditor';
 import { buttonClasses } from '../../components/ui/Button';
 import EmptyState from '../../components/ui/EmptyState';
 import WorkspaceLayout from '../../layouts/WorkspaceLayout';
-import type { PagesIndexProps } from '../../types';
+import { canDeleteAsset } from '../../lib/access';
+import type { PagesIndexProps, SharedPageProps } from '../../types';
 
 export default function Index({ pages, selected, projects, abilities }: PagesIndexProps) {
+    const inertiaPage = usePage<SharedPageProps>();
+    const user = inertiaPage.props.auth?.user ?? null;
+    const canDeleteSelected = selected !== null && canDeleteAsset(user, selected.asset.owner_id);
     const publishedCount = pages.filter((page) => page.status === 'Published').length;
     const draftCount = pages.filter((page) => page.status === 'Draft').length;
     const inactiveCount = pages.filter((page) => page.status === 'Inactive').length;
@@ -40,7 +44,12 @@ export default function Index({ pages, selected, projects, abilities }: PagesInd
 
                     <div className="min-w-0">
                         {selected ? (
-                            <PageEditor key={selected.asset.id} detail={selected} abilities={abilities} />
+                            <PageEditor
+                                key={selected.asset.id}
+                                detail={selected}
+                                abilities={abilities}
+                                canDelete={canDeleteSelected}
+                            />
                         ) : abilities.create ? (
                             <PageCreateForm projects={projects} />
                         ) : (

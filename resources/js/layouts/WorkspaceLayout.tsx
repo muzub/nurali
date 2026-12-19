@@ -58,6 +58,8 @@ export default function WorkspaceLayout({ title, description, actions, children 
     const canViewReports = hasPermission(user, 'responses') && hasPermission(user, 'export');
     const canViewOperations =
         hasPermission(user, 'create') || hasPermission(user, 'export') || hasPermission(user, 'settings');
+    const canViewRecycleBin =
+        hasPermission(user, 'deleteOwn') || hasPermission(user, 'deleteOthers') || hasPermission(user, 'master');
 
     return (
         <div className="min-h-screen bg-canvas font-sans text-ink">
@@ -129,6 +131,11 @@ export default function WorkspaceLayout({ title, description, actions, children 
                             {canViewOperations ? (
                                 <NavLink href="/operations" active={isActive(url, '/operations')}>
                                     Operations
+                                </NavLink>
+                            ) : null}
+                            {canViewRecycleBin ? (
+                                <NavLink href="/recycle-bin" active={isActive(url, '/recycle-bin')}>
+                                    Recycle Bin
                                 </NavLink>
                             ) : null}
                             {canCheckin ? (

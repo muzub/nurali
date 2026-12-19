@@ -473,10 +473,15 @@ pub async fn archive_dataset(auth: &AuthUser, dataset_id: Uuid) -> Result<(), Ap
         .await?
         .ok_or(AppError::DatasetNotFound)?;
     ensure_project_access(auth, dataset.project_id)?;
+    let purge_after = crate::services::recycle_bin::policy_purge_after(workspace_id).await?;
+    let deleted_by = auth.id;
 
     db::query!(
         "UPDATE datasets
          SET archived = true,
+             deleted_at = now(),
+             deleted_by = {deleted_by},
+             purge_after = {purge_after},
              updated_at = GREATEST(clock_timestamp(), updated_at + interval '1 microsecond')
          WHERE id = {dataset_id} AND workspace_id = {workspace_id} AND archived = false"
     )

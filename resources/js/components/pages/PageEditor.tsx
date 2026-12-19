@@ -19,6 +19,7 @@ import type { PageAbilities, PageDetail } from '../../types';
 import Badge from '../ui/Badge';
 import Button, { buttonClasses } from '../ui/Button';
 import { TextareaField, TextField } from '../ui/Field';
+import DeletePageDialog from './DeletePageDialog';
 import PageFieldsBuilder from './PageFieldsBuilder';
 import PageSettingsPanel from './PageSettingsPanel';
 import PageStatusBadge from './PageStatusBadge';
@@ -27,9 +28,10 @@ import { PageErrorBanner, PageSection } from './shared';
 interface PageEditorProps {
     detail: PageDetail;
     abilities: PageAbilities;
+    canDelete: boolean;
 }
 
-export default function PageEditor({ detail, abilities }: PageEditorProps) {
+export default function PageEditor({ detail, abilities, canDelete }: PageEditorProps) {
     const { asset, draft } = detail;
     const form = useForm<PageEditorFormValues>(pageEditorValuesFromDetail(detail));
 
@@ -39,6 +41,7 @@ export default function PageEditor({ detail, abilities }: PageEditorProps) {
     const [actionError, setActionError] = useState<string | null>(null);
     const [busyAction, setBusyAction] = useState<'saving-publish' | 'publishing' | 'deactivating' | null>(null);
     const [confirmingDeactivate, setConfirmingDeactivate] = useState(false);
+    const [confirmingDelete, setConfirmingDelete] = useState(false);
 
     useEffect(() => {
         setClientErrors({});
@@ -277,6 +280,19 @@ export default function PageEditor({ detail, abilities }: PageEditorProps) {
                                 {busyAction === 'deactivating' ? 'Menonaktifkan…' : 'Nonaktifkan'}
                             </Button>
                         ) : null}
+                        {canDelete ? (
+                            <Button
+                                type="button"
+                                variant="danger"
+                                size="sm"
+                                onClick={() => setConfirmingDelete(true)}
+                                disabled={busy || confirmingDelete}
+                                aria-haspopup="dialog"
+                                title="Pindahkan halaman ke Recycle Bin"
+                            >
+                                Hapus halaman
+                            </Button>
+                        ) : null}
                     </div>
                 </div>
 
@@ -419,6 +435,10 @@ export default function PageEditor({ detail, abilities }: PageEditorProps) {
                     ) : null}
                 </section>
             </form>
+
+            {confirmingDelete ? (
+                <DeletePageDialog key={asset.id} asset={asset} onClose={() => setConfirmingDelete(false)} />
+            ) : null}
         </div>
     );
 }

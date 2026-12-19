@@ -108,6 +108,7 @@ export type {
     PublishedMicrosite,
 } from './microsites';
 export type { Project, ProjectAbilities, ProjectsIndexProps } from './project';
+export type { RecycleBinIndexProps, RecycleItem, RecycleProject, TrashPolicy } from './recycleBin';
 export type { ExportJob, ReportAbilities, ReportsIndexProps } from './reports';
 export type {
     SharedReport,

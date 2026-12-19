@@ -7,8 +7,8 @@ use crate::auth::ApiTokens;
 use crate::http::handlers::api::{
     analytics, api_tokens, assets, audit, auth_security, backups, checkin, document_issuance, documents, google_auth,
     invitations, job_center, library, master_data, message_templates, microsites, notifications, operations, pages,
-    projects, public_links, public_microsites, public_pages, public_reports, report_grants, reports, roles,
-    sample_data, submissions, workspace_settings, workspace_users,
+    projects, public_links, public_microsites, public_pages, public_reports, recycle_bin, report_grants, reports,
+    roles, sample_data, submissions, workspace_settings, workspace_users,
 };
 
 pub fn routes(route: &mut Router) {
@@ -97,6 +97,7 @@ pub fn routes(route: &mut Router) {
         route.get("/assets", assets::index);
         route.post("/assets", assets::store);
         route.get("/assets/{asset}", assets::show);
+        route.delete("/assets/{asset}", recycle_bin::delete_asset);
         route.put("/assets/{asset}/draft", assets::update_draft);
         route.post("/assets/{asset}/publish", assets::publish);
         route.post("/assets/{asset}/deactivate", assets::deactivate);
@@ -106,6 +107,7 @@ pub fn routes(route: &mut Router) {
         route.get("/pages", pages::index);
         route.post("/pages", pages::store);
         route.get("/pages/{page}", pages::show);
+        route.delete("/pages/{page}", recycle_bin::delete_page);
         route.put("/pages/{page}/draft", pages::update_draft);
         route.post("/pages/{page}/publish", pages::publish);
         route.post("/pages/{page}/deactivate", pages::deactivate);
@@ -181,6 +183,20 @@ pub fn routes(route: &mut Router) {
         route.get("/library-assets/{id}", library::show);
         route.get("/library-assets/{id}/download", library::download);
         route.delete("/library-assets/{id}", library::destroy);
+
+        route.get("/trash", recycle_bin::trash_index);
+        route.put("/trash/policy", recycle_bin::trash_policy);
+        route.post("/trash/{id}/{action}", recycle_bin::trash_action);
+
+        route.get("/governance/recycle-bin", recycle_bin::governance_index);
+        route.post(
+            "/governance/recycle-bin/{module}/{id}/restore",
+            recycle_bin::governance_restore,
+        );
+        route.post(
+            "/governance/recycle-bin/{module}/{id}/purge",
+            recycle_bin::governance_purge,
+        );
     });
 
     route.get("/public/links/{slug}", public_links::show);

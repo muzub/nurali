@@ -27,6 +27,8 @@ pub mod project_archives;
 pub mod projects;
 pub mod public_microsites;
 pub mod public_pages;
+pub mod recycle_bin;
+pub mod recycle_bin_support;
 pub mod redirect_links;
 pub mod report_support;
 pub mod reports;

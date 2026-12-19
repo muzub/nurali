@@ -22,6 +22,7 @@ pub mod public_links;
 pub mod public_microsites;
 pub mod public_pages;
 pub mod public_reports;
+pub mod recycle_bin;
 pub mod report_grants;
 pub mod reports;
 pub mod roles;

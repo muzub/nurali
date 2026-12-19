@@ -5,7 +5,7 @@ use laravel::prelude::*;
 use crate::http::handlers::{
     analytics, auth, backups, checkin, document_issuance, documents, google_auth, invitations, library, links,
     master_data, microsites, operations, pages, people_users, project_archives, projects, public_microsites,
-    public_pages, reports, responses, roles, settings, shared_reports_public, visitor_auth,
+    public_pages, recycle_bin, reports, responses, roles, settings, shared_reports_public, visitor_auth,
 };
 
 pub fn routes(route: &mut Router) {
@@ -91,6 +91,7 @@ pub fn routes(route: &mut Router) {
         route.get("/pages", pages::index);
         route.post("/pages", pages::store);
         route.get("/pages/{page}", pages::show);
+        route.delete("/pages/{page}", recycle_bin::delete_page);
         route.put("/pages/{page}/draft", pages::update_draft);
         route.post("/pages/{page}/publish", pages::publish);
         route.post("/pages/{page}/deactivate", pages::deactivate);
@@ -148,6 +149,11 @@ pub fn routes(route: &mut Router) {
             "/master-data/option-lists/{option_list}",
             master_data::destroy_option_list,
         );
+
+        route.get("/recycle-bin", recycle_bin::index);
+        route.post("/recycle-bin/{module}/{id}/restore", recycle_bin::restore);
+        route.post("/recycle-bin/{module}/{id}/purge", recycle_bin::purge);
+        route.post("/trash/policy", recycle_bin::update_policy);
     });
 
     route.get("/auth/google/visitor/redirect", visitor_auth::redirect);
