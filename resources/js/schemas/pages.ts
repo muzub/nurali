@@ -263,6 +263,7 @@ export type PageSettingsFormValues = {
     ticket: boolean;
     show_tracking_stages: boolean;
     result_mode: string;
+    enable_quick_actions: boolean;
     require_ui_sign_in: boolean;
     google_allowed_domains: string;
     officers: PageOfficer[];
@@ -439,6 +440,7 @@ export function pageEditorValuesFromDetail(detail: PageDetail): PageEditorFormVa
             ticket: Boolean(settings.ticket),
             show_tracking_stages: Boolean(settings.show_tracking_stages),
             result_mode: settings.result_mode || 'personal',
+            enable_quick_actions: Boolean(settings.enable_quick_actions),
             require_ui_sign_in: Boolean(settings.require_ui_sign_in),
             google_allowed_domains:
                 typeof settings.google_allowed_domains === 'string' ? settings.google_allowed_domains : '',
@@ -865,6 +867,7 @@ export function buildDraftPayload(values: PageEditorFormValues, expectedRevision
             ticket: settings.ticket,
             show_tracking_stages: settings.show_tracking_stages,
             result_mode: settings.result_mode,
+            enable_quick_actions: Boolean(settings.enable_quick_actions),
             require_ui_sign_in: Boolean(settings.require_ui_sign_in),
             google_allowed_domains: normalizeGoogleAllowedDomains(settings.google_allowed_domains ?? '') || null,
             officers: settings.officers ?? [],

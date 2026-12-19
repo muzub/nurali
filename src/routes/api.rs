@@ -9,7 +9,7 @@ use crate::http::handlers::api::{
     document_issuance, documents, google_auth, governance, invitations, job_center, library, master_data,
     message_templates, microsites, notifications, officers, operations, pages, projects, public_links, public_lookup,
     public_microsites, public_pages, public_reports, recycle_bin, report_grants, reports, roles, sample_data,
-    submissions, tickets, workspace_settings, workspace_users,
+    submission_actions, submissions, tickets, workspace_settings, workspace_users,
 };
 use crate::services::clarifications as clarification_service;
 
@@ -288,6 +288,11 @@ pub fn routes(route: &mut Router) {
     route.get("/public/discussion-access/access", discussion::public_access);
     route.post("/public/discussion-access/actions", discussion::public_action);
     route.post("/public/discussion-access/logout", discussion::public_logout);
+    route.get("/public/actions", submission_actions::preview_missing);
+    route.get("/public/actions/{token}", submission_actions::preview);
+    route.post("/public/actions", submission_actions::execute_missing);
+    route.post("/public/actions/{token}", submission_actions::execute);
+    route.post("/public/actions/{token}/execute", submission_actions::execute);
     route.get("/public/clarifications/{token}", clarifications::public_detail);
     route.post("/public/clarifications/{token}/view", clarifications::public_view);
     route

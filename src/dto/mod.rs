@@ -28,6 +28,7 @@ pub mod roles;
 pub mod sample_data;
 pub mod shared_reports;
 pub mod shortlinks;
+pub mod submission_actions;
 pub mod ticket_sla;
 pub mod tickets;
 pub mod visitor_sessions;

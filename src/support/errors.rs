@@ -413,6 +413,18 @@ pub enum AppError {
     #[error("Download token is required")]
     #[status(400)]
     InvalidToken,
+    #[error("Action token is required")]
+    #[status(400)]
+    MissingActionToken,
+    #[error("Unrecognized action in token payload")]
+    #[status(400)]
+    InvalidAction,
+    #[error("Action token signing is not configured")]
+    #[status(500)]
+    ActionConfigError,
+    #[error("Sign in and review the current evidence. A notification link cannot make or reopen a decision.")]
+    #[status(403)]
+    AuthenticatedReviewRequired,
     #[error("Failed to export submissions")]
     #[status(500)]
     ExportFailed,
@@ -715,6 +727,10 @@ impl AppError {
             Self::ExportTooLarge => "EXPORT_TOO_LARGE",
             Self::TokenExpired => "TOKEN_EXPIRED",
             Self::InvalidToken => "INVALID_TOKEN",
+            Self::MissingActionToken => "MISSING_TOKEN",
+            Self::InvalidAction => "INVALID_ACTION",
+            Self::ActionConfigError => "CONFIG_ERROR",
+            Self::AuthenticatedReviewRequired => "AUTHENTICATED_REVIEW_REQUIRED",
             Self::ExportFailed => "EXPORT_FAILED",
             Self::ExportDownloadForbidden => "FORBIDDEN",
             Self::ExportFileNotFound => "NOT_FOUND",
@@ -1019,6 +1035,10 @@ pub fn render_app_error(error: &AppError, request: &Request, status: StatusCode)
 
     if matches!(error, AppError::ClarificationLinkUnavailable) {
         body["saved"] = serde_json::Value::Bool(true);
+    }
+
+    if matches!(error, AppError::AuthenticatedReviewRequired) {
+        body["decisionChanged"] = serde_json::Value::Bool(false);
     }
 
     if let AppError::TicketEventMismatch {

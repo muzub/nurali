@@ -9,6 +9,10 @@ pub async fn show(Params(slug): Params<String>) -> Page {
     inertia::render("Pages/Public", props! { slug })
 }
 
+pub async fn action_landing(Params(token): Params<String>) -> Page {
+    inertia::render("Actions/Landing", props! { token })
+}
+
 pub async fn tracking(Params(slug): Params<String>) -> Page {
     inertia::render(
         "Tracking/Index",

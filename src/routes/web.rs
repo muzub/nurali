@@ -215,6 +215,8 @@ pub fn routes(route: &mut Router) {
     route.get("/clarify/{token}", public_pages::clarify);
     route.get("/discussion-access", public_pages::discussion_landing);
     route.get("/discussion-access/{token}", public_pages::discussion_landing_token);
+    route.get("/action/{token}", public_pages::action_landing);
+    route.get("/actions/{token}", public_pages::action_landing);
     route.get("/m/{slug}", public_microsites::show);
     route.get("/shared-report/{slug}", shared_reports_public::show);
     route.get("/activate/{token}", invitations::activate);

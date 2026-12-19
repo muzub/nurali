@@ -80,6 +80,7 @@ pub struct StoredPageSettings {
     pub checkin_pin_hash: Option<String>,
     pub pin_expires: Option<String>,
     pub shared_report: StoredSharedReportSettings,
+    pub enable_quick_actions: bool,
     pub require_ui_sign_in: bool,
     pub google_allowed_domains: Option<String>,
     pub officers: Vec<PageOfficerDto>,
@@ -114,6 +115,7 @@ impl Default for StoredPageSettings {
             checkin_pin_hash: None,
             pin_expires: None,
             shared_report: StoredSharedReportSettings::default(),
+            enable_quick_actions: false,
             require_ui_sign_in: false,
             google_allowed_domains: None,
             officers: Vec::new(),
@@ -840,6 +842,9 @@ pub async fn prepare_settings(
         if let Some(shared_input) = input.shared_report.as_ref() {
             apply_shared_report_input(&mut settings.shared_report, shared_input).await?;
         }
+        if let Some(value) = input.enable_quick_actions {
+            settings.enable_quick_actions = value;
+        }
         if let Some(value) = input.require_ui_sign_in {
             settings.require_ui_sign_in = value;
         }
@@ -1038,6 +1043,7 @@ fn settings_to_dto(settings: &StoredPageSettings) -> PageSettingsDto {
             .is_some_and(|value| !value.trim().is_empty()),
         pin_expires: settings.pin_expires.clone(),
         shared_report: shared_report_dto(&settings.shared_report),
+        enable_quick_actions: settings.enable_quick_actions,
         require_ui_sign_in: settings.require_ui_sign_in,
         google_allowed_domains: settings.google_allowed_domains.clone(),
         officers: settings.officers.clone(),

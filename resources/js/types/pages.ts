@@ -95,6 +95,7 @@ export interface PageSettings {
     ticket: boolean;
     show_tracking_stages: boolean;
     result_mode: string;
+    enable_quick_actions?: boolean;
     require_ui_sign_in: boolean;
     google_allowed_domains?: string | null;
     officers?: PageOfficer[];
@@ -265,6 +266,19 @@ export interface DiscussionThread {
     assignedOfficerName?: string | null;
     unreadCount: number;
     nextBefore: string | null;
+}
+
+export interface PublicActionPreview {
+    valid: boolean;
+    already_used: boolean;
+    action: string;
+    target_status: string;
+    current_status: string;
+    receipt_number: string;
+    submission_id: string;
+    asset_id: string;
+    officer: string;
+    expires_at: number;
 }
 
 export interface PublicDiscussionAnswer {

@@ -154,6 +154,8 @@ pub struct PageSettingsDto {
     pub pin_expires: Option<String>,
     pub shared_report: SharedReportSettingsDto,
     #[serde(default)]
+    pub enable_quick_actions: bool,
+    #[serde(default)]
     pub require_ui_sign_in: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub google_allowed_domains: Option<String>,
@@ -196,6 +198,7 @@ pub struct PageSettingsInput {
     #[serde(default, deserialize_with = "deserialize_present_nullable_string")]
     pub pin_expires: Option<Option<String>>,
     pub shared_report: Option<SharedReportSettingsInput>,
+    pub enable_quick_actions: Option<bool>,
     pub require_ui_sign_in: Option<bool>,
     #[serde(default, deserialize_with = "deserialize_present_nullable_string")]
     pub google_allowed_domains: Option<Option<String>>,
