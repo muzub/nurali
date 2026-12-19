@@ -290,6 +290,21 @@ pub fn validate_fields(fields: Vec<FieldDto>) -> Result<Vec<FieldDto>, AppError>
         field.description = field.description.trim().to_owned();
         field.placeholder = field.placeholder.trim().to_owned();
         field.default_value = field.default_value.trim().to_owned();
+        field.key_column = field.key_column.trim().to_owned();
+        field.lookup_field = field.lookup_field.trim().to_owned();
+        field.lookup_column = field.lookup_column.trim().to_owned();
+        if let Some(master_id) = field.master_id {
+            if master_id == Uuid::nil() {
+                return Err(field_validation("fields", "invalid master dataset binding"));
+            }
+            if let Some(version) = field.master_version
+                && version <= 0
+            {
+                return Err(field_validation("fields", "master version must be positive"));
+            }
+        } else if field.master_version.is_some() {
+            return Err(field_validation("fields", "master version requires a master dataset"));
+        }
 
         for option in &mut field.options {
             option.id = option.id.trim().to_owned();

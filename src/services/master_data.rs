@@ -10,8 +10,9 @@ use crate::auth::{AuthUser, PERM_CREATE, PERM_DELETE_OWN, PERM_EDIT, PERM_MASTER
 use crate::dto::master_data::{
     CreateDatasetInput, CreateOptionListInput, DatasetDetailDto, DatasetDto, DatasetListDto, DatasetPageLinksDto,
     DatasetVersionDto, LookupQuery, LookupResultDto, MasterDataAbilitiesDto, OptionListDto, OptionListListDto,
-    OptionListPublicationDto, PublishOptionListInput, UpdateDatasetInput, UpdateOptionListInput,
+    OptionListPublicationDto, PageLinkDto, PublishOptionListInput, UpdateDatasetInput, UpdateOptionListInput,
 };
+use crate::dto::pages::FieldDto;
 use crate::services::workspace_settings;
 use crate::support::AppError;
 
@@ -470,6 +471,9 @@ pub async fn archive_dataset(auth: &AuthUser, dataset_id: Uuid) -> Result<(), Ap
         .await?
         .ok_or(AppError::DatasetNotFound)?;
     ensure_project_access(auth, dataset.project_id)?;
+    if dataset_used_by_published_page(workspace_id, dataset_id).await? {
+        return Err(AppError::DatasetInUse);
+    }
     let purge_after = crate::services::recycle_bin::policy_purge_after(workspace_id).await?;
     let deleted_by = auth.id;
 
@@ -488,12 +492,126 @@ pub async fn archive_dataset(auth: &AuthUser, dataset_id: Uuid) -> Result<(), Ap
     Ok(())
 }
 
+#[derive(db::FromRow)]
+struct PageLinkAssetRow {
+    id: Uuid,
+    project_id: Option<Uuid>,
+    title: String,
+}
+
+#[derive(db::FromRow)]
+struct PageFieldsRow {
+    fields: String,
+}
+
+#[derive(db::FromRow)]
+struct PageSnapshotFieldsRow {
+    fields_snapshot: String,
+}
+
+fn field_master_ids(fields_json: &str) -> Result<Vec<Uuid>, AppError> {
+    let fields: Vec<FieldDto> = parse_json_column(fields_json, "page fields")?;
+    let mut ids = Vec::new();
+    for field in fields {
+        if let Some(master_id) = field.master_id
+            && master_id != Uuid::nil()
+            && !ids.contains(&master_id)
+        {
+            ids.push(master_id);
+        }
+    }
+    Ok(ids)
+}
+
+async fn dataset_used_by_published_page(workspace_id: Uuid, dataset_id: Uuid) -> Result<bool, AppError> {
+    let rows: Vec<PageSnapshotFieldsRow> = db::query!(
+        "SELECT v.fields_snapshot::text AS fields_snapshot
+         FROM asset_published_versions v
+         JOIN assets a ON a.id = v.asset_id
+         WHERE a.workspace_id = {workspace_id}
+           AND a.type = 'page'
+           AND a.deleted_at IS NULL
+           AND a.status = 'Published'
+           AND v.status = 'active'"
+    )
+    .select_as::<PageSnapshotFieldsRow>()
+    .await?;
+
+    for row in rows {
+        let fields: Vec<FieldDto> = parse_json_column(&row.fields_snapshot, "published page fields")?;
+        if fields.iter().any(|field| field.master_id == Some(dataset_id)) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 pub async fn list_dataset_page_links(auth: &AuthUser) -> Result<DatasetPageLinksDto, AppError> {
     require_permission(auth, PERM_MASTER)?;
     require_feature(auth).await?;
+    let workspace_id = auth.workspace_id;
 
-    // The pages module has not landed yet, so no datasets are linked to pages in this slice.
-    Ok(DatasetPageLinksDto { links: BTreeMap::new() })
+    let rows: Vec<PageLinkAssetRow> = db::query!(
+        "SELECT id, project_id, title
+         FROM assets
+         WHERE workspace_id = {workspace_id} AND type = 'page' AND deleted_at IS NULL
+         ORDER BY title ASC, id ASC"
+    )
+    .select_as::<PageLinkAssetRow>()
+    .await?;
+
+    let mut links: BTreeMap<String, Vec<PageLinkDto>> = BTreeMap::new();
+    for asset in rows {
+        if !auth.has_all_projects()
+            && !asset
+                .project_id
+                .is_some_and(|project_id| auth.assigned_project_ids.contains(&project_id))
+        {
+            continue;
+        }
+
+        let asset_id = asset.id;
+        let draft: Option<PageFieldsRow> =
+            db::query!("SELECT fields::text AS fields FROM asset_drafts WHERE asset_id = {asset_id} LIMIT 1")
+                .select_one_as::<PageFieldsRow>()
+                .await?;
+        let mut dataset_ids = Vec::new();
+        if let Some(draft) = draft {
+            for dataset_id in field_master_ids(&draft.fields)? {
+                if !dataset_ids.contains(&dataset_id) {
+                    dataset_ids.push(dataset_id);
+                }
+            }
+        }
+        let snapshot: Option<PageSnapshotFieldsRow> = db::query!(
+            "SELECT fields_snapshot::text AS fields_snapshot
+             FROM asset_published_versions
+             WHERE asset_id = {asset_id} AND status = 'active'
+             ORDER BY version DESC
+             LIMIT 1"
+        )
+        .select_one_as::<PageSnapshotFieldsRow>()
+        .await?;
+        if let Some(snapshot) = snapshot {
+            for dataset_id in field_master_ids(&snapshot.fields_snapshot)? {
+                if !dataset_ids.contains(&dataset_id) {
+                    dataset_ids.push(dataset_id);
+                }
+            }
+        }
+
+        for dataset_id in dataset_ids {
+            let entry = links.entry(dataset_id.to_string()).or_default();
+            if !entry.iter().any(|existing| existing.id == asset.id.to_string()) {
+                entry.push(PageLinkDto {
+                    id: asset.id.to_string(),
+                    title: asset.title.clone(),
+                });
+            }
+        }
+    }
+
+    Ok(DatasetPageLinksDto { links })
 }
 
 fn option_list_row_to_dto(row: OptionListRow) -> Result<OptionListDto, AppError> {

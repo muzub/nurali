@@ -134,6 +134,8 @@ Status per **19 Desember 2026**.
 
 - [x] **Slice 35 — Feature Gate & Permission Consistency**: helper terpusat `workspace_settings::feature_flags` + `require_feature` (default katalog untuk baris `workspace_features` yang belum ada) dipakai lintas service; gate `pages` (manajemen/draft/publish/deactivate/submissions/review + akses publik unlock/submit → `404 PAGE_NOT_FOUND`), `links` (manajemen + redirect/unlock/resolve/QR publik → `404 NOT_FOUND`), `reports` (halaman/export/direct export → `403 FORBIDDEN`), `assets` (library → `403 FORBIDDEN`), `approval` (approve/reject → `403 FORBIDDEN`); microsite publik nonaktif → `404 MICROSITE_NOT_FOUND`; dokumen tetap `FEATURE_DISABLED` dan check-in tetap `CHECKIN_DISABLED`; shared prop Inertia `features` efektif + navigasi menyembunyikan modul nonaktif; mutasi master data mewajibkan `master` + izin aksi (`edit`, `deleteOwn`, `settings`) dan `abilities` diselaraskan; test baru `tests/feature_gates.rs` (5 test) + update test master data/backup; total 574 test / 65 target lulus; deploy + QA browser live dicatat di header.
 
+- [x] **Slice 36 — Master Data Page Links & Archive Usage Guard**: field halaman menerima binding lookup (`master_id`, `master_version`, `key_column`, `lookup_field`, `lookup_column`; alias camelCase; trim + validasi nil/versi <= 0) di `FieldDto` dan `PageField` TS (schemas mempertahankan metadata saat edit/simpan); `GET /api/v1/datasets/page-links` mengembalikan peta aktual dataset → halaman dari draft + snapshot published aktif dengan scoping proyek (admin/super_admin semua, operator lain proyek ditugaskan) dan tetap butuh izin `master` + feature; `DELETE /api/v1/datasets/{id}` mengembalikan `409 DATASET_IN_USE` bila ada halaman `Published` dengan snapshot aktif yang memakai dataset (draft-only/Inactive tidak memblokir); test `tests/master_data_links.rs` 3 test; total **577 test / 66 target**; deploy dicatat di header.
+
 ## 3. Ceklis per Domain Blueprint
 
 ### Phase 0 — Identity, Workspace, People
@@ -158,11 +160,12 @@ Status per **19 Desember 2026**.
 - [x] `shortlinks-qr`
 
 ### Phase 2 — Master Data, Integrasi & File
-- [~] `master-data-datasets` — versi + CRUD; cek pemakaian belum
+- [x] `master-data-datasets` — versi + CRUD; `DATASET_IN_USE` + `page-links` selesai (Slice 36)
+- [x] `master-data-usage-links` — field binding lookup (`master_id`/`master_version`/`key_*`/`lookup_*`), `GET /datasets/page-links` aktual dengan scoping proyek, arsip tertahan `409 DATASET_IN_USE` untuk halaman Published aktif (Slice 36)
 - [~] `master-data-import` — preview + parsing; kelanjutan parity penuh belum
 - [~] `master-data-editing`
 - [~] `master-data-options` — option list + publikasi
-- [~] `master-data-lookups` — lookup operator; lookup publik/OTP belum
+- [~] `master-data-lookups` — lookup operator + binding metadata field + page-links/arsip guard; lookup publik/OTP dan email verification belum
 - [ ] `integration-sheets`
 - [~] `file-uploads` — upload raw binary lokal; multipart/scan belum
 - [~] `file-library` — library lokal CRUD; share/publik/usage/AV/kuota belum

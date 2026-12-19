@@ -39,6 +39,18 @@ pub struct FieldDto {
     pub sensitive: bool,
     #[serde(default)]
     pub default_value: String,
+    /// Optional master-data lookup binding. Stored on the field snapshot and used by
+    /// `GET /api/v1/datasets/page-links` and the dataset archive usage check.
+    #[serde(default, skip_serializing_if = "Option::is_none", alias = "masterId")]
+    pub master_id: Option<Uuid>,
+    #[serde(default, skip_serializing_if = "Option::is_none", alias = "masterVersion")]
+    pub master_version: Option<i32>,
+    #[serde(default, skip_serializing_if = "String::is_empty", alias = "keyColumn")]
+    pub key_column: String,
+    #[serde(default, skip_serializing_if = "String::is_empty", alias = "lookupField")]
+    pub lookup_field: String,
+    #[serde(default, skip_serializing_if = "String::is_empty", alias = "lookupColumn")]
+    pub lookup_column: String,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]

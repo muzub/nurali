@@ -34,6 +34,12 @@ export interface PageField {
     options: Choice[];
     sensitive: boolean;
     default_value: string;
+    /** Optional master-data lookup binding (mirrors `FieldDto` di backend). */
+    master_id?: string | null;
+    master_version?: number | null;
+    key_column?: string;
+    lookup_field?: string;
+    lookup_column?: string;
 }
 
 export interface SharedReportSettings {

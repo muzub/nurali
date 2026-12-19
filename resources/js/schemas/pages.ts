@@ -395,6 +395,15 @@ export function pageEditorValuesFromDetail(detail: PageDetail): PageEditorFormVa
             })),
             sensitive: Boolean(field.sensitive),
             default_value: field.default_value ?? '',
+            ...(field.master_id
+                ? {
+                      master_id: field.master_id,
+                      master_version: field.master_version ?? null,
+                      key_column: field.key_column ?? '',
+                      lookup_field: field.lookup_field ?? '',
+                      lookup_column: field.lookup_column ?? '',
+                  }
+                : {}),
         })),
         settings: {
             locale: settings.locale || 'id',
@@ -745,6 +754,15 @@ export function buildDraftPayload(values: PageEditorFormValues, expectedRevision
                 : [],
             sensitive: Boolean(field.sensitive),
             default_value: (field.default_value ?? '').trim(),
+            ...(field.master_id
+                ? {
+                      master_id: field.master_id,
+                      master_version: field.master_version ?? null,
+                      key_column: (field.key_column ?? '').trim(),
+                      lookup_field: (field.lookup_field ?? '').trim(),
+                      lookup_column: (field.lookup_column ?? '').trim(),
+                  }
+                : {}),
         })),
         settings: {
             locale: settings.locale,
