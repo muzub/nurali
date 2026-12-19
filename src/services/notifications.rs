@@ -562,6 +562,24 @@ pub async fn enqueue_for_workspace(
     sender_user_id: Option<Uuid>,
     input: EnqueueEmailInput,
 ) -> Result<EmailOutboxItemDto, AppError> {
+    enqueue_for_workspace_with_optional_id(workspace_id, sender_user_id, input, None).await
+}
+
+pub async fn enqueue_for_workspace_with_id(
+    workspace_id: Uuid,
+    sender_user_id: Option<Uuid>,
+    outbox_id: Uuid,
+    input: EnqueueEmailInput,
+) -> Result<EmailOutboxItemDto, AppError> {
+    enqueue_for_workspace_with_optional_id(workspace_id, sender_user_id, input, Some(outbox_id)).await
+}
+
+async fn enqueue_for_workspace_with_optional_id(
+    workspace_id: Uuid,
+    sender_user_id: Option<Uuid>,
+    input: EnqueueEmailInput,
+    fixed_outbox_id: Option<Uuid>,
+) -> Result<EmailOutboxItemDto, AppError> {
     let recipient = input.recipient.trim();
     if recipient.is_empty() {
         return Err(AppError::Validation {
@@ -619,17 +637,23 @@ pub async fn enqueue_for_workspace(
         });
     }
 
-    let outbox_id = laravel::str::uuid7();
-
-    db::query!(
+    let outbox_id = fixed_outbox_id.unwrap_or_else(laravel::str::uuid7);
+    let inserted: Option<Uuid> = db::query!(
         "INSERT INTO email_outbox
          (id, workspace_id, sender_user_id, purpose, recipient, subject, body_html, body_text,
           status, attempts, created_at, updated_at)
          VALUES ({outbox_id}, {workspace_id}, {sender_user_id}, {purpose}, {recipient}, {subject},
-                 {body_html}, {body_text}, 'pending', 0, clock_timestamp(), clock_timestamp())"
+                 {body_html}, {body_text}, 'pending', 0, clock_timestamp(), clock_timestamp())
+         ON CONFLICT (id) DO NOTHING
+         RETURNING id"
     )
-    .insert()
+    .insert_returning_as::<Uuid>()
     .await?;
+    if inserted.is_none() {
+        return load_outbox_item(outbox_id)
+            .await?
+            .ok_or_else(|| AppError::Internal("Email outbox item is missing after enqueue.".to_owned()));
+    }
 
     if let Err(error) = (SendOutboxEmailJob { outbox_id }).dispatch().await {
         let last_error = truncate_error(&error.to_string());

@@ -19,7 +19,7 @@ use crate::dto::notifications::EnqueueEmailInput;
 use crate::dto::pages::{FieldDto, PageOfficerDto, SubmissionAnswerDto};
 use crate::services::discussion::{self, AssetScope};
 use crate::services::pages;
-use crate::services::{audit, message_templates, notifications, workspace_settings};
+use crate::services::{audit, message_templates, notifications, officers, workspace_settings};
 use crate::support::AppError;
 
 const DISCUSSION_TOKEN_TTL_DAYS: i64 = 14;
@@ -233,10 +233,11 @@ async fn send_link_email(
     officer: &PageOfficerDto,
     link: &str,
     expires_at: Timestamp,
-) {
+    deterministic_id: Option<Uuid>,
+) -> bool {
     let recipient = officer.email.trim();
     if !notifications::validate_email(recipient) {
-        return;
+        return false;
     }
     let templates = message_templates::templates_for_workspace(workspace_id).await;
     let template = templates
@@ -264,7 +265,7 @@ async fn send_link_email(
     let subject = notifications::sanitize_subject(&message_templates::render_subject(&template.subject, &values));
     let body_text = message_templates::render_body(&template.id, &template.body, &values);
     if subject.trim().is_empty() || body_text.trim().is_empty() {
-        return;
+        return false;
     }
     let input = EnqueueEmailInput {
         recipient: recipient.to_owned(),
@@ -273,9 +274,176 @@ async fn send_link_email(
         body_text: Some(body_text),
         purpose: Some("discussion_link".to_owned()),
     };
-    if let Err(error) = notifications::enqueue_for_workspace(workspace_id, None, input).await {
-        tracing::warn!(%error, "discussion link email could not be enqueued");
+    let result = match deterministic_id {
+        Some(outbox_id) => notifications::enqueue_for_workspace_with_id(workspace_id, None, outbox_id, input).await,
+        None => notifications::enqueue_for_workspace(workspace_id, None, input).await,
+    };
+    match result {
+        Ok(_) => true,
+        Err(error) => {
+            tracing::warn!(%error, "discussion link email could not be enqueued");
+            false
+        }
     }
+}
+
+async fn ensure_link_for_officer(
+    workspace_id: Uuid,
+    asset_id: Uuid,
+    submission_id: Uuid,
+    officer: &PageOfficerDto,
+    base: &str,
+) -> Result<(String, Timestamp, bool), AppError> {
+    let officer_id = officer.id.trim().to_owned();
+    let now_ts = laravel::now().timestamp();
+    let existing: Option<DiscussionTokenRow> = db::query!(
+        "SELECT id, workspace_id, asset_id, submission_id, page_officer_id, token_enc, expires_at, revoked_at, session_expires_at
+         FROM submission_discussion_tokens
+         WHERE workspace_id = {workspace_id} AND asset_id = {asset_id} AND submission_id = {submission_id}
+           AND page_officer_id = {officer_id} AND revoked_at IS NULL
+         ORDER BY created_at DESC, id DESC
+         LIMIT 1"
+    )
+    .select_one_as::<DiscussionTokenRow>()
+    .await
+    .map_err(|_| AppError::DiscussionUnavailable)?;
+
+    if let Some(row) = existing {
+        if row.expires_at.as_second() > now_ts.as_second()
+            && !row.token_enc.trim().is_empty()
+            && let Ok(raw) = laravel::crypt::decrypt_string(&row.token_enc)
+            && !raw.trim().is_empty()
+        {
+            let link = format!("{base}/discussion-access/{}", raw.trim());
+            return Ok((link, row.expires_at, true));
+        }
+        db::query!(
+            "UPDATE submission_discussion_tokens
+             SET revoked_at = {now_ts}, session_hash = NULL, session_expires_at = NULL, updated_at = {now_ts}
+             WHERE workspace_id = {workspace_id} AND submission_id = {submission_id}
+               AND page_officer_id = {officer_id} AND revoked_at IS NULL"
+        )
+        .update()
+        .await
+        .map_err(|_| AppError::DiscussionUnavailable)?;
+    }
+
+    let raw_token = random_url_token()?;
+    let token_hash = token_hash_hex(&raw_token);
+    let token_enc = laravel::crypt::encrypt_string(&raw_token).map_err(|_| AppError::DiscussionUnavailable)?;
+    let expires_at = now_ts.plus(DISCUSSION_TOKEN_TTL_DAYS.days());
+    let token_id = laravel::str::uuid7();
+    let officer_name = discussion::non_empty_option(officer.name.as_deref()).unwrap_or_default();
+    let officer_email = officer.email.trim().to_owned();
+    db::query!(
+        "INSERT INTO submission_discussion_tokens
+         (id, workspace_id, asset_id, submission_id, page_officer_id, officer_name, officer_email,
+          token_hash, token_enc, expires_at, created_at, updated_at)
+         VALUES ({token_id}, {workspace_id}, {asset_id}, {submission_id}, {officer_id}, {officer_name},
+                 {officer_email}, {token_hash}, {token_enc}, {expires_at}, {now_ts}, {now_ts})"
+    )
+    .insert()
+    .await
+    .map_err(|_| AppError::DiscussionUnavailable)?;
+    Ok((format!("{base}/discussion-access/{raw_token}"), expires_at, false))
+}
+
+#[derive(Debug, Clone)]
+pub struct AutomaticDiscussionDelivery {
+    pub workspace_id: Uuid,
+    pub asset_id: Uuid,
+    pub submission_id: Uuid,
+    pub officers: Vec<PageOfficerDto>,
+    pub notify_only_on_duty: bool,
+    pub submitted_at: Timestamp,
+}
+
+pub fn uuid_v5(namespace: &Uuid, name: &[u8]) -> Uuid {
+    let mut hasher = sha1::Sha1::new();
+    hasher.update(namespace.as_bytes());
+    hasher.update(name);
+    let digest = hasher.finalize();
+    let mut bytes = [0u8; 16];
+    bytes.copy_from_slice(&digest[..16]);
+    bytes[6] = (bytes[6] & 0x0f) | 0x50;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    Uuid::from_bytes(bytes)
+}
+
+pub fn response_discussion_email_id(submission_id: &Uuid, officer_id: &str) -> Uuid {
+    uuid_v5(submission_id, format!("discussion-email:{officer_id}").as_bytes())
+}
+
+pub async fn issue_response_discussion_links(request: &AutomaticDiscussionDelivery) -> Result<usize, AppError> {
+    let Some(asset) = discussion::load_asset_scope(request.workspace_id, request.asset_id).await? else {
+        return Ok(0);
+    };
+    let Some(submission) = load_submission_scope(request.workspace_id, request.asset_id, request.submission_id).await?
+    else {
+        return Ok(0);
+    };
+    let roster_settings = discussion::load_settings(request.asset_id).await?;
+    let base = public_base_url()?;
+    let _ = signing_key()?;
+    let mut seen_ids: HashSet<String> = HashSet::new();
+    let mut delivered = 0usize;
+    for requested in &request.officers {
+        if !requested.active {
+            continue;
+        }
+        let officer_id = requested.id.trim();
+        if officer_id.is_empty() || !seen_ids.insert(officer_id.to_owned()) {
+            continue;
+        }
+        let email = requested.email.trim();
+        if email.is_empty() || !notifications::validate_email(email) {
+            continue;
+        }
+        let Some(roster) = roster_settings.officers.iter().find(|officer| {
+            officer.active && officer.id.trim() == officer_id && officer.email.trim().eq_ignore_ascii_case(email)
+        }) else {
+            continue;
+        };
+        if request.notify_only_on_duty && !officers::officer_on_duty_at(roster, request.submitted_at) {
+            continue;
+        }
+        let (link, expires_at, reused) = ensure_link_for_officer(
+            request.workspace_id,
+            request.asset_id,
+            request.submission_id,
+            roster,
+            &base,
+        )
+        .await?;
+        let email_id = response_discussion_email_id(&request.submission_id, roster.id.trim());
+        let _ = send_link_email(
+            request.workspace_id,
+            &asset,
+            &submission,
+            roster,
+            &link,
+            expires_at,
+            Some(email_id),
+        )
+        .await;
+        if !reused {
+            let _ = audit::record_event(
+                request.workspace_id,
+                None,
+                "discussion_link_issued",
+                "submission",
+                &request.submission_id.to_string(),
+                json!({
+                    "asset_id": request.asset_id,
+                    "page_officer_id": roster.id,
+                    "automatic": true,
+                }),
+            )
+            .await;
+        }
+        delivered += 1;
+    }
+    Ok(delivered)
 }
 
 pub async fn issue_link(
@@ -317,66 +485,19 @@ pub async fn issue_link(
     };
     let base = public_base_url()?;
     let _ = signing_key()?;
-    let now_ts = laravel::now().timestamp();
     let workspace_id = auth.workspace_id;
-
-    let existing: Option<DiscussionTokenRow> = db::query!(
-        "SELECT id, workspace_id, asset_id, submission_id, page_officer_id, token_enc, expires_at, revoked_at, session_expires_at
-         FROM submission_discussion_tokens
-         WHERE workspace_id = {workspace_id} AND asset_id = {asset_id} AND submission_id = {submission_id}
-           AND page_officer_id = {officer_id} AND revoked_at IS NULL
-         ORDER BY created_at DESC, id DESC
-         LIMIT 1"
-    )
-    .select_one_as::<DiscussionTokenRow>()
-    .await
-    .map_err(|_| AppError::DiscussionUnavailable)?;
-
-    if let Some(row) = existing {
-        if row.expires_at.as_second() > now_ts.as_second()
-            && !row.token_enc.trim().is_empty()
-            && let Ok(raw) = laravel::crypt::decrypt_string(&row.token_enc)
-            && !raw.trim().is_empty()
-        {
-            let link = format!("{base}/discussion-access/{}", raw.trim());
-            return Ok(IssuedDiscussionLinkDto {
-                page_officer_id: officer.id.clone(),
-                officer_id: officer.id.clone(),
-                link,
-                expires_at: row.expires_at,
-                reused: true,
-            });
-        }
-        db::query!(
-            "UPDATE submission_discussion_tokens
-             SET revoked_at = {now_ts}, session_hash = NULL, session_expires_at = NULL, updated_at = {now_ts}
-             WHERE workspace_id = {workspace_id} AND submission_id = {submission_id}
-               AND page_officer_id = {officer_id} AND revoked_at IS NULL"
-        )
-        .update()
-        .await
-        .map_err(|_| AppError::DiscussionUnavailable)?;
+    let (link, expires_at, reused) =
+        ensure_link_for_officer(workspace_id, asset_id, submission_id, &officer, &base).await?;
+    if reused {
+        return Ok(IssuedDiscussionLinkDto {
+            page_officer_id: officer.id.clone(),
+            officer_id: officer.id.clone(),
+            link,
+            expires_at,
+            reused: true,
+        });
     }
-
-    let raw_token = random_url_token()?;
-    let token_hash = token_hash_hex(&raw_token);
-    let token_enc = laravel::crypt::encrypt_string(&raw_token).map_err(|_| AppError::DiscussionUnavailable)?;
-    let expires_at = now_ts.plus(DISCUSSION_TOKEN_TTL_DAYS.days());
-    let token_id = laravel::str::uuid7();
-    let officer_name = discussion::non_empty_option(officer.name.as_deref()).unwrap_or_default();
-    let officer_email = officer.email.trim().to_owned();
-    db::query!(
-        "INSERT INTO submission_discussion_tokens
-         (id, workspace_id, asset_id, submission_id, page_officer_id, officer_name, officer_email,
-          token_hash, token_enc, expires_at, created_at, updated_at)
-         VALUES ({token_id}, {workspace_id}, {asset_id}, {submission_id}, {officer_id}, {officer_name},
-                 {officer_email}, {token_hash}, {token_enc}, {expires_at}, {now_ts}, {now_ts})"
-    )
-    .insert()
-    .await
-    .map_err(|_| AppError::DiscussionUnavailable)?;
-    let link = format!("{base}/discussion-access/{raw_token}");
-    send_link_email(workspace_id, &asset, &submission, &officer, &link, expires_at).await;
+    let _ = send_link_email(workspace_id, &asset, &submission, &officer, &link, expires_at, None).await;
     let _ = audit::record_for(
         auth,
         "discussion_link_issued",

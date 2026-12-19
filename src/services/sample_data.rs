@@ -2047,6 +2047,8 @@ fn sample_page_settings(
         require_ui_sign_in: false,
         google_allowed_domains: None,
         officers: Vec::new(),
+        notify_officers: false,
+        notify_only_on_duty: false,
         assignment_mode: "broadcast".to_owned(),
         enable_sla_tracking: false,
         sla_hours: 24,

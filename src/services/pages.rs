@@ -83,6 +83,8 @@ pub struct StoredPageSettings {
     pub require_ui_sign_in: bool,
     pub google_allowed_domains: Option<String>,
     pub officers: Vec<PageOfficerDto>,
+    pub notify_officers: bool,
+    pub notify_only_on_duty: bool,
     pub assignment_mode: String,
     pub enable_sla_tracking: bool,
     pub sla_hours: i64,
@@ -115,6 +117,8 @@ impl Default for StoredPageSettings {
             require_ui_sign_in: false,
             google_allowed_domains: None,
             officers: Vec::new(),
+            notify_officers: false,
+            notify_only_on_duty: false,
             assignment_mode: "broadcast".to_owned(),
             enable_sla_tracking: false,
             sla_hours: 24,
@@ -848,6 +852,12 @@ pub async fn prepare_settings(
         if let Some(officers) = input.officers.as_ref() {
             settings.officers = normalize_officers(officers.clone())?;
         }
+        if let Some(value) = input.notify_officers {
+            settings.notify_officers = value;
+        }
+        if let Some(value) = input.notify_only_on_duty {
+            settings.notify_only_on_duty = value;
+        }
         if let Some(raw) = input.assignment_mode.as_deref() {
             let normalized = raw.trim().to_ascii_lowercase();
             settings.assignment_mode = if matches!(normalized.as_str(), "broadcast" | "claim" | "round_robin") {
@@ -1031,6 +1041,8 @@ fn settings_to_dto(settings: &StoredPageSettings) -> PageSettingsDto {
         require_ui_sign_in: settings.require_ui_sign_in,
         google_allowed_domains: settings.google_allowed_domains.clone(),
         officers: settings.officers.clone(),
+        notify_officers: settings.notify_officers,
+        notify_only_on_duty: settings.notify_only_on_duty,
         assignment_mode: settings.assignment_mode.clone(),
         enable_sla_tracking: settings.enable_sla_tracking,
         sla_hours: settings.sla_hours,
@@ -2473,6 +2485,20 @@ pub async fn submit_page_with_visitor(
     .await
     {
         tracing::warn!(%error, "submission notification failed");
+    }
+
+    if settings.notify_officers && !settings.officers.is_empty() {
+        let automatic = crate::services::discussion_links::AutomaticDiscussionDelivery {
+            workspace_id,
+            asset_id,
+            submission_id,
+            officers: settings.officers.clone(),
+            notify_only_on_duty: settings.notify_only_on_duty,
+            submitted_at: laravel::now().timestamp(),
+        };
+        if let Err(error) = crate::services::discussion_links::issue_response_discussion_links(&automatic).await {
+            tracing::warn!(%error, "automatic discussion link delivery failed");
+        }
     }
 
     Ok(SubmitResponseDto {

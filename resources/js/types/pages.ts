@@ -98,6 +98,8 @@ export interface PageSettings {
     require_ui_sign_in: boolean;
     google_allowed_domains?: string | null;
     officers?: PageOfficer[];
+    notify_officers?: boolean;
+    notify_only_on_duty?: boolean;
     assignment_mode?: string;
     enable_sla_tracking?: boolean;
     sla_hours?: number;

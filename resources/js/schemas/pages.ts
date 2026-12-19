@@ -266,6 +266,8 @@ export type PageSettingsFormValues = {
     require_ui_sign_in: boolean;
     google_allowed_domains: string;
     officers: PageOfficer[];
+    notify_officers: boolean;
+    notify_only_on_duty: boolean;
     assignment_mode: string;
     enable_sla_tracking: boolean;
     sla_hours: number;
@@ -446,6 +448,8 @@ export function pageEditorValuesFromDetail(detail: PageDetail): PageEditorFormVa
                       days: Array.isArray(officer.days) ? officer.days : [],
                   }))
                 : [],
+            notify_officers: Boolean(settings.notify_officers),
+            notify_only_on_duty: Boolean(settings.notify_only_on_duty),
             assignment_mode: settings.assignment_mode || 'broadcast',
             enable_sla_tracking: Boolean(settings.enable_sla_tracking),
             sla_hours:
@@ -864,6 +868,8 @@ export function buildDraftPayload(values: PageEditorFormValues, expectedRevision
             require_ui_sign_in: Boolean(settings.require_ui_sign_in),
             google_allowed_domains: normalizeGoogleAllowedDomains(settings.google_allowed_domains ?? '') || null,
             officers: settings.officers ?? [],
+            notify_officers: Boolean(settings.notify_officers),
+            notify_only_on_duty: Boolean(settings.notify_only_on_duty),
             assignment_mode: settings.assignment_mode || 'broadcast',
             enable_sla_tracking: Boolean(settings.enable_sla_tracking),
             sla_hours: settings.sla_hours,

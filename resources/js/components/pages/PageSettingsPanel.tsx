@@ -112,6 +112,22 @@ export default function PageSettingsPanel({
                         onChange={(checked) => onChange({ allow_manual: checked })}
                         disabled={disabled}
                     />
+                    <ToggleField
+                        id="page-setting-notify-officers"
+                        label="Kirim tautan diskusi otomatis"
+                        description="Saat respons baru masuk, buat tautan diskusi dan email ke petugas aktif di roster halaman."
+                        checked={settings.notify_officers}
+                        onChange={(checked) => onChange({ notify_officers: checked })}
+                        disabled={disabled}
+                    />
+                    <ToggleField
+                        id="page-setting-notify-only-on-duty"
+                        label="Hanya petugas yang sedang bertugas"
+                        description="Batasi pengiriman tautan diskusi otomatis ke petugas roster yang on-duty saat respons masuk."
+                        checked={settings.notify_only_on_duty}
+                        onChange={(checked) => onChange({ notify_only_on_duty: checked })}
+                        disabled={disabled || !settings.notify_officers}
+                    />
                 </div>
 
                 <div className="grid gap-4 md:grid-cols-2">

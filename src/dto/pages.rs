@@ -159,6 +159,10 @@ pub struct PageSettingsDto {
     pub google_allowed_domains: Option<String>,
     #[serde(default)]
     pub officers: Vec<PageOfficerDto>,
+    #[serde(default)]
+    pub notify_officers: bool,
+    #[serde(default)]
+    pub notify_only_on_duty: bool,
     #[serde(default = "default_assignment_mode")]
     pub assignment_mode: String,
     #[serde(default)]
@@ -196,6 +200,8 @@ pub struct PageSettingsInput {
     #[serde(default, deserialize_with = "deserialize_present_nullable_string")]
     pub google_allowed_domains: Option<Option<String>>,
     pub officers: Option<Vec<PageOfficerDto>>,
+    pub notify_officers: Option<bool>,
+    pub notify_only_on_duty: Option<bool>,
     pub assignment_mode: Option<String>,
     pub enable_sla_tracking: Option<bool>,
     pub sla_hours: Option<i64>,
