@@ -15,8 +15,10 @@ use crate::dto::clarifications::{
     ReviewStateDto, StaffClarificationDto,
 };
 use crate::dto::message_templates::TemplateDto;
+use crate::dto::notifications::EnqueueEmailInput;
+use crate::dto::pages::{FieldDto, SubmissionAnswerDto};
 use crate::dto::tickets::StageTagDto;
-use crate::services::{audit, message_templates, ticket_sla, workspace_settings};
+use crate::services::{audit, message_templates, notifications, ticket_sla, workspace_settings};
 use crate::support::AppError;
 
 const MAX_FILE_BYTES: usize = 10 * 1024 * 1024;
@@ -837,7 +839,9 @@ async fn build_review_state(
         checked_in: false,
         can_act: true,
         current_actor_id: auth.id.to_string(),
-        can_notify_applicant: false,
+        can_notify_applicant: applicant_notification_target(auth.workspace_id, asset_id, submission_id)
+            .await
+            .is_some(),
         identity_source: "session".to_owned(),
         stage_tag,
         sla,
@@ -1015,6 +1019,32 @@ pub async fn create_clarification(
         Ok(link) => link,
         Err(error) => return Err(error),
     };
+    if let Some((email, receipt_number, form_title)) =
+        applicant_notification_target(workspace_id, asset_id, submission_id).await
+    {
+        let officer_name = load_user_contact(officer_user_id)
+            .await
+            .map(|row| row.name)
+            .unwrap_or_else(|| "Petugas".to_owned());
+        let display_recipient_name = if recipient_name.trim().is_empty() {
+            "Respondent".to_owned()
+        } else {
+            recipient_name.clone()
+        };
+        send_clarification_email(
+            workspace_id,
+            Some(officer_user_id),
+            email,
+            form_title,
+            receipt_number,
+            officer_name,
+            display_recipient_name,
+            recipient_phone.clone(),
+            message.clone(),
+            link.clone(),
+        )
+        .await;
+    }
 
     let row = load_staff_clarification(workspace_id, clarification_id).await?;
     let files = load_clarification_files(clarification_id).await?;
@@ -1051,6 +1081,106 @@ pub async fn create_clarification(
         link,
         review_state,
     })
+}
+
+#[derive(db::FromRow)]
+struct ApplicantEmailRow {
+    receipt_number: String,
+    title: String,
+    answers: String,
+    fields: Option<String>,
+}
+
+async fn applicant_notification_target(
+    workspace_id: Uuid,
+    asset_id: Uuid,
+    submission_id: Uuid,
+) -> Option<(String, String, String)> {
+    let settings = notifications::load_settings_for_workspace(workspace_id).await.ok()?;
+    if !settings.respondent_receipt_enabled {
+        return None;
+    }
+    let signing_key = laravel::config().app.key.clone().unwrap_or_default();
+    if signing_key.trim().len() < 32 {
+        return None;
+    }
+    let row: Option<ApplicantEmailRow> = db::query!(
+        "SELECT s.receipt_number, a.title, s.answers::text AS answers,
+                COALESCE(v.fields_snapshot::text, d.fields::text) AS fields
+         FROM submissions s
+         JOIN assets a ON a.id = s.asset_id AND a.workspace_id = s.workspace_id
+         LEFT JOIN asset_published_versions v ON v.asset_id = s.asset_id AND v.version = s.version
+         LEFT JOIN asset_drafts d ON d.asset_id = s.asset_id
+         WHERE s.id = {submission_id} AND s.asset_id = {asset_id} AND s.workspace_id = {workspace_id}
+         LIMIT 1"
+    )
+    .select_one_as::<ApplicantEmailRow>()
+    .await
+    .ok()
+    .flatten();
+    let row = row?;
+    let fields: Vec<FieldDto> = row
+        .fields
+        .as_deref()
+        .and_then(|raw| serde_json::from_str(raw).ok())
+        .unwrap_or_default();
+    let answers: BTreeMap<String, SubmissionAnswerDto> = serde_json::from_str(&row.answers).unwrap_or_default();
+    let email = notifications::respondent_email_from_answers(&fields, &answers)?;
+    Some((email, row.receipt_number, row.title))
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn send_clarification_email(
+    workspace_id: Uuid,
+    sender_user_id: Option<Uuid>,
+    recipient: String,
+    form_title: String,
+    receipt_number: String,
+    officer_name: String,
+    respondent_name: String,
+    respondent_phone: String,
+    officer_message: String,
+    link: String,
+) {
+    let templates = message_templates::templates_for_workspace(workspace_id).await;
+    let template = templates
+        .into_iter()
+        .find(|template| template.group == "clarification_dispatched" || template.id == "clarification_dispatched")
+        .or_else(|| {
+            message_templates::stock_templates()
+                .into_iter()
+                .find(|template| template.group == "clarification_dispatched")
+        })
+        .unwrap_or(TemplateDto {
+            id: "clarification_dispatched".to_owned(),
+            group: "clarification_dispatched".to_owned(),
+            name: "Klarifikasi dikirim".to_owned(),
+            subject: "Permintaan klarifikasi: {{form_title}} (#{{receipt_number}})".to_owned(),
+            body: "Halo {{respondent_name}},\n\nPetugas {{officer_name}} mengirimkan permintaan klarifikasi untuk {{form_title}} (#{{receipt_number}}).\n\nPesan:\n{{officer_message}}\n\nKontak terdaftar: {{respondent_phone}}\n\nTanggapi melalui: {{response_url}}".to_owned(),
+        });
+    let mut values = BTreeMap::new();
+    values.insert("form_title".to_owned(), form_title);
+    values.insert("receipt_number".to_owned(), receipt_number);
+    values.insert("officer_name".to_owned(), officer_name);
+    values.insert("respondent_name".to_owned(), respondent_name);
+    values.insert("respondent_phone".to_owned(), respondent_phone);
+    values.insert("officer_message".to_owned(), officer_message);
+    values.insert("response_url".to_owned(), link);
+    let subject = notifications::sanitize_subject(&message_templates::render_subject(&template.subject, &values));
+    let body_text = message_templates::render_body(&template.id, &template.body, &values);
+    if subject.trim().is_empty() || body_text.trim().is_empty() {
+        return;
+    }
+    let input = EnqueueEmailInput {
+        recipient,
+        subject,
+        body_html: message_templates::render_email_html(&body_text),
+        body_text: Some(body_text),
+        purpose: Some("clarification_dispatched".to_owned()),
+    };
+    if let Err(error) = notifications::enqueue_for_workspace(workspace_id, sender_user_id, input).await {
+        tracing::warn!(%error, "clarification email could not be enqueued");
+    }
 }
 
 async fn resolve_public_clarification(token: &str) -> Result<PublicClarificationRow, AppError> {

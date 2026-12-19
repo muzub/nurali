@@ -1,6 +1,7 @@
 mod support;
 
 use app::seeders::{DEMO_ADMIN_ID, DEMO_API_TOKEN, DEMO_PROJECT_PRODI_ID, DEMO_WORKSPACE_ID};
+use laravel::db;
 use laravel::http::client::Attachment;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
@@ -968,6 +969,143 @@ async fn clarification_criteria_resolve_all_or_selected_and_reject_unknown_or_du
     invalid
         .assert_unprocessable()
         .assert_json_path("code", "VALIDATION_FAILED");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn clarification_dispatched_email_enqueued_only_when_applicant_notifications_enabled(
+    app: Application,
+) -> laravel::Result<()> {
+    seed_demo(&app).await;
+    app.travel_to(ts("2026-06-01T00:00:00Z"));
+    let workspace_id = demo_id(DEMO_WORKSPACE_ID);
+    let (asset_id, slug) = create_published_page(
+        &app,
+        json!({
+            "project_id": DEMO_PROJECT_PRODI_ID,
+            "title": "Clarification Email Page",
+            "slug": "clarification-email-page",
+            "initial_draft": {
+                "fields": [
+                    { "id": "f_name", "type": "short", "label": "Nama", "required": true },
+                    { "id": "f_email", "type": "email", "label": "Email", "required": true }
+                ]
+            }
+        }),
+    )
+    .await;
+
+    db::query!(
+        "INSERT INTO workspace_notification_settings (workspace_id, respondent_receipt_enabled, updated_at)
+         VALUES ({workspace_id}, true, now())
+         ON CONFLICT (workspace_id) DO UPDATE SET respondent_receipt_enabled = true, updated_at = now()"
+    )
+    .insert()
+    .await?;
+
+    let receipt = submit_public_page(&app, &slug, json!({ "f_name": "Siti", "f_email": "siti@example.test" })).await;
+    let submission_id = receipt["submission_id"].as_str().expect("submission id").to_owned();
+    let started = app
+        .patch(format!("/api/v1/assets/{asset_id}/submissions/{submission_id}/status"))
+        .token(DEMO_API_TOKEN)
+        .json(json!({ "action": "start", "expected_revision": 1 }))
+        .await;
+    started.assert_ok();
+    let revision = started.json()["review_revision"].as_i64().expect("review revision");
+
+    let created = create_clarification(
+        &app,
+        &asset_id,
+        &submission_id,
+        json!({
+            "expected_revision": revision,
+            "officer_message": "Kirim berkas pendukung",
+            "recipient_name": "Siti",
+            "recipient_phone": "0812 3456 7890"
+        }),
+    )
+    .await;
+    created
+        .assert_created()
+        .assert_json_path("review_state.can_notify_applicant", true);
+    let payload = created.json();
+    let link = payload["link"].as_str().expect("link").to_owned();
+
+    #[derive(db::FromRow)]
+    struct OutboxRow {
+        recipient: String,
+        subject: String,
+        body_text: String,
+        purpose: String,
+    }
+    let rows: Vec<OutboxRow> = db::query!(
+        "SELECT recipient, subject, body_text, purpose FROM email_outbox
+         WHERE workspace_id = {workspace_id} AND purpose = 'clarification_dispatched'
+         ORDER BY created_at ASC"
+    )
+    .select_as::<OutboxRow>()
+    .await?;
+    assert_eq!(rows.len(), 1, "clarification email should be enqueued once");
+    assert_eq!(rows[0].recipient, "siti@example.test");
+    assert_eq!(rows[0].purpose, "clarification_dispatched");
+    assert!(
+        rows[0].subject.to_lowercase().contains("klarifikasi"),
+        "subject={}",
+        rows[0].subject
+    );
+    assert!(rows[0].body_text.contains("Kirim berkas pendukung"));
+    assert!(rows[0].body_text.contains(&link), "body={}", rows[0].body_text);
+    assert!(rows[0].body_text.contains("Siti"));
+
+    // Disabling applicant notifications clears the capability and prevents new outbox emails.
+    db::query!(
+        "UPDATE workspace_notification_settings SET respondent_receipt_enabled = false, updated_at = now()
+         WHERE workspace_id = {workspace_id}"
+    )
+    .update()
+    .await?;
+    let disabled = app
+        .get(format!(
+            "/api/v1/assets/{asset_id}/submissions/{submission_id}/clarifications"
+        ))
+        .token(DEMO_API_TOKEN)
+        .await;
+    disabled.assert_ok();
+    let second_receipt =
+        submit_public_page(&app, &slug, json!({ "f_name": "Budi", "f_email": "budi@example.test" })).await;
+    let second_submission = second_receipt["submission_id"]
+        .as_str()
+        .expect("second submission id")
+        .to_owned();
+    let started = app
+        .patch(format!(
+            "/api/v1/assets/{asset_id}/submissions/{second_submission}/status"
+        ))
+        .token(DEMO_API_TOKEN)
+        .json(json!({ "action": "start", "expected_revision": 1 }))
+        .await;
+    started.assert_ok();
+    let second_revision = started.json()["review_revision"]
+        .as_i64()
+        .expect("second review revision");
+    let second = create_clarification(
+        &app,
+        &asset_id,
+        &second_submission,
+        json!({ "expected_revision": second_revision, "officer_message": "Lengkapi data" }),
+    )
+    .await;
+    second
+        .assert_created()
+        .assert_json_path("review_state.can_notify_applicant", false);
+    let count: i64 = db::query!(
+        "SELECT count(*) FROM email_outbox WHERE workspace_id = {workspace_id} AND purpose = 'clarification_dispatched'"
+    )
+    .scalar::<i64>()
+    .await?
+    .unwrap_or(0);
+    assert_eq!(count, 1);
 
     Ok(())
 }
