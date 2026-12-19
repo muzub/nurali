@@ -1,11 +1,13 @@
-use laravel::auth::Authenticated;
+use laravel::auth::{Auth, Authenticated};
 use laravel::axum::body::Bytes;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
+use laravel::validation::InvalidInput;
 
-use crate::auth::Principal;
-use crate::dto::invitations::CreateInvitationRequest;
+use crate::auth::{NuralinkUsers, Principal};
+use crate::dto::invitations::{AcceptInvitationRequest, CreateInvitationRequest};
 use crate::dto::projects::ListProjectsInput;
+use crate::http::handlers::projects;
 use crate::services::{invitations as invitation_service, projects as project_service, roles as role_service};
 use crate::support::errors::web_validation;
 use crate::support::{AppError, parse_uuid};
@@ -76,6 +78,49 @@ pub async fn destroy(
 
 pub async fn activate(Params(token): Params<String>) -> Page {
     inertia::render("Invitations/Activate", props! { token })
+}
+
+/// Accepts an invitation through the web session and signs the accepted member in immediately.
+pub async fn accept(auth: Auth<Principal>, Params(token): Params<String>, body: Bytes) -> laravel::Result<Redirect> {
+    let request: AcceptInvitationRequest = if body.is_empty() {
+        AcceptInvitationRequest::default()
+    } else {
+        serde_json::from_slice(body.as_ref())
+            .map_err(|_| web_validation(AppError::InvalidRequest("invalid request body".to_owned())))?
+    };
+    let response = invitation_service::accept_invitation(&token, request)
+        .await
+        .map_err(invitation_web_error)?;
+    let Some(principal) = NuralinkUsers
+        .find_in_workspace(response.user_id, response.workspace_id)
+        .await?
+    else {
+        inertia::flash("toast", "Undangan diterima. Silakan masuk.")?;
+        return Ok(Redirect::to("/login"));
+    };
+    match auth.login(&principal).await {
+        Ok(()) => {
+            inertia::flash("toast", "Undangan diterima. Selamat datang di Nuralink.")?;
+            Ok(Redirect::intended(projects::index, ()))
+        }
+        Err(error) => {
+            tracing::warn!(%error, "invitation accepted but automatic sign-in failed");
+            inertia::flash("toast", "Undangan diterima. Silakan masuk.")?;
+            Ok(Redirect::to("/login"))
+        }
+    }
+}
+
+fn invitation_web_error(error: AppError) -> laravel::Error {
+    match error {
+        AppError::InvitationAuthRequired => InvalidInput::new()
+            .with("password", "Kata sandi akun yang ada tidak sesuai.")
+            .into(),
+        AppError::InvitationNotFound => InvalidInput::new()
+            .with("general", "Undangan tidak ditemukan atau sudah kedaluwarsa.")
+            .into(),
+        other => web_validation(other),
+    }
 }
 
 fn decode_create_request(body: &[u8]) -> Result<CreateInvitationRequest, AppError> {

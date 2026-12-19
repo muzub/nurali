@@ -556,3 +556,66 @@ async fn web_invitations_ignore_foreign_workspace_rows(app: Application) -> lara
 
     Ok(())
 }
+
+#[laravel::test]
+async fn web_invitation_accept_signs_in_new_member_and_rejects_invalid_submissions(
+    app: Application,
+) -> laravel::Result<()> {
+    seed_demo(&app).await;
+    app.travel_to("2026-06-01T00:00:00Z".parse::<Timestamp>().expect("timestamp"));
+    let workspace_id = demo_id(DEMO_WORKSPACE_ID);
+    let (invitation_id, token) = create_invitation_api(
+        &app,
+        json!({ "email": "auto.login@example.test", "role_id": "content_editor" }),
+    )
+    .await;
+
+    // Missing name and too-short password surface as form validation errors.
+    app.post(format!("/activate/{token}"))
+        .json(json!({ "password": "secret12345" }))
+        .await
+        .assert_unprocessable()
+        .assert_json_path("code", "VALIDATION_ERROR")
+        .assert_json_path("field_errors.general", "name is required");
+    app.post(format!("/activate/{token}"))
+        .json(json!({ "name": "Auto Login", "password": "short" }))
+        .await
+        .assert_unprocessable()
+        .assert_json_path("code", "VALIDATION_ERROR")
+        .assert_json_path("field_errors.general", "password must be at least 8 characters long");
+
+    // Successful activation signs the new member in and redirects to the app.
+    let accepted = app
+        .post(format!("/activate/{token}"))
+        .json(json!({ "name": "Auto Login", "password": "secret12345" }))
+        .await;
+    accepted.assert_redirect_to("/projects");
+    app.get("/projects")
+        .with_cookies_from(&accepted)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Projects/Index")
+        .flash("toast", "Undangan diterima. Selamat datang di Nuralink.");
+
+    let stored = stored_invitation(invitation_id).await?;
+    assert_eq!(stored.status, "accepted");
+    let member_count: Option<i64> = db::query!(
+        "SELECT count(*)::bigint AS count FROM memberships m
+         JOIN users u ON u.id = m.user_id
+         WHERE m.workspace_id = {workspace_id} AND lower(u.email) = 'auto.login@example.test'"
+    )
+    .select_one_as()
+    .await?;
+    assert_eq!(member_count.unwrap_or(0), 1);
+
+    // Replaying the activation link fails with the accepted state message.
+    app.post(format!("/activate/{token}"))
+        .json(json!({ "name": "Auto Login", "password": "secret12345" }))
+        .await
+        .assert_unprocessable()
+        .assert_json_path("code", "VALIDATION_ERROR")
+        .assert_json_path("field_errors.general", "invitation has already been accepted");
+
+    Ok(())
+}

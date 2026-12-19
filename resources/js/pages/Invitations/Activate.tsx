@@ -1,4 +1,4 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import { useEffect, useState, type FormEvent } from 'react';
 
 import Badge from '../../components/ui/Badge';
@@ -7,13 +7,8 @@ import Button, { buttonClasses } from '../../components/ui/Button';
 import EmptyState from '../../components/ui/EmptyState';
 import { TextField } from '../../components/ui/Field';
 import { formatDate } from '../../lib/format';
-import {
-    acceptInvitationErrorMessage,
-    parseAcceptInvitationResult,
-    parseInvitationApiError,
-    parsePublicInvitation,
-} from '../../schemas/invitations';
-import type { AcceptInvitationResult, PublicInvitation } from '../../types';
+import { parsePublicInvitation } from '../../schemas/invitations';
+import type { PublicInvitation } from '../../types';
 
 interface ActivateProps {
     token: string;
@@ -45,7 +40,6 @@ export default function Activate({ token }: ActivateProps) {
     const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
     const [formError, setFormError] = useState<string | null>(null);
     const [submitting, setSubmitting] = useState(false);
-    const [result, setResult] = useState<AcceptInvitationResult | null>(null);
     const [reloadKey, setReloadKey] = useState(0);
 
     useEffect(() => {
@@ -61,7 +55,6 @@ export default function Activate({ token }: ActivateProps) {
         setFieldErrors({});
         setFormError(null);
         setSubmitting(false);
-        setResult(null);
 
         async function load() {
             try {
@@ -130,45 +123,25 @@ export default function Activate({ token }: ActivateProps) {
         });
     }
 
-    async function acceptInvitation(current: PublicInvitation) {
+    function acceptInvitation(current: PublicInvitation) {
         setSubmitting(true);
         setFormError(null);
 
-        try {
-            const payload = current.existing_account ? { password } : { name: name.trim(), password };
-
-            const response = await fetch(`/api/v1/public/invitations/${encodeURIComponent(token)}/accept`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-                credentials: 'omit',
-                body: JSON.stringify(payload),
-            });
-            const body = await readJson(response);
-
-            if (response.ok) {
-                const parsed = parseAcceptInvitationResult(body);
-
-                if (!parsed) {
-                    setFormError('Respons server tidak valid. Silakan coba lagi beberapa saat lagi.');
-                    return;
+        const payload = current.existing_account ? { password } : { name: name.trim(), password };
+        router.post(`/activate/${encodeURIComponent(token)}`, payload, {
+            preserveScroll: true,
+            onError: (errors) => {
+                const next: Record<string, string> = {};
+                for (const [key, value] of Object.entries(errors)) {
+                    if (typeof value === 'string' && value.trim() !== '') {
+                        next[key] = value;
+                    }
                 }
-
-                setResult(parsed);
-                setPassword('');
-                setConfirmPassword('');
-                setFieldErrors({});
-                setFormError(null);
-                return;
-            }
-
-            const apiError = parseInvitationApiError(body);
-            setFieldErrors(apiError.field_errors);
-            setFormError(acceptInvitationErrorMessage(response.status, apiError));
-        } catch {
-            setFormError('Tidak dapat terhubung ke server. Periksa koneksi lalu coba lagi.');
-        } finally {
-            setSubmitting(false);
-        }
+                setFieldErrors(next);
+                setFormError(next.general ?? next.password ?? 'Undangan gagal diproses. Periksa data lalu coba lagi.');
+            },
+            onFinish: () => setSubmitting(false),
+        });
     }
 
     function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -211,11 +184,10 @@ export default function Activate({ token }: ActivateProps) {
             return;
         }
 
-        void acceptInvitation(invitation);
+        acceptInvitation(invitation);
     }
 
     const confirmError = fieldErrors.confirm_password ?? fieldErrors.password_confirmation;
-    const successRole = invitation?.role_name.trim() || result?.role_id || '—';
 
     return (
         <>
@@ -259,69 +231,7 @@ export default function Activate({ token }: ActivateProps) {
                         />
                     ) : null}
 
-                    {!loading && !loadError && result ? (
-                        <section
-                            aria-label="Undangan diterima"
-                            className={`${cardClasses} flex flex-col items-center gap-4 text-center`}
-                        >
-                            <span
-                                className="flex h-12 w-12 items-center justify-center rounded-[var(--r-md)] border border-[color-mix(in_srgb,var(--success)_26%,var(--border))] bg-[color-mix(in_srgb,var(--success)_10%,var(--surface))] text-[var(--success-ink)]"
-                                aria-hidden="true"
-                            >
-                                <svg
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="2.2"
-                                    className="h-6 w-6"
-                                >
-                                    <path d="m5 12.5 4.2 4.2L19 7" strokeLinecap="round" strokeLinejoin="round" />
-                                </svg>
-                            </span>
-                            <div>
-                                <h1 className="font-display text-[24px] leading-tight font-semibold tracking-[-0.025em] text-ink">
-                                    Selamat, Anda sudah bergabung!
-                                </h1>
-                                <p className="mt-1 text-sm leading-relaxed text-muted">
-                                    Akun Anda sudah aktif dan siap digunakan untuk masuk ke Nuralink.
-                                </p>
-                            </div>
-
-                            <dl className="flex w-full max-w-md flex-col surface-inset px-4 py-2 text-left text-sm">
-                                <div className="flex items-center justify-between gap-3 border-b border-black/8 py-2">
-                                    <dt className="text-xs font-medium text-muted">Nama</dt>
-                                    <dd className="text-right font-medium break-words text-ink">
-                                        {result.name || '—'}
-                                    </dd>
-                                </div>
-                                <div className="flex items-center justify-between gap-3 border-b border-black/8 py-2">
-                                    <dt className="text-xs font-medium text-muted">Email</dt>
-                                    <dd className="text-right break-all text-ink">{result.email}</dd>
-                                </div>
-                                <div className="flex items-center justify-between gap-3 border-b border-black/8 py-2">
-                                    <dt className="text-xs font-medium text-muted">Workspace</dt>
-                                    <dd className="text-right font-medium text-ink">
-                                        {result.workspace_name || invitation?.workspace_name || '—'}
-                                    </dd>
-                                </div>
-                                <div className="flex items-center justify-between gap-3 py-2">
-                                    <dt className="text-xs font-medium text-muted">Role</dt>
-                                    <dd className="text-right text-ink">
-                                        <Badge tone="info">{successRole}</Badge>
-                                    </dd>
-                                </div>
-                            </dl>
-
-                            <Link href="/login" className={buttonClasses('primary', 'md')}>
-                                Masuk ke Nuralink
-                            </Link>
-                            <p className="text-xs leading-relaxed text-muted">
-                                Akun sudah aktif. Gunakan email dan password Anda untuk masuk.
-                            </p>
-                        </section>
-                    ) : null}
-
-                    {!loading && !loadError && !result && invitation ? (
+                    {!loading && !loadError && invitation ? (
                         <section aria-label="Aktivasi undangan" className={`${cardClasses} flex flex-col gap-5`}>
                             <header className="flex flex-col gap-1.5">
                                 <span className="text-[13px] font-medium text-primary">Undangan workspace</span>

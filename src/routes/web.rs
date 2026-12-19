@@ -234,6 +234,7 @@ pub fn routes(route: &mut Router) {
     route.get("/m/{slug}", public_microsites::show);
     route.get("/shared-report/{slug}", shared_reports_public::show);
     route.get("/activate/{token}", invitations::activate);
+    route.post("/activate/{token}", invitations::accept);
 
     route.fallback(async || laravel::abort(404));
 }
