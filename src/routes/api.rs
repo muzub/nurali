@@ -8,8 +8,8 @@ use crate::http::handlers::api::{
     analytics, api_tokens, assets, audit, auth_security, backups, checkin, clarifications, discussion,
     document_issuance, documents, google_auth, governance, html_sandbox, invitations, job_center, library, master_data,
     message_templates, microsites, notifications, officers, operations, pages, projects, public_links, public_lookup,
-    public_microsites, public_pages, public_reports, recycle_bin, report_grants, reports, roles, sample_data,
-    submission_actions, submissions, tickets, workspace_settings, workspace_users,
+    public_microsites, public_pages, public_reports, readiness, recycle_bin, report_grants, reports, roles,
+    sample_data, submission_actions, submissions, tickets, workspace_settings, workspace_users,
 };
 use crate::services::clarifications as clarification_service;
 
@@ -109,6 +109,7 @@ pub fn routes(route: &mut Router) {
         route.post("/assets/{asset}/publish", assets::publish);
         route.post("/assets/{asset}/deactivate", assets::deactivate);
         route.get("/assets/{asset}/analytics", assets::analytics);
+        route.post("/assets/{asset}/readiness", readiness::check);
         route.get("/assets/{asset}/qr", assets::qr);
 
         route.get("/pages", pages::index);

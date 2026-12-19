@@ -20,6 +20,7 @@ pub mod microsites;
 pub mod notifications;
 pub mod officers;
 pub mod operations;
+pub mod page_readiness;
 pub mod pages;
 pub mod projects;
 pub mod recycle_bin;

@@ -296,6 +296,9 @@ pub enum AppError {
     #[error("HTML validation failed")]
     #[status(400)]
     HtmlValidationFailed,
+    #[error("Readiness could not be checked. No publication was created.")]
+    #[status(503)]
+    ReadinessUnavailable,
     #[error("malformed file ID")]
     #[status(400)]
     InvalidFileId,
@@ -649,6 +652,7 @@ impl AppError {
             Self::TooManyHtmlFields => "TOO_MANY_FIELDS",
             Self::PrototypePollution => "PROTOTYPE_POLLUTION",
             Self::HtmlValidationFailed => "VALIDATION_FAILED",
+            Self::ReadinessUnavailable => "READINESS_UNAVAILABLE",
             Self::OfficialListExists => "OFFICIAL_LIST_EXISTS",
             Self::OfficialOptionListExists => "OFFICIAL_OPTION_LIST_EXISTS",
             Self::PublicationConflict => "PUBLICATION_CONFLICT",

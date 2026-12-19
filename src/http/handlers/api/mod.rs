@@ -28,6 +28,7 @@ pub mod public_lookup;
 pub mod public_microsites;
 pub mod public_pages;
 pub mod public_reports;
+pub mod readiness;
 pub mod recycle_bin;
 pub mod report_grants;
 pub mod reports;
