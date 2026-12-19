@@ -609,10 +609,13 @@ curl.exe -X POST http://localhost:8000/api/v1/workspace/roles `
 
 ## Verifikasi
 
+Kebijakan lengkap ada di `AGENTS.md` (`Kebijakan Workflow & Efisiensi`): loop cepat pakai targeted test, verifikasi penuh wajib sekali sebelum deploy; CI docs-only otomatis men-skip job Rust/Frontend lewat job `changes`.
+
 ```powershell
-cargo test                 # 597 feature test, 71 target (auth, bootstrap, projects, roles, workspace_users, invitations, workspace_settings, shortlinks, master_data, pages, submissions, reports, reports_sharing, message_templates, documents, document_issuance, document_docx, audit, api_tokens, library, google_auth, visitor_sessions, session_persistence, auth_security, sample_data, sample_responses, notifications, notifications_auto, notification_channels, checkin_receipts, response_insights, job_center, governance_recycle_bin, operations, backup_restore, microsites, hardening, dll.)
-cargo clippy --all-targets -- -D warnings
+# Wajib sebelum deploy (lokal/test saja)
 cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test                 # 597 feature test, 71 target (auth, bootstrap, projects, roles, workspace_users, invitations, workspace_settings, shortlinks, master_data, pages, submissions, reports, reports_sharing, message_templates, documents, document_issuance, document_docx, audit, api_tokens, library, google_auth, visitor_sessions, session_persistence, auth_security, sample_data, sample_responses, notifications, notifications_auto, notification_channels, checkin_receipts, response_insights, job_center, governance_recycle_bin, operations, backup_restore, microsites, hardening, dll.)
 cargo run -- migrate:fresh --seed   # lokal saja; 50 migrasi
 npm run types:check
 npm run check              # 201 file diformat, 193 file lolos lint/type

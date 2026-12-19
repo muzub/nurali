@@ -38,16 +38,35 @@ Panduan handoff untuk percakapan baru: arsitektur, status terakhir, aturan verif
 - **Keamanan**: CSP produksi hanya mengizinkan script ber-nonce + `'strict-dynamic'`, style `'self' 'unsafe-inline'`, font `'self' data:` (tanpa CDN); inline theme script di `resources/views/app.html` memakai `nonce="{{ csp_nonce() }}"` (diuji di `tests/hardening.rs`). Cookie sesi web; cookie visitor `nuralink_visitor` dikecualikan dari enkripsi karena token opaque acak yang divalidasi server-side; secret (OAuth secret, token Telegram, API key WhatsApp, password share report) dienkripsi/hash dan write-only; rate limit `laravel::rate_limit::attempt`; `Cache-Control: private, no-store` untuk respons publik sensitif.
 - **Testing conventions**: `#[laravel::test]` di `tests/`; helper di `tests/support/mod.rs` (`seed_demo`, `principal`, `create_member`, `create_role`, `create_api_token`, `demo_id`, `create_published_page`, `submit_public_page`, dll.). Jangan jalankan dua `cargo test` bersamaan (DB Postgres shared). Di PowerShell jangan pipe `cargo test` ke `Select-Object -First N` (menghentikan proses); redirect ke file log lalu parsing.
 
-## Perintah Verifikasi (wajib sebelum commit/push kode)
+## Kebijakan Workflow & Efisiensi (revisi 19 Des 2026)
+
+- **Verifikasi bertingkat**:
+  - Loop cepat saat pengembangan: `cargo fmt`, `cargo clippy --all-targets -- -D warnings`, `cargo test --test <target terkait>`; untuk frontend `npm run types:check`. Jangan jalankan dua `cargo test` bersamaan (DB Postgres shared).
+  - Wajib sebelum deploy (tidak boleh dilewati): full `cargo test` (jalankan sekali di background, parse hanya `^test result:`), `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `migrate:fresh --seed` (lokal/test saja, jangan pernah ke server), frontend `npm run types:check`, `npm run check`, `npm run build`.
+- **Commit**: 1 commit kode per slice; commit docs per deploy tetap terpisah agar SHA kode yang diuji/di-deploy sama dengan SHA yang tercatat dan dokumentasi mencatat fakta CI/deploy/QA aktual. Jangan batching beberapa slice kode dalam satu commit.
+- **Dokumentasi**: `CHECKLIST.md` header ringkas (maks 4–5 bullet: commit, CI, verifikasi lokal, migrasi/frontend, deploy + 1 baris QA live; detail QA & konfigurasi produksi mengarah ke `README.md`). `README.md` memuat detail per slice + QA; `AGENTS.md` status terkini + aturan; `DESIGN_SYSTEM.md` hanya berubah bila token/komponen UI berubah. Hindari menyalin paragraf panjang yang sama ke tiga file.
+- **Deploy**: slice dengan migrasi atau risiko tinggi deploy sendiri; slice kecil non-migrasi/low-risk boleh dibatch dalam satu deploy. Setiap deploy wajib backup DB + probe `/up`, `/livez`, `/readyz`, `/api/v1/health`, `/api/v1/version` + smoke halaman/endpoint terdampak; browser QA penuh hanya untuk milestone UI besar atau QA akhir. Perubahan docs-only tidak deploy.
+- **Output & token**: redirect log command ke `$env:TEMP\opencode\*.log`, tampilkan hanya error dan ringkasan (`test result`, CI/deploy/QA); jangan poll CI berulang—jalankan `gh run watch` sekali di background atau cek sekali sebelum deploy; jangan baca ulang seluruh spec domain jika acceptance criteria sudah dicatat di catatan slice.
+- **CI**: `.github/workflows/ci.yml` memiliki job `changes`; push yang hanya mengubah file markdown/`docs/`/`domains/`/`fixtures/` membuat job Rust/Frontend di-skip (workflow tetap sukses) sehingga commit docs tidak memakai runner penuh. Perubahan kode/migrasi/frontend/Docker/`.github/` tetap menjalankan Rust + Frontend.
+
+## Perintah Verifikasi
 
 ```powershell
 cd C:\Users\MSI\nurali
-cargo fmt                       # lalu cargo fmt --check
+
+# Loop cepat saat ngoding
+cargo fmt
 cargo clippy --all-targets -- -D warnings
-cargo test                      # full suite (~5-8 menit); redirect ke file log
-cargo run -- migrate:fresh --seed
+cargo test --test <target-terkait>   # redirect ke file log bila output panjang
+npm run types:check                  # untuk perubahan frontend
+
+# Wajib sebelum deploy (full test cukup sekali per deploy, boleh background)
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test                           # full suite (~5-8 menit); redirect ke file log, parse '^test result:'
+cargo run -- migrate:fresh --seed    # lokal/test saja
 npm run types:check
-npm run check                   # jika gagal format: npm run check:fix lalu npm run check
+npm run check                        # jika gagal format: npm run check:fix lalu npm run check
 npm run build
 ```
 
@@ -63,15 +82,15 @@ Sebelum `git add -A`: pastikan tidak ada `.env`, `.env.production`, `target/`, `
 
 ## CI & Push
 
-- Workflow `.github/workflows/ci.yml` di **4 self-hosted runner** server `152.118.116.155` (label `nuralink`), job Rust diserialisasi via concurrency `nuralink-ci-rust-db`, cache Cargo per-runner. PR fork di-skip.
+- Workflow `.github/workflows/ci.yml` di **4 self-hosted runner** server `152.118.116.155` (label `nuralink`), job Rust diserialisasi via concurrency `nuralink-ci-rust-db`, cache Cargo per-runner. Job `changes` mendeteksi perubahan; docs-only (markdown/`docs/`/`domains/`/`fixtures/`) → job Rust/Frontend di-skip dan workflow tetap sukses. PR fork di-skip.
 - Push:
   ```powershell
   gh auth switch --hostname github.com --user muzub
   git -c credential.helper= -c credential.helper="!gh auth git-credential" push origin main
   gh run list --repo muzub/nurali --workflow CI --limit 3
-  gh run watch <run-id> --repo muzub/nurali --exit-status --interval 10
+  # watch sekali di background / cek status sekali sebelum deploy; jangan polling berulang
   ```
-- Pola slice: branch `feat/<slice>` → implementasi → verifikasi penuh → update `README.md`/`AGENTS.md`/`CHECKLIST.md` → commit → `git switch main && git merge --ff-only feat/<slice>` → push → watch CI hijau → deploy bila ada perubahan kode → smoke/probe/browser test → update header `CHECKLIST.md` (commit/CI/deploy) → commit docs & push.
+- Pola slice: implementasi → loop cepat (fmt/clippy/targeted test/types:check) → verifikasi pra-deploy penuh (full `cargo test` background, fmt check, clippy, migrate:fresh lokal, frontend check/build) → commit kode → push → CI hijau → backup + deploy (bila ada kode/migrasi/frontend/Docker) → probe + smoke QA (browser QA penuh hanya UI-heavy/final) → update docs (`CHECKLIST.md` header ringkas, detail di `README.md`, status di `AGENTS.md`) → commit docs → push (CI docs-only skip job Rust/Frontend).
 
 ## Server 155: Aturan Deploy, Data, Testing Browser
 
