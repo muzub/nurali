@@ -900,7 +900,18 @@ async fn clarification_criteria_resolve_all_or_selected_and_reject_unknown_or_du
     .await;
     created
         .assert_created()
-        .assert_json_path("clarification.criterion_ids", json!(["berkas", "nilai"]));
+        .assert_json_path("clarification.criterion_ids", json!(["berkas", "nilai"]))
+        .assert_json_path("review_state.criteria.0.id", "berkas")
+        .assert_json_path("review_state.criteria.0.label", "Kelengkapan berkas")
+        .assert_json_path("review_state.criteria.0.field_ids", json!(["f_name"]))
+        .assert_json_path("review_state.criteria.0.allow_not_applicable", true)
+        .assert_json_path("review_state.criteria.1.id", "nilai")
+        .assert_json_path("review_state.criteria.1.field_ids", json!(["f_name"]))
+        .assert_json_missing_path("review_state.criteria.1.allow_not_applicable")
+        .assert_json_path("review_state.evidence.0.id", "answer:f_name")
+        .assert_json_path("review_state.evidence.0.label", "Nama")
+        .assert_json_path("review_state.evidence.0.field_id", "f_name")
+        .assert_json_path("review_state.evidence.0.criterion_ids", json!(["berkas", "nilai"]));
 
     let (submission_id, revision) = in_review_submission(&app, &asset_id, &slug, "Explicit Empty").await?;
     create_clarification(

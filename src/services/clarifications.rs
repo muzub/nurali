@@ -820,6 +820,81 @@ async fn build_review_state(
         None => None,
     };
     let sla = ticket_sla::evaluate_ticket_sla_for_submission(auth.workspace_id, asset_id, submission_id).await;
+    let page_settings = discussion::load_settings(asset_id).await.unwrap_or_default();
+    let mut criteria_values = Vec::new();
+    for criterion in &page_settings.review_criteria {
+        let mut item = serde_json::Map::new();
+        item.insert("id".to_owned(), serde_json::Value::String(criterion.id.clone()));
+        item.insert("label".to_owned(), serde_json::Value::String(criterion.label.clone()));
+        if !criterion.field_ids.is_empty() {
+            item.insert(
+                "field_ids".to_owned(),
+                serde_json::to_value(&criterion.field_ids).unwrap_or_else(|_| serde_json::json!([])),
+            );
+        }
+        if let Some(allow_not_applicable) = criterion.allow_not_applicable {
+            item.insert(
+                "allow_not_applicable".to_owned(),
+                serde_json::Value::Bool(allow_not_applicable),
+            );
+        }
+        criteria_values.push(serde_json::Value::Object(item));
+    }
+    #[derive(db::FromRow)]
+    struct DraftFieldsRow {
+        fields: String,
+    }
+    let draft_fields: Option<DraftFieldsRow> =
+        db::query!("SELECT fields::text AS fields FROM asset_drafts WHERE asset_id = {asset_id}")
+            .select_one_as::<DraftFieldsRow>()
+            .await
+            .ok()
+            .flatten();
+    let fields: Vec<FieldDto> = draft_fields
+        .and_then(|row| serde_json::from_str::<Vec<FieldDto>>(&row.fields).ok())
+        .unwrap_or_default();
+    let mut evidence_values = Vec::new();
+    for field in &fields {
+        let field_id = field.id.trim();
+        if field_id.is_empty() || !crate::services::pages::is_input_field(&field.field_type) {
+            continue;
+        }
+        let label = if field.label.trim().is_empty() {
+            field_id.to_owned()
+        } else {
+            field.label.trim().to_owned()
+        };
+        let criterion_ids: Vec<String> = page_settings
+            .review_criteria
+            .iter()
+            .filter(|criterion| criterion.field_ids.is_empty() || criterion.field_ids.iter().any(|id| id == field_id))
+            .map(|criterion| criterion.id.clone())
+            .collect();
+        let mut entry = serde_json::Map::new();
+        if !criterion_ids.is_empty() {
+            entry.insert(
+                "criterion_ids".to_owned(),
+                serde_json::to_value(&criterion_ids).unwrap_or_else(|_| serde_json::json!([])),
+            );
+        }
+        entry.insert("id".to_owned(), serde_json::Value::String(format!("answer:{field_id}")));
+        entry.insert("label".to_owned(), serde_json::Value::String(label.clone()));
+        entry.insert("field_id".to_owned(), serde_json::Value::String(field_id.to_owned()));
+        evidence_values.push(serde_json::Value::Object(entry));
+        if field.master_id.is_some() {
+            let mut master_entry = serde_json::Map::new();
+            if !criterion_ids.is_empty() {
+                master_entry.insert(
+                    "criterion_ids".to_owned(),
+                    serde_json::to_value(&criterion_ids).unwrap_or_else(|_| serde_json::json!([])),
+                );
+            }
+            master_entry.insert("id".to_owned(), serde_json::Value::String(format!("master:{field_id}")));
+            master_entry.insert("label".to_owned(), serde_json::Value::String(label));
+            master_entry.insert("field_id".to_owned(), serde_json::Value::String(field_id.to_owned()));
+            evidence_values.push(serde_json::Value::Object(master_entry));
+        }
+    }
     Ok(ReviewStateDto {
         required_evidence: BTreeMap::new(),
         revision: submission.review_revision,
@@ -830,8 +905,8 @@ async fn build_review_state(
         owner_name,
         owner_email,
         checks: Vec::new(),
-        criteria: Vec::new(),
-        evidence: Vec::new(),
+        criteria: criteria_values,
+        evidence: evidence_values,
         blocking_requests,
         reason: submission.review_reason,
         can_take_over: false,
