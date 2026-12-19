@@ -11,10 +11,10 @@ use sha2::{Digest, Sha256};
 
 use crate::auth::{AuthUser, PERM_APPROVE, PERM_CREATE, PERM_EDIT, PERM_PUBLISH, PERM_RESPONSES, PERM_SENSITIVE};
 use crate::dto::pages::{
-    CreatePageInput, FieldDto, PageAbilitiesDto, PageDetailDto, PageDraftDto, PageListDto, PageSettingsDto,
-    PageSettingsInput, PublicPageDto, PublicPageSettingsDto, ReceiptDto, ReviewActionInput, SharedReportSettingsDto,
-    SubmissionAnswerDto, SubmissionDto, SubmissionListDto, SubmissionListQuery, SubmitRequest, SubmitResponseDto,
-    UnlockPageResponse, UpdatePageDraftInput,
+    CreatePageInput, FieldDto, PageAbilitiesDto, PageDetailDto, PageDraftDto, PageListDto, PageOfficerDto,
+    PageSettingsDto, PageSettingsInput, PublicPageDto, PublicPageSettingsDto, ReceiptDto, ReviewActionInput,
+    SharedReportSettingsDto, SubmissionAnswerDto, SubmissionDto, SubmissionListDto, SubmissionListQuery, SubmitRequest,
+    SubmitResponseDto, UnlockPageResponse, UpdatePageDraftInput,
 };
 use crate::dto::shortlinks::AssetDto;
 use crate::services::master_data;
@@ -81,6 +81,12 @@ pub struct StoredPageSettings {
     pub shared_report: StoredSharedReportSettings,
     pub require_ui_sign_in: bool,
     pub google_allowed_domains: Option<String>,
+    pub officers: Vec<PageOfficerDto>,
+    pub assignment_mode: String,
+    pub enable_sla_tracking: bool,
+    pub sla_hours: i64,
+    pub escalate_to_email: Option<String>,
+    pub escalation_timeout_hours: i64,
 }
 
 pub type StoredSettings = StoredPageSettings;
@@ -107,6 +113,12 @@ impl Default for StoredPageSettings {
             shared_report: StoredSharedReportSettings::default(),
             require_ui_sign_in: false,
             google_allowed_domains: None,
+            officers: Vec::new(),
+            assignment_mode: "broadcast".to_owned(),
+            enable_sla_tracking: false,
+            sla_hours: 24,
+            escalate_to_email: None,
+            escalation_timeout_hours: 0,
         }
     }
 }
@@ -207,6 +219,14 @@ struct SubmissionRow {
     checked_in_at: Option<Timestamp>,
     ticket_revoked_at: Option<Timestamp>,
     anonymized_at: Option<Timestamp>,
+    assigned_officer_id: Option<String>,
+    assigned_officer_name: Option<String>,
+    assigned_officer_email: Option<String>,
+}
+
+#[derive(db::FromRow)]
+struct OfficerSequenceRow {
+    officer_sequence: i64,
 }
 
 #[derive(db::FromRow)]
@@ -413,7 +433,107 @@ fn normalize_basic_settings(settings: &mut StoredPageSettings) {
         .take()
         .map(|value| value.trim().to_owned())
         .filter(|value| !value.is_empty());
+    let assignment_mode = settings.assignment_mode.trim().to_ascii_lowercase();
+    settings.assignment_mode = if matches!(assignment_mode.as_str(), "broadcast" | "claim" | "round_robin") {
+        assignment_mode
+    } else {
+        "broadcast".to_owned()
+    };
+    settings.sla_hours = if settings.sla_hours <= 0 {
+        24
+    } else {
+        settings.sla_hours.clamp(1, 720)
+    };
+    settings.escalation_timeout_hours = settings.escalation_timeout_hours.clamp(0, 720);
+    settings.escalate_to_email = settings
+        .escalate_to_email
+        .take()
+        .map(|value| value.trim().to_ascii_lowercase())
+        .filter(|value| !value.is_empty());
     normalize_shared_report_settings(&mut settings.shared_report);
+}
+
+fn valid_officer_time(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    if bytes.len() != 5 || bytes[2] != b':' {
+        return false;
+    }
+    if !bytes
+        .iter()
+        .enumerate()
+        .all(|(index, byte)| index == 2 || byte.is_ascii_digit())
+    {
+        return false;
+    }
+    let hour = (bytes[0] - b'0') as u32 * 10 + (bytes[1] - b'0') as u32;
+    let minute = (bytes[3] - b'0') as u32 * 10 + (bytes[4] - b'0') as u32;
+    hour < 24 && minute < 60
+}
+
+fn normalize_officers(raw_officers: Vec<PageOfficerDto>) -> Result<Vec<PageOfficerDto>, AppError> {
+    let mut seen_ids = HashSet::new();
+    let mut seen_emails = HashSet::new();
+    let mut normalized = Vec::with_capacity(raw_officers.len());
+    for mut officer in raw_officers {
+        officer.id = officer.id.trim().to_owned();
+        if officer.id.is_empty() {
+            officer.id = laravel::str::uuid7().to_string();
+        }
+        if !seen_ids.insert(officer.id.clone()) {
+            return Err(field_validation("officers", "officer ids must be unique"));
+        }
+        let email = officer.email.trim().to_ascii_lowercase();
+        if !valid_email(&email) {
+            return Err(field_validation("officers", "officer email is invalid"));
+        }
+        if !seen_emails.insert(email.clone()) {
+            return Err(field_validation("officers", "officer email must be unique"));
+        }
+        officer.email = email;
+        officer.name = officer
+            .name
+            .take()
+            .map(|value| value.trim().to_owned())
+            .filter(|value| !value.is_empty());
+        officer.role = officer
+            .role
+            .take()
+            .map(|value| value.trim().to_owned())
+            .filter(|value| !value.is_empty());
+        officer.notes = officer
+            .notes
+            .take()
+            .map(|value| value.trim().to_owned())
+            .filter(|value| !value.is_empty());
+        officer.user_id = officer
+            .user_id
+            .take()
+            .map(|value| value.trim().to_owned())
+            .filter(|value| !value.is_empty());
+        officer.start_time = officer.start_time.trim().to_owned();
+        officer.end_time = officer.end_time.trim().to_owned();
+        if (!officer.start_time.is_empty() && !valid_officer_time(&officer.start_time))
+            || (!officer.end_time.is_empty() && !valid_officer_time(&officer.end_time))
+        {
+            return Err(field_validation("officers", "officer duty time must use HH:mm"));
+        }
+        if !officer.start_time.is_empty() && !officer.end_time.is_empty() && officer.start_time == officer.end_time {
+            return Err(field_validation(
+                "officers",
+                "officer duty start and end times must differ",
+            ));
+        }
+        let mut days: Vec<String> = Vec::new();
+        for day in officer.days {
+            let day = day.trim().to_ascii_lowercase();
+            if !day.is_empty() && !days.contains(&day) {
+                days.push(day);
+            }
+        }
+        officer.days = days;
+        normalized.push(officer);
+    }
+    Ok(normalized)
 }
 
 fn google_allowed_domains_error() -> AppError {
@@ -723,6 +843,37 @@ pub async fn prepare_settings(
                 None => None,
             };
         }
+        if let Some(officers) = input.officers.as_ref() {
+            settings.officers = normalize_officers(officers.clone())?;
+        }
+        if let Some(raw) = input.assignment_mode.as_deref() {
+            let normalized = raw.trim().to_ascii_lowercase();
+            settings.assignment_mode = if matches!(normalized.as_str(), "broadcast" | "claim" | "round_robin") {
+                normalized
+            } else {
+                "broadcast".to_owned()
+            };
+        }
+        if let Some(value) = input.enable_sla_tracking {
+            settings.enable_sla_tracking = value;
+        }
+        if let Some(hours) = input.sla_hours {
+            settings.sla_hours = if hours <= 0 { 24 } else { hours.clamp(1, 720) };
+        }
+        if let Some(raw) = input.escalate_to_email.as_deref() {
+            let trimmed = raw.trim().to_ascii_lowercase();
+            if trimmed.is_empty() {
+                settings.escalate_to_email = None;
+            } else {
+                if !valid_email(&trimmed) {
+                    return Err(field_validation("escalate_to_email", "invalid escalation email"));
+                }
+                settings.escalate_to_email = Some(trimmed);
+            }
+        }
+        if let Some(hours) = input.escalation_timeout_hours {
+            settings.escalation_timeout_hours = hours.clamp(0, 720);
+        }
     }
 
     let start = match settings.start_at.as_deref() {
@@ -877,6 +1028,12 @@ fn settings_to_dto(settings: &StoredPageSettings) -> PageSettingsDto {
         shared_report: shared_report_dto(&settings.shared_report),
         require_ui_sign_in: settings.require_ui_sign_in,
         google_allowed_domains: settings.google_allowed_domains.clone(),
+        officers: settings.officers.clone(),
+        assignment_mode: settings.assignment_mode.clone(),
+        enable_sla_tracking: settings.enable_sla_tracking,
+        sla_hours: settings.sla_hours,
+        escalate_to_email: settings.escalate_to_email.clone(),
+        escalation_timeout_hours: settings.escalation_timeout_hours,
     }
 }
 
@@ -2018,6 +2175,115 @@ async fn find_replay(asset_id: Uuid, idempotency: &str) -> Result<Option<ReplayR
     Ok(existing)
 }
 
+fn parse_officer_time(raw: &str) -> Option<(u32, u32)> {
+    let bytes = raw.as_bytes();
+    if bytes.len() != 5 || bytes[2] != b':' {
+        return None;
+    }
+    if !bytes
+        .iter()
+        .enumerate()
+        .all(|(index, byte)| index == 2 || byte.is_ascii_digit())
+    {
+        return None;
+    }
+    let hour = u32::from(bytes[0] - b'0') * 10 + u32::from(bytes[1] - b'0');
+    let minute = u32::from(bytes[3] - b'0') * 10 + u32::from(bytes[4] - b'0');
+    (hour < 24 && minute < 60).then_some((hour, minute))
+}
+
+fn officer_day_matches(days: &[String], weekday_lower: &str) -> bool {
+    if days.is_empty() {
+        return true;
+    }
+    let short = weekday_lower.get(..3).unwrap_or(weekday_lower);
+    let indonesian = match short {
+        "mon" => "senin",
+        "tue" => "selasa",
+        "wed" => "rabu",
+        "thu" => "kamis",
+        "fri" => "jumat",
+        "sat" => "sabtu",
+        "sun" => "minggu",
+        _ => "",
+    };
+    days.iter().any(|day| {
+        let day = day.trim().to_ascii_lowercase();
+        day == weekday_lower
+            || day == short
+            || (!indonesian.is_empty() && (day == indonesian || day.starts_with(short)))
+    })
+}
+
+fn officer_on_duty(officer: &PageOfficerDto, hour: u32, minute: u32, weekday_lower: &str) -> bool {
+    if !officer_day_matches(&officer.days, weekday_lower) {
+        return false;
+    }
+    let (Some((start_h, start_m)), Some((end_h, end_m))) = (
+        parse_officer_time(&officer.start_time),
+        parse_officer_time(&officer.end_time),
+    ) else {
+        return true;
+    };
+    let now_minutes = hour * 60 + minute;
+    let start = start_h * 60 + start_m;
+    let end = end_h * 60 + end_m;
+    if start <= end {
+        now_minutes >= start && now_minutes <= end
+    } else {
+        now_minutes >= start || now_minutes <= end
+    }
+}
+
+async fn resolve_round_robin_officer(
+    settings: &StoredPageSettings,
+    asset_id: Uuid,
+) -> Result<Option<(String, String, String, Timestamp)>, AppError> {
+    if settings.assignment_mode != "round_robin" {
+        return Ok(None);
+    }
+    let now = laravel::now();
+    let weekday_names = [
+        "monday",
+        "tuesday",
+        "wednesday",
+        "thursday",
+        "friday",
+        "saturday",
+        "sunday",
+    ];
+    let weekday = weekday_names
+        [usize::try_from(now.weekday().to_monday_zero_offset()).unwrap_or(0) % weekday_names.len()]
+    .to_owned();
+    let hour = u32::try_from(now.hour()).unwrap_or(0);
+    let minute = u32::try_from(now.minute()).unwrap_or(0);
+    let active: Vec<&PageOfficerDto> = settings.officers.iter().filter(|officer| officer.active).collect();
+    let on_duty: Vec<&PageOfficerDto> = active
+        .iter()
+        .copied()
+        .filter(|officer| officer_on_duty(officer, hour, minute, &weekday))
+        .collect();
+    let pool = if on_duty.is_empty() { active } else { on_duty };
+    if pool.is_empty() {
+        return Ok(None);
+    }
+    let Some(sequence) = db::query!(
+        "UPDATE assets SET officer_sequence = officer_sequence + 1
+         WHERE id = {asset_id}
+         RETURNING officer_sequence"
+    )
+    .update_returning_as::<OfficerSequenceRow>()
+    .await?
+    else {
+        return Ok(None);
+    };
+    let index =
+        usize::try_from((sequence.officer_sequence - 1).rem_euclid(pool.len() as i64)).unwrap_or(0) % pool.len();
+    let officer = pool[index];
+    let name = officer.name.clone().unwrap_or_else(|| officer.email.clone());
+    Ok(Some((officer.id.clone(), name, officer.email.clone(), now.timestamp())))
+}
+
 pub async fn submit_page_with_visitor(
     slug: &str,
     request: SubmitRequest,
@@ -2088,6 +2354,7 @@ pub async fn submit_page_with_visitor(
         }
     }
 
+    let assignment = resolve_round_robin_officer(&settings, asset_id).await?;
     let ticket_token = settings.ticket.then(generate_ticket_token);
     let ticket_hash = ticket_token.as_deref().map(crate::services::checkin::hash_ticket_token);
     let idempotency_value = key.map(str::to_owned);
@@ -2102,14 +2369,20 @@ pub async fn submit_page_with_visitor(
         let receipt_number = generate_receipt_number();
         let tracking_token = tickets::request_tracking_token(workspace_id, asset_id, submission_id, &receipt_number)?;
         let tracking_hash = tickets::hash_tracking_token(&tracking_token);
+        let (assigned_officer_id, assigned_officer_name, assigned_officer_email, assigned_at) = match &assignment {
+            Some((id, name, email, at)) => (Some(id.clone()), Some(name.clone()), Some(email.clone()), Some(*at)),
+            None => (None, None, None, None),
+        };
         let result = db::query!(
             "INSERT INTO submissions
              (id, workspace_id, project_id, asset_id, version, status, review_stage, review_revision, review_reason,
               receipt_number, idempotency_key, fingerprint, unique_key_value, answers, client_ip, user_agent,
-              ticket_token, ticket_hash, tracking_hash, is_sample, created_at, updated_at)
+              ticket_token, ticket_hash, tracking_hash, assigned_officer_id, assigned_officer_name,
+              assigned_officer_email, assigned_at, is_sample, created_at, updated_at)
              VALUES ({submission_id}, {workspace_id}, {project_id}, {asset_id}, {version}, 'pending', 'received', 1, '',
                      {receipt_number}, {idempotency_value}, {fingerprint}, {unique_key_value}, {answers_json},
-                     {client_ip}, {user_agent}, {ticket_token}, {ticket_hash}, {tracking_hash}, false, now(), now())
+                     {client_ip}, {user_agent}, {ticket_token}, {ticket_hash}, {tracking_hash}, {assigned_officer_id},
+                     {assigned_officer_name}, {assigned_officer_email}, {assigned_at}, false, now(), now())
              RETURNING created_at"
         )
         .insert_returning_as::<CreatedAtRow>()
@@ -2220,9 +2493,9 @@ fn submission_row_to_dto(row: SubmissionRow, auth: &AuthUser) -> Result<Submissi
         answers,
         client_ip: if can_sensitive { row.client_ip } else { String::new() },
         user_agent: if can_sensitive { row.user_agent } else { String::new() },
-        assigned_officer_id: None,
-        assigned_officer_name: None,
-        assigned_officer_email: None,
+        assigned_officer_id: row.assigned_officer_id,
+        assigned_officer_name: row.assigned_officer_name,
+        assigned_officer_email: row.assigned_officer_email,
         sla_status: None,
         is_sample: row.is_sample,
         created_at: row.created_at,
@@ -2244,7 +2517,8 @@ async fn load_submission_row(
                 receipt_number, idempotency_key, unique_key_value, answers::text AS answers, client_ip, user_agent,
                 is_sample, created_at, updated_at,
                 (ticket_token IS NOT NULL AND ticket_token <> '') AS has_ticket,
-                checked_in_at, ticket_revoked_at, anonymized_at
+                checked_in_at, ticket_revoked_at, anonymized_at,
+                assigned_officer_id, assigned_officer_name, assigned_officer_email
          FROM submissions
          WHERE id = {submission_id} AND asset_id = {asset_id} AND workspace_id = {workspace_id}"
     )
@@ -2288,7 +2562,8 @@ pub async fn list_submissions(
                 receipt_number, idempotency_key, unique_key_value, answers::text AS answers, client_ip, user_agent,
                 is_sample, created_at, updated_at,
                 (ticket_token IS NOT NULL AND ticket_token <> '') AS has_ticket,
-                checked_in_at, ticket_revoked_at, anonymized_at
+                checked_in_at, ticket_revoked_at, anonymized_at,
+                assigned_officer_id, assigned_officer_name, assigned_officer_email
          FROM submissions
          WHERE asset_id = {asset_id} AND workspace_id = {workspace_id}
          ORDER BY created_at DESC, id DESC"

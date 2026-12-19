@@ -65,6 +65,19 @@ export interface SharedReportSettingsInput {
     allow_export: boolean;
 }
 
+export interface PageOfficer {
+    id: string;
+    user_id?: string | null;
+    email: string;
+    name?: string | null;
+    role?: string | null;
+    start_time: string;
+    end_time: string;
+    days: string[];
+    notes?: string | null;
+    active: boolean;
+}
+
 export interface PageSettings {
     locale: string;
     collect_responses: boolean;
@@ -84,6 +97,12 @@ export interface PageSettings {
     result_mode: string;
     require_ui_sign_in: boolean;
     google_allowed_domains?: string | null;
+    officers?: PageOfficer[];
+    assignment_mode?: string;
+    enable_sla_tracking?: boolean;
+    sla_hours?: number;
+    escalate_to_email?: string | null;
+    escalation_timeout_hours?: number;
     shared_report: SharedReportSettings;
 }
 

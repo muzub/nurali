@@ -83,6 +83,53 @@ pub struct SharedReportSettingsInput {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct PageOfficerDto {
+    pub id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none", alias = "userId")]
+    pub user_id: Option<String>,
+    pub email: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub role: Option<String>,
+    #[serde(alias = "startTime")]
+    pub start_time: String,
+    #[serde(alias = "endTime")]
+    pub end_time: String,
+    #[serde(default)]
+    pub days: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notes: Option<String>,
+    pub active: bool,
+}
+
+impl Default for PageOfficerDto {
+    fn default() -> Self {
+        Self {
+            id: String::new(),
+            user_id: None,
+            email: String::new(),
+            name: None,
+            role: None,
+            start_time: String::new(),
+            end_time: String::new(),
+            days: Vec::new(),
+            notes: None,
+            active: true,
+        }
+    }
+}
+
+fn default_assignment_mode() -> String {
+    "broadcast".to_owned()
+}
+
+fn default_sla_hours() -> i64 {
+    24
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct PageSettingsDto {
     pub locale: String,
     pub collect_responses: bool,
@@ -110,6 +157,18 @@ pub struct PageSettingsDto {
     pub require_ui_sign_in: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub google_allowed_domains: Option<String>,
+    #[serde(default)]
+    pub officers: Vec<PageOfficerDto>,
+    #[serde(default = "default_assignment_mode")]
+    pub assignment_mode: String,
+    #[serde(default)]
+    pub enable_sla_tracking: bool,
+    #[serde(default = "default_sla_hours")]
+    pub sla_hours: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub escalate_to_email: Option<String>,
+    #[serde(default)]
+    pub escalation_timeout_hours: i64,
 }
 
 #[derive(Debug, Clone, Default, Deserialize, PartialEq, Eq)]
@@ -136,6 +195,12 @@ pub struct PageSettingsInput {
     pub require_ui_sign_in: Option<bool>,
     #[serde(default, deserialize_with = "deserialize_present_nullable_string")]
     pub google_allowed_domains: Option<Option<String>>,
+    pub officers: Option<Vec<PageOfficerDto>>,
+    pub assignment_mode: Option<String>,
+    pub enable_sla_tracking: Option<bool>,
+    pub sla_hours: Option<i64>,
+    pub escalate_to_email: Option<String>,
+    pub escalation_timeout_hours: Option<i64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]

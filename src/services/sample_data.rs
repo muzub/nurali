@@ -2046,6 +2046,12 @@ fn sample_page_settings(
         shared_report: Default::default(),
         require_ui_sign_in: false,
         google_allowed_domains: None,
+        officers: Vec::new(),
+        assignment_mode: "broadcast".to_owned(),
+        enable_sla_tracking: false,
+        sla_hours: 24,
+        escalate_to_email: None,
+        escalation_timeout_hours: 0,
     }
 }
 

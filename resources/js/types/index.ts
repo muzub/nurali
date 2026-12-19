@@ -70,6 +70,7 @@ export type {
     PageDetail,
     PageDraft,
     PageField,
+    PageOfficer,
     PageSettings,
     PagesIndexProps,
     PublicPage,

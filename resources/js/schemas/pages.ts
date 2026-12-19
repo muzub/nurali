@@ -1,4 +1,4 @@
-import type { Choice, PageDetail, PageField, PageSettings, SharedReportSettings } from '../types/pages';
+import type { Choice, PageDetail, PageField, PageOfficer, PageSettings, SharedReportSettings } from '../types/pages';
 import { CHECKIN_PIN_PATTERN } from './checkin';
 
 export const MAX_PAGE_FIELDS = 200;
@@ -265,6 +265,12 @@ export type PageSettingsFormValues = {
     result_mode: string;
     require_ui_sign_in: boolean;
     google_allowed_domains: string;
+    officers: PageOfficer[];
+    assignment_mode: string;
+    enable_sla_tracking: boolean;
+    sla_hours: number;
+    escalate_to_email: string;
+    escalation_timeout_hours: number;
     shared_report: SharedReportSettingsFormValues;
 };
 
@@ -434,6 +440,22 @@ export function pageEditorValuesFromDetail(detail: PageDetail): PageEditorFormVa
             require_ui_sign_in: Boolean(settings.require_ui_sign_in),
             google_allowed_domains:
                 typeof settings.google_allowed_domains === 'string' ? settings.google_allowed_domains : '',
+            officers: Array.isArray(settings.officers)
+                ? settings.officers.map((officer) => ({
+                      ...officer,
+                      days: Array.isArray(officer.days) ? officer.days : [],
+                  }))
+                : [],
+            assignment_mode: settings.assignment_mode || 'broadcast',
+            enable_sla_tracking: Boolean(settings.enable_sla_tracking),
+            sla_hours:
+                typeof settings.sla_hours === 'number' && Number.isFinite(settings.sla_hours) ? settings.sla_hours : 24,
+            escalate_to_email: typeof settings.escalate_to_email === 'string' ? settings.escalate_to_email : '',
+            escalation_timeout_hours:
+                typeof settings.escalation_timeout_hours === 'number' &&
+                Number.isFinite(settings.escalation_timeout_hours)
+                    ? settings.escalation_timeout_hours
+                    : 0,
             shared_report: sharedReportValuesFromSettings(settings.shared_report),
         },
     };
@@ -841,6 +863,12 @@ export function buildDraftPayload(values: PageEditorFormValues, expectedRevision
             result_mode: settings.result_mode,
             require_ui_sign_in: Boolean(settings.require_ui_sign_in),
             google_allowed_domains: normalizeGoogleAllowedDomains(settings.google_allowed_domains ?? '') || null,
+            officers: settings.officers ?? [],
+            assignment_mode: settings.assignment_mode || 'broadcast',
+            enable_sla_tracking: Boolean(settings.enable_sla_tracking),
+            sla_hours: settings.sla_hours,
+            escalate_to_email: (settings.escalate_to_email ?? '').trim() || null,
+            escalation_timeout_hours: settings.escalation_timeout_hours ?? 0,
             shared_report: {
                 enabled: Boolean(sharedReport?.enabled),
                 id_scoped: Boolean(sharedReport?.id_scoped),
