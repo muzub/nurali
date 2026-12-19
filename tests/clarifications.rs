@@ -1311,3 +1311,159 @@ async fn clarification_reply_notifies_review_owner_and_active_roster(app: Applic
 
     Ok(())
 }
+
+#[laravel::test]
+async fn review_criteria_field_ids_are_validated_against_page_fields(app: Application) -> laravel::Result<()> {
+    seed_demo(&app).await;
+    app.travel_to(ts("2026-06-01T00:00:00Z"));
+
+    let create_body = |fields: Value, criteria: Value| {
+        json!({
+            "project_id": DEMO_PROJECT_PRODI_ID,
+            "title": "Criteria Validation Page",
+            "slug": "criteria-validation-page",
+            "initial_draft": { "fields": fields, "settings": { "review_criteria": criteria } }
+        })
+    };
+    let base_fields = json!([
+        { "id": "f_name", "type": "short", "label": "Nama" },
+        { "id": "f_head", "type": "heading", "label": "Bagian" },
+        { "id": "f_email", "type": "email", "label": "Email" }
+    ]);
+
+    // Unknown field id on create.
+    app.post("/api/v1/pages")
+        .token(DEMO_API_TOKEN)
+        .json(create_body(
+            base_fields.clone(),
+            json!([{ "id": "berkas", "label": "Kelengkapan", "field_ids": ["f_missing"] }]),
+        ))
+        .await
+        .assert_unprocessable()
+        .assert_json_path("code", "VALIDATION_FAILED")
+        .assert_json_path("field_errors.review_criteria", "review criterion field ids are invalid");
+
+    // Content block ids are not input fields.
+    app.post("/api/v1/pages")
+        .token(DEMO_API_TOKEN)
+        .json(create_body(
+            base_fields.clone(),
+            json!([{ "id": "berkas", "label": "Kelengkapan", "field_ids": ["f_head"] }]),
+        ))
+        .await
+        .assert_unprocessable()
+        .assert_json_path("code", "VALIDATION_FAILED");
+
+    // Valid criteria referencing existing input fields.
+    let created = app
+        .post("/api/v1/pages")
+        .token(DEMO_API_TOKEN)
+        .json(create_body(
+            base_fields.clone(),
+            json!([
+                { "id": "berkas", "label": "Kelengkapan", "field_ids": ["f_name"] },
+                { "id": "umum", "label": "Umum" }
+            ]),
+        ))
+        .await;
+    created.assert_created();
+    let asset_id = created.json()["asset"]["id"].as_str().expect("asset id").to_owned();
+    let asset_uuid = laravel::str::Uuid::parse_str(&asset_id).expect("asset uuid");
+
+    // Update with an unknown criterion field id is rejected and leaves the draft untouched.
+    app.put(format!("/api/v1/pages/{asset_id}/draft"))
+        .token(DEMO_API_TOKEN)
+        .json(json!({
+            "expected_revision": 1,
+            "settings": {
+                "review_criteria": [
+                    { "id": "berkas", "label": "Kelengkapan", "field_ids": ["f_missing"] }
+                ]
+            }
+        }))
+        .await
+        .assert_unprocessable()
+        .assert_json_path("code", "VALIDATION_FAILED");
+    app.get(format!("/api/v1/pages/{asset_id}"))
+        .token(DEMO_API_TOKEN)
+        .await
+        .assert_ok()
+        .assert_json_path("draft.revision", 1)
+        .assert_json_path("draft.settings.review_criteria.0.field_ids", json!(["f_name"]));
+
+    // Removing a field still referenced by the stored criteria is rejected.
+    app.put(format!("/api/v1/pages/{asset_id}/draft"))
+        .token(DEMO_API_TOKEN)
+        .json(json!({
+            "expected_revision": 1,
+            "fields": [
+                { "id": "f_email", "type": "email", "label": "Email" },
+                { "id": "f_head", "type": "heading", "label": "Bagian" }
+            ]
+        }))
+        .await
+        .assert_unprocessable()
+        .assert_json_path("code", "VALIDATION_FAILED");
+    app.get(format!("/api/v1/pages/{asset_id}"))
+        .token(DEMO_API_TOKEN)
+        .await
+        .assert_ok()
+        .assert_json_path("draft.revision", 1)
+        .assert_json_path("draft.fields.0.id", "f_name");
+
+    // Clearing the field restriction lets the criteria follow the remaining fields.
+    app.put(format!("/api/v1/pages/{asset_id}/draft"))
+        .token(DEMO_API_TOKEN)
+        .json(json!({
+            "expected_revision": 1,
+            "fields": [
+                { "id": "f_email", "type": "email", "label": "Email" },
+                { "id": "f_head", "type": "heading", "label": "Bagian" }
+            ],
+            "settings": {
+                "review_criteria": [
+                    { "id": "berkas", "label": "Kelengkapan", "field_ids": [] },
+                    { "id": "umum", "label": "Umum" }
+                ]
+            }
+        }))
+        .await
+        .assert_ok()
+        .assert_json_path("draft.revision", 2)
+        .assert_json_missing_path("draft.settings.review_criteria.0.field_ids");
+
+    // Legacy draft data with a dangling criterion field id is blocked at publish time.
+    let bad_settings = json!({
+        "review_criteria": [{ "id": "berkas", "label": "Kelengkapan", "field_ids": ["f_gone"] }]
+    });
+    db::query!("UPDATE asset_drafts SET settings = {bad_settings} WHERE asset_id = {asset_uuid}")
+        .update()
+        .await?;
+    app.post(format!("/api/v1/pages/{asset_id}/publish"))
+        .token(DEMO_API_TOKEN)
+        .await
+        .assert_unprocessable()
+        .assert_json_path("code", "VALIDATION_FAILED");
+
+    // Saving valid settings again unblocks publication.
+    app.put(format!("/api/v1/pages/{asset_id}/draft"))
+        .token(DEMO_API_TOKEN)
+        .json(json!({
+            "expected_revision": 2,
+            "settings": {
+                "review_criteria": [
+                    { "id": "berkas", "label": "Kelengkapan", "field_ids": ["f_email"] }
+                ]
+            }
+        }))
+        .await
+        .assert_ok()
+        .assert_json_path("draft.revision", 3);
+    app.post(format!("/api/v1/pages/{asset_id}/publish"))
+        .token(DEMO_API_TOKEN)
+        .await
+        .assert_ok()
+        .assert_json_path("asset.status", "Published");
+
+    Ok(())
+}

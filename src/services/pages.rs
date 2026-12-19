@@ -1015,6 +1015,29 @@ fn validate_shared_report_fields(settings: &StoredPageSettings, fields: &[FieldD
     Ok(())
 }
 
+fn validate_review_criteria_fields(settings: &StoredPageSettings, fields: &[FieldDto]) -> Result<(), AppError> {
+    if settings.review_criteria.is_empty() {
+        return Ok(());
+    }
+    let existing_fields: HashSet<&str> = fields
+        .iter()
+        .filter(|field| is_input_field(&field.field_type))
+        .map(|field| field.id.as_str())
+        .collect();
+    for criterion in &settings.review_criteria {
+        let mut seen = HashSet::new();
+        for field_id in &criterion.field_ids {
+            if !existing_fields.contains(field_id.as_str()) || !seen.insert(field_id.as_str()) {
+                return Err(field_validation(
+                    "review_criteria",
+                    "review criterion field ids are invalid",
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
 fn validate_unique_field(settings: &StoredPageSettings, fields: &[FieldDto]) -> Result<(), AppError> {
     if !settings.unique_key {
         return Ok(());
@@ -1366,6 +1389,7 @@ pub async fn create_page(auth: &AuthUser, input: impl Into<CreatePageInput>) -> 
     let settings = prepare_settings(StoredPageSettings::default(), settings_input, true).await?;
     validate_unique_field(&settings, &fields)?;
     validate_shared_report_fields(&settings, &fields)?;
+    validate_review_criteria_fields(&settings, &fields)?;
     let fields_json = to_json_value(&fields)?;
     let settings_json = to_json_value(&settings)?;
     let stored_project_id = if project_id == Uuid::nil() {
@@ -1459,6 +1483,7 @@ pub async fn update_draft(
     };
     validate_unique_field(&settings, &fields)?;
     validate_shared_report_fields(&settings, &fields)?;
+    validate_review_criteria_fields(&settings, &fields)?;
 
     let new_revision = draft_row.revision + 1;
     let fields_json = to_json_value(&fields)?;
@@ -1514,6 +1539,7 @@ pub async fn publish_page(auth: &AuthUser, asset_id: Uuid) -> Result<PageDetailD
     let settings = prepare_settings(raw_settings, None, false).await?;
     validate_unique_field(&settings, &fields)?;
     validate_shared_report_fields(&settings, &fields)?;
+    validate_review_criteria_fields(&settings, &fields)?;
 
     let slug = asset.slug.trim().to_owned();
     validate_publish_slug(&slug)?;
