@@ -338,6 +338,33 @@ pub enum AppError {
     #[error("Failed to trigger snapshot")]
     #[status(500)]
     SnapshotFailed,
+    #[error("Invalid governance entity")]
+    #[status(400)]
+    InvalidEntity,
+    #[error("Invalid governance form")]
+    #[status(400)]
+    InvalidForm,
+    #[error("CSV file is required")]
+    #[status(400)]
+    FileRequired,
+    #[error("Failed to read CSV file")]
+    #[status(400)]
+    FileReadError,
+    #[error("CSV parse error")]
+    #[status(400)]
+    ParseError,
+    #[error("Either raw_csv or rows must be provided")]
+    #[status(400)]
+    DataRequired,
+    #[error("Governance validation failed")]
+    #[status(400)]
+    ImportValidationFailed,
+    #[error("Bulk import could not be committed")]
+    #[status(400)]
+    CommitFailed,
+    #[error("Failed to reset workspace")]
+    #[status(500)]
+    ResetFailed,
     #[error("The request was saved but the public link could not be built.")]
     #[status(503)]
     ClarificationLinkUnavailable,
@@ -663,6 +690,15 @@ impl AppError {
             Self::ReassignFailed => "REASSIGN_FAILED",
             Self::SnapshotAccessDenied | Self::SnapshotUnavailable => "SNAPSHOT_UNAVAILABLE",
             Self::SnapshotFailed => "SNAPSHOT_FAILED",
+            Self::InvalidEntity => "INVALID_ENTITY",
+            Self::InvalidForm => "INVALID_FORM",
+            Self::FileRequired => "FILE_REQUIRED",
+            Self::FileReadError => "FILE_READ_ERROR",
+            Self::ParseError => "PARSE_ERROR",
+            Self::DataRequired => "DATA_REQUIRED",
+            Self::ImportValidationFailed => "VALIDATION_ERROR",
+            Self::CommitFailed => "COMMIT_FAILED",
+            Self::ResetFailed => "RESET_FAILED",
             Self::ClarificationLinkUnavailable => "LINK_UNAVAILABLE",
             Self::AttachmentsUnavailable => "ATTACHMENTS_UNAVAILABLE",
             Self::ClarificationServerError => "SERVER_ERROR",
@@ -845,6 +881,21 @@ pub fn web_validation(error: AppError) -> laravel::Error {
         AppError::ExportFailed => InvalidInput::new()
             .with("general", "Failed to export workspace snapshot.")
             .into(),
+        AppError::InvalidEntity => InvalidInput::new().with("general", "Invalid governance entity.").into(),
+        AppError::InvalidForm => InvalidInput::new().with("general", "Invalid governance form.").into(),
+        AppError::FileRequired => InvalidInput::new().with("general", "CSV file is required.").into(),
+        AppError::FileReadError => InvalidInput::new().with("general", "Failed to read CSV file.").into(),
+        AppError::ParseError => InvalidInput::new().with("general", "CSV parse error.").into(),
+        AppError::DataRequired => InvalidInput::new()
+            .with("general", "Either raw_csv or rows must be provided.")
+            .into(),
+        AppError::ImportValidationFailed => InvalidInput::new()
+            .with("general", "Governance validation failed.")
+            .into(),
+        AppError::CommitFailed => InvalidInput::new()
+            .with("general", "Bulk import could not be committed.")
+            .into(),
+        AppError::ResetFailed => InvalidInput::new().with("general", "Failed to reset workspace.").into(),
         AppError::PhraseMismatch => InvalidInput::new()
             .with("general", "Confirmation phrase does not match.")
             .into(),

@@ -1,11 +1,19 @@
+use std::collections::{BTreeMap, HashSet};
+
 use laravel::db;
 use laravel::str::Uuid;
 use laravel::time::{Dates, Timestamp};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
-use crate::auth::{AuthUser, ROLE_ADMIN, ROLE_SUPER_ADMIN};
-use crate::dto::governance::{SnapshotDownload, SnapshotMetaDto, SnapshotStatusDto, TriggerSnapshotRequest};
+use crate::auth::{AuthUser, PERM_CREATE, PERM_EDIT, PERM_MASTER, ROLE_ADMIN, ROLE_SUPER_ADMIN};
+use crate::dto::governance::{
+    BulkCommitRequestDto, BulkCommitResultDto, FactoryResetRequest, FactoryResetResponseDto, RowErrorDto,
+    SnapshotDownload, SnapshotMetaDto, SnapshotStatusDto, StagingPreviewRequest, StagingReportDto,
+    TriggerSnapshotRequest,
+};
+use crate::dto::master_data::CreateDatasetInput;
+use crate::services::{audit, master_data, workspace_settings};
 use crate::support::AppError;
 
 pub const MAX_EXPORT_ROWS: i64 = 50_000;
@@ -609,5 +617,807 @@ pub async fn export_sql(auth: &AuthUser) -> Result<SnapshotDownload, AppError> {
         filename: format!("tautan_pg16_dump_{prefix}_{suffix}.sql"),
         content_type: "application/sql",
         bytes: plaintext.into_bytes(),
+    })
+}
+
+pub fn sample_csv(entity: &str) -> Result<(String, &'static str), AppError> {
+    let normalized = entity.trim().to_ascii_lowercase();
+    if normalized.is_empty() {
+        return Err(AppError::InvalidEntity);
+    }
+    let content = match normalized.as_str() {
+        "users" | "user" | "staf" => "name,email,role_id,project_slugs,color\n",
+        "masters" | "master" | "masterdata" | "lookup" => "nim_nik,nama_lengkap,program_studi,status_aktif\n",
+        "submissions" | "submission" | "responses" => "serial,submitted_at,status,nama_lengkap,nomor_telepon,catatan\n",
+        _ => return Err(AppError::InvalidEntity),
+    };
+    Ok((format!("sample_{normalized}_template.csv"), content))
+}
+
+pub fn can_preview_import(auth: &AuthUser) -> bool {
+    matches!(auth.role_id.as_str(), ROLE_ADMIN | ROLE_SUPER_ADMIN)
+        || auth.has_permission(PERM_CREATE)
+        || auth.has_permission(PERM_EDIT)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ImportEntity {
+    Users,
+    Masters,
+}
+
+fn normalize_import_entity(raw: &str) -> Result<ImportEntity, AppError> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "users" | "user" | "staf" => Ok(ImportEntity::Users),
+        "masters" | "master" | "masterdata" => Ok(ImportEntity::Masters),
+        _ => Err(AppError::ImportValidationFailed),
+    }
+}
+
+fn sniff_delimiter(input: &str) -> char {
+    let chars: Vec<char> = input.chars().collect();
+    let mut in_quotes = false;
+    let mut tabs = 0usize;
+    let mut commas = 0usize;
+    let mut semicolons = 0usize;
+    let mut index = 0usize;
+    while index < chars.len() {
+        let current = chars[index];
+        if in_quotes {
+            if current == '"' {
+                if index + 1 < chars.len() && chars[index + 1] == '"' {
+                    index += 2;
+                    continue;
+                }
+                in_quotes = false;
+            }
+            index += 1;
+            continue;
+        }
+        match current {
+            '"' => in_quotes = true,
+            '\n' | '\r' => break,
+            '\t' => tabs += 1,
+            ',' => commas += 1,
+            ';' => semicolons += 1,
+            _ => {}
+        }
+        index += 1;
+    }
+    if tabs > commas && tabs > semicolons {
+        '\t'
+    } else if semicolons > commas {
+        ';'
+    } else {
+        ','
+    }
+}
+
+pub fn parse_csv(raw: &str) -> Result<Vec<Vec<String>>, AppError> {
+    let input = raw.strip_prefix('\u{feff}').unwrap_or(raw);
+    if input.trim().is_empty() {
+        return Err(AppError::ParseError);
+    }
+    let delimiter = sniff_delimiter(input);
+    let chars: Vec<char> = input.chars().collect();
+    let mut rows: Vec<Vec<String>> = Vec::new();
+    let mut row: Vec<String> = Vec::new();
+    let mut field = String::new();
+    let mut in_quotes = false;
+    let mut field_started = false;
+    let mut at_row_start = true;
+    let mut index = 0usize;
+    while index < chars.len() {
+        let current = chars[index];
+        if in_quotes {
+            if current == '"' {
+                if index + 1 < chars.len() && chars[index + 1] == '"' {
+                    field.push('"');
+                    index += 2;
+                    continue;
+                }
+                in_quotes = false;
+                index += 1;
+                continue;
+            }
+            field.push(current);
+            index += 1;
+            continue;
+        }
+        if !field_started && field.is_empty() && matches!(current, ' ' | '\t') {
+            index += 1;
+            continue;
+        }
+        if at_row_start && row.is_empty() && !field_started && current == '#' {
+            while index < chars.len() && chars[index] != '\n' {
+                index += 1;
+            }
+            if index < chars.len() {
+                index += 1;
+            }
+            at_row_start = true;
+            continue;
+        }
+        if current == '"' && !field_started && field.is_empty() {
+            in_quotes = true;
+            field_started = true;
+            at_row_start = false;
+            index += 1;
+            continue;
+        }
+        if current == delimiter {
+            row.push(field.trim().to_owned());
+            field.clear();
+            field_started = false;
+            at_row_start = false;
+            index += 1;
+            continue;
+        }
+        if current == '\r' || current == '\n' {
+            if current == '\r' && index + 1 < chars.len() && chars[index + 1] == '\n' {
+                index += 1;
+            }
+            if field_started || !field.is_empty() || !row.is_empty() {
+                row.push(field.trim().to_owned());
+                field.clear();
+                field_started = false;
+                if !(row.len() == 1 && row[0].is_empty()) {
+                    rows.push(std::mem::take(&mut row));
+                } else {
+                    row.clear();
+                }
+            }
+            at_row_start = true;
+            index += 1;
+            continue;
+        }
+        field.push(current);
+        field_started = true;
+        at_row_start = false;
+        index += 1;
+    }
+    if in_quotes {
+        return Err(AppError::ParseError);
+    }
+    if field_started || !field.is_empty() || !row.is_empty() {
+        row.push(field.trim().to_owned());
+        if !(row.len() == 1 && row[0].is_empty()) {
+            rows.push(row);
+        }
+    }
+    if rows.is_empty() {
+        return Err(AppError::ParseError);
+    }
+    Ok(rows)
+}
+
+fn email_shape_valid(raw: &str) -> bool {
+    let value = raw.trim();
+    if value.is_empty()
+        || value
+            .chars()
+            .any(|character| character.is_whitespace() || matches!(character, '<' | '>' | ',' | ';'))
+    {
+        return false;
+    }
+    let mut parts = value.split('@');
+    let Some(local) = parts.next() else {
+        return false;
+    };
+    let Some(domain) = parts.next() else {
+        return false;
+    };
+    if parts.next().is_some() {
+        return false;
+    }
+    !local.is_empty()
+        && !domain.is_empty()
+        && domain.contains('.')
+        && !domain.starts_with('.')
+        && !domain.ends_with('.')
+}
+
+fn preview_email_valid(raw: &str) -> bool {
+    let value = raw.trim();
+    if let Some((display, rest)) = value.rsplit_once('<') {
+        let Some(address) = rest.strip_suffix('>') else {
+            return false;
+        };
+        return !display.contains('<') && email_shape_valid(address.trim());
+    }
+    email_shape_valid(value)
+}
+
+async fn build_staging_report(
+    auth: &AuthUser,
+    entity_text: &str,
+    table: Vec<Vec<String>>,
+) -> Result<StagingReportDto, AppError> {
+    if !can_preview_import(auth) {
+        return Err(AppError::Forbidden);
+    }
+    if entity_text.trim().is_empty() {
+        return Err(AppError::InvalidForm);
+    }
+    let entity_kind = normalize_import_entity(entity_text)?;
+    if table.is_empty() {
+        return Err(AppError::ParseError);
+    }
+    let headers: Vec<String> = table[0]
+        .iter()
+        .map(|header| header.trim().to_ascii_lowercase())
+        .collect();
+    if headers.is_empty() || headers.iter().any(String::is_empty) {
+        return Err(AppError::ImportValidationFailed);
+    }
+    let mut seen_headers = HashSet::new();
+    if headers.iter().any(|header| !seen_headers.insert(header.clone())) {
+        return Err(AppError::ImportValidationFailed);
+    }
+    let data_rows = &table[1..];
+    if data_rows.is_empty() || data_rows.len() > 5000 {
+        return Err(AppError::ImportValidationFailed);
+    }
+    let normalized_rows: Vec<Vec<String>> = data_rows
+        .iter()
+        .map(|row| {
+            (0..headers.len())
+                .map(|index| row.get(index).map(|value| value.trim().to_owned()).unwrap_or_default())
+                .collect()
+        })
+        .collect();
+    let mut errors: Vec<RowErrorDto> = Vec::new();
+    let mut invalid_rows: HashSet<usize> = HashSet::new();
+    match entity_kind {
+        ImportEntity::Users => {
+            let Some(name_index) = headers.iter().position(|header| header == "name") else {
+                return Err(AppError::ImportValidationFailed);
+            };
+            let Some(email_index) = headers.iter().position(|header| header == "email") else {
+                return Err(AppError::ImportValidationFailed);
+            };
+            let role_index = headers.iter().position(|header| header == "role_id");
+            let mut seen_emails: HashSet<String> = HashSet::new();
+            for (index, row) in normalized_rows.iter().enumerate() {
+                let row_number = i64::try_from(index + 2).unwrap_or(i64::MAX);
+                let name = row[name_index].trim();
+                if name.is_empty() {
+                    errors.push(RowErrorDto {
+                        row: row_number,
+                        column: "name".to_owned(),
+                        value: row[name_index].clone(),
+                        message: "name is required".to_owned(),
+                    });
+                    invalid_rows.insert(index);
+                }
+                let email_raw = row[email_index].trim();
+                let email = email_raw.to_ascii_lowercase();
+                if !preview_email_valid(email_raw) {
+                    errors.push(RowErrorDto {
+                        row: row_number,
+                        column: "email".to_owned(),
+                        value: row[email_index].clone(),
+                        message: "email is invalid".to_owned(),
+                    });
+                    invalid_rows.insert(index);
+                } else if !seen_emails.insert(email) {
+                    errors.push(RowErrorDto {
+                        row: row_number,
+                        column: "email".to_owned(),
+                        value: row[email_index].clone(),
+                        message: "email is duplicated in batch".to_owned(),
+                    });
+                    invalid_rows.insert(index);
+                }
+                if let Some(role_index) = role_index {
+                    let role = row[role_index].trim().to_ascii_lowercase();
+                    if matches!(role.as_str(), "super" | "super_admin") {
+                        errors.push(RowErrorDto {
+                            row: row_number,
+                            column: "role_id".to_owned(),
+                            value: row[role_index].clone(),
+                            message: "role is not allowed".to_owned(),
+                        });
+                        invalid_rows.insert(index);
+                    }
+                }
+            }
+        }
+        ImportEntity::Masters => {
+            if headers.len() < 2 {
+                return Err(AppError::ImportValidationFailed);
+            }
+            let key_header = headers[0].clone();
+            let mut seen_keys: HashSet<String> = HashSet::new();
+            for (index, row) in normalized_rows.iter().enumerate() {
+                let row_number = i64::try_from(index + 2).unwrap_or(i64::MAX);
+                let key = row[0].trim();
+                if key.is_empty() {
+                    errors.push(RowErrorDto {
+                        row: row_number,
+                        column: key_header.clone(),
+                        value: row[0].clone(),
+                        message: "key is required".to_owned(),
+                    });
+                    invalid_rows.insert(index);
+                } else if !seen_keys.insert(key.to_owned()) {
+                    errors.push(RowErrorDto {
+                        row: row_number,
+                        column: key_header.clone(),
+                        value: row[0].clone(),
+                        message: "key is duplicated in batch".to_owned(),
+                    });
+                    invalid_rows.insert(index);
+                }
+            }
+        }
+    }
+    let preview_data: Vec<BTreeMap<String, String>> = normalized_rows
+        .iter()
+        .take(100)
+        .map(|row| {
+            headers
+                .iter()
+                .cloned()
+                .zip(row.iter().cloned())
+                .collect::<BTreeMap<_, _>>()
+        })
+        .collect();
+    let total_rows = i64::try_from(normalized_rows.len()).unwrap_or(i64::MAX);
+    let invalid_count = i64::try_from(invalid_rows.len()).unwrap_or(i64::MAX);
+    Ok(StagingReportDto {
+        entity: entity_text.trim().to_ascii_lowercase(),
+        total_rows,
+        valid_rows: (total_rows - invalid_count).max(0),
+        invalid_rows: invalid_count,
+        warnings: 0,
+        headers,
+        errors,
+        preview_data,
+    })
+}
+
+pub async fn preview_staging_from_json(
+    auth: &AuthUser,
+    request: StagingPreviewRequest,
+) -> Result<StagingReportDto, AppError> {
+    if !can_preview_import(auth) {
+        return Err(AppError::Forbidden);
+    }
+    let entity = request.entity.unwrap_or_default().trim().to_ascii_lowercase();
+    if entity.is_empty() {
+        return Err(AppError::InvalidForm);
+    }
+    if let Some(rows) = request.rows.filter(|rows| !rows.is_empty()) {
+        return build_staging_report(auth, &entity, rows).await;
+    }
+    let raw = request.raw_csv.unwrap_or_default();
+    if raw.trim().is_empty() {
+        return Err(AppError::DataRequired);
+    }
+    let table = parse_csv(&raw)?;
+    build_staging_report(auth, &entity, table).await
+}
+
+pub async fn preview_staging_from_csv(
+    auth: &AuthUser,
+    entity_raw: &str,
+    raw_csv: &str,
+) -> Result<StagingReportDto, AppError> {
+    let entity = entity_raw.trim().to_ascii_lowercase();
+    if entity.is_empty() {
+        return Err(AppError::InvalidForm);
+    }
+    if !can_preview_import(auth) {
+        return Err(AppError::Forbidden);
+    }
+    let table = parse_csv(raw_csv)?;
+    build_staging_report(auth, &entity, table).await
+}
+
+struct ParsedUserRow {
+    name: String,
+    email: String,
+    role_id: String,
+}
+
+pub async fn commit_staging(auth: &AuthUser, raw_body: &[u8]) -> Result<BulkCommitResultDto, AppError> {
+    if ensure_governance_role(auth, false).await.is_err() {
+        return Err(AppError::Forbidden);
+    }
+    let request: BulkCommitRequestDto = serde_json::from_slice(raw_body).map_err(|_| AppError::InvalidJson)?;
+    if request.auto_account == Some(true) {
+        return Err(AppError::CommitFailed);
+    }
+    let workspace_id = auth.workspace_id;
+    let entity_text = request
+        .entity
+        .as_deref()
+        .map(str::trim)
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    let entity_kind = match entity_text.as_str() {
+        "users" | "user" | "staf" => ImportEntity::Users,
+        "masters" | "master" | "masterdata" => ImportEntity::Masters,
+        _ => return Err(AppError::CommitFailed),
+    };
+    let rows = request.rows.unwrap_or_default();
+    if rows.is_empty() || rows.len() > 5000 {
+        return Err(AppError::CommitFailed);
+    }
+    let row_count = i64::try_from(rows.len()).unwrap_or(i64::MAX);
+    match entity_kind {
+        ImportEntity::Users => {
+            let mut parsed_rows: Vec<ParsedUserRow> = Vec::with_capacity(rows.len());
+            let mut seen_emails: HashSet<String> = HashSet::new();
+            for row in &rows {
+                let Some(Value::String(name_raw)) = row.get("name") else {
+                    return Err(AppError::CommitFailed);
+                };
+                let Some(Value::String(email_raw)) = row.get("email") else {
+                    return Err(AppError::CommitFailed);
+                };
+                let name = name_raw.trim().to_owned();
+                if name.is_empty() {
+                    return Err(AppError::CommitFailed);
+                }
+                let email = email_raw.trim().to_ascii_lowercase();
+                if !email_shape_valid(&email) || !seen_emails.insert(email.clone()) {
+                    return Err(AppError::CommitFailed);
+                }
+                let role_id = match row.get("role_id") {
+                    None | Some(Value::Null) => "content_editor".to_owned(),
+                    Some(Value::String(raw)) => {
+                        let trimmed = raw.trim();
+                        if trimmed.is_empty() {
+                            "content_editor".to_owned()
+                        } else {
+                            trimmed.to_owned()
+                        }
+                    }
+                    Some(_) => return Err(AppError::CommitFailed),
+                };
+                let role_lower = role_id.to_ascii_lowercase();
+                if matches!(role_lower.as_str(), "super" | "super_admin") {
+                    return Err(AppError::Forbidden);
+                }
+                let exists: Option<String> = db::query!(
+                    "SELECT id FROM roles
+                     WHERE id = {role_id} AND (workspace_id = {workspace_id} OR workspace_id IS NULL)
+                     LIMIT 1"
+                )
+                .select_one_as::<String>()
+                .await
+                .map_err(|_| AppError::CommitFailed)?;
+                if exists.is_none() {
+                    return Err(AppError::CommitFailed);
+                }
+                parsed_rows.push(ParsedUserRow { name, email, role_id });
+            }
+            let emails: Vec<String> = parsed_rows.iter().map(|row| row.email.clone()).collect();
+            let actor_id = auth.id;
+            let outcome: Result<Result<i64, AppError>, laravel::Error> = db::transaction(async |_| {
+                let existing: Vec<String> =
+                    db::query!("SELECT lower(email) AS email FROM users WHERE lower(email) IN ({...emails})")
+                        .select_as::<String>()
+                        .await?;
+                if !existing.is_empty() {
+                    return Ok(Err(AppError::CommitFailed));
+                }
+                for row in &parsed_rows {
+                    let user_id = laravel::str::uuid7();
+                    let name = &row.name;
+                    let email = &row.email;
+                    let role_id = &row.role_id;
+                    let inserted = db::query!(
+                        "INSERT INTO users (id, email, name, is_active, created_at, updated_at)
+                         VALUES ({user_id}, {email}, {name}, true, now(), now())"
+                    )
+                    .insert()
+                    .await;
+                    if inserted.is_err() {
+                        return Ok(Err(AppError::CommitFailed));
+                    }
+                    let membership = db::query!(
+                        "INSERT INTO memberships (workspace_id, user_id, role_id, is_active, joined_at)
+                         VALUES ({workspace_id}, {user_id}, {role_id}, true, now())"
+                    )
+                    .insert()
+                    .await;
+                    if membership.is_err() {
+                        return Ok(Err(AppError::CommitFailed));
+                    }
+                }
+                if audit::record_event(
+                    workspace_id,
+                    Some(actor_id),
+                    "bulk_import_committed",
+                    "workspace",
+                    &workspace_id.to_string(),
+                    json!({
+                        "entity": "users",
+                        "imported": row_count,
+                        "created": row_count,
+                        "updated": 0,
+                        "skipped": 0,
+                    }),
+                )
+                .await
+                .is_err()
+                {
+                    return Ok(Err(AppError::CommitFailed));
+                }
+                Ok(Ok(row_count))
+            })
+            .await;
+            let count = outcome.map_err(|error| {
+                tracing::error!(%error, "bulk user import transaction failed");
+                AppError::CommitFailed
+            })??;
+            Ok(BulkCommitResultDto {
+                entity: "users".to_owned(),
+                imported: count,
+                updated: 0,
+                created: count,
+                skipped: 0,
+            })
+        }
+        ImportEntity::Masters => {
+            if !auth.has_permission(PERM_MASTER) {
+                return Err(AppError::Forbidden);
+            }
+            let master_enabled = workspace_settings::is_feature_enabled(workspace_id, "master")
+                .await
+                .map_err(|_| AppError::CommitFailed)?;
+            if !master_enabled {
+                return Err(AppError::Forbidden);
+            }
+            let project_raw = request.project_id.unwrap_or_default();
+            let project_id = Uuid::parse_str(project_raw.trim())
+                .ok()
+                .filter(|id| !id.is_nil())
+                .ok_or(AppError::CommitFailed)?;
+            #[derive(db::FromRow)]
+            struct ProjectRow {
+                is_archived: bool,
+            }
+            let project: Option<ProjectRow> = db::query!(
+                "SELECT is_archived FROM projects WHERE id = {project_id} AND workspace_id = {workspace_id}"
+            )
+            .select_one_as::<ProjectRow>()
+            .await
+            .map_err(|_| AppError::CommitFailed)?;
+            let Some(project) = project else {
+                return Err(AppError::CommitFailed);
+            };
+            if project.is_archived || !auth.can_access_project(project_id) {
+                return Err(AppError::Forbidden);
+            }
+            let title = request.title.as_deref().map(str::trim).unwrap_or_default().to_owned();
+            if title.is_empty() {
+                return Err(AppError::CommitFailed);
+            }
+            let columns: Vec<String> = match request.columns {
+                Some(columns) if !columns.is_empty() => {
+                    let mut seen = HashSet::new();
+                    let mut cleaned = Vec::new();
+                    for column in columns {
+                        let trimmed = column.trim().to_owned();
+                        if trimmed.is_empty() || !seen.insert(trimmed.clone()) {
+                            return Err(AppError::CommitFailed);
+                        }
+                        cleaned.push(trimmed);
+                    }
+                    cleaned
+                }
+                _ => rows[0].keys().cloned().collect(),
+            };
+            if columns.is_empty() {
+                return Err(AppError::CommitFailed);
+            }
+            let key_column = request
+                .key_column
+                .as_deref()
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .map(str::to_owned)
+                .unwrap_or_else(|| columns[0].clone());
+            if !columns.contains(&key_column) {
+                return Err(AppError::CommitFailed);
+            }
+            let mut dataset_rows: Vec<BTreeMap<String, String>> = Vec::with_capacity(rows.len());
+            for row in &rows {
+                let mut mapped = BTreeMap::new();
+                for column in &columns {
+                    let Some(Value::String(value)) = row.get(column) else {
+                        return Err(AppError::CommitFailed);
+                    };
+                    mapped.insert(column.clone(), value.clone());
+                }
+                dataset_rows.push(mapped);
+            }
+            let created = master_data::create_dataset(
+                auth,
+                CreateDatasetInput {
+                    project_id: Some(project_id),
+                    title: title.clone(),
+                    description: String::new(),
+                    key_column,
+                    columns,
+                    rows: dataset_rows,
+                },
+            )
+            .await;
+            let created = match created {
+                Ok(dataset) => dataset,
+                Err(AppError::Forbidden) => return Err(AppError::Forbidden),
+                Err(_) => return Err(AppError::CommitFailed),
+            };
+            let _ = audit::record_event(
+                workspace_id,
+                Some(auth.id),
+                "bulk_import_committed",
+                "workspace",
+                &workspace_id.to_string(),
+                json!({
+                    "entity": "masters",
+                    "dataset_id": created.dataset.id.to_string(),
+                    "title": title,
+                    "imported": row_count,
+                    "created": 1,
+                    "updated": 0,
+                    "skipped": 0,
+                }),
+            )
+            .await;
+            Ok(BulkCommitResultDto {
+                entity: "masters".to_owned(),
+                imported: row_count,
+                updated: 0,
+                created: 1,
+                skipped: 0,
+            })
+        }
+    }
+}
+
+pub async fn factory_reset(auth: &AuthUser, raw_body: &[u8]) -> Result<FactoryResetResponseDto, AppError> {
+    ensure_governance_role(auth, true).await?;
+    let request: FactoryResetRequest = serde_json::from_slice(raw_body).map_err(|_| AppError::InvalidJson)?;
+    let phrase = request.phrase.unwrap_or_default();
+    let phrase = phrase.trim();
+    if !matches!(phrase, "RESET MY WORKSPACE DATA" | "FACTORY RESET") {
+        return Err(AppError::PhraseMismatch);
+    }
+    let password = request.password.unwrap_or_default();
+    let user_id = auth.id;
+    let password_hash: Option<String> =
+        db::query!("SELECT password_hash FROM password_credentials WHERE user_id = {user_id}")
+            .select_one_as::<String>()
+            .await
+            .map_err(|_| AppError::ResetFailed)?;
+    let Some(password_hash) = password_hash else {
+        return Err(AppError::InvalidPassword);
+    };
+    if !laravel::hash::check(&password, &password_hash).await {
+        return Err(AppError::InvalidPassword);
+    }
+    let workspace_id = auth.workspace_id;
+    let actor_id = auth.id;
+    let outcome: Result<Result<(), AppError>, laravel::Error> = db::transaction(async |_| {
+        db::query!(
+            "DELETE FROM sessions WHERE user_id IN (
+                SELECT user_id FROM memberships WHERE workspace_id = {workspace_id}
+            )"
+        )
+        .delete()
+        .await?;
+        db::query!("DELETE FROM api_tokens WHERE workspace_id = {workspace_id}")
+            .delete()
+            .await?;
+        db::query!("DELETE FROM email_outbox WHERE workspace_id = {workspace_id}")
+            .delete()
+            .await?;
+        db::query!("DELETE FROM governance_snapshots WHERE workspace_id = {workspace_id}")
+            .delete()
+            .await?;
+        db::query!("DELETE FROM issued_documents WHERE workspace_id = {workspace_id}")
+            .delete()
+            .await?;
+        db::query!("DELETE FROM document_templates WHERE workspace_id = {workspace_id}")
+            .delete()
+            .await?;
+        db::query!("DELETE FROM submissions WHERE workspace_id = {workspace_id}")
+            .delete()
+            .await?;
+        db::query!("DELETE FROM assets WHERE workspace_id = {workspace_id}")
+            .delete()
+            .await?;
+        db::query!("DELETE FROM datasets WHERE workspace_id = {workspace_id}")
+            .delete()
+            .await?;
+        db::query!("DELETE FROM option_lists WHERE workspace_id = {workspace_id}")
+            .delete()
+            .await?;
+        db::query!("DELETE FROM report_grants WHERE workspace_id = {workspace_id}")
+            .delete()
+            .await?;
+        db::query!("DELETE FROM sample_data_items WHERE workspace_id = {workspace_id}")
+            .delete()
+            .await?;
+        db::query!("DELETE FROM library_assets WHERE workspace_id = {workspace_id}")
+            .delete()
+            .await?;
+        db::query!("DELETE FROM microsites WHERE workspace_id = {workspace_id}")
+            .delete()
+            .await?;
+        db::query!("DELETE FROM visitor_sessions WHERE workspace_id = {workspace_id}")
+            .delete()
+            .await?;
+        db::query!("DELETE FROM maintenance_states WHERE workspace_id = {workspace_id}")
+            .delete()
+            .await?;
+        db::query!("DELETE FROM workspace_invitations WHERE workspace_id = {workspace_id}")
+            .delete()
+            .await?;
+        db::query!("DELETE FROM workspace_notification_settings WHERE workspace_id = {workspace_id}")
+            .delete()
+            .await?;
+        db::query!("DELETE FROM workspace_features WHERE workspace_id = {workspace_id}")
+            .delete()
+            .await?;
+        db::query!("DELETE FROM project_memberships WHERE workspace_id = {workspace_id}")
+            .delete()
+            .await?;
+        db::query!("DELETE FROM projects WHERE workspace_id = {workspace_id}")
+            .delete()
+            .await?;
+        db::query!("DELETE FROM memberships WHERE workspace_id = {workspace_id} AND user_id <> {actor_id}")
+            .delete()
+            .await?;
+        let general_project_id = laravel::str::uuid7();
+        let project_name = "General";
+        let project_description = "";
+        let project_color = "#10b981";
+        db::query!(
+            "INSERT INTO projects (id, workspace_id, name, description, color, is_archived, created_at, updated_at)
+             VALUES ({general_project_id}, {workspace_id}, {project_name}, {project_description},
+                     {project_color}, false, now(), now())"
+        )
+        .insert()
+        .await?;
+        db::query!(
+            "INSERT INTO project_memberships (project_id, user_id, workspace_id, assigned_at)
+             VALUES ({general_project_id}, {actor_id}, {workspace_id}, now())
+             ON CONFLICT DO NOTHING"
+        )
+        .insert()
+        .await?;
+        if audit::record_event(
+            workspace_id,
+            Some(actor_id),
+            "factory_reset_executed",
+            "workspace",
+            &workspace_id.to_string(),
+            json!({
+                "general_project_id": general_project_id.to_string(),
+                "general_project_name": project_name,
+            }),
+        )
+        .await
+        .is_err()
+        {
+            return Ok(Err(AppError::ResetFailed));
+        }
+        Ok(Ok(()))
+    })
+    .await;
+    outcome.map_err(|error| {
+        tracing::error!(%error, "factory reset transaction failed");
+        AppError::ResetFailed
+    })??;
+    Ok(FactoryResetResponseDto {
+        success: true,
+        message: "Workspace successfully reset to pristine factory state".to_owned(),
     })
 }

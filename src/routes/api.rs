@@ -130,6 +130,12 @@ pub fn routes(route: &mut Router) {
         route.post("/submissions/reassign", officers::reassign);
         route.get("/officers/kpi", officers::kpi);
         route.post("/assets/{asset}/submissions/{submission}/claim", officers::claim);
+        route.get("/governance/samples/{entity}", governance::sample_csv);
+        route
+            .post("/governance/staging/preview", governance::staging_preview)
+            .middleware(LimitBody::megabytes(16));
+        route.post("/governance/staging/commit", governance::staging_commit);
+        route.post("/governance/factory-reset", governance::factory_reset);
         route.get("/governance/snapshots/status", governance::snapshots_status);
         route.post("/governance/snapshots/trigger", governance::trigger_snapshot);
         route.get("/governance/snapshots/{id}/download", governance::download_snapshot);

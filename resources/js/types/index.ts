@@ -25,6 +25,14 @@ export type {
     PublicInvitation,
 } from './invitations';
 export type {
+    GovernanceCommitResult,
+    GovernanceIndexProps,
+    GovernanceRowError,
+    GovernanceSnapshotMeta,
+    GovernanceSnapshotStatus,
+    GovernanceStagingReport,
+} from './governance';
+export type {
     DocumentAbilities,
     DocumentBlock,
     DocumentSettings,

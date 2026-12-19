@@ -3,9 +3,10 @@ use laravel::http::middleware::LimitBody;
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    analytics, auth, backups, checkin, document_issuance, documents, google_auth, invitations, library, links,
-    master_data, microsites, officers, operations, pages, people_users, project_archives, projects, public_microsites,
-    public_pages, recycle_bin, reports, responses, roles, settings, shared_reports_public, visitor_auth,
+    analytics, auth, backups, checkin, document_issuance, documents, google_auth, governance, invitations, library,
+    links, master_data, microsites, officers, operations, pages, people_users, project_archives, projects,
+    public_microsites, public_pages, recycle_bin, reports, responses, roles, settings, shared_reports_public,
+    visitor_auth,
 };
 
 pub fn routes(route: &mut Router) {
@@ -188,6 +189,20 @@ pub fn routes(route: &mut Router) {
         route.post("/recycle-bin/{module}/{id}/restore", recycle_bin::restore);
         route.post("/recycle-bin/{module}/{id}/purge", recycle_bin::purge);
         route.post("/trash/policy", recycle_bin::update_policy);
+
+        route.get("/governance", governance::index);
+        route.get("/governance/samples/{entity}", governance::sample_csv);
+        route
+            .post("/governance/staging/preview", governance::staging_preview)
+            .middleware(LimitBody::megabytes(16));
+        route
+            .post("/governance/staging/commit", governance::staging_commit)
+            .middleware(LimitBody::megabytes(16));
+        route.post("/governance/snapshots/trigger", governance::trigger_snapshot);
+        route.get("/governance/snapshots/export-sql", governance::export_sql);
+        route.get("/governance/snapshots/export-json", governance::export_json);
+        route.get("/governance/snapshots/{id}/download", governance::download_snapshot);
+        route.post("/governance/factory-reset", governance::factory_reset);
     });
 
     route.get("/auth/google/visitor/redirect", visitor_auth::redirect);

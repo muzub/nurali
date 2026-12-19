@@ -40,6 +40,7 @@ type NavIconName =
     | 'checkin'
     | 'operations'
     | 'trash'
+    | 'governance'
     | 'users'
     | 'invitations'
     | 'roles'
@@ -120,6 +121,12 @@ const ICON_PATHS: Record<NavIconName, ReactNode> = {
         <>
             <path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13" />
             <path d="M10 11v5M14 11v5" />
+        </>
+    ),
+    governance: (
+        <>
+            <rect x="4" y="10" width="16" height="10" rx="2" />
+            <path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v2" />
         </>
     ),
     users: (
@@ -376,6 +383,7 @@ export default function WorkspaceLayout({ title, description, actions, children 
         hasPermission(user, 'create') || hasPermission(user, 'export') || hasPermission(user, 'settings');
     const canViewRecycleBin =
         hasPermission(user, 'deleteOwn') || hasPermission(user, 'deleteOthers') || hasPermission(user, 'master');
+    const canViewGovernance = user?.role_id === 'admin' || hasPermission(user, 'create') || hasPermission(user, 'edit');
 
     const groups: NavGroup[] = [
         {
@@ -414,6 +422,7 @@ export default function WorkspaceLayout({ title, description, actions, children 
                 canManagePeople ? { href: '/people/users', label: 'Users', icon: 'users' } : null,
                 canManagePeople ? { href: '/people/invitations', label: 'Invitations', icon: 'invitations' } : null,
                 canManagePeople ? { href: '/people/roles', label: 'Roles', icon: 'roles' } : null,
+                canViewGovernance ? { href: '/governance', label: 'Governance', icon: 'governance' } : null,
                 canViewSettings ? { href: '/settings', label: 'Settings', icon: 'settings' } : null,
             ].filter((item): item is NavItem => item !== null),
         },
