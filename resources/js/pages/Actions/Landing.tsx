@@ -175,7 +175,7 @@ export default function ActionLanding({ token }: ActionLandingProps) {
                                         Coba lagi
                                     </Button>
                                 ) : null}
-                                <a href="/analytics" className="btn btn-primary">
+                                <a href="/analytics" className="btn btn-primary btn-md">
                                     Masuk untuk meninjau
                                 </a>
                             </div>
@@ -229,7 +229,7 @@ export default function ActionLanding({ token }: ActionLandingProps) {
                             ) : null}
 
                             <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border)] pt-4">
-                                <a href="/analytics" className="btn btn-primary">
+                                <a href="/analytics" className="btn btn-primary btn-md">
                                     Masuk untuk meninjau
                                 </a>
                             </div>
