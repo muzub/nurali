@@ -460,14 +460,14 @@ export default function Public({ slug }: PublicPageProps) {
                     {loading ? (
                         <section
                             role="status"
-                            className="rounded-[28px] border border-black/5 bg-white p-8 text-center shadow-float"
+                            className="rounded-[var(--r-lg)] border border-black/5 bg-white p-8 text-center shadow-float"
                         >
                             <p className="text-sm text-muted">Memuat formulir…</p>
                         </section>
                     ) : null}
 
                     {!loading && unavailable ? (
-                        <section className="flex flex-col items-center gap-2 rounded-[28px] border border-black/5 bg-white p-8 text-center shadow-float">
+                        <section className="flex flex-col items-center gap-2 rounded-[var(--r-lg)] border border-black/5 bg-white p-8 text-center shadow-float">
                             <h1 className="font-display text-[22px] leading-tight font-semibold tracking-[-0.02em] text-ink">
                                 Halaman tidak tersedia
                             </h1>
@@ -503,7 +503,7 @@ export default function Public({ slug }: PublicPageProps) {
                             ) : null}
 
                             {!submitted ? (
-                                <header className="flex flex-col gap-2 rounded-[28px] border border-black/5 bg-white p-6 shadow-float sm:p-8">
+                                <header className="flex flex-col gap-2 rounded-[var(--r-lg)] border border-black/5 bg-white p-6 shadow-float sm:p-8">
                                     <h1 className="font-display text-[28px] leading-tight font-semibold tracking-[-0.03em] break-words text-ink sm:text-[34px]">
                                         {title}
                                     </h1>
@@ -528,7 +528,7 @@ export default function Public({ slug }: PublicPageProps) {
 
                                     <section
                                         aria-labelledby="public-visitor-gate-heading"
-                                        className="flex flex-col gap-5 rounded-[28px] border border-black/5 bg-white p-6 shadow-float sm:p-8"
+                                        className="flex flex-col gap-5 rounded-[var(--r-lg)] border border-black/5 bg-white p-6 shadow-float sm:p-8"
                                     >
                                         <div className="flex items-start gap-3">
                                             <span
@@ -599,7 +599,7 @@ export default function Public({ slug }: PublicPageProps) {
                             ) : locked ? (
                                 <section
                                     aria-label="Halaman dilindungi password"
-                                    className="flex flex-col gap-4 rounded-[28px] border border-black/5 bg-white p-6 shadow-float sm:p-8"
+                                    className="flex flex-col gap-4 rounded-[var(--r-lg)] border border-black/5 bg-white p-6 shadow-float sm:p-8"
                                 >
                                     <div className="flex items-start gap-3">
                                         <span
@@ -664,7 +664,7 @@ export default function Public({ slug }: PublicPageProps) {
                             ) : submitted ? (
                                 <section
                                     aria-label="Bukti pengiriman"
-                                    className="flex flex-col items-center gap-4 rounded-[28px] border border-black/5 bg-white p-6 text-center shadow-float sm:p-8"
+                                    className="flex flex-col items-center gap-4 rounded-[var(--r-lg)] border border-black/5 bg-white p-6 text-center shadow-float sm:p-8"
                                 >
                                     <span
                                         className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70"
@@ -734,7 +734,7 @@ export default function Public({ slug }: PublicPageProps) {
                                 <form
                                     onSubmit={handleSubmit}
                                     noValidate
-                                    className="flex flex-col gap-5 rounded-[28px] border border-black/5 bg-white p-6 shadow-float sm:p-8"
+                                    className="flex flex-col gap-5 rounded-[var(--r-lg)] border border-black/5 bg-white p-6 shadow-float sm:p-8"
                                 >
                                     {fields.length === 0 ? (
                                         <p className="rounded-2xl border border-dashed border-black/10 bg-black/[0.02] px-4 py-6 text-center text-sm text-muted">

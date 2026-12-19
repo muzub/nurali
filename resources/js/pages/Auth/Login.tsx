@@ -37,22 +37,22 @@ export default function Login() {
             <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-canvas px-4 py-10 font-sans text-ink">
                 <div
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 bg-[radial-gradient(60rem_40rem_at_15%_-10%,rgba(15,122,79,0.10),transparent_60%),radial-gradient(50rem_34rem_at_100%_110%,rgba(15,122,79,0.08),transparent_55%)]"
+                    className="pointer-events-none absolute inset-0 bg-[radial-gradient(60rem_40rem_at_15%_-10%,color-mix(in_srgb,var(--primary)_18%,transparent),transparent_60%),radial-gradient(50rem_34rem_at_100%_110%,color-mix(in_srgb,var(--accent)_18%,transparent),transparent_55%)]"
                 />
 
-                <div className="animate-scale-in relative grid w-full max-w-4xl overflow-hidden rounded-[28px] bg-white shadow-float ring-1 ring-black/5 md:grid-cols-[1.05fr_1fr]">
-                    <aside className="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-[#0f7a4f] via-[#0d6f48] to-[#0a5a3b] p-10 text-white md:flex">
+                <div className="card-surface animate-scale-in relative grid w-full max-w-4xl overflow-hidden rounded-[var(--r-lg)] md:grid-cols-[1.05fr_1fr]">
+                    <aside className="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-[#003366] via-[#002a56] to-[#001d3d] p-10 text-white md:flex">
                         <div
                             aria-hidden="true"
-                            className="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full bg-white/10 blur-3xl"
+                            className="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full bg-[#FFCC00]/20 blur-3xl"
                         />
                         <div
                             aria-hidden="true"
-                            className="pointer-events-none absolute -bottom-28 -left-20 h-72 w-72 rounded-full bg-emerald-300/15 blur-3xl"
+                            className="pointer-events-none absolute -bottom-28 -left-20 h-72 w-72 rounded-full bg-[#FFCC00]/10 blur-3xl"
                         />
 
                         <div className="relative flex items-center gap-3">
-                            <span className="flex h-10 w-10 items-center justify-center rounded-[13px] bg-white/15 font-display text-lg font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.25)]">
+                            <span className="flex h-10 w-10 items-center justify-center rounded-[var(--r-md)] border border-[#FFCC00]/50 bg-[#FFCC00] font-display text-lg font-bold text-[#231F20] shadow-[var(--shadow-1)]">
                                 N
                             </span>
                             <span className="font-display text-[17px] font-semibold tracking-[-0.02em]">Nuralink</span>
@@ -74,10 +74,10 @@ export default function Login() {
 
                     <main className="flex flex-col justify-center p-7 sm:p-10">
                         <div className="mb-7 flex items-center gap-2.5 md:hidden">
-                            <span className="flex h-9 w-9 items-center justify-center rounded-[11px] bg-gradient-to-b from-primary to-primary-hover font-display text-[15px] font-bold text-white shadow-[0_1px_2px_rgba(0,0,0,0.14),inset_0_1px_0_rgba(255,255,255,0.22)]">
+                            <span className="flex h-9 w-9 items-center justify-center rounded-[var(--r-md)] border border-[color-mix(in_srgb,var(--primary)_65%,var(--text))] bg-[var(--primary)] font-display text-[15px] font-bold text-[var(--primary-contrast)] shadow-[var(--shadow-raised-sm)]">
                                 N
                             </span>
-                            <span className="font-display text-[17px] font-semibold tracking-[-0.02em]">Nuralink</span>
+                            <span className="font-display text-[17px] font-bold tracking-[-0.01em]">Nuralink</span>
                         </div>
 
                         <h1 className="font-display text-[26px] leading-tight font-semibold tracking-[-0.025em]">
@@ -139,7 +139,7 @@ export default function Login() {
                                             </label>
                                             <Link
                                                 href="/forgot-password"
-                                                className="rounded-md text-[13px] font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                                                className="rounded-[var(--r-sm)] text-[13px] font-semibold text-accent underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                                             >
                                                 Lupa kata sandi?
                                             </Link>

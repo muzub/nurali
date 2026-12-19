@@ -120,7 +120,7 @@ export default function ConfirmDialog({
 
     return (
         <div
-            className="animate-fade-in fixed inset-0 z-50 flex items-end justify-center bg-black/25 p-0 backdrop-blur-md sm:items-center sm:p-4"
+            className="clay-overlay animate-fade-in fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4"
             onMouseDown={(event) => {
                 if (event.target === event.currentTarget) {
                     requestClose();
@@ -136,7 +136,7 @@ export default function ConfirmDialog({
                 aria-busy={busy || undefined}
                 tabIndex={-1}
                 onKeyDown={handleKeyDown}
-                className="animate-scale-in relative flex max-h-[92vh] w-full max-w-md flex-col gap-5 overflow-y-auto rounded-t-[28px] bg-white p-6 shadow-modal ring-1 ring-black/5 outline-none sm:rounded-[28px] sm:p-7"
+                className="clay-dialog animate-scale-in relative flex max-h-[92vh] w-full max-w-md flex-col gap-5 overflow-y-auto rounded-t-[var(--r-lg)] p-6 outline-none sm:rounded-[var(--r-lg)] sm:p-7"
             >
                 <div className="flex items-start gap-3.5">
                     <span

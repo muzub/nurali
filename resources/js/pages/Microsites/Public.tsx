@@ -167,7 +167,7 @@ function PublicMessageShell({ children }: { children: ReactNode }) {
                 style={{ background: 'radial-gradient(48rem 20rem at 50% 0%, rgba(15,122,79,0.12), transparent 70%)' }}
             />
             <main className="relative mx-auto flex w-full max-w-xl items-center px-4 py-12 sm:px-6 sm:py-16">
-                <section className="flex w-full flex-col items-center gap-3 rounded-[28px] border border-black/5 bg-white p-8 text-center shadow-float sm:p-10">
+                <section className="flex w-full flex-col items-center gap-3 rounded-[var(--r-lg)] border border-black/5 bg-white p-8 text-center shadow-float sm:p-10">
                     {children}
                 </section>
             </main>
@@ -188,10 +188,10 @@ function PublicLoadingSkeleton() {
 
                 <div
                     aria-hidden="true"
-                    className="animate-pulse rounded-[28px] border border-black/5 bg-white p-6 shadow-card sm:p-8"
+                    className="animate-pulse rounded-[var(--r-lg)] border border-black/5 bg-white p-6 shadow-card sm:p-8"
                 >
                     <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-6">
-                        <div className="h-20 w-20 shrink-0 rounded-[26px] bg-black/[0.06] sm:h-24 sm:w-24" />
+                        <div className="h-20 w-20 shrink-0 rounded-[var(--r-lg)] bg-black/[0.06] sm:h-24 sm:w-24" />
                         <div className="flex flex-1 flex-col gap-2.5">
                             <div className="h-7 w-2/3 max-w-xs rounded-full bg-black/[0.07]" />
                             <div className="h-4 w-1/2 max-w-[14rem] rounded-full bg-black/[0.05]" />
@@ -209,7 +209,7 @@ function PublicLoadingSkeleton() {
 
                 <div
                     aria-hidden="true"
-                    className="animate-pulse rounded-[26px] border border-black/5 bg-white p-6 shadow-card sm:p-8"
+                    className="animate-pulse rounded-[var(--r-lg)] border border-black/5 bg-white p-6 shadow-card sm:p-8"
                 >
                     <div className="h-5 w-40 rounded-full bg-black/[0.07]" />
                     <div className="mt-4 flex flex-col gap-2">
@@ -221,7 +221,7 @@ function PublicLoadingSkeleton() {
 
                 <div
                     aria-hidden="true"
-                    className="animate-pulse rounded-[26px] border border-black/5 bg-white p-6 shadow-card sm:p-8"
+                    className="animate-pulse rounded-[var(--r-lg)] border border-black/5 bg-white p-6 shadow-card sm:p-8"
                 >
                     <div className="h-5 w-32 rounded-full bg-black/[0.07]" />
                     <div className="mt-4 grid gap-3 sm:grid-cols-2">

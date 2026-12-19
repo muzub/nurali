@@ -7,49 +7,130 @@
 @source not '../../target';
 
 /*
- * Nuralink design tokens — aligned with Apple's Human Interface Guidelines
- * (https://developer.apple.com/design/human-interface-guidelines/):
- * calm neutrals, one refined emerald brand tint, layered depth, brief eased motion.
+ * Nuralink design system — Soft Neumorphism / Clay × Soft Rounded (8px) ×
+ * Sun Gold & Royal Navy × Mechanical Stepped × Subtle × Auto theme.
+ * All color, shape, depth, type and motion values are driven by the tokens below.
  */
 @theme {
-    /* Typography — SF Pro system stack first, Inter as the cross-platform web fallback. */
     --font-sans:
-        -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Inter', 'Helvetica Neue', Arial,
+        'Avenir Next', 'Avenir', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial,
         sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
     --font-display:
-        -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Inter', 'Helvetica Neue', Arial, sans-serif;
+        'Avenir Next', 'Avenir', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial,
+        sans-serif;
+    --font-mono: ui-monospace, 'SFMono-Regular', 'Cascadia Mono', Menlo, Consolas, monospace;
 
-    /* Color — semantic neutrals with a single accessible emerald accent. */
-    --color-canvas: #f5f5f7;
-    --color-panel: #ffffff;
-    --color-ink: #1d1d1f;
-    --color-primary: #0f7a4f;
-    --color-primary-hover: #0b6240;
-    --color-line: #e5e5ea;
-    --color-focus: #0f7a4f;
-    --color-muted: #6e6e73;
+    --color-canvas: var(--bg);
+    --color-panel: var(--surface);
+    --color-ink: var(--text);
+    --color-muted: var(--text-muted);
+    --color-line: var(--border);
+    --color-primary: var(--primary);
+    --color-primary-hover: color-mix(in srgb, var(--primary) 88%, var(--text));
+    --color-focus: var(--primary);
+    --color-accent: var(--accent);
+    --color-success: var(--success);
+    --color-warning: var(--warning);
+    --color-danger: var(--danger);
 
-    /* Depth — hairline border plus soft ambient shadow instead of heavy outlines. */
-    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04), 0 16px 40px -24px rgba(0, 0, 0, 0.18);
-    --shadow-card-hover: 0 1px 2px rgba(0, 0, 0, 0.05), 0 22px 48px -24px rgba(0, 0, 0, 0.22);
-    --shadow-float: 0 2px 6px rgba(0, 0, 0, 0.05), 0 18px 44px -18px rgba(0, 0, 0, 0.22);
-    --shadow-modal: 0 24px 80px -16px rgba(0, 0, 0, 0.35), 0 8px 24px -8px rgba(0, 0, 0, 0.14);
-    --shadow-segment: 0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 1px rgba(0, 0, 0, 0.04);
+    /* Legacy hue names are re-mapped onto the recipe palette so no off-recipe hues remain. */
+    --color-emerald-50: color-mix(in srgb, var(--success) 10%, var(--surface));
+    --color-emerald-100: color-mix(in srgb, var(--success) 16%, var(--surface));
+    --color-emerald-200: color-mix(in srgb, var(--success) 28%, var(--surface));
+    --color-emerald-300: color-mix(in srgb, var(--success) 46%, var(--surface));
+    --color-emerald-400: color-mix(in srgb, var(--success) 72%, var(--surface));
+    --color-emerald-500: var(--success);
+    --color-emerald-600: var(--success);
+    --color-emerald-700: color-mix(in srgb, var(--success) 72%, var(--text));
+    --color-emerald-800: color-mix(in srgb, var(--success) 55%, var(--text));
+    --color-emerald-900: color-mix(in srgb, var(--success) 38%, var(--text));
 
-    /* Motion — purposeful, brief, decelerating. Disabled under prefers-reduced-motion. */
-    --ease-apple: cubic-bezier(0.22, 1, 0.36, 1);
+    --color-rose-50: color-mix(in srgb, var(--danger) 10%, var(--surface));
+    --color-rose-100: color-mix(in srgb, var(--danger) 16%, var(--surface));
+    --color-rose-200: color-mix(in srgb, var(--danger) 28%, var(--surface));
+    --color-rose-300: color-mix(in srgb, var(--danger) 46%, var(--surface));
+    --color-rose-400: color-mix(in srgb, var(--danger) 72%, var(--surface));
+    --color-rose-500: var(--danger);
+    --color-rose-600: var(--danger);
+    --color-rose-700: color-mix(in srgb, var(--danger) 74%, var(--text));
+    --color-rose-800: color-mix(in srgb, var(--danger) 60%, var(--text));
+    --color-rose-900: color-mix(in srgb, var(--danger) 44%, var(--text));
 
-    /* `backwards` (not `both`) so the finishing transform is released and `position: fixed`
-       overlays inside the page content stay anchored to the viewport. */
-    --animate-fade-up: fade-up 0.42s cubic-bezier(0.22, 1, 0.36, 1) backwards;
-    --animate-scale-in: scale-in 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
-    --animate-fade-in: fade-in 0.28s ease-out both;
-    --animate-toast-in: toast-in 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+    --color-amber-50: color-mix(in srgb, var(--warning) 10%, var(--surface));
+    --color-amber-100: color-mix(in srgb, var(--warning) 16%, var(--surface));
+    --color-amber-200: color-mix(in srgb, var(--warning) 28%, var(--surface));
+    --color-amber-300: color-mix(in srgb, var(--warning) 46%, var(--surface));
+    --color-amber-400: color-mix(in srgb, var(--warning) 72%, var(--surface));
+    --color-amber-500: var(--warning);
+    --color-amber-600: var(--warning);
+    --color-amber-700: color-mix(in srgb, var(--warning) 72%, var(--text));
+    --color-amber-800: color-mix(in srgb, var(--warning) 58%, var(--text));
+    --color-amber-900: color-mix(in srgb, var(--warning) 42%, var(--text));
+
+    --color-sky-50: color-mix(in srgb, var(--accent) 8%, var(--surface));
+    --color-sky-100: color-mix(in srgb, var(--accent) 14%, var(--surface));
+    --color-sky-200: color-mix(in srgb, var(--accent) 24%, var(--surface));
+    --color-sky-300: color-mix(in srgb, var(--accent) 40%, var(--surface));
+    --color-sky-400: color-mix(in srgb, var(--accent) 68%, var(--surface));
+    --color-sky-500: var(--accent);
+    --color-sky-600: var(--accent);
+    --color-sky-700: color-mix(in srgb, var(--accent) 55%, var(--text));
+    --color-sky-800: color-mix(in srgb, var(--accent) 45%, var(--text));
+    --color-sky-900: color-mix(in srgb, var(--accent) 35%, var(--text));
+
+    --color-violet-50: color-mix(in srgb, var(--accent) 8%, var(--surface));
+    --color-violet-100: color-mix(in srgb, var(--accent) 14%, var(--surface));
+    --color-violet-200: color-mix(in srgb, var(--accent) 24%, var(--surface));
+    --color-violet-600: var(--accent);
+    --color-violet-700: color-mix(in srgb, var(--accent) 55%, var(--text));
+
+    /* Soft Rounded geometry tokens (6 / 8 / 12px). */
+    --radius-xs: var(--r-sm);
+    --radius-sm: var(--r-sm);
+    --radius-md: var(--r-md);
+    --radius-lg: var(--r-lg);
+    --radius-xl: var(--r-lg);
+    --radius-2xl: var(--r-lg);
+    --radius-3xl: var(--r-lg);
+    --radius-4xl: var(--r-lg);
+
+    /* Subtle elevation tokens. */
+    --shadow-2xs: var(--shadow-1);
+    --shadow-xs: var(--shadow-1);
+    --shadow-sm: var(--shadow-1);
+    --shadow-md: var(--shadow-2);
+    --shadow-lg: var(--shadow-2);
+    --shadow-xl: var(--shadow-3);
+    --shadow-2xl: var(--shadow-3);
+    --shadow-card: var(--shadow-raised);
+    --shadow-card-hover: var(--shadow-raised-hover);
+    --shadow-float: var(--shadow-raised);
+    --shadow-modal: var(--shadow-3);
+    --shadow-segment: var(--shadow-raised-sm);
+
+    /* Modular 1.2 type scale driven by --fs-* tokens. */
+    --text-xs: var(--fs-xs);
+    --text-sm: var(--fs-sm);
+    --text-base: var(--fs-base);
+    --text-lg: var(--fs-lg);
+    --text-xl: var(--fs-xl);
+    --text-2xl: var(--fs-2xl);
+    --text-3xl: var(--fs-3xl);
+    --text-4xl: var(--fs-display);
+
+    /* Mechanical Stepped motion. */
+    --ease-apple: var(--ease);
+    --default-transition-duration: var(--dur);
+    --default-transition-timing-function: var(--ease);
+    --animate-fade-up: fade-up var(--dur) var(--ease) backwards;
+    --animate-scale-in: scale-in var(--dur) var(--ease) both;
+    --animate-fade-in: fade-in var(--dur) var(--ease) both;
+    --animate-toast-in: toast-in var(--dur) var(--ease) both;
 
     @keyframes fade-up {
         from {
             opacity: 0;
-            transform: translateY(10px);
+            transform: translateY(0.625rem);
         }
         to {
             opacity: 1;
@@ -60,7 +141,7 @@
     @keyframes scale-in {
         from {
             opacity: 0;
-            transform: scale(0.97) translateY(8px);
+            transform: scale(0.97) translateY(0.5rem);
         }
         to {
             opacity: 1;
@@ -80,7 +161,7 @@
     @keyframes toast-in {
         from {
             opacity: 0;
-            transform: translateY(-8px) scale(0.98);
+            transform: translateY(-0.5rem) scale(0.98);
         }
         to {
             opacity: 1;
@@ -89,28 +170,95 @@
     }
 }
 
+:root,
+html[data-theme='light'] {
+    --bg: #f8f9fa;
+    --surface: #ffffff;
+    --surface-2: #f1f5f9;
+    --text: #231f20;
+    --text-muted: #6c757d;
+    --primary: #ffcc00;
+    --primary-contrast: #231f20;
+    --accent: #003366;
+    --accent-contrast: #ffffff;
+    --border: #e2e8f0;
+    --success: #16a34a;
+    --warning: #d97706;
+    --danger: #dc2626;
+
+    --neu-dark: color-mix(in srgb, var(--text) 16%, var(--bg));
+    --neu-light: color-mix(in srgb, white 65%, var(--bg));
+
+    --r-sm: 6px;
+    --r-md: 8px;
+    --r-lg: 12px;
+
+    --dur: 420ms;
+    --ease: steps(5, end);
+
+    --fs-xs: 0.65625rem;
+    --fs-sm: 0.7875rem;
+    --fs-base: 0.945rem;
+    --fs-lg: 1.134rem;
+    --fs-xl: 1.3608rem;
+    --fs-2xl: 1.633rem;
+    --fs-3xl: 1.9596rem;
+    --fs-display: 2.3515rem;
+
+    --shadow-1: 0 1px 2px color-mix(in srgb, var(--text) 8%, transparent);
+    --shadow-2: 0 2px 5px color-mix(in srgb, var(--text) 10%, transparent);
+    --shadow-3: 0 5px 12px color-mix(in srgb, var(--text) 14%, transparent);
+    --shadow-raised-sm: 3px 3px 8px var(--neu-dark), -3px -3px 8px var(--neu-light);
+    --shadow-raised: 5px 5px 12px var(--neu-dark), -5px -5px 12px var(--neu-light);
+    --shadow-raised-hover: 8px 8px 14px var(--neu-dark), -8px -8px 14px var(--neu-light);
+    --shadow-recessed-sm: inset 3px 3px 8px var(--neu-dark), inset -3px -3px 8px var(--neu-light);
+    --shadow-recessed: inset 5px 5px 12px var(--neu-dark), inset -5px -5px 12px var(--neu-light);
+    color-scheme: light;
+}
+
+html[data-theme='dark'] {
+    --bg: #0a1424;
+    --surface: #12203a;
+    --surface-2: #162844;
+    --text: #e8edf5;
+    --text-muted: #94a3b8;
+    --border: #22304a;
+    --neu-dark: color-mix(in srgb, #000000 45%, var(--bg));
+    --neu-light: color-mix(in srgb, var(--text) 8%, var(--surface));
+    color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+    html:not([data-theme='light']) {
+        --bg: #0a1424;
+        --surface: #12203a;
+        --surface-2: #162844;
+        --text: #e8edf5;
+        --text-muted: #94a3b8;
+        --border: #22304a;
+        --neu-dark: color-mix(in srgb, #000000 45%, var(--bg));
+        --neu-light: color-mix(in srgb, var(--text) 8%, var(--surface));
+        color-scheme: dark;
+    }
+}
+
 @layer base {
     html {
         -webkit-text-size-adjust: 100%;
         text-size-adjust: 100%;
-        scroll-padding-top: 5.5rem;
-        scrollbar-color: rgb(0 0 0 / 0.22) transparent;
+        scroll-padding-top: 1rem;
+        scrollbar-color: color-mix(in srgb, var(--text) 22%, transparent) transparent;
     }
 
     body {
-        background-color: var(--color-canvas);
-        color: var(--color-ink);
+        background-color: var(--bg);
+        color: var(--text);
         font-family: var(--font-sans);
-        font-size: 15px;
+        font-size: var(--fs-base);
         line-height: 1.55;
         -webkit-font-smoothing: antialiased;
         -moz-osx-font-smoothing: grayscale;
         text-rendering: optimizeLegibility;
-        font-feature-settings:
-            'cv02' 1,
-            'cv03' 1,
-            'cv04' 1,
-            'cv11' 1;
     }
 
     h1,
@@ -118,6 +266,7 @@
     h3,
     h4 {
         text-wrap: balance;
+        font-family: var(--font-display);
     }
 
     p {
@@ -125,17 +274,18 @@
     }
 
     ::selection {
-        background-color: rgb(15 122 79 / 0.16);
-        color: var(--color-ink);
+        background-color: color-mix(in srgb, var(--primary) 35%, transparent);
+        color: var(--text);
     }
 
     * {
         scrollbar-width: thin;
+        transition-timing-function: var(--ease);
     }
 
     ::-webkit-scrollbar {
-        width: 10px;
-        height: 10px;
+        width: 0.625rem;
+        height: 0.625rem;
     }
 
     ::-webkit-scrollbar-track {
@@ -145,12 +295,12 @@
     ::-webkit-scrollbar-thumb {
         border: 3px solid transparent;
         border-radius: 9999px;
-        background-color: rgb(0 0 0 / 0.18);
+        background-color: color-mix(in srgb, var(--text) 18%, transparent);
         background-clip: content-box;
     }
 
     ::-webkit-scrollbar-thumb:hover {
-        background-color: rgb(0 0 0 / 0.3);
+        background-color: color-mix(in srgb, var(--text) 30%, transparent);
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -165,58 +315,165 @@
     }
 }
 
-/* Elevated white surface: hairline border + soft ambient shadow (HIG depth). */
+/* Clay card surface: surface + hairline + dual neumorphic raised shadow. */
 @utility card-surface {
-    @apply rounded-3xl border border-black/5 bg-white shadow-card;
+    border-radius: var(--r-lg);
+    border: 1px solid color-mix(in srgb, var(--border) 88%, transparent);
+    background-color: var(--surface);
+    box-shadow: var(--shadow-raised);
+    transition:
+        box-shadow var(--dur) var(--ease),
+        transform var(--dur) var(--ease),
+        border-color var(--dur) var(--ease);
 }
 
-/* Quiet inset panel used inside cards for metadata, hints and nested groups. */
+/* Recessed well used inside cards for metadata, hints and nested groups. */
 @utility surface-inset {
-    @apply rounded-2xl border border-black/5 bg-black/[0.025];
+    border-radius: var(--r-md);
+    border: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+    background-color: color-mix(in srgb, var(--surface) 78%, var(--bg));
+    box-shadow: var(--shadow-recessed-sm);
 }
 
-/* Sentence-case field label, 13px medium. */
+/* Uppercase micro label from the component recipe (10.5px, 0.1em tracking). */
 @utility field-label {
-    @apply text-[13px] leading-5 font-medium text-ink/80;
+    display: block;
+    font-size: var(--fs-xs);
+    line-height: 1.3;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-muted);
 }
 
-/* Filled, grouped-inset form control with a soft emerald focus ring. */
+/* Recessed input well with 3px primary focus ring at 22%. */
 @utility input-field {
-    @apply w-full rounded-xl border border-transparent bg-black/[0.035] px-3.5 text-[15px] text-ink transition duration-200 placeholder:text-muted/60 hover:bg-black/[0.05] focus:border-primary/30 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:outline-none disabled:cursor-not-allowed disabled:bg-black/[0.025] disabled:text-muted;
+    width: 100%;
+    border-radius: var(--r-md);
+    border: 1px solid var(--border);
+    background-color: var(--surface);
+    padding: 0 0.875rem;
+    font-size: var(--fs-base);
+    color: var(--text);
+    box-shadow: var(--shadow-recessed-sm);
+    transition:
+        border-color var(--dur) var(--ease),
+        box-shadow var(--dur) var(--ease),
+        background-color var(--dur) var(--ease);
+}
+.input-field::placeholder {
+    color: color-mix(in srgb, var(--text-muted) 75%, transparent);
+}
+.input-field:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
+}
+.input-field:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow:
+        0 0 0 3px color-mix(in srgb, var(--primary) 22%, transparent),
+        var(--shadow-recessed-sm);
+}
+.input-field:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
 }
 
-/* Native select matching input-field, with an inline chevron indicator. */
+/* Native select matching input-field with chevron indicator. */
 @utility select-field {
-    @apply w-full cursor-pointer appearance-none rounded-xl border border-transparent bg-black/[0.035] bg-no-repeat px-3.5 pr-10 text-[15px] text-ink transition duration-200 hover:bg-black/[0.05] focus:border-primary/30 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:outline-none disabled:cursor-not-allowed disabled:bg-black/[0.025] disabled:text-muted;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%236e6e73' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 8 4 4 4-4'/%3E%3C/svg%3E");
-    background-position: right 0.8rem center;
-    background-size: 1.05rem 1.05rem;
+    width: 100%;
+    cursor: pointer;
+    appearance: none;
+    border-radius: var(--r-md);
+    border: 1px solid var(--border);
+    background-color: var(--surface);
+    background-repeat: no-repeat;
+    padding: 0 2.25rem 0 0.875rem;
+    font-size: var(--fs-base);
+    color: var(--text);
+    box-shadow: var(--shadow-recessed-sm);
+    transition:
+        border-color var(--dur) var(--ease),
+        box-shadow var(--dur) var(--ease);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%236c757d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 8 4 4 4-4'/%3E%3C/svg%3E");
+    background-position: right 0.75rem center;
+    background-size: 1rem 1rem;
 }
-
+.select-field:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow:
+        0 0 0 3px color-mix(in srgb, var(--primary) 22%, transparent),
+        var(--shadow-recessed-sm);
+}
 .select-field:disabled {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23aeaeb2' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 8 4 4 4-4'/%3E%3C/svg%3E");
+    cursor: not-allowed;
+    opacity: 0.6;
 }
 
-/* Capsule segmented control (HIG Segmented controls). */
+/* Segmented control: recessed track with raised active segment. */
 @utility segmented {
-    @apply inline-flex max-w-full flex-wrap items-center gap-1 rounded-full bg-black/[0.045] p-1;
+    display: inline-flex;
+    max-width: 100%;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem;
+    border-radius: var(--r-md);
+    border: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+    background-color: var(--surface-2);
+    box-shadow: var(--shadow-recessed-sm);
+    padding: 0.25rem;
 }
 
 @utility segmented-item {
-    @apply inline-flex h-9 cursor-pointer items-center justify-center rounded-full px-4 text-[13px] font-medium whitespace-nowrap transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus;
+    display: inline-flex;
+    height: 2.25rem;
+    cursor: pointer;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--r-sm);
+    padding: 0 0.875rem;
+    font-size: var(--fs-sm);
+    font-weight: 700;
+    white-space: nowrap;
+    transition:
+        background-color var(--dur) var(--ease),
+        box-shadow var(--dur) var(--ease),
+        color var(--dur) var(--ease);
+}
+.segmented-item:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
 }
 
 @utility segmented-item-active {
-    @apply bg-white text-ink shadow-segment ring-1 ring-black/5;
+    background-color: var(--surface);
+    color: var(--text);
+    box-shadow: var(--shadow-raised-sm);
 }
 
 @utility segmented-item-idle {
-    @apply text-muted hover:text-ink;
+    color: var(--text-muted);
+}
+.segmented-item-idle:hover {
+    color: var(--text);
 }
 
-/* Capsule counter chip used for stats next to page headers. */
+/* Stat chip: soft rounded 6px tinted pill. */
 @utility chip {
-    @apply inline-flex items-center gap-2 rounded-full bg-white px-3.5 py-1.5 text-xs text-muted shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 ring-black/5;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    border-radius: var(--r-sm);
+    border: 1px solid var(--border);
+    background-color: var(--surface);
+    padding: 0.4rem 0.75rem;
+    font-size: var(--fs-xs);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    box-shadow: var(--shadow-raised-sm);
 }
 
 @utility no-scrollbar {
@@ -224,5 +481,332 @@
 
     &::-webkit-scrollbar {
         display: none;
+    }
+}
+
+@layer components {
+    /* Buttons */
+    .btn-clay {
+        display: inline-flex;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        border-radius: var(--r-md);
+        border-width: 1px;
+        font-family: var(--font-sans);
+        font-weight: 700;
+        line-height: 1;
+        white-space: nowrap;
+        text-decoration: none;
+        box-shadow: var(--shadow-raised-sm);
+        transition:
+            background-color var(--dur) var(--ease),
+            box-shadow var(--dur) var(--ease),
+            color var(--dur) var(--ease),
+            transform var(--dur) var(--ease);
+    }
+    .btn-clay:hover:not(:disabled) {
+        transform: translateY(-1px);
+        box-shadow: var(--shadow-1);
+    }
+    .btn-clay:active:not(:disabled) {
+        transform: translateY(1px);
+        box-shadow: var(--shadow-recessed-sm);
+    }
+    .btn-clay:focus-visible {
+        outline: 2px solid var(--primary);
+        outline-offset: 2px;
+    }
+    .btn-clay:disabled {
+        pointer-events: none;
+        opacity: 0.5;
+    }
+    .btn-clay-sm {
+        height: 2.25rem;
+        padding: 0 0.875rem;
+        font-size: var(--fs-sm);
+    }
+    .btn-clay-md {
+        height: 2.75rem;
+        padding: 0 1.125rem;
+        font-size: var(--fs-base);
+    }
+    .btn-clay-primary {
+        border-color: color-mix(in srgb, var(--primary) 68%, var(--text));
+        background-color: var(--primary);
+        color: var(--primary-contrast);
+    }
+    .btn-clay-primary:hover:not(:disabled) {
+        background-color: color-mix(in srgb, var(--primary) 90%, white);
+    }
+    .btn-clay-secondary {
+        border-color: var(--border);
+        background-color: var(--surface);
+        color: var(--text);
+    }
+    .btn-clay-secondary:hover:not(:disabled) {
+        background-color: color-mix(in srgb, var(--surface) 82%, var(--bg));
+    }
+    .btn-clay-ghost {
+        border-color: transparent;
+        background-color: transparent;
+        color: var(--text-muted);
+        box-shadow: none;
+    }
+    .btn-clay-ghost:hover:not(:disabled) {
+        background-color: var(--surface-2);
+        color: var(--text);
+        box-shadow: none;
+    }
+    .btn-clay-ghost:active:not(:disabled) {
+        box-shadow: var(--shadow-recessed-sm);
+    }
+    .btn-clay-danger {
+        border-color: color-mix(in srgb, var(--danger) 38%, var(--border));
+        background-color: color-mix(in srgb, var(--danger) 12%, var(--surface));
+        color: var(--danger);
+    }
+    .btn-clay-danger:hover:not(:disabled) {
+        background-color: color-mix(in srgb, var(--danger) 18%, var(--surface));
+    }
+
+    /* Badges */
+    .clay-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+        border-radius: var(--r-sm);
+        padding: 0.25rem 0.55rem;
+        font-size: var(--fs-xs);
+        font-weight: 700;
+        line-height: 1;
+        letter-spacing: 0.02em;
+        white-space: nowrap;
+        border: 1px solid transparent;
+    }
+    .clay-badge-neutral {
+        border-color: var(--border);
+        background-color: var(--surface-2);
+        color: var(--text-muted);
+    }
+    .clay-badge-primary {
+        border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
+        background-color: color-mix(in srgb, var(--primary) 18%, var(--surface));
+        color: color-mix(in srgb, var(--primary) 55%, var(--text));
+    }
+    .clay-badge-success {
+        border-color: color-mix(in srgb, var(--success) 30%, var(--border));
+        background-color: color-mix(in srgb, var(--success) 12%, var(--surface));
+        color: color-mix(in srgb, var(--success) 74%, var(--text));
+    }
+    .clay-badge-info {
+        border-color: color-mix(in srgb, var(--accent) 28%, var(--border));
+        background-color: color-mix(in srgb, var(--accent) 10%, var(--surface));
+        color: color-mix(in srgb, var(--accent) 55%, var(--text));
+    }
+    .clay-badge-warning {
+        border-color: color-mix(in srgb, var(--warning) 30%, var(--border));
+        background-color: color-mix(in srgb, var(--warning) 12%, var(--surface));
+        color: color-mix(in srgb, var(--warning) 72%, var(--text));
+    }
+    .clay-badge-danger {
+        border-color: color-mix(in srgb, var(--danger) 30%, var(--border));
+        background-color: color-mix(in srgb, var(--danger) 12%, var(--surface));
+        color: color-mix(in srgb, var(--danger) 74%, var(--text));
+    }
+
+    /* Sidebar navigation */
+    .clay-sidebar {
+        background-color: var(--surface);
+        border-right: 1px solid var(--border);
+        box-shadow: var(--shadow-raised-sm);
+    }
+    .clay-nav-group-label {
+        font-size: var(--fs-xs);
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--text-muted);
+        padding: 0 0.75rem;
+    }
+    .clay-nav-item {
+        display: flex;
+        align-items: center;
+        gap: 0.7rem;
+        min-height: 2.55rem;
+        border-radius: var(--r-md);
+        border: 1px solid transparent;
+        padding: 0 0.75rem;
+        font-size: var(--fs-sm);
+        font-weight: 700;
+        color: var(--text-muted);
+        text-decoration: none;
+        transition:
+            background-color var(--dur) var(--ease),
+            box-shadow var(--dur) var(--ease),
+            color var(--dur) var(--ease),
+            transform var(--dur) var(--ease);
+    }
+    .clay-nav-item:hover {
+        color: var(--text);
+        background-color: color-mix(in srgb, var(--surface) 70%, var(--bg));
+        box-shadow: var(--shadow-raised-sm);
+    }
+    .clay-nav-item:focus-visible {
+        outline: 2px solid var(--primary);
+        outline-offset: 2px;
+    }
+    .clay-nav-item-active {
+        color: var(--accent-contrast);
+        background-color: var(--accent);
+        border-color: color-mix(in srgb, var(--accent) 82%, var(--text));
+        box-shadow: var(--shadow-1);
+    }
+    .clay-nav-item-active:hover {
+        color: var(--accent-contrast);
+        background-color: var(--accent);
+        box-shadow: var(--shadow-1);
+    }
+    .clay-nav-icon {
+        display: inline-flex;
+        height: 1.125rem;
+        width: 1.125rem;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: center;
+    }
+    .clay-nav-item-active .clay-nav-icon {
+        color: var(--primary);
+    }
+
+    /* Overlay + dialog panel */
+    .clay-overlay {
+        background-color: rgb(5 8 14 / 0.55);
+        backdrop-filter: blur(5px);
+    }
+    .clay-dialog {
+        border-radius: var(--r-lg);
+        border: 1px solid var(--border);
+        background-color: var(--surface);
+        box-shadow: var(--shadow-3), var(--shadow-raised);
+    }
+
+    /* Tables: monospace micro-caps headers on surface-2, hairline rows, gold hover tint. */
+    table thead th {
+        background-color: var(--surface-2);
+        font-family: var(--font-mono);
+        font-size: var(--fs-xs);
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--text-muted);
+    }
+    table tbody tr:hover {
+        background-color: color-mix(in srgb, var(--primary) 6%, transparent);
+    }
+}
+
+@layer utilities {
+    /* Legacy helpers mapped to recipe tokens so every surface follows the active theme. */
+    .bg-white {
+        background-color: var(--surface);
+    }
+    .bg-white\/60 {
+        background-color: color-mix(in srgb, var(--surface) 60%, transparent);
+    }
+    .bg-white\/70 {
+        background-color: color-mix(in srgb, var(--surface) 70%, transparent);
+    }
+    .bg-white\/75 {
+        background-color: color-mix(in srgb, var(--surface) 75%, transparent);
+    }
+    .bg-white\/80 {
+        background-color: color-mix(in srgb, var(--surface) 80%, transparent);
+    }
+    .bg-white\/90 {
+        background-color: color-mix(in srgb, var(--surface) 90%, transparent);
+    }
+    .bg-white\/95 {
+        background-color: color-mix(in srgb, var(--surface) 95%, transparent);
+    }
+    /* Gold and navy are surface/accent colors; text uses the recipe-safe mix of ink. */
+    .text-primary {
+        color: color-mix(in srgb, var(--primary) 52%, var(--text));
+    }
+    .text-accent {
+        color: color-mix(in srgb, var(--accent) 62%, var(--text));
+    }
+    .hover\:bg-white:hover {
+        background-color: var(--surface);
+    }
+    .border-black\/5,
+    .border-black\/8,
+    .border-black\/10 {
+        border-color: color-mix(in srgb, var(--border) 85%, transparent);
+    }
+    .divide-black\/5 > :not(:last-child) {
+        border-color: color-mix(in srgb, var(--border) 85%, transparent);
+    }
+    .ring-black\/5 {
+        --tw-ring-color: color-mix(in srgb, var(--border) 85%, transparent);
+    }
+    .bg-black\/25 {
+        background-color: rgb(5 8 14 / 0.55);
+    }
+    .backdrop-blur-md {
+        --tw-backdrop-blur: blur(5px);
+    }
+
+    /* Modular 1.2 type scale overrides for legacy arbitrary pixel sizes. */
+    .text-\[10px\],
+    .text-\[11px\],
+    .text-\[12px\] {
+        font-size: var(--fs-xs);
+    }
+    .text-\[13px\] {
+        font-size: var(--fs-sm);
+    }
+    .text-\[14px\],
+    .text-\[15px\],
+    .text-\[16px\] {
+        font-size: var(--fs-base);
+    }
+    .text-\[17px\],
+    .text-\[18px\] {
+        font-size: var(--fs-lg);
+    }
+    .text-\[20px\] {
+        font-size: var(--fs-xl);
+    }
+    .text-\[22px\],
+    .text-\[24px\],
+    .text-\[26px\],
+    .text-\[28px\] {
+        font-size: var(--fs-2xl);
+    }
+    .text-\[30px\],
+    .text-\[32px\],
+    .text-\[34px\],
+    .text-\[36px\] {
+        font-size: var(--fs-3xl);
+    }
+
+    /* Mechanical stepped motion duration override for legacy duration-* helpers. */
+    .duration-100,
+    .duration-150,
+    .duration-200,
+    .duration-300,
+    .duration-500,
+    .duration-700 {
+        transition-duration: var(--dur);
+    }
+
+    /* Mechanical stepped feedback: spinners tick in 8 frames, progress bars in 12. */
+    .animate-spin {
+        animation-timing-function: steps(8, end);
+    }
+    [role='progressbar'] {
+        transition-timing-function: steps(12, end);
     }
 }

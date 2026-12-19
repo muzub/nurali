@@ -20,7 +20,7 @@ export default function Error({ error }: Props) {
                     className="pointer-events-none absolute inset-0 bg-[radial-gradient(56rem_36rem_at_50%_-10%,rgba(15,122,79,0.10),transparent_60%)]"
                 />
 
-                <main className="animate-scale-in relative flex w-full max-w-md flex-col items-center gap-3 rounded-[28px] bg-white px-8 py-12 text-center shadow-float ring-1 ring-black/5">
+                <main className="animate-scale-in relative flex w-full max-w-md flex-col items-center gap-3 rounded-[var(--r-lg)] bg-white px-8 py-12 text-center shadow-float ring-1 ring-black/5">
                     <span className="font-display text-[56px] leading-none font-semibold tracking-[-0.04em] text-primary">
                         {error.status}
                     </span>

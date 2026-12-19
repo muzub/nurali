@@ -17,10 +17,10 @@ const PAD_TOP = 12;
 const PAD_BOTTOM = 10;
 const FALLBACK_WIDTH = 720;
 const MIN_BAR_WIDTH = 0.75;
-const RESPONSE_COLOR = '#0f7a4f';
-const CLICK_COLOR = '#0284c7';
-const GRID_COLOR = '#e5e5ea';
-const BASELINE_COLOR = '#d2d2d7';
+const RESPONSE_COLOR = 'var(--primary)';
+const CLICK_COLOR = 'var(--accent)';
+const GRID_COLOR = 'var(--border)';
+const BASELINE_COLOR = 'var(--text-muted)';
 
 interface Scale {
     max: number;
@@ -478,7 +478,7 @@ export default function ActivityChart({ timeSeries }: ActivityChartProps) {
                                         y={y + 3.5}
                                         textAnchor="end"
                                         fontSize={10.5}
-                                        fill="#6e6e73"
+                                        fill="var(--text-muted)"
                                         className="tabular-nums"
                                     >
                                         {formatCount(tick)}

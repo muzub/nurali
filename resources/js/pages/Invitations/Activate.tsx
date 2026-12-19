@@ -31,7 +31,7 @@ async function readJson(response: Response): Promise<unknown> {
     }
 }
 
-const cardClasses = 'rounded-[28px] border border-black/5 bg-white p-6 shadow-float sm:p-8';
+const cardClasses = 'rounded-[var(--r-lg)] border border-black/5 bg-white p-6 shadow-float sm:p-8';
 
 export default function Activate({ token }: ActivateProps) {
     const [loading, setLoading] = useState(true);

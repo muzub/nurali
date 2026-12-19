@@ -146,7 +146,7 @@ export const PUBLIC_THEMES: Record<MicrositeThemeStyle, PublicThemeTokens> = {
     minimal: {
         surfaceHex: '#ffffff',
         page: 'bg-canvas text-ink',
-        card: 'rounded-[26px] border border-black/5 bg-white shadow-card',
+        card: 'rounded-[var(--r-lg)] border border-black/5 bg-white shadow-card',
         panel: 'rounded-2xl border border-black/5 bg-black/[0.025]',
         heading: 'text-ink',
         body: 'text-ink/85',
@@ -160,7 +160,7 @@ export const PUBLIC_THEMES: Record<MicrositeThemeStyle, PublicThemeTokens> = {
     warm: {
         surfaceHex: '#fffdf9',
         page: 'bg-[#f7f1e7] text-[#2b2118]',
-        card: 'rounded-[26px] border border-[#e9dfd0] bg-[#fffdf9] shadow-[0_1px_2px_rgba(80,54,24,0.05),0_16px_40px_-24px_rgba(80,54,24,0.22)]',
+        card: 'rounded-[var(--r-lg)] border border-[#e9dfd0] bg-[#fffdf9] shadow-[0_1px_2px_rgba(80,54,24,0.05),0_16px_40px_-24px_rgba(80,54,24,0.22)]',
         panel: 'rounded-2xl border border-[#eadfce] bg-[#f9f3e9]',
         heading: 'text-[#2b2118]',
         body: 'text-[#3b2f24]',
@@ -175,7 +175,7 @@ export const PUBLIC_THEMES: Record<MicrositeThemeStyle, PublicThemeTokens> = {
         // Slightly lighter than the card so accent text stays readable on inset panels too.
         surfaceHex: '#25262b',
         page: 'bg-[#101114] text-white',
-        card: 'rounded-[26px] border border-white/10 bg-[#17181c] shadow-float',
+        card: 'rounded-[var(--r-lg)] border border-white/10 bg-[#17181c] shadow-float',
         panel: 'rounded-2xl border border-white/10 bg-white/[0.045]',
         heading: 'text-white',
         body: 'text-white/85',

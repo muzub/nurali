@@ -77,7 +77,7 @@ export default function ForgotPassword() {
                         <span className="font-display text-[17px] font-semibold tracking-[-0.02em]">Nuralink</span>
                     </div>
 
-                    <main className="animate-scale-in rounded-[28px] bg-white p-7 shadow-float ring-1 ring-black/5 sm:p-9">
+                    <main className="animate-scale-in rounded-[var(--r-lg)] bg-white p-7 shadow-float ring-1 ring-black/5 sm:p-9">
                         <h1 className="font-display text-[26px] leading-tight font-semibold tracking-[-0.025em]">
                             Lupa kata sandi?
                         </h1>

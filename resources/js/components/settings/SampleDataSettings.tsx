@@ -564,7 +564,7 @@ export default function SampleDataSettings({ status, canManage, timezone }: Samp
                         aria-describedby="sample-data-delete-description"
                         tabIndex={-1}
                         onKeyDown={handleDialogKeyDown}
-                        className="animate-scale-in relative flex max-h-[92vh] w-full max-w-md flex-col gap-5 overflow-y-auto rounded-t-[28px] bg-white p-6 shadow-modal ring-1 ring-black/5 outline-none sm:rounded-[28px] sm:p-7"
+                        className="animate-scale-in relative flex max-h-[92vh] w-full max-w-md flex-col gap-5 overflow-y-auto rounded-t-[28px] bg-white p-6 shadow-modal ring-1 ring-black/5 outline-none sm:rounded-[var(--r-lg)] sm:p-7"
                     >
                         <div className="flex items-start gap-3.5">
                             <span

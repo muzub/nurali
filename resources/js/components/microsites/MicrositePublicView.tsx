@@ -154,7 +154,7 @@ function ProfileAvatar({
                 loading="lazy"
                 referrerPolicy="no-referrer"
                 onError={() => setFailed(true)}
-                className="h-20 w-20 shrink-0 rounded-[26px] object-cover shadow-float ring-1 ring-black/10 sm:h-24 sm:w-24"
+                className="h-20 w-20 shrink-0 rounded-[var(--r-lg)] object-cover shadow-float ring-1 ring-black/10 sm:h-24 sm:w-24"
             />
         );
     }
@@ -162,7 +162,7 @@ function ProfileAvatar({
     return (
         <span
             aria-hidden="true"
-            className="flex h-20 w-20 shrink-0 items-center justify-center rounded-[26px] font-display text-[26px] font-semibold tracking-[-0.02em] shadow-float ring-1 ring-black/10 sm:h-24 sm:w-24 sm:text-[30px]"
+            className="flex h-20 w-20 shrink-0 items-center justify-center rounded-[var(--r-lg)] font-display text-[26px] font-semibold tracking-[-0.02em] shadow-float ring-1 ring-black/10 sm:h-24 sm:w-24 sm:text-[30px]"
             style={{ backgroundColor: accent, color: accentText }}
         >
             {initialsFor(name, fallback)}
@@ -209,7 +209,7 @@ function HeroBlockView({ block, theme }: { block: MicrositeHeroBlock; theme: Vie
         return (
             <section
                 aria-label={title || 'Hero'}
-                className="relative isolate overflow-hidden rounded-[28px] bg-[#101114] shadow-card"
+                className="relative isolate overflow-hidden rounded-[var(--r-lg)] bg-[#101114] shadow-card"
             >
                 <img
                     src={imageUrl}
@@ -262,7 +262,7 @@ function HeroBlockView({ block, theme }: { block: MicrositeHeroBlock; theme: Vie
     return (
         <section
             aria-label={title || 'Hero'}
-            className="relative isolate overflow-hidden rounded-[28px] shadow-card"
+            className="relative isolate overflow-hidden rounded-[var(--r-lg)] shadow-card"
             style={{ background: heroGradient(accent, style, textColor), color: textColor }}
         >
             <div

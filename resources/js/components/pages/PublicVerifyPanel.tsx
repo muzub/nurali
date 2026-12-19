@@ -156,7 +156,7 @@ export default function PublicVerifyPanel({ slug }: PublicVerifyPanelProps) {
     return (
         <section
             aria-label="Verifikasi receipt dan tiket"
-            className="rounded-[28px] border border-black/5 bg-white p-6 shadow-float sm:p-8"
+            className="rounded-[var(--r-lg)] border border-black/5 bg-white p-6 shadow-float sm:p-8"
         >
             <div className="flex items-start gap-3">
                 <span

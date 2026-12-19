@@ -404,7 +404,7 @@ export default function Public({ slug }: SharedReportPublicProps) {
                     ) : meta !== null ? (
                         <section
                             aria-labelledby="shared-report-access-heading"
-                            className="animate-scale-in mx-auto flex w-full max-w-xl flex-col gap-5 rounded-[28px] border border-black/5 bg-white p-6 shadow-float sm:p-8"
+                            className="animate-scale-in mx-auto flex w-full max-w-xl flex-col gap-5 rounded-[var(--r-lg)] border border-black/5 bg-white p-6 shadow-float sm:p-8"
                         >
                             <div className="flex items-start gap-3">
                                 <span
@@ -594,7 +594,7 @@ function StatusCard({
     onRetry?: () => void;
 }) {
     return (
-        <section className="animate-scale-in mx-auto flex w-full max-w-xl flex-col items-center gap-3 rounded-[28px] border border-black/5 bg-white p-8 text-center shadow-float sm:p-10">
+        <section className="animate-scale-in mx-auto flex w-full max-w-xl flex-col items-center gap-3 rounded-[var(--r-lg)] border border-black/5 bg-white p-8 text-center shadow-float sm:p-10">
             <span
                 aria-hidden="true"
                 className={`flex h-14 w-14 items-center justify-center rounded-full ring-1 ${
@@ -658,7 +658,7 @@ function LoadingSkeleton() {
 
             <div
                 aria-hidden="true"
-                className="animate-pulse rounded-[28px] border border-black/5 bg-white p-6 shadow-card sm:p-8"
+                className="animate-pulse rounded-[var(--r-lg)] border border-black/5 bg-white p-6 shadow-card sm:p-8"
             >
                 <div className="flex flex-wrap gap-2">
                     <div className="h-6 w-32 rounded-full bg-black/[0.05]" />
@@ -724,7 +724,7 @@ function ReportView({ report, meta, slug, exporting, exportError, onExport }: Re
 
     return (
         <div className="animate-fade-up flex flex-col gap-5">
-            <header className="flex flex-col gap-3 rounded-[28px] border border-black/5 bg-white p-6 shadow-float sm:p-8">
+            <header className="flex flex-col gap-3 rounded-[var(--r-lg)] border border-black/5 bg-white p-6 shadow-float sm:p-8">
                 <div className="flex flex-wrap items-center gap-2">
                     <Badge tone="primary">Laporan bersama</Badge>
                     <code className="rounded-md bg-black/[0.05] px-2 py-0.5 font-mono text-[11px] text-ink/75">

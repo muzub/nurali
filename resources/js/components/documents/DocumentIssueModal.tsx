@@ -790,7 +790,7 @@ export default function DocumentIssueModal({
                 aria-labelledby="document-issue-title"
                 tabIndex={-1}
                 onKeyDown={handleDialogKeyDown}
-                className="animate-scale-in relative flex h-full w-full max-w-6xl flex-col overflow-hidden border border-black/5 bg-canvas shadow-modal outline-none sm:h-[92vh] sm:rounded-[28px]"
+                className="animate-scale-in relative flex h-full w-full max-w-6xl flex-col overflow-hidden border border-black/5 bg-canvas shadow-modal outline-none sm:h-[92vh] sm:rounded-[var(--r-lg)]"
             >
                 <header className="flex shrink-0 flex-wrap items-start justify-between gap-3 border-b border-black/5 bg-white/85 px-4 py-4 backdrop-blur-xl sm:px-6">
                     <div className="min-w-0">
