@@ -242,6 +242,32 @@ docker compose --env-file .env.production start app
 
 Untuk restore ke volume baru, jalankan `db` saja, pastikan database `nuralink` ada, lalu restore sebelum `app` start. Jangan jalankan `down -v` sebelum backup terverifikasi.
 
+### Manifest backup bertanda tangan (integritas artefak)
+
+Nuralink menyediakan CLI operator untuk membuat manifest backup kanonik bertanda tangan HMAC-SHA256 dan memverifikasinya sebelum restore:
+
+```bash
+# Kunci aktif minimal 32 byte (hex:, base64:, atau raw) — simpan di secret manager, jangan di repo.
+export TAUTAN_BACKUP_MANIFEST_SIGNING_KEY='base64:<32+ byte key>'
+# Opsional untuk rotasi kunci (previous keys dipisah koma + deadline RFC3339):
+# export TAUTAN_BACKUP_MANIFEST_SIGNING_PREVIOUS_KEYS='hex:<old key>'
+# export TAUTAN_BACKUP_MANIFEST_SIGNING_PREVIOUS_UNTIL='2027-01-31T00:00:00Z'
+
+# Tanda tangani manifest produksi (output eksklusif; gagal bila file sudah ada):
+docker compose --env-file .env.production exec -T app \
+  ./nuralink backup-manifest --input /tmp/manifest.json \
+  --output /backups/manifest.signed.json --signature-output /backups/manifest.sig --production
+
+# Verifikasi sebelum restore (default production; gunakan --production false untuk non-produksi):
+docker compose --env-file .env.production exec -T app \
+  ./nuralink backup-verify --manifest /backups/manifest.signed.json \
+  --signature /backups/manifest.sig --target-deployment prod-dr
+```
+
+- Manifest (`schema_version=1`) memuat sumber, snapshot database (SHA-256/ukuran/WAL LSN), inventori objek berversi, konsistensi, retensi (`retain_days`, immutable, encryption at rest), dan RPO/RTO. Validasi production menolak environment `development`/`test` dan mewajibkan WAL start/stop + enkripsi objek; jendela retensi `created_at <= now < created_at + retain_days` (batas akhir eksklusif).
+- File ditulis eksklusif (mode 0600 di Unix, direktori baru 0700), tidak pernah menimpa artefak yang sudah ada; kegagalan sidecar signature menghapus output kanonik baru. Canonical JSON + checksum SHA-256 + signature hex HMAC-SHA256 (kunci ≥32 byte) memastikan integritas byte-per-byte.
+- Varian `_FILE` (mis. `TAUTAN_BACKUP_MANIFEST_SIGNING_KEY_FILE`) dibaca lebih dulu dan tidak fallback ke env biasa; isi file di-strip LF lalu CR dan wajib minimal 32 byte setelah decode. Previous keys membutuhkan deadline rotasi yang belum lewat.
+- `--target-deployment` hanya diizinkan pada production, harus berbeda dari `source.deployment`, dan saat ini menghasilkan ringkasan rencana restore (`restore_plan=ready ...`) tanpa membaca storage target nyata.
 ## 10. Logging dan monitoring
 
 - Default `LOG_CHANNEL=stderr`, `LOG_LEVEL=info`: log keluar ke stderr container dan ditangkap Docker logging driver. Lihat dengan `docker compose --env-file .env.production logs -f app`.
