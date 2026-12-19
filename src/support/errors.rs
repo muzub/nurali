@@ -141,6 +141,33 @@ pub enum AppError {
     #[error("The code is invalid or expired")]
     #[status(403)]
     InvalidCode,
+    #[error("stage tag catalog changed")]
+    #[status(409)]
+    StageTagConflict,
+    #[error("tag name is already in use")]
+    #[status(409)]
+    TagNameInUse,
+    #[error("tag is in use")]
+    #[status(409)]
+    TagInUse,
+    #[error("Stage tag not found")]
+    #[status(404)]
+    StageTagNotFound,
+    #[error("invalid stage tag request")]
+    #[status(400)]
+    StageTagBadRequest,
+    #[error("invalid stage tag")]
+    #[status(422)]
+    InvalidStageTag,
+    #[error("Stage tags are temporarily unavailable")]
+    #[status(503)]
+    StageTagsUnavailable,
+    #[error("Request not found or link expired")]
+    #[status(404)]
+    TrackingNotFound,
+    #[error("Request tracking is temporarily unavailable")]
+    #[status(503)]
+    TrackingUnavailable,
     #[error("Page not found.")]
     #[status(404)]
     PageNotFound,
@@ -472,6 +499,14 @@ impl AppError {
             Self::LookupUnavailable | Self::LookupOtpUnavailable | Self::LookupOtpTemporary => "LOOKUP_UNAVAILABLE",
             Self::LookupAuthRequired => "LOOKUP_AUTH_REQUIRED",
             Self::InvalidCode => "INVALID_CODE",
+            Self::StageTagConflict => "STAGE_TAG_CONFLICT",
+            Self::TagNameInUse => "TAG_NAME_IN_USE",
+            Self::TagInUse => "TAG_IN_USE",
+            Self::StageTagNotFound => "STAGE_TAG_NOT_FOUND",
+            Self::StageTagBadRequest | Self::InvalidStageTag => "INVALID_STAGE_TAG",
+            Self::StageTagsUnavailable => "STAGE_TAGS_UNAVAILABLE",
+            Self::TrackingNotFound => "TRACKING_NOT_FOUND",
+            Self::TrackingUnavailable => "TRACKING_UNAVAILABLE",
             Self::PageNotFound => "PAGE_NOT_FOUND",
             Self::MicrositeNotFound => "MICROSITE_NOT_FOUND",
             Self::ScheduleClosed => "SCHEDULE_CLOSED",

@@ -163,6 +163,8 @@ pub fn routes(route: &mut Router) {
     route.get("/auth/google/visitor/callback", visitor_auth::callback);
 
     route.get("/p/{slug}", public_pages::show);
+    route.get("/track/{slug}", public_pages::tracking);
+    route.get("/track/{slug}/{token}", public_pages::tracking_with_token);
     route.get("/m/{slug}", public_microsites::show);
     route.get("/shared-report/{slug}", shared_reports_public::show);
     route.get("/activate/{token}", invitations::activate);

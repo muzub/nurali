@@ -743,6 +743,14 @@ export default function Public({ slug }: PublicPageProps) {
                                         ) : null}
                                     </dl>
 
+                                    {submitted.tracking_token ? (
+                                        <a
+                                            href={`/track/${encodeURIComponent(slug)}/${encodeURIComponent(submitted.tracking_token)}`}
+                                            className={buttonClasses('secondary', 'sm')}
+                                        >
+                                            Lacak permintaan
+                                        </a>
+                                    ) : null}
                                     <Button type="button" variant="secondary" onClick={handleReset}>
                                         Isi lagi
                                     </Button>

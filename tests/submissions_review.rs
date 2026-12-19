@@ -183,7 +183,12 @@ async fn public_submit_validates_all_field_types_and_stores_answers(app: Applica
     assert_eq!(receipt["status_category"], "pending");
     assert!(receipt["submitted_at"].is_string());
     assert!(receipt.get("ticket_token").is_none());
-    assert!(receipt.get("tracking_token").is_none());
+    assert!(
+        receipt
+            .get("tracking_token")
+            .and_then(serde_json::Value::as_str)
+            .is_some_and(|token| token.starts_with("tr_"))
+    );
     let submission_id = receipt["submission_id"].as_str().expect("submission id");
     Uuid::parse_str(submission_id).expect("valid submission uuid");
     let receipt_number = receipt["receipt_number"].as_str().expect("receipt number");
@@ -404,7 +409,7 @@ async fn public_submit_idempotency_version_conflict_and_ticket_receipts(app: App
     no_ticket
         .assert_created()
         .assert_json_missing_path("receipt.ticket_token")
-        .assert_json_missing_path("receipt.tracking_token");
+        .assert_json_path_where("receipt.tracking_token", |token: String| token.starts_with("tr_"));
 
     Ok(())
 }

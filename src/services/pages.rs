@@ -19,6 +19,7 @@ use crate::dto::pages::{
 use crate::dto::shortlinks::AssetDto;
 use crate::services::master_data;
 use crate::services::notifications;
+use crate::services::tickets;
 use crate::services::visitor_sessions;
 use crate::services::workspace_settings;
 use crate::support::AppError;
@@ -215,6 +216,7 @@ struct ReplayRow {
     fingerprint: String,
     status: String,
     ticket_token: Option<String>,
+    tracking_hash: Option<String>,
     created_at: Timestamp,
 }
 
@@ -1953,6 +1955,7 @@ fn receipt_from_parts(
     submitted_at: Timestamp,
     status: &str,
     ticket_token: Option<String>,
+    tracking_token: Option<String>,
 ) -> ReceiptDto {
     ReceiptDto {
         submission_id,
@@ -1962,7 +1965,7 @@ fn receipt_from_parts(
         status_label: status_label(status),
         status_category: status_category(status),
         ticket_token: ticket_token.filter(|token| !token.is_empty()),
-        tracking_token: None,
+        tracking_token: tracking_token.filter(|token| !token.is_empty()),
     }
 }
 
@@ -1982,7 +1985,14 @@ fn generate_ticket_token() -> String {
     format!("tt_{payload}")
 }
 
-fn replay_response(existing: ReplayRow) -> SubmitResponseDto {
+fn replay_response(existing: ReplayRow, workspace_id: Uuid, asset_id: Uuid) -> SubmitResponseDto {
+    let tracking_token = existing
+        .tracking_hash
+        .as_deref()
+        .filter(|hash| !hash.is_empty())
+        .and_then(|_| {
+            tickets::request_tracking_token(workspace_id, asset_id, existing.id, &existing.receipt_number).ok()
+        });
     SubmitResponseDto {
         success: true,
         receipt: receipt_from_parts(
@@ -1991,13 +2001,14 @@ fn replay_response(existing: ReplayRow) -> SubmitResponseDto {
             existing.created_at,
             &existing.status,
             existing.ticket_token,
+            tracking_token,
         ),
     }
 }
 
 async fn find_replay(asset_id: Uuid, idempotency: &str) -> Result<Option<ReplayRow>, AppError> {
     let existing: Option<ReplayRow> = db::query!(
-        "SELECT id, receipt_number, fingerprint, status, ticket_token, created_at
+        "SELECT id, receipt_number, fingerprint, status, ticket_token, tracking_hash, created_at
          FROM submissions
          WHERE asset_id = {asset_id} AND idempotency_key = {idempotency}
          LIMIT 1"
@@ -2050,7 +2061,7 @@ pub async fn submit_page_with_visitor(
         && let Some(existing) = find_replay(asset_id, idempotency).await?
     {
         if existing.fingerprint == fingerprint {
-            return Ok(replay_response(existing));
+            return Ok(replay_response(existing, workspace_id, asset_id));
         }
         return Err(AppError::IdempotencyConflict);
     }
@@ -2086,16 +2097,19 @@ pub async fn submit_page_with_visitor(
     let user_agent = ctx.user_agent;
     let mut last_error = None;
     let mut inserted: Option<(String, Timestamp)> = None;
+    let mut inserted_tracking_token: Option<String> = None;
     for _ in 0..3 {
         let receipt_number = generate_receipt_number();
+        let tracking_token = tickets::request_tracking_token(workspace_id, asset_id, submission_id, &receipt_number)?;
+        let tracking_hash = tickets::hash_tracking_token(&tracking_token);
         let result = db::query!(
             "INSERT INTO submissions
              (id, workspace_id, project_id, asset_id, version, status, review_stage, review_revision, review_reason,
               receipt_number, idempotency_key, fingerprint, unique_key_value, answers, client_ip, user_agent,
-              ticket_token, ticket_hash, is_sample, created_at, updated_at)
+              ticket_token, ticket_hash, tracking_hash, is_sample, created_at, updated_at)
              VALUES ({submission_id}, {workspace_id}, {project_id}, {asset_id}, {version}, 'pending', 'received', 1, '',
                      {receipt_number}, {idempotency_value}, {fingerprint}, {unique_key_value}, {answers_json},
-                     {client_ip}, {user_agent}, {ticket_token}, {ticket_hash}, false, now(), now())
+                     {client_ip}, {user_agent}, {ticket_token}, {ticket_hash}, {tracking_hash}, false, now(), now())
              RETURNING created_at"
         )
         .insert_returning_as::<CreatedAtRow>()
@@ -2103,6 +2117,7 @@ pub async fn submit_page_with_visitor(
         match result {
             Ok(Some(row)) => {
                 inserted = Some((receipt_number, row.created_at));
+                inserted_tracking_token = Some(tracking_token);
                 break;
             }
             Ok(None) => {}
@@ -2111,7 +2126,7 @@ pub async fn submit_page_with_visitor(
                     && let Some(existing) = find_replay(asset_id, idempotency).await?
                 {
                     if existing.fingerprint == fingerprint {
-                        return Ok(replay_response(existing));
+                        return Ok(replay_response(existing, workspace_id, asset_id));
                     }
                     return Err(AppError::IdempotencyConflict);
                 }
@@ -2156,7 +2171,14 @@ pub async fn submit_page_with_visitor(
 
     Ok(SubmitResponseDto {
         success: true,
-        receipt: receipt_from_parts(submission_id, receipt_number, submitted_at, "pending", ticket_token),
+        receipt: receipt_from_parts(
+            submission_id,
+            receipt_number,
+            submitted_at,
+            "pending",
+            ticket_token,
+            inserted_tracking_token,
+        ),
     })
 }
 

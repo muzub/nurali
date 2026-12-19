@@ -8,7 +8,7 @@ use crate::http::handlers::api::{
     analytics, api_tokens, assets, audit, auth_security, backups, checkin, document_issuance, documents, google_auth,
     invitations, job_center, library, master_data, message_templates, microsites, notifications, operations, pages,
     projects, public_links, public_lookup, public_microsites, public_pages, public_reports, recycle_bin, report_grants,
-    reports, roles, sample_data, submissions, workspace_settings, workspace_users,
+    reports, roles, sample_data, submissions, tickets, workspace_settings, workspace_users,
 };
 
 pub fn routes(route: &mut Router) {
@@ -154,6 +154,12 @@ pub fn routes(route: &mut Router) {
         route.post("/assets/{asset}/reports/grants", report_grants::create);
         route.delete("/assets/{asset}/reports/grants/{grant_id}", report_grants::revoke);
 
+        route.get("/assets/{asset}/stage-tags", tickets::stage_tags_list);
+        route.post("/assets/{asset}/stage-tags", tickets::stage_tag_store);
+        route.get("/assets/{asset}/stage-tags/{tag_id}", tickets::stage_tag_show);
+        route.patch("/assets/{asset}/stage-tags/{tag_id}", tickets::stage_tag_update);
+        route.delete("/assets/{asset}/stage-tags/{tag_id}", tickets::stage_tag_destroy);
+
         route.get("/datasets", master_data::index);
         route.get("/datasets/page-links", master_data::page_links);
         route
@@ -217,6 +223,8 @@ pub fn routes(route: &mut Router) {
         .middleware(Authenticate::via::<ApiTokens>().optional());
     route.post("/public/pages/{slug}/lookup/otp", public_lookup::otp_start);
     route.post("/public/pages/{slug}/lookup/verify", public_lookup::otp_verify);
+    route.post("/public/pages/{slug}/track", tickets::public_track);
+    route.post("/public/pages/{slug}/track/recover", tickets::public_track_recover);
     route.get("/public/pages/{slug}/receipts/{receipt}", checkin::public_receipt);
     route.get("/public/pages/{slug}/tickets/{token}", checkin::public_ticket);
 
