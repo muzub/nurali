@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use laravel::config;
 use laravel::db;
 use laravel::rate_limit::{self, Limit};
@@ -7,11 +9,13 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 
 use crate::auth::{AuthUser, PERM_APPROVE, PERM_RESPONSES, PERM_SETTINGS};
+use crate::dto::notifications::EnqueueEmailInput;
+use crate::dto::pages::{FieldDto, SubmissionAnswerDto};
 use crate::dto::tickets::{
     PublicTrackRecoveryResponse, RequestTrackingDto, StageTagCatalogDto, StageTagDetailDto, StageTagDto,
     StageTagUpdateRequest, TrackingEventDto, TrackingStageDto,
 };
-use crate::services::{job_center, pages, workspace_settings};
+use crate::services::{job_center, message_templates, notifications, pages, workspace_settings};
 use crate::support::AppError;
 
 const STAGE_TAG_COLORS: &[&str] = &["amber", "blue", "emerald", "rose", "slate", "violet"];
@@ -58,7 +62,19 @@ struct PublicPageScopeRow {
     asset_id: Uuid,
     workspace_id: Uuid,
     title: String,
+    fields_snapshot: String,
     settings_snapshot: String,
+}
+
+#[derive(db::FromRow)]
+struct RecoverySubmissionRow {
+    id: Uuid,
+    receipt_number: String,
+    tracking_hash: Option<String>,
+    tracking_rotated_at: Option<Timestamp>,
+    created_at: Timestamp,
+    anonymized_at: Option<Timestamp>,
+    answers: String,
 }
 
 #[derive(db::FromRow)]
@@ -541,16 +557,34 @@ pub fn hash_tracking_token(token: &str) -> String {
     hex::encode(Sha256::digest(token.as_bytes()))
 }
 
+fn tracking_payload(workspace_id: Uuid, asset_id: Uuid, submission_id: Uuid, rotated_at: Option<Timestamp>) -> String {
+    let base = format!("nuralink-request-tracking:v1:{workspace_id}:{asset_id}:{submission_id}");
+    match rotated_at {
+        Some(at) => format!("{base}:{}", at.format("%Y-%m-%dT%H:%M:%SZ")),
+        None => base,
+    }
+}
+
+pub fn request_tracking_token_with_rotation(
+    workspace_id: Uuid,
+    asset_id: Uuid,
+    submission_id: Uuid,
+    receipt_number: &str,
+    rotated_at: Option<Timestamp>,
+) -> Result<String, AppError> {
+    let key = signing_key()?;
+    let payload = tracking_payload(workspace_id, asset_id, submission_id, rotated_at);
+    let signature = job_center::base64_url_encode(&hmac_sha256(&key, payload.as_bytes()));
+    Ok(format!("tr_{receipt_number}.{signature}"))
+}
+
 pub fn request_tracking_token(
     workspace_id: Uuid,
     asset_id: Uuid,
     submission_id: Uuid,
     receipt_number: &str,
 ) -> Result<String, AppError> {
-    let key = signing_key()?;
-    let payload = format!("nuralink-request-tracking:v1:{workspace_id}:{asset_id}:{submission_id}");
-    let signature = job_center::base64_url_encode(&hmac_sha256(&key, payload.as_bytes()));
-    Ok(format!("tr_{receipt_number}.{signature}"))
+    request_tracking_token_with_rotation(workspace_id, asset_id, submission_id, receipt_number, None)
 }
 
 async fn enforce_tracking_limit(key: &str, limit: Limit) -> Result<(), AppError> {
@@ -567,7 +601,8 @@ async fn find_public_page_scope(slug: &str) -> Result<Option<PublicPageScopeRow>
         return Ok(None);
     }
     let row: Option<PublicPageScopeRow> = db::query!(
-        "SELECT v.asset_id, a.workspace_id, v.title, v.settings_snapshot::text AS settings_snapshot
+        "SELECT v.asset_id, a.workspace_id, v.title, v.fields_snapshot::text AS fields_snapshot,
+                v.settings_snapshot::text AS settings_snapshot
          FROM asset_published_versions v
          JOIN assets a ON a.id = v.asset_id
          WHERE v.slug = {slug} AND v.status = 'active' AND a.deleted_at IS NULL AND a.type = 'page'
@@ -679,7 +714,13 @@ pub async fn track_request(slug: &str, token: &str, client_ip: &str) -> Result<R
     if now >= expiry {
         return Err(AppError::TrackingNotFound);
     }
-    let expected = request_tracking_token(workspace_id, asset_id, row.id, &row.receipt_number)?;
+    let expected = request_tracking_token_with_rotation(
+        workspace_id,
+        asset_id,
+        row.id,
+        &row.receipt_number,
+        row.tracking_rotated_at,
+    )?;
     if !constant_time_eq(&expected, token) || hash_tracking_token(token) != stored_hash {
         return Err(AppError::TrackingNotFound);
     }
@@ -760,7 +801,7 @@ pub async fn recover_tracking(
         Limit::per_minute(RECOVERY_RATE_LIMIT_PER_MINUTE),
     )
     .await?;
-    let Some(_page) = find_public_page_scope(slug).await? else {
+    let Some(page) = find_public_page_scope(slug).await? else {
         return Err(AppError::PageNotFound);
     };
     let reference = reference.trim();
@@ -769,6 +810,98 @@ pub async fn recover_tracking(
         return Err(AppError::InvalidBodyMessage(
             "Enter a reference and original contact".to_owned(),
         ));
+    }
+
+    let asset_id = page.asset_id;
+    let workspace_id = page.workspace_id;
+    let row: Option<RecoverySubmissionRow> = db::query!(
+        "SELECT id, receipt_number, tracking_hash, tracking_rotated_at, created_at, anonymized_at,
+                answers::text AS answers
+         FROM submissions
+         WHERE asset_id = {asset_id} AND workspace_id = {workspace_id}
+           AND lower(receipt_number) = lower({reference})
+         LIMIT 1"
+    )
+    .select_one_as::<RecoverySubmissionRow>()
+    .await
+    .map_err(|_| AppError::TrackingUnavailable)?;
+    let Some(row) = row else {
+        return Ok(PublicTrackRecoveryResponse { accepted: true });
+    };
+    if row.anonymized_at.is_some() || row.tracking_hash.as_deref().is_none_or(str::is_empty) {
+        return Ok(PublicTrackRecoveryResponse { accepted: true });
+    }
+    let now = laravel::now();
+    let now_ts = now.timestamp().as_second();
+    let base = row.tracking_rotated_at.unwrap_or(row.created_at);
+    if now_ts >= base.plus(TRACKING_LIFETIME_DAYS.days()).as_second() {
+        return Ok(PublicTrackRecoveryResponse { accepted: true });
+    }
+    if let Some(rotated) = row.tracking_rotated_at
+        && now_ts - rotated.as_second() < 300
+    {
+        return Ok(PublicTrackRecoveryResponse { accepted: true });
+    }
+
+    let fields: Vec<FieldDto> = serde_json::from_str(&page.fields_snapshot).unwrap_or_default();
+    let answers: BTreeMap<String, SubmissionAnswerDto> = serde_json::from_str(&row.answers).unwrap_or_default();
+    let mut destination: Option<String> = None;
+    for field in &fields {
+        if field.field_type != "email" {
+            continue;
+        }
+        let Some(answer) = answers.get(&field.id) else {
+            continue;
+        };
+        let Some(email) = answer.value.as_str().map(str::trim) else {
+            continue;
+        };
+        if email.eq_ignore_ascii_case(contact) && notifications::validate_email(email) {
+            destination = Some(email.to_owned());
+            break;
+        }
+    }
+    let Some(recipient) = destination else {
+        return Ok(PublicTrackRecoveryResponse { accepted: true });
+    };
+
+    let rotated_at = now.timestamp();
+    let new_token =
+        request_tracking_token_with_rotation(workspace_id, asset_id, row.id, &row.receipt_number, Some(rotated_at))?;
+    let new_hash = hash_tracking_token(&new_token);
+    let app_base = config().app.url.trim().trim_end_matches('/').to_owned();
+    let slug_trimmed = slug.trim();
+    let link = if app_base.starts_with("http://") || app_base.starts_with("https://") {
+        format!("{app_base}/track/{slug_trimmed}/{new_token}")
+    } else {
+        format!("/track/{slug_trimmed}/{new_token}")
+    };
+    let body_text = format!(
+        "Halo,\n\nBerikut tautan tracking terbaru untuk permintaan {} ({}):\n{}\n\nTautan ini berlaku selama 30 hari sejak dibuat. Jika Anda tidak meminta pemulihan tautan, abaikan email ini.",
+        page.title, row.receipt_number, link
+    );
+    let input = EnqueueEmailInput {
+        recipient,
+        subject: "Tautan tracking permintaan Anda".to_owned(),
+        body_html: message_templates::render_email_html(&body_text),
+        body_text: Some(body_text),
+        purpose: Some("tracking_recovery".to_owned()),
+    };
+    let submission_id = row.id;
+    let transaction: laravel::Result<()> = db::transaction(async |_| {
+        db::query!(
+            "UPDATE submissions
+             SET tracking_hash = {new_hash}, tracking_rotated_at = {rotated_at}
+             WHERE id = {submission_id} AND workspace_id = {workspace_id} AND asset_id = {asset_id}"
+        )
+        .update()
+        .await?;
+        notifications::enqueue_for_workspace(workspace_id, None, input).await?;
+        Ok(())
+    })
+    .await;
+    if let Err(error) = transaction {
+        tracing::warn!(%error, "tracking recovery rotation failed");
     }
     Ok(PublicTrackRecoveryResponse { accepted: true })
 }

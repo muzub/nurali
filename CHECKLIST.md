@@ -4,7 +4,7 @@ Status per **19 Desember 2026**.
 
 - Commit terakhir terverifikasi: `5fbe360` — *Add public request tracking tokens and stage tags core* (Slice 40; di atas `5b2015a` docs Slice 39, `ca98cad` smart paste dataset, `c947046` docs Slice 38, `7a1149e` binding/autofill UI, `94a5b6a` public lookup/OTP)
 - CI terakhir (self-hosted 4 runner): **run `50446764248` sukses** — Frontend (typecheck/lint/format/build) + Rust (fmt/clippy/test) 1m30s
-- CI docs terakhir: **run `50445241137` sukses** (docs-only Slice 39, 35s, tidak perlu deploy ulang; deploy hanya saat ada kode/migrasi/frontend/Docker baru)
+- CI docs terakhir: **run `50447146147` sukses** (docs-only Slice 40, 1m59s, tidak perlu deploy ulang; deploy hanya saat ada kode/migrasi/frontend/Docker baru)
 - Test suite: **587 passed, 0 failed** (68 target test; + `tests/tickets_tracking.rs` 3 test + `tests/pages_web.rs` 9 test + `tests/master_data_public_lookup.rs` 5 test + `tests/master_data_links.rs` 3 test + `tests/feature_gates.rs` 5 test); `cargo clippy --all-targets -- -D warnings` bersih, `cargo fmt --check` bersih
 - Frontend: `npm run types:check`, `npm run check` (197 file, 189 diperiksa), `npm run build` bersih
 - Migrasi: **47** (`migrate:fresh --seed` sukses; + `stage_tags` & kolom tracking)
@@ -144,6 +144,8 @@ Status per **19 Desember 2026**.
 
 - [~] **Slice 40 — Tickets Tracking Token & Stage Tags Core**: migrasi 109 (`stage_tags`, `asset_drafts.stage_tags_revision`, `submissions.tracking_hash/tracking_rotated_at/stage_tag_id`); API stage tags CRUD dengan revision lock/konflik/duplikat/warna/limit 64/in_use/permission + feature gate; token tracking deterministik di receipt + hash tersimpan + replay idempoten; `POST /public/pages/{slug}/track` dengan verifikasi penuh, expiry 30 hari, event + proyeksi tahap (done/current/upcoming/stopped) + decision; `POST /track/recover` respons generik 202 (rotasi nyata belum); UI publik `Tracking/Index` di `/track/{slug}[/{token}]` + tautan **Lacak permintaan** di receipt; test `tests/tickets_tracking.rs` 3 test; total **587 test / 68 target**; deploy dicatat di header. Belum: klarifikasi/diskusi/lampiran/rotasi token nyata/UI manajer stage tag.
 
+- [x] **Slice 41 — Request Tracking Recovery Rotation & Email Link**: `POST /track/recover` mencocokkan kontak dengan jawaban email snapshot halaman, rotasi `tracking_rotated_at` + `tracking_hash` + token signature ber-timestamp rotasi, enqueue email `tracking_recovery` berisi tautan `/track/{slug}/{token}` baru dalam transaksi, throttle 5 menit, respons generik 202 untuk kontak tidak cocok/ter-throttle, token lama langsung 404, expiry 30 hari; test `tests/tickets_tracking.rs` diperluas; total **587 test / 68 target**; deploy dicatat di header.
+
 ## 3. Ceklis per Domain Blueprint
 
 ### Phase 0 — Identity, Workspace, People
@@ -213,7 +215,7 @@ Status per **19 Desember 2026**.
 - [ ] `submission-signed-actions`
 - [x] `checkin-and-receipts` — receipt/ticket publik, check-in operator PIN + rate limit + approval policy, revoke tiket, UI check-in + verifikasi publik (tanpa timeline khusus/scanner kamera)
 - [ ] `demo-mode`
-- [~] `tickets-tracking` — token tracking publik (receipt + hash + replay), endpoint track/recover generik, proyeksi stage tags, CRUD API stage tags, halaman `/track/{slug}[/{token}]` selesai (Slice 40); belum: klarifikasi/diskusi, lampiran pesan, rotasi token recovery nyata, UI manajer stage tag/assignment
+- [~] `tickets-tracking` — token tracking publik (receipt + hash + replay), endpoint track/recover dengan rotasi token + email tautan baru, proyeksi stage tags, CRUD API stage tags, halaman `/track/{slug}[/{token}]` selesai (Slice 40–41); belum: klarifikasi/diskusi, lampiran pesan, UI manajer stage tag/assignment
 - [ ] `tickets-clarification`
 - [ ] `tickets-clarification-replies`
 - [ ] `tickets-discussion`
