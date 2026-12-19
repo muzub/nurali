@@ -137,6 +137,25 @@ export interface PageAbilities {
     publish: boolean;
 }
 
+export interface ReadinessIssue {
+    code: string;
+    severity: string;
+    message: string;
+    field_id?: string | null;
+    block_id?: string | null;
+    resource_type?: string | null;
+    resource_id?: string | null;
+    fix_target: string;
+}
+
+export interface ReadinessReport {
+    revision: number;
+    status: string;
+    fingerprint: string;
+    checked_at: string;
+    issues: ReadinessIssue[];
+}
+
 export interface StageTag {
     id: string;
     name: string;

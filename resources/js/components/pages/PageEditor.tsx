@@ -2,6 +2,7 @@ import { router, useForm } from '@inertiajs/react';
 import { useEffect, useState, type FormEvent } from 'react';
 
 import { formatDate } from '../../lib/format';
+import { checkPageReadiness } from '../../lib/pageReadiness';
 import { sharedReportPublicPath } from '../../lib/sharedReport';
 import {
     PAGE_REVISION_CONFLICT_MESSAGE,
@@ -15,12 +16,13 @@ import {
     type PageEditorErrors,
     type PageEditorFormValues,
 } from '../../schemas/pages';
-import type { Dataset, PageAbilities, PageDetail, StageTagCatalog } from '../../types';
+import type { Dataset, PageAbilities, PageDetail, ReadinessIssue, ReadinessReport, StageTagCatalog } from '../../types';
 import Badge from '../ui/Badge';
 import Button, { buttonClasses } from '../ui/Button';
 import { TextareaField, TextField } from '../ui/Field';
 import DeletePageDialog from './DeletePageDialog';
 import PageFieldsBuilder from './PageFieldsBuilder';
+import PageReadinessPanel from './PageReadinessPanel';
 import PageSettingsPanel from './PageSettingsPanel';
 import PageStatusBadge from './PageStatusBadge';
 import StageTagManager from './StageTagManager';
@@ -58,12 +60,19 @@ export default function PageEditor({
     const [busyAction, setBusyAction] = useState<'saving-publish' | 'publishing' | 'deactivating' | null>(null);
     const [confirmingDeactivate, setConfirmingDeactivate] = useState(false);
     const [confirmingDelete, setConfirmingDelete] = useState(false);
+    const [readiness, setReadiness] = useState<ReadinessReport | null>(null);
+    const [readinessError, setReadinessError] = useState<string | null>(null);
+    const [readinessChecking, setReadinessChecking] = useState(false);
+    const [readinessVisible, setReadinessVisible] = useState(false);
 
     useEffect(() => {
         setClientErrors({});
         setPublishErrors({});
         setPublishConflict(false);
         setActionError(null);
+        setReadiness(null);
+        setReadinessError(null);
+        setReadinessVisible(false);
     }, [form.data]);
 
     const idPrefix = `page-editor-${asset.id}`;
@@ -129,6 +138,59 @@ export default function PageEditor({
     function handleFormSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         handleSave();
+    }
+
+    async function handleCheckReadiness(fingerprint?: string) {
+        if (!editable || readinessChecking) {
+            return;
+        }
+        setReadinessVisible(true);
+        if (busy) {
+            return;
+        }
+        if (form.isDirty) {
+            setReadiness(null);
+            setReadinessError('Simpan draft terlebih dahulu sebelum memeriksa kesiapan.');
+            return;
+        }
+        setReadinessChecking(true);
+        setReadinessError(null);
+        try {
+            const report = await checkPageReadiness(asset.id, draft.revision, fingerprint);
+            setReadiness(report);
+        } catch (cause) {
+            setReadiness(null);
+            setReadinessError(cause instanceof Error ? cause.message : 'Kesiapan halaman gagal diperiksa. Coba lagi.');
+        } finally {
+            setReadinessChecking(false);
+        }
+    }
+
+    function handleFocusReadinessIssue(issue: ReadinessIssue) {
+        if (issue.field_id) {
+            const index = form.data.fields.findIndex((field) => field.id.trim() === issue.field_id);
+            if (index >= 0) {
+                const element = document.getElementById(`page-field-${index}-label`);
+                if (element) {
+                    element.scrollIntoView({ block: 'center' });
+                    element.focus();
+                    return;
+                }
+            }
+        }
+        const targetId =
+            issue.fix_target === 'settings'
+                ? 'page-setting-collect-responses'
+                : issue.fix_target === 'fields'
+                  ? 'page-add-field-type'
+                  : 'page-editor-readiness-panel';
+        const target = document.getElementById(targetId);
+        if (target) {
+            target.scrollIntoView({ block: 'center' });
+            if (target instanceof HTMLElement) {
+                target.focus();
+            }
+        }
     }
 
     function handlePublish() {
@@ -348,6 +410,16 @@ export default function PageEditor({
                 ) : null}
             </section>
 
+            {readinessVisible || readiness !== null || readinessChecking || readinessError ? (
+                <PageReadinessPanel
+                    report={readiness}
+                    checking={readinessChecking}
+                    error={readinessError}
+                    onCheckAgain={() => handleCheckReadiness(readiness?.fingerprint)}
+                    onFocusIssue={handleFocusReadinessIssue}
+                />
+            ) : null}
+
             <form onSubmit={handleFormSubmit} noValidate className="flex flex-col gap-4">
                 <PageSection title="Metadata" description="Judul, slug, dan deskripsi halaman.">
                     <div className="flex flex-col gap-4">
@@ -429,6 +501,16 @@ export default function PageEditor({
                         {editable ? (
                             <Button type="submit" disabled={busy}>
                                 {form.processing ? 'Menyimpan…' : 'Simpan draft'}
+                            </Button>
+                        ) : null}
+                        {editable ? (
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                onClick={() => handleCheckReadiness()}
+                                disabled={busy || readinessChecking}
+                            >
+                                {readinessChecking ? 'Memeriksa kesiapan…' : 'Periksa kesiapan'}
                             </Button>
                         ) : null}
                         {canPublish ? (

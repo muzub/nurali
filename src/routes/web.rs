@@ -100,6 +100,7 @@ pub fn routes(route: &mut Router) {
         route.put("/pages/{page}/draft", pages::update_draft);
         route.post("/pages/{page}/publish", pages::publish);
         route.post("/pages/{page}/deactivate", pages::deactivate);
+        route.post("/pages/{page}/readiness", pages::readiness);
         route.post("/pages/{page}/stage-tags", pages::create_stage_tag);
         route.patch("/pages/{page}/stage-tags/{tag}", pages::update_stage_tag);
         route.delete("/pages/{page}/stage-tags/{tag}", pages::delete_stage_tag);

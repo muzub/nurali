@@ -102,6 +102,8 @@ export type {
     PublicPage,
     PublicPageSettings,
     PublicReply,
+    ReadinessIssue,
+    ReadinessReport,
     ReviewCriterion,
     SharedReportSettings,
     SharedReportSettingsInput,

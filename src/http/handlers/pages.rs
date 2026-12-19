@@ -5,11 +5,13 @@ use laravel::prelude::*;
 
 use crate::auth::{AuthUser, PERM_APPROVE, PERM_RESPONSES, PERM_SETTINGS, Principal};
 use crate::dto::master_data::{CreateDatasetInput, CreateDatasetRequest, DatasetDto};
+use crate::dto::page_readiness::PageReadinessRequest;
 use crate::dto::pages::{CreatePageRequest, PageDetailDto, UpdatePageDraftRequest};
 use crate::dto::projects::ListProjectsInput;
 use crate::dto::tickets::{StageTagCatalogDto, StageTagUpdateRequest};
 use crate::http::handlers::master_data_support::decode_json;
 use crate::services::master_data;
+use crate::services::page_readiness as readiness_service;
 use crate::services::pages as page_service;
 use crate::services::projects as project_service;
 use crate::services::tickets as ticket_service;
@@ -157,6 +159,24 @@ pub async fn create_lookup_dataset(
     let detail = master_data::create_dataset(&auth, CreateDatasetInput::from(request)).await?;
 
     Ok(Json(detail.dataset).with_header("cache-control", "private, no-store"))
+}
+
+const READINESS_MAX_BODY_BYTES: usize = 64 * 1024;
+
+pub async fn readiness(
+    Authenticated(principal): Authenticated<Principal>,
+    Params(page): Params<String>,
+    body: Bytes,
+) -> laravel::Result<Response> {
+    let page_id = parse_uuid(&page).map_err(|_| AppError::InvalidInput("Invalid asset identifier".to_owned()))?;
+    let auth = principal.auth_user();
+    if body.is_empty() || body.len() > READINESS_MAX_BODY_BYTES {
+        return Err(AppError::InvalidInput("Save the draft and provide its current revision".to_owned()).into());
+    }
+    let request: PageReadinessRequest = serde_json::from_slice(body.as_ref())
+        .map_err(|_| AppError::InvalidInput("Save the draft and provide its current revision".to_owned()))?;
+    let report = readiness_service::check_readiness(&auth, page_id, request).await?;
+    Ok(Json(report).with_header("cache-control", "private, no-store"))
 }
 
 pub async fn store(Authenticated(principal): Authenticated<Principal>, body: Bytes) -> laravel::Result<Redirect> {

@@ -1,13 +1,15 @@
 mod support;
 
-use app::seeders::{DEMO_API_TOKEN, DEMO_PROJECT_PRODI_ID, DEMO_WORKSPACE_ID};
+use app::seeders::{DEMO_ADMIN_ID, DEMO_API_TOKEN, DEMO_PROJECT_PRODI_ID, DEMO_WORKSPACE_ID};
 use app::services::page_readiness::{catalog_number_key, catalog_number_valid, validate_catalog_block};
 use laravel::db;
 use laravel::str::Uuid;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
 use serde_json::{Value, json};
-use support::{create_api_token, create_member, create_page_api, create_role, demo_id, seed_demo, set_feature_enabled};
+use support::{
+    create_api_token, create_member, create_page_api, create_role, demo_id, principal, seed_demo, set_feature_enabled,
+};
 
 fn ts(raw: &str) -> Timestamp {
     raw.parse::<Timestamp>().expect("valid timestamp")
@@ -374,6 +376,98 @@ async fn readiness_reports_blockers_for_empty_invalid_protected_missing_dataset_
     assert!(!validate_catalog_block("1000"));
     assert!(validate_catalog_block("12"));
     assert!(validate_catalog_block(""));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn web_readiness_route_uses_session_permissions_and_revision_checks(app: Application) -> laravel::Result<()> {
+    seed_demo(&app).await;
+    app.travel_to(ts("2026-06-01T00:00:00Z"));
+    let workspace_id = demo_id(DEMO_WORKSPACE_ID);
+    let prodi = demo_id(DEMO_PROJECT_PRODI_ID);
+    let admin = principal(DEMO_ADMIN_ID, DEMO_WORKSPACE_ID).await;
+    create_role(
+        workspace_id,
+        "readiness_web_viewer",
+        "Readiness Web Viewer",
+        &["responses"],
+    )
+    .await?;
+    let viewer = create_member(
+        workspace_id,
+        "readiness.web@example.test",
+        "Web Viewer",
+        "readiness_web_viewer",
+        &[prodi],
+    )
+    .await?;
+    let created = create_page_api(
+        &app,
+        DEMO_API_TOKEN,
+        json!({
+            "project_id": DEMO_PROJECT_PRODI_ID,
+            "title": "Web Readiness Page",
+            "slug": "web-readiness-page",
+            "initial_draft": {
+                "fields": [{ "id": "nama", "type": "short", "label": "Nama" }]
+            }
+        }),
+    )
+    .await;
+    let asset_id = created["asset"]["id"].as_str().expect("asset id").to_owned();
+    let path = format!("/pages/{asset_id}/readiness");
+
+    let first = app
+        .post(&path)
+        .acting_as(&admin)
+        .json(json!({ "expectedRevision": 1 }))
+        .await;
+    first
+        .assert_ok()
+        .assert_header("cache-control", "private, no-store")
+        .assert_json_path("status", "ready")
+        .assert_json_path("revision", 1)
+        .assert_json_path("issues", json!([]));
+    let fingerprint = first.json()["fingerprint"].as_str().expect("fingerprint").to_owned();
+    app.post(&path)
+        .acting_as(&admin)
+        .json(json!({ "expectedRevision": 1, "fingerprint": fingerprint }))
+        .await
+        .assert_ok()
+        .assert_json_path("status", "ready");
+    app.post(&path)
+        .acting_as(&admin)
+        .json(json!({ "expectedRevision": 2 }))
+        .await
+        .assert_status(409)
+        .assert_json_path("code", "REVISION_CONFLICT");
+    app.post(&path)
+        .acting_as(&admin)
+        .json(json!({ "expectedRevision": 0 }))
+        .await
+        .assert_status(400)
+        .assert_json_path("code", "INVALID_INPUT");
+    app.post(&path)
+        .acting_as(&admin)
+        .header("accept", "application/json")
+        .header("content-type", "application/json")
+        .body("{")
+        .await
+        .assert_status(400)
+        .assert_json_path("code", "INVALID_INPUT");
+    app.post("/pages/not-a-uuid/readiness")
+        .acting_as(&admin)
+        .json(json!({ "expectedRevision": 1 }))
+        .await
+        .assert_status(400)
+        .assert_json_path("code", "INVALID_INPUT");
+    app.post(&path)
+        .acting_as(&viewer)
+        .json(json!({ "expectedRevision": 1 }))
+        .await
+        .assert_forbidden()
+        .assert_json_path("code", "FORBIDDEN");
 
     Ok(())
 }
