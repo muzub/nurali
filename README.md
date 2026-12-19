@@ -6,10 +6,10 @@ Implementasi berada di repo ini (folder `nurali`), yang sebelumnya hanya berisi 
 
 ## Status Saat Ini (19 Desember 2026)
 
-- **Commit produksi**: `cb34383` — *Enforce workspace feature gates and align master data permissions* (`main`, sudah di-push ke `https://github.com/muzub/nurali`; di atas `6449ce2` docs dan `ad41598` redesign UI Tactile Minimal).
-- **CI terakhir**: run `50437207639` **sukses** — Frontend (typecheck, lint/format, build) + Rust (fmt, clippy `-D warnings`, test) 1 menit 20 detik.
+- **Commit produksi**: `505b102` — *Enforce workspace feature gates and align master data permissions* (`main`, sudah di-push ke `https://github.com/muzub/nurali`; di atas `6449ce2` docs dan `ad41598` redesign UI Tactile Minimal).
+- **CI terakhir**: run `50438016638` **sukses** — Frontend (typecheck, lint/format, build) + Rust (fmt, clippy `-D warnings`, test) 1 menit 20 detik.
 - **Verifikasi lokal**: `cargo test` **574 passed, 0 failed** (65 target test), `cargo fmt --check` & `cargo clippy --all-targets -- -D warnings` bersih, `migrate:fresh --seed` **45 migrasi** sukses, `npm run types:check`, `npm run check` (193 file, 185 diperiksa), `npm run build` lulus.
-- **Deploy live**: `https://nurali.152.118.116.155.nip.io` — `/home/feb/nurali` HEAD `cb34383`; container `nurali-app-1` healthy, `nurali-db-1` healthy, `nurali-worker-1` running; `/up`, `/livez`, `/readyz`, `/api/v1/health`, `/api/v1/version` (`laravel-rust 0.4.0`) semuanya **200** via HTTPS (HTTP `:80` redirect 301). Backup sebelum deploy: `/home/feb/nurali-backups/nurali-pre-deploy-20261219-102422.sql.gz`. Data produksi/sample tidak dihapus atau di-reset.
+- **Deploy live**: `https://nurali.152.118.116.155.nip.io` — `/home/feb/nurali` HEAD `505b102`; container `nurali-app-1` healthy, `nurali-db-1` healthy, `nurali-worker-1` running; `/up`, `/livez`, `/readyz`, `/api/v1/health`, `/api/v1/version` (`laravel-rust 0.4.0`) semuanya **200** via HTTPS (HTTP `:80` redirect 301). Backup sebelum deploy: `/home/feb/nurali-backups/nurali-pre-deploy-20261219-103200.sql.gz`. Data produksi/sample tidak dihapus atau di-reset.
 - **UI aktif**: resep enam dimensi **Tactile Minimal × Soft Rounded (8/12px) × Royal Navy & Sun Gold × Crisp Smooth × Subtle × Plus Jakarta Sans + Tabular Mono** — lihat bagian *UI / Design System* dan `DESIGN_SYSTEM.md`.
 - **QA browser live**: login Super Admin (`admin@nuralink.test`, kredensial bootstrap server, tanpa reset password) → `/projects`, `/master-data`, `/settings/features`, `/pages` 200; shared props `features` memuat 13 flag efektif; tidak ada console error dan tidak ada horizontal overflow.
 - **Konfigurasi produksi yang sudah diterapkan di server 155 (19 Des 2026)**: `APP_URL=https://nurali.152.118.116.155.nip.io`, `CORS_ALLOWED_ORIGINS` mencakup origin HTTPS + HTTP host aktif (plus legacy), `METRICS_TOKEN` diisi acak 43 karakter (disimpan di `/home/feb/nurali/.metrics-token` mode 600; `/metrics` tanpa token `401`, dengan `Authorization: Bearer <token>` `200`), dan healthcheck container kini memakai host dari `APP_URL`/`localhost` (bukan hardcode domain legacy; override server memakai `Host: localhost`). **Yang masih butuh kredensial/user**: `MAIL_MAILER=resend` + `RESEND_API_KEY` (saat ini `log`), Google OAuth client ID/secret, routing `/api/*` gateway legacy `nurali.152.118.148.150.nip.io` (di luar server 155), dan regenerasi manual sertifikat custom CA sebelum 19 Des 2027.
@@ -529,7 +529,7 @@ npm run check              # 193 file diformat, 185 file lolos lint/type
 npm run build
 ```
 
-Status verifikasi terakhir (19 Des 2026, `cb34383`): seluruh perintah di atas lulus; CI `50437207639` sukses; `migrate:fresh --seed` 45 migrasi; 574 test / 65 target; QA browser live pasca-deploy untuk Projects, Master Data, Settings Features, dan Pages tanpa console error.
+Status verifikasi terakhir (19 Des 2026, `505b102`): seluruh perintah di atas lulus; CI `50438016638` sukses; `migrate:fresh --seed` 45 migrasi; 574 test / 65 target; QA browser live pasca-deploy untuk Projects, Master Data, Settings Features, dan Pages tanpa console error.
 
 ## Catatan Slice, Deviasi & Backlog Saat Ini
 
