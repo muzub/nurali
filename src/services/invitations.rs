@@ -9,12 +9,14 @@ use crate::dto::invitations::{
     AcceptInvitationRequest, AcceptInvitationResponse, CreateInvitationRequest, CreateInvitationResponse,
     InvitationAbilitiesDto, InvitationDto, InvitationListDto, PublicInvitationDto,
 };
-use crate::services::audit;
+use crate::dto::notifications::EnqueueEmailInput;
 use crate::services::workspace_users::{DEFAULT_USER_COLOR, can_assign_role, find_role_permissions};
+use crate::services::{audit, message_templates, notifications};
 use crate::support::AppError;
 
 pub const DEFAULT_INVITATION_ROLE: &str = "content_editor";
 pub const INVITATION_LIFETIME_HOURS: i64 = 24;
+pub const PURPOSE_INVITATION: &str = "invitation";
 
 const MAX_PASSWORD_BYTES: usize = 72;
 
@@ -84,6 +86,38 @@ pub fn generate_invitation_token() -> String {
 
 pub fn hash_invitation_token(token: &str) -> String {
     hex::encode(Sha256::digest(token.trim().as_bytes()))
+}
+
+async fn enqueue_invitation_email(auth: &AuthUser, invitation: &InvitationDto, token: &str, resent: bool) {
+    let recipient = invitation.email.trim().to_ascii_lowercase();
+    if !notifications::validate_email(&recipient) {
+        return;
+    }
+    let workspace_name = invitation.workspace_name.trim();
+    let role_name = invitation.role_name.trim();
+    let invited_by_name = invitation.invited_by_name.trim();
+    let inviter = if invited_by_name.is_empty() {
+        "Admin"
+    } else {
+        invited_by_name
+    };
+    let activation_url = notifications::absolute_app_url(&format!("/activate/{}", token.trim()));
+    let expires_at = invitation.expires_at.format("%Y-%m-%d %H:%M:%S UTC");
+    let subject_prefix = if resent { "Pengingat undangan" } else { "Undangan" };
+    let subject = notifications::sanitize_subject(&format!("{subject_prefix} bergabung dengan {workspace_name}"));
+    let body_text = format!(
+        "Halo,\n\n{inviter} mengundang Anda bergabung dengan workspace {workspace_name} sebagai {role_name}.\n\nAktifkan akun Anda melalui tautan berikut:\n{activation_url}\n\nUndangan berlaku sampai {expires_at}.\n\nJika Anda tidak merasa diundang, abaikan email ini."
+    );
+    let input = EnqueueEmailInput {
+        recipient,
+        subject,
+        body_html: message_templates::render_email_html(&body_text),
+        body_text: Some(body_text),
+        purpose: Some(PURPOSE_INVITATION.to_owned()),
+    };
+    if let Err(error) = notifications::enqueue_for_workspace(auth.workspace_id, Some(auth.id), input).await {
+        tracing::warn!(%error, "invitation email could not be enqueued");
+    }
 }
 
 pub async fn list_invitations(auth: &AuthUser) -> Result<InvitationListDto, AppError> {
@@ -201,6 +235,7 @@ pub async fn create_invitation(
         serde_json::json!({ "email": email, "role_id": role_id }),
     )
     .await;
+    enqueue_invitation_email(auth, &invitation, &token, false).await;
 
     Ok(CreateInvitationResponse { invitation, token })
 }
@@ -250,6 +285,7 @@ pub async fn resend_invitation(auth: &AuthUser, invitation_id: Uuid) -> Result<C
         serde_json::json!({}),
     )
     .await;
+    enqueue_invitation_email(auth, &invitation, &token, true).await;
 
     Ok(CreateInvitationResponse { invitation, token })
 }

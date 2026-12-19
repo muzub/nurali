@@ -829,3 +829,96 @@ async fn api_invitations_keep_default_role_and_archived_project_rules(app: Appli
     app.assert_database_count("workspace_invitations", 2).await;
     Ok(())
 }
+
+#[derive(db::FromRow)]
+struct InvitationOutboxRow {
+    recipient: String,
+    subject: String,
+    body_text: String,
+    purpose: String,
+}
+
+async fn invitation_outbox_rows(workspace_id: Uuid) -> laravel::Result<Vec<InvitationOutboxRow>> {
+    db::query!(
+        "SELECT recipient, subject, body_text, purpose FROM email_outbox
+         WHERE workspace_id = {workspace_id} AND purpose = 'invitation'
+         ORDER BY created_at ASC, id ASC"
+    )
+    .select_as::<InvitationOutboxRow>()
+    .await
+}
+
+#[laravel::test]
+async fn invitation_create_and_resend_enqueue_activation_emails(app: Application) -> laravel::Result<()> {
+    seed_demo(&app).await;
+    app.travel_to("2026-06-01T00:00:00Z".parse::<Timestamp>().expect("timestamp"));
+    let workspace_id = demo_id(DEMO_WORKSPACE_ID);
+    let created = create_invitation_api(
+        &app,
+        DEMO_API_TOKEN,
+        json!({ "email": "Invitee@Example.test", "role_id": "content_editor" }),
+    )
+    .await;
+    let token = created["token"].as_str().expect("token").to_owned();
+    let invitation_id = created["invitation"]["id"].as_str().expect("id").to_owned();
+
+    let rows = invitation_outbox_rows(workspace_id).await?;
+    assert_eq!(rows.len(), 1, "invitation creation should enqueue one email");
+    assert_eq!(rows[0].purpose, "invitation");
+    assert_eq!(rows[0].recipient, "invitee@example.test");
+    assert!(rows[0].subject.contains("Undangan"), "subject={}", rows[0].subject);
+    assert!(rows[0].subject.contains("PSB FEB UI"), "subject={}", rows[0].subject);
+    assert!(
+        rows[0].body_text.contains("Admin Nuralink"),
+        "body={}",
+        rows[0].body_text
+    );
+    assert!(
+        rows[0].body_text.contains("Content Editor"),
+        "body={}",
+        rows[0].body_text
+    );
+    assert!(
+        rows[0].body_text.contains(&format!("/activate/{token}")),
+        "body={}",
+        rows[0].body_text
+    );
+    assert!(
+        rows[0].body_text.contains("2026-06-02 00:00:00 UTC"),
+        "body={}",
+        rows[0].body_text
+    );
+
+    let resent = app
+        .post(format!("/api/v1/workspace/invitations/{invitation_id}/resend"))
+        .token(DEMO_API_TOKEN)
+        .await;
+    resent.assert_created();
+    let new_token = resent.json()["token"].as_str().expect("new token").to_owned();
+    let rows = invitation_outbox_rows(workspace_id).await?;
+    assert_eq!(rows.len(), 2, "resend should enqueue a replacement email");
+    assert!(
+        rows[1].subject.contains("Pengingat undangan"),
+        "subject={}",
+        rows[1].subject
+    );
+    assert!(
+        rows[1].body_text.contains(&format!("/activate/{new_token}")),
+        "body={}",
+        rows[1].body_text
+    );
+    assert!(
+        !rows[1].body_text.contains(&format!("/activate/{token}")),
+        "body={}",
+        rows[1].body_text
+    );
+
+    // Revoking a pending invitation does not enqueue another email.
+    app.delete(format!("/api/v1/workspace/invitations/{invitation_id}"))
+        .token(DEMO_API_TOKEN)
+        .await
+        .assert_ok();
+    assert_eq!(invitation_outbox_rows(workspace_id).await?.len(), 2);
+
+    Ok(())
+}
