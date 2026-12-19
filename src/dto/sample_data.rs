@@ -33,3 +33,15 @@ pub struct DeleteSampleDataRequest {
     #[serde(default)]
     pub acknowledge: bool,
 }
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct SampleResponsesStatsDto {
+    pub sample_count: i64,
+    pub can_purge: bool,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct PurgeSampleResponsesResultDto {
+    pub purged: i64,
+    pub message: String,
+}

@@ -423,6 +423,12 @@ Modul **People** melengkapi fondasi Phase 0: pengelolaan peran dan anggota works
 - **Test**: `governance_recycle_bin` 6 test (validasi policy + rewrite `purge_after` aset/dataset, soft delete permission/revisi/publik/audit, trash list visibility/filter/cursor/policy default, restore/purge + idempotensi + gate fitur/proyek archived, governance list module/filter/pagination/restore/purge dataset & aset + frasa, web `/recycle-bin` + `/trash/policy` + restore/purge + `DELETE /pages`); total 567 test, 45 migrasi.
 - **Belum termasuk**: item microsite di recycle bin (tabel `microsites` terpisah belum punya soft delete/kolom deleted_by/purge_after), background sweep auto-purge terjadwal (policy & `purge_after` sudah dihitung tapi belum ada scheduler pembersih), pembersihan file/media upload terkait saat purge, endpoint daftar policy terpisah (policy dikirim di list trash/recycle-bin), dan `deleted_name` saat ini berisi nama penghapus (sama dengan `deleted_by_name`).
 
+## Vertical Slice 32: Sample Responses Purge (Flagged `is_sample`)
+
+- **API**: `GET /api/v1/workspace/sample-responses/stats` (izin `responses`) → `{ sample_count, can_purge }` (menghitung submission workspace dengan `is_sample=true`); `POST /api/v1/workspace/sample-responses/purge` (izin `settings`) menghapus hanya submission `is_sample=true` dan `traffic_events` sample (`source='sample'` atau `ip_hash` prefix `sample-data-traffic:`) dalam workspace aktif, mengurangi `assets.views` per aset terdampak dengan batas minimum 0, mencatat audit `sample_responses_purged`, dan mengembalikan `{ purged, message: "{purged} sample responses successfully purged" }` (idempoten; `purged: 0` bila tidak ada). Data submission/traffic nyata dan workspace lain tidak tersentuh; registry sample data tetap dapat dihapus aman setelahnya.
+- **Test**: `sample_responses` 2 test (auth/permission `responses` vs `settings`, purge hanya baris sample + traffic sample, real submission/traffic tetap ada, decrement views clamp 0, idempotensi, audit, hapus sample data setelah purge); total 569 test, 45 migrasi.
+- **Belum termasuk**: sample workspace terpisah (open/return/refresh/delete workspace sampel + read-only middleware + banner) dan endpoint UI khusus purge respons sample (API sudah tersedia; UI Settings → Data Sample tetap menghapus seluruh sample data terdaftar).
+
 ## UI / Design System (Apple HIG)
 
 - **Referensi**: Apple Human Interface Guidelines (`https://developer.apple.com/design/human-interface-guidelines/`) — prinsip clarity, deference, depth; tipografi SF Pro/system stack dengan Inter fallback; palet netral `#f5f5f7`/`#1d1d1f`/`#6e6e73` + emerald `#0f7a4f` (kontras WCAG AA); permukaan `rounded-3xl` dengan hairline + soft ambient shadow; header frosted glass; tombol pill, input filled 44px, segmented tabs; modal sheet dengan backdrop blur; motion singkat yang menghormati `prefers-reduced-motion`.
@@ -489,7 +495,7 @@ curl.exe -X POST http://localhost:8000/api/v1/workspace/roles `
 ## Verifikasi
 
 ```powershell
-cargo test                 # 567 feature test (auth, bootstrap, projects, roles, workspace_users, invitations, workspace_settings, shortlinks, master_data, pages, submissions, reports, reports_sharing, message_templates, documents, document_issuance, document_docx, audit, api_tokens, library, google_auth, visitor_sessions, session_persistence, auth_security, sample_data, notifications, notifications_auto, notification_channels, checkin_receipts, response_insights, job_center, governance_recycle_bin, operations, backup_restore, microsites, hardening)
+cargo test                 # 569 feature test (auth, bootstrap, projects, roles, workspace_users, invitations, workspace_settings, shortlinks, master_data, pages, submissions, reports, reports_sharing, message_templates, documents, document_issuance, document_docx, audit, api_tokens, library, google_auth, visitor_sessions, session_persistence, auth_security, sample_data, sample_responses, notifications, notifications_auto, notification_channels, checkin_receipts, response_insights, job_center, governance_recycle_bin, operations, backup_restore, microsites, hardening)
 cargo clippy --all-targets
 cargo fmt --check
 npm run types:check

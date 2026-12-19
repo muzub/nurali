@@ -61,6 +61,8 @@ pub fn routes(route: &mut Router) {
         route.get("/workspace/sample-data", sample_data::show);
         route.post("/workspace/sample-data/generate", sample_data::generate);
         route.post("/workspace/sample-data/delete", sample_data::destroy);
+        route.get("/workspace/sample-responses/stats", sample_data::sample_responses_stats);
+        route.post("/workspace/sample-responses/purge", sample_data::purge_sample_responses);
         route.get("/workspace/features", workspace_settings::features);
         route.patch("/workspace/features/{key}", workspace_settings::update_feature);
         route.get("/workspace/message-templates", message_templates::index);

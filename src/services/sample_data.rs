@@ -7,10 +7,12 @@ use laravel::time::Timestamp;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
-use crate::auth::{AuthUser, PERM_SETTINGS, ROLE_ADMIN, ROLE_SUPER_ADMIN};
+use crate::auth::{AuthUser, PERM_RESPONSES, PERM_SETTINGS, ROLE_ADMIN, ROLE_SUPER_ADMIN};
 use crate::dto::documents::{DocumentBlockDto, DocumentTemplateDto, DocumentTemplateInput, FieldRowDto};
 use crate::dto::pages::{ChoiceDto, FieldDto, SubmissionAnswerDto};
-use crate::dto::sample_data::{DeleteSampleDataResultDto, SampleDataStatusDto};
+use crate::dto::sample_data::{
+    DeleteSampleDataResultDto, PurgeSampleResponsesResultDto, SampleDataStatusDto, SampleResponsesStatsDto,
+};
 use crate::services::pages::{self, StoredPageSettings};
 use crate::services::shortlinks::{self, StoredLinkSettings};
 use crate::services::{audit, documents, library as library_service};
@@ -556,6 +558,86 @@ pub async fn status(auth: &AuthUser) -> Result<SampleDataStatusDto, AppError> {
         return Err(AppError::Forbidden);
     }
     build_status(auth.workspace_id).await
+}
+
+pub async fn sample_responses_stats(auth: &AuthUser) -> Result<SampleResponsesStatsDto, AppError> {
+    if !auth.has_permission(PERM_RESPONSES) {
+        return Err(AppError::Forbidden);
+    }
+    let workspace_id = auth.workspace_id;
+    let sample_count = db::query!(
+        "SELECT count(*) AS count FROM submissions WHERE workspace_id = {workspace_id} AND is_sample = true"
+    )
+    .scalar::<i64>()
+    .await?
+    .unwrap_or(0);
+    Ok(SampleResponsesStatsDto {
+        sample_count,
+        can_purge: sample_count > 0,
+    })
+}
+
+pub async fn purge_sample_responses(auth: &AuthUser) -> Result<PurgeSampleResponsesResultDto, AppError> {
+    if !auth.has_permission(PERM_SETTINGS) {
+        return Err(AppError::Forbidden);
+    }
+    let workspace_id = auth.workspace_id;
+    let purged = db::transaction(async |_| {
+        let purged = db::query!(
+            "SELECT count(*) AS count FROM submissions WHERE workspace_id = {workspace_id} AND is_sample = true"
+        )
+        .scalar::<i64>()
+        .await?
+        .unwrap_or(0);
+        db::query!("DELETE FROM submissions WHERE workspace_id = {workspace_id} AND is_sample = true")
+            .delete()
+            .await?;
+
+        let affected_assets = db::query!(
+            "SELECT asset_id, count(*)::bigint AS count
+             FROM traffic_events
+             WHERE workspace_id = {workspace_id}
+               AND (source = 'sample' OR ip_hash LIKE 'sample-data-traffic:%')
+             GROUP BY asset_id"
+        )
+        .select()
+        .await?;
+        for row in affected_assets {
+            let asset_id: Uuid = row.try_get("asset_id")?;
+            let removed: i64 = row.try_get("count")?;
+            db::query!(
+                "UPDATE assets SET views = GREATEST(views - {removed}, 0)
+                 WHERE id = {asset_id} AND workspace_id = {workspace_id}"
+            )
+            .update()
+            .await?;
+        }
+        db::query!(
+            "DELETE FROM traffic_events
+             WHERE workspace_id = {workspace_id}
+               AND (source = 'sample' OR ip_hash LIKE 'sample-data-traffic:%')"
+        )
+        .delete()
+        .await?;
+        if let Err(error) = audit::record_for(
+            auth,
+            "sample_responses_purged",
+            "workspace",
+            &workspace_id.to_string(),
+            json!({ "purged": purged }),
+        )
+        .await
+        {
+            tracing::warn!(%error, "sample response purge audit record failed");
+        }
+        Ok(purged)
+    })
+    .await
+    .map_err(AppError::from)?;
+    Ok(PurgeSampleResponsesResultDto {
+        purged,
+        message: format!("{purged} sample responses successfully purged"),
+    })
 }
 
 async fn load_registry_items(workspace_id: Uuid) -> Result<Vec<RegistryItemRow>, AppError> {

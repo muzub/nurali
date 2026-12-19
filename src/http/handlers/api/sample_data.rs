@@ -3,7 +3,9 @@ use laravel::axum::body::Bytes;
 use laravel::prelude::*;
 
 use crate::auth::Principal;
-use crate::dto::sample_data::{DeleteSampleDataResultDto, SampleDataStatusDto};
+use crate::dto::sample_data::{
+    DeleteSampleDataResultDto, PurgeSampleResponsesResultDto, SampleDataStatusDto, SampleResponsesStatsDto,
+};
 use crate::http::handlers::sample_data_support;
 use crate::services::sample_data as sample_data_service;
 use crate::support::AppError;
@@ -35,4 +37,18 @@ pub async fn destroy(
     }
 
     Ok(Json(sample_data_service::delete(&auth).await?))
+}
+
+pub async fn sample_responses_stats(
+    Authenticated(principal): Authenticated<Principal>,
+) -> laravel::Result<Json<SampleResponsesStatsDto>> {
+    let auth = principal.auth_user();
+    Ok(Json(sample_data_service::sample_responses_stats(&auth).await?))
+}
+
+pub async fn purge_sample_responses(
+    Authenticated(principal): Authenticated<Principal>,
+) -> laravel::Result<Json<PurgeSampleResponsesResultDto>> {
+    let auth = principal.auth_user();
+    Ok(Json(sample_data_service::purge_sample_responses(&auth).await?))
 }
