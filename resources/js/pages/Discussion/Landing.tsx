@@ -1,11 +1,12 @@
 import { Head } from '@inertiajs/react';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import { FieldShell, TextareaField } from '../../components/ui/Field';
 import { formatDateTime, formatFileSize } from '../../lib/format';
 import type {
+    DiscussionAttachment,
     PublicDiscussionActionResponse,
     PublicDiscussionAnswer,
     PublicDiscussionContext,
@@ -20,6 +21,9 @@ interface ApiErrorPayload {
     code?: unknown;
     message?: unknown;
 }
+
+const MAX_ATTACHMENTS = 5;
+const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 
 function newActionId(): string {
     if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -126,6 +130,9 @@ export default function DiscussionLanding({ token }: DiscussionLandingProps) {
     const [templateId, setTemplateId] = useState('');
     const [sending, setSending] = useState(false);
     const [actionError, setActionError] = useState<string | null>(null);
+    const [attachments, setAttachments] = useState<DiscussionAttachment[]>([]);
+    const [uploading, setUploading] = useState(false);
+    const [attachmentError, setAttachmentError] = useState<string | null>(null);
     const [loggingOut, setLoggingOut] = useState(false);
     const actionIdRef = useRef(newActionId());
 
@@ -203,6 +210,63 @@ export default function DiscussionLanding({ token }: DiscussionLandingProps) {
         }
     }
 
+    async function handleAttachmentChange(event: ChangeEvent<HTMLInputElement>) {
+        if (!context) {
+            return;
+        }
+        const files = Array.from(event.target.files ?? []);
+        event.target.value = '';
+        if (files.length === 0) {
+            return;
+        }
+        if (attachments.length + files.length > MAX_ATTACHMENTS) {
+            setAttachmentError(`Maksimal ${MAX_ATTACHMENTS} lampiran per pesan.`);
+            return;
+        }
+        setUploading(true);
+        setAttachmentError(null);
+        try {
+            for (const file of files) {
+                if (file.size > MAX_ATTACHMENT_BYTES) {
+                    throw new Error('Ukuran setiap lampiran maksimal 10 MB.');
+                }
+                const formData = new FormData();
+                formData.append('file', file);
+                const response = await fetch('/api/v1/public/discussion-access/attachments', {
+                    method: 'POST',
+                    headers: {
+                        Accept: 'application/json',
+                        'X-CSRF-Token': context.csrf_token,
+                    },
+                    credentials: 'same-origin',
+                    cache: 'no-store',
+                    body: formData,
+                });
+                const payload = await readJson(response);
+                if (!response.ok) {
+                    const code = apiErrorCode(payload);
+                    if (isFatalSessionError(response.status, code)) {
+                        setContext(null);
+                        setFatalError(discussionErrorText(response.status, code, apiErrorMessage(payload)));
+                        return;
+                    }
+                    throw new Error(discussionErrorText(response.status, code, apiErrorMessage(payload)));
+                }
+                const uploaded = payload as DiscussionAttachment;
+                setAttachments((current) => (current.length >= MAX_ATTACHMENTS ? current : [...current, uploaded]));
+            }
+        } catch (cause) {
+            setAttachmentError(cause instanceof Error ? cause.message : 'Lampiran gagal diunggah.');
+        } finally {
+            setUploading(false);
+        }
+    }
+
+    function removeAttachment(attachmentId: string) {
+        setAttachments((current) => current.filter((attachment) => attachment.id !== attachmentId));
+        setAttachmentError(null);
+    }
+
     async function handleSend(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         if (!context || sending || !context.capabilities.can_send_message) {
@@ -229,6 +293,7 @@ export default function DiscussionLanding({ token }: DiscussionLandingProps) {
                     body: trimmed,
                     client_action_id: actionIdRef.current,
                     notify_emails: false,
+                    attachment_ids: attachments.map((attachment) => attachment.id),
                 }),
             });
             const payload = await readJson(response);
@@ -262,6 +327,8 @@ export default function DiscussionLanding({ token }: DiscussionLandingProps) {
             setBody('');
             setTemplateId('');
             setActionError(null);
+            setAttachments([]);
+            setAttachmentError(null);
             actionIdRef.current = newActionId();
         } catch {
             setActionError('Tidak dapat terhubung ke server. Periksa koneksi lalu coba lagi.');
@@ -537,8 +604,52 @@ export default function DiscussionLanding({ token }: DiscussionLandingProps) {
                                 rows={4}
                                 disabled={sending}
                             />
+                            <div className="flex flex-col gap-2">
+                                <FieldShell
+                                    id="discussion-landing-attachments"
+                                    label="Lampiran (opsional)"
+                                    hint="Maksimal 5 lampiran per pesan, 10 MB per file (gambar, PDF, atau teks)."
+                                    error={attachmentError ?? undefined}
+                                >
+                                    <input
+                                        id="discussion-landing-attachments"
+                                        type="file"
+                                        multiple
+                                        accept="image/png,image/jpeg,image/webp,image/gif,application/pdf,text/plain"
+                                        onChange={(event) => void handleAttachmentChange(event)}
+                                        disabled={sending || uploading || attachments.length >= MAX_ATTACHMENTS}
+                                        aria-invalid={attachmentError ? true : undefined}
+                                        className="input-field h-11 py-2 text-xs"
+                                    />
+                                </FieldShell>
+                                {uploading ? (
+                                    <p role="status" className="text-xs text-muted">
+                                        Mengunggah lampiran.
+                                    </p>
+                                ) : null}
+                                {attachments.length > 0 ? (
+                                    <ul className="flex flex-wrap gap-1.5">
+                                        {attachments.map((attachment) => (
+                                            <li key={attachment.id} className="flex items-center gap-1.5 chip">
+                                                <span>
+                                                    {attachment.name} ({formatFileSize(attachment.size)})
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => removeAttachment(attachment.id)}
+                                                    disabled={sending}
+                                                    aria-label={`Hapus lampiran ${attachment.name}`}
+                                                    className="text-xs font-semibold text-muted hover:text-ink disabled:opacity-50"
+                                                >
+                                                    Hapus
+                                                </button>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                ) : null}
+                            </div>
                             <div>
-                                <Button type="submit" disabled={sending}>
+                                <Button type="submit" disabled={sending || uploading}>
                                     {sending ? 'Mengirim…' : 'Kirim pesan'}
                                 </Button>
                             </div>

@@ -1,7 +1,7 @@
 use laravel::auth::Authenticated;
 use laravel::axum::body::Bytes;
 use laravel::cookie::{Cookie, SameSite};
-use laravel::http::{Created, HeaderMap, Response, UploadedFile};
+use laravel::http::{Created, HeaderMap, IntoResponse, Response, StatusCode, UploadedFile};
 use laravel::prelude::*;
 use laravel::time::ToSpan;
 use laravel::validation::Valid;
@@ -228,6 +228,24 @@ pub async fn public_action(ClientIp(ip): ClientIp, headers: HeaderMap, body: Byt
         discussion_links_service::public_action(&ip.to_string(), cookie.as_deref(), csrf.as_deref(), body.as_ref())
             .await?;
     Ok(Json(result).with_header("cache-control", NO_STORE))
+}
+
+pub async fn public_upload_attachment(
+    ClientIp(ip): ClientIp,
+    headers: HeaderMap,
+    Valid(form): Valid<DiscussionUploadForm>,
+) -> laravel::Result<Response> {
+    let cookie = session_cookie_from_headers(&headers);
+    let csrf = csrf_from_headers(&headers);
+    let Some(file) = form.file else {
+        return Err(AppError::ClarificationInvalidFile.into());
+    };
+    let uploaded =
+        discussion_links_service::public_upload_attachment(&ip.to_string(), cookie.as_deref(), csrf.as_deref(), file)
+            .await?;
+    Ok((StatusCode::CREATED, Json(uploaded))
+        .into_response()
+        .with_header("cache-control", NO_STORE))
 }
 
 pub async fn public_logout(headers: HeaderMap) -> laravel::Result<Response> {

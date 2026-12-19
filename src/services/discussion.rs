@@ -27,8 +27,9 @@ const MAX_MENTIONS: usize = 20;
 const MAX_WHATSAPP_MESSAGE_BYTES: usize = 5000;
 const MAX_TARGET_BYTES: usize = 200;
 const MAX_NOTIFY_RECIPIENTS: usize = 50;
-const MAX_ATTACHMENTS_PER_MESSAGE: usize = 5;
+pub(crate) const MAX_ATTACHMENTS_PER_MESSAGE: usize = 5;
 const MAX_ATTACHMENT_BYTES: usize = 10 * 1024 * 1024;
+const ORPHAN_ATTACHMENT_AGE_SECONDS: i64 = 24 * 60 * 60;
 pub const DISCUSSION_ATTACHMENT_REQUEST_LIMIT_BYTES: usize = MAX_ATTACHMENT_BYTES + 512 * 1024;
 const DISCUSSION_STORAGE_ROOT: &str = "uploads";
 const DISCUSSION_SUBDIR: &str = "discussion";
@@ -364,16 +365,14 @@ pub(crate) fn remove_discussion_blob(storage_path: &str) {
     }
 }
 
-pub async fn upload_attachment(
-    auth: &AuthUser,
+pub(crate) async fn store_staged_attachment(
+    workspace_id: Uuid,
     asset_id: Uuid,
     submission_id: Uuid,
+    uploaded_by_user_id: Option<Uuid>,
+    uploaded_by_token_id: Option<Uuid>,
     uploaded: UploadedFile,
 ) -> Result<DiscussionAttachmentDto, AppError> {
-    let scope = load_scope(auth, asset_id, submission_id).await?;
-    if !scope.capabilities.can_send_message {
-        return Err(AppError::Forbidden);
-    }
     if uploaded.size() > MAX_ATTACHMENT_BYTES as u64 {
         return Err(AppError::ClarificationFileTooLarge);
     }
@@ -394,13 +393,12 @@ pub async fn upload_attachment(
     let storage_path = format!("{DISCUSSION_SUBDIR}/{submission_id}/{file_id}.{extension}");
     store_discussion_blob(&storage_path, &bytes)?;
     let file_size = i64::try_from(bytes.len()).unwrap_or(0);
-    let workspace_id = scope.workspace_id;
     let inserted = db::query!(
         "INSERT INTO submission_discussion_files
-         (id, workspace_id, asset_id, submission_id, message_id, uploaded_by_user_id, original_filename,
-          file_size, mime_type, storage_path, created_at)
-         VALUES ({file_id}, {workspace_id}, {asset_id}, {submission_id}, NULL, {auth.id}, {original_filename},
-                 {file_size}, {mime_type}, {storage_path}, now())"
+         (id, workspace_id, asset_id, submission_id, message_id, uploaded_by_user_id, uploaded_by_token_id,
+          original_filename, file_size, mime_type, storage_path, created_at)
+         VALUES ({file_id}, {workspace_id}, {asset_id}, {submission_id}, NULL, {uploaded_by_user_id},
+                 {uploaded_by_token_id}, {original_filename}, {file_size}, {mime_type}, {storage_path}, now())"
     )
     .insert()
     .await;
@@ -414,6 +412,67 @@ pub async fn upload_attachment(
         size: file_size,
         mime_type,
     })
+}
+
+pub async fn upload_attachment(
+    auth: &AuthUser,
+    asset_id: Uuid,
+    submission_id: Uuid,
+    uploaded: UploadedFile,
+) -> Result<DiscussionAttachmentDto, AppError> {
+    let scope = load_scope(auth, asset_id, submission_id).await?;
+    if !scope.capabilities.can_send_message {
+        return Err(AppError::Forbidden);
+    }
+    store_staged_attachment(
+        scope.workspace_id,
+        asset_id,
+        submission_id,
+        Some(auth.id),
+        None,
+        uploaded,
+    )
+    .await
+}
+
+/// Removes staged discussion attachments that were uploaded but never attached to a message
+/// within the retention window.
+pub async fn cleanup_orphan_attachments() -> Result<usize, AppError> {
+    #[derive(db::FromRow)]
+    struct OrphanRow {
+        id: Uuid,
+        storage_path: String,
+    }
+    let cutoff = laravel::now()
+        .timestamp()
+        .checked_sub(std::time::Duration::from_secs(
+            u64::try_from(ORPHAN_ATTACHMENT_AGE_SECONDS).unwrap_or(0),
+        ))
+        .unwrap_or(Timestamp::MIN);
+    let rows: Vec<OrphanRow> = db::query!(
+        "SELECT id, storage_path FROM submission_discussion_files
+         WHERE message_id IS NULL AND created_at < {cutoff}
+         ORDER BY created_at ASC
+         LIMIT 500"
+    )
+    .select_as::<OrphanRow>()
+    .await?;
+    let mut removed = 0usize;
+    for row in rows {
+        let id = row.id;
+        let deleted: Option<Uuid> = db::query!(
+            "DELETE FROM submission_discussion_files
+             WHERE id = {id} AND message_id IS NULL
+             RETURNING id"
+        )
+        .delete_returning_as::<Uuid>()
+        .await?;
+        if deleted.is_some() {
+            remove_discussion_blob(&row.storage_path);
+            removed += 1;
+        }
+    }
+    Ok(removed)
 }
 
 pub(crate) async fn load_attachment_for_scope(
@@ -821,7 +880,7 @@ pub async fn perform_action(
                  FROM submission_discussion_files
                  WHERE id = {attachment_id} AND workspace_id = {workspace_id} AND asset_id = {asset_id}
                    AND submission_id = {submission_id} AND uploaded_by_user_id = {auth.id}
-                   AND message_id IS NULL
+                   AND uploaded_by_token_id IS NULL AND message_id IS NULL
                  LIMIT 1"
             )
             .select_one_as::<PendingAttachmentRow>()
@@ -855,7 +914,7 @@ pub async fn perform_action(
                     "SELECT id FROM submission_discussion_files
                      WHERE id = {file_id} AND workspace_id = {workspace_id} AND asset_id = {asset_id}
                        AND submission_id = {submission_id} AND uploaded_by_user_id = {auth.id}
-                       AND message_id IS NULL
+                       AND uploaded_by_token_id IS NULL AND message_id IS NULL
                      FOR UPDATE"
                 )
                 .select_one_as::<Uuid>()

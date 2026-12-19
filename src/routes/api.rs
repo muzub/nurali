@@ -306,6 +306,14 @@ pub fn routes(route: &mut Router) {
     route.get("/public/discussion-access/context", discussion::public_context);
     route.get("/public/discussion-access/access", discussion::public_access);
     route.post("/public/discussion-access/actions", discussion::public_action);
+    route
+        .post(
+            "/public/discussion-access/attachments",
+            discussion::public_upload_attachment,
+        )
+        .middleware(LimitUploads::bytes(
+            discussion_service::DISCUSSION_ATTACHMENT_REQUEST_LIMIT_BYTES,
+        ));
     route.get("/public/discussion-access/files/{file}", discussion::public_file);
     route.post("/public/discussion-access/logout", discussion::public_logout);
     route.get("/public/actions", submission_actions::preview_missing);

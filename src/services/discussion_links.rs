@@ -27,6 +27,7 @@ const DISCUSSION_TOKEN_TTL_DAYS: i64 = 14;
 const DISCUSSION_SESSION_TTL_HOURS: i64 = 12;
 const LINK_EXCHANGE_RATE_LIMIT: u32 = 30;
 const LINK_ACTION_RATE_LIMIT: u32 = 30;
+const LINK_UPLOAD_RATE_LIMIT: u32 = 20;
 const MAX_BODY_BYTES: usize = 5000;
 const MAX_ACTION_ID_BYTES: usize = 100;
 const MAX_MESSAGES: i64 = 100;
@@ -927,6 +928,39 @@ pub async fn public_context(cookie_value: Option<&str>) -> Result<PublicDiscussi
     })
 }
 
+pub async fn public_upload_attachment(
+    client_ip: &str,
+    cookie_value: Option<&str>,
+    csrf_header: Option<&str>,
+    uploaded: laravel::http::UploadedFile,
+) -> Result<DiscussionAttachmentDto, AppError> {
+    enforce_limit(
+        &format!("discussion-upload:{client_ip}"),
+        Limit::per_minute(LINK_UPLOAD_RATE_LIMIT),
+    )
+    .await?;
+    let session = resolve_session(cookie_value).await?;
+    validate_csrf(csrf_header, &session.csrf_token)?;
+    if !session.policy.capabilities.can_send_message {
+        return Err(AppError::Forbidden);
+    }
+    let author_user_id = session
+        .policy
+        .officer
+        .user_id
+        .as_deref()
+        .and_then(|value| Uuid::parse_str(value.trim()).ok());
+    discussion::store_staged_attachment(
+        session.policy.workspace_id,
+        session.token.asset_id,
+        session.token.submission_id,
+        author_user_id,
+        Some(session.token.id),
+        uploaded,
+    )
+    .await
+}
+
 pub async fn public_action(
     client_ip: &str,
     cookie_value: Option<&str>,
@@ -967,18 +1001,13 @@ pub async fn public_action(
             message: "Status changes are not supported in discussion actions.".to_owned(),
         });
     }
-    if input
-        .attachment_ids
-        .as_ref()
-        .is_some_and(|attachment_ids| !attachment_ids.is_empty())
-    {
-        return Err(AppError::DiscussionInvalidAttachments);
-    }
+    let attachment_ids: Vec<Uuid> = input.attachment_ids.unwrap_or_default();
     let mentions: Vec<DiscussionMentionDto> =
         discussion::sanitize_mentions(input.mentions.as_deref().unwrap_or_default());
     let workspace_id = session.policy.workspace_id;
     let asset_id = session.token.asset_id;
     let submission_id = session.token.submission_id;
+    let token_id = session.token.id;
     let author_user_id = session
         .policy
         .officer
@@ -988,7 +1017,6 @@ pub async fn public_action(
     let author_name = session.policy.viewer_name.clone();
     let role_label = session.policy.role_label.clone();
     let mentions_json = serde_json::to_value(&mentions).unwrap_or_else(|_| json!([]));
-    let metadata_json = json!({});
     let now_ts = laravel::now().timestamp();
 
     let existing: Option<MessageRow> = match author_user_id {
@@ -1020,7 +1048,71 @@ pub async fn public_action(
         message_row_to_dto(row)?
     } else {
         let message_id = laravel::str::uuid7();
+        if attachment_ids.len() > discussion::MAX_ATTACHMENTS_PER_MESSAGE {
+            return Err(AppError::DiscussionInvalidAttachments);
+        }
+        let mut seen_attachments = HashSet::new();
+        for attachment_id in &attachment_ids {
+            if !seen_attachments.insert(*attachment_id) {
+                return Err(AppError::DiscussionInvalidAttachments);
+            }
+        }
+        #[derive(db::FromRow)]
+        struct PendingAttachmentRow {
+            id: Uuid,
+            original_filename: String,
+            file_size: i64,
+            mime_type: String,
+        }
+        let mut pending_attachments: Vec<PendingAttachmentRow> = Vec::with_capacity(attachment_ids.len());
+        for attachment_id in &attachment_ids {
+            let row: Option<PendingAttachmentRow> = db::query!(
+                "SELECT id, original_filename, file_size, mime_type
+                 FROM submission_discussion_files
+                 WHERE id = {attachment_id} AND workspace_id = {workspace_id} AND asset_id = {asset_id}
+                   AND submission_id = {submission_id} AND uploaded_by_token_id = {token_id}
+                   AND message_id IS NULL
+                 LIMIT 1"
+            )
+            .select_one_as::<PendingAttachmentRow>()
+            .await
+            .map_err(|_| AppError::DiscussionUnavailable)?;
+            let Some(row) = row else {
+                return Err(AppError::DiscussionInvalidAttachments);
+            };
+            pending_attachments.push(row);
+        }
+        let attachment_dtos: Vec<DiscussionAttachmentDto> = pending_attachments
+            .iter()
+            .map(|row| DiscussionAttachmentDto {
+                id: row.id,
+                name: row.original_filename.clone(),
+                size: row.file_size,
+                mime_type: row.mime_type.clone(),
+            })
+            .collect();
+        let metadata_json = if attachment_dtos.is_empty() {
+            json!({})
+        } else {
+            json!({ "attachments": attachment_dtos })
+        };
+        let metadata_text = metadata_json.to_string();
         let outcome: Result<Result<MessageRow, AppError>, laravel::Error> = db::transaction(async |_| {
+            for file in &pending_attachments {
+                let file_id = file.id;
+                let locked: Option<Uuid> = db::query!(
+                    "SELECT id FROM submission_discussion_files
+                     WHERE id = {file_id} AND workspace_id = {workspace_id} AND asset_id = {asset_id}
+                       AND submission_id = {submission_id} AND uploaded_by_token_id = {token_id}
+                       AND message_id IS NULL
+                     FOR UPDATE"
+                )
+                .select_one_as::<Uuid>()
+                .await?;
+                if locked.is_none() {
+                    return Ok(Err(AppError::DiscussionInvalidAttachments));
+                }
+            }
             let inserted = db::query!(
                 "INSERT INTO submission_discussion_messages
                  (id, workspace_id, asset_id, submission_id, author_user_id, author_name, role_label, kind,
@@ -1033,6 +1125,19 @@ pub async fn public_action(
             .await;
             if inserted.is_err() {
                 return Ok(Err(AppError::DiscussionFailed));
+            }
+            for file in &pending_attachments {
+                let file_id = file.id;
+                let linked: Option<Uuid> = db::query!(
+                    "UPDATE submission_discussion_files SET message_id = {message_id}
+                     WHERE id = {file_id} AND message_id IS NULL
+                     RETURNING id"
+                )
+                .update_returning_as::<Uuid>()
+                .await?;
+                if linked.is_none() {
+                    return Ok(Err(AppError::DiscussionInvalidAttachments));
+                }
             }
             let updated: Option<Uuid> = db::query!(
                 "UPDATE submissions SET updated_at = {now_ts}
@@ -1052,7 +1157,7 @@ pub async fn public_action(
                 kind: "message".to_owned(),
                 body: message_body.clone(),
                 mentions: mentions_json.to_string(),
-                metadata: metadata_json.to_string(),
+                metadata: metadata_text.clone(),
                 created_at: now_ts,
             }))
         })

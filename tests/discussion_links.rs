@@ -1,6 +1,9 @@
 mod support;
 
+use std::path::{Path, PathBuf};
+
 use app::seeders::{DEMO_API_TOKEN, DEMO_PROJECT_PRODI_ID, DEMO_WORKSPACE_ID};
+use app::services::discussion;
 use laravel::db;
 use laravel::http::client::Attachment;
 use laravel::str::Uuid;
@@ -931,6 +934,264 @@ async fn public_discussion_context_exposes_attachments_and_downloads_with_sessio
     .await
     .assert_not_found()
     .assert_json_path("code", "NOT_FOUND");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn public_officer_attachment_upload_attach_scope_and_orphan_cleanup(app: Application) -> laravel::Result<()> {
+    seed_demo(&app).await;
+    app.travel_to(ts("2026-06-01T00:00:00Z"));
+    let second_officer = json!({
+        "id": "officer2",
+        "email": "external.officer2@example.test",
+        "name": "Petugas Eksternal Dua",
+        "start_time": "",
+        "end_time": "",
+        "days": [],
+        "active": true
+    });
+    let (asset_id, submission_id, _, submission_uuid) = setup_discussion_page(
+        &app,
+        json!([external_officer(), second_officer]),
+        None,
+        json!({ "f_name": "Lampiran Petugas" }),
+    )
+    .await;
+    let png: &[u8] = &[
+        0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, b'I', b'H', b'D', b'R', 0x00, 0x00,
+        0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89,
+    ];
+
+    let issued_one = issue_link(&app, &asset_id, &submission_id, "officer1").await;
+    issued_one.assert_ok();
+    let token_one = token_from_link(issued_one.json()["link"].as_str().expect("link one"));
+    let exchanged_one = exchange(&app, &token_one, [203, 0, 113, 245]).await;
+    exchanged_one.assert_ok();
+    let csrf_one = exchanged_one.json()["csrf_token"]
+        .as_str()
+        .expect("csrf one")
+        .to_owned();
+    let cookie_name_one = session_cookie_name(&exchanged_one);
+    let cookie_one = exchanged_one.cookie(&cookie_name_one).expect("cookie one");
+
+    let issued_two = issue_link(&app, &asset_id, &submission_id, "officer2").await;
+    issued_two.assert_ok();
+    let token_two = token_from_link(issued_two.json()["link"].as_str().expect("link two"));
+    let exchanged_two = exchange(&app, &token_two, [203, 0, 113, 246]).await;
+    exchanged_two.assert_ok();
+    let csrf_two = exchanged_two.json()["csrf_token"]
+        .as_str()
+        .expect("csrf two")
+        .to_owned();
+    let cookie_name_two = session_cookie_name(&exchanged_two);
+    let cookie_two = exchanged_two.cookie(&cookie_name_two).expect("cookie two");
+
+    let upload_url = "/api/v1/public/discussion-access/attachments";
+
+    // Session and CSRF are enforced before reading the multipart payload.
+    app.post(upload_url)
+        .attach(
+            "file",
+            Attachment::from_data(png.to_vec(), "tanpa-sesi.png").mime("image/png"),
+        )
+        .await
+        .assert_unauthorized()
+        .assert_json_path("code", "LINK_INVALID");
+    app.post(upload_url)
+        .cookie(&cookie_name_one, &cookie_one)
+        .attach(
+            "file",
+            Attachment::from_data(png.to_vec(), "tanpa-csrf.png").mime("image/png"),
+        )
+        .await
+        .assert_forbidden()
+        .assert_json_path("code", "CSRF_ERROR");
+
+    app.post(upload_url)
+        .cookie(&cookie_name_one, &cookie_one)
+        .header("x-csrf-token", &csrf_one)
+        .form([("other", "value")])
+        .await
+        .assert_bad_request()
+        .assert_json_path("code", "INVALID_FILE");
+    app.post(upload_url)
+        .cookie(&cookie_name_one, &cookie_one)
+        .header("x-csrf-token", &csrf_one)
+        .attach(
+            "file",
+            Attachment::from_data(b"<html><script>alert(1)</script></html>".to_vec(), "x.html").mime("text/html"),
+        )
+        .await
+        .assert_unprocessable()
+        .assert_json_path("code", "UNSUPPORTED_MEDIA");
+
+    // External officer uploads a staged attachment bound to their link session.
+    let uploaded = app
+        .post(upload_url)
+        .cookie(&cookie_name_one, &cookie_one)
+        .header("x-csrf-token", &csrf_one)
+        .attach(
+            "file",
+            Attachment::from_data(png.to_vec(), "balasan.png").mime("image/png"),
+        )
+        .await;
+    uploaded
+        .assert_created()
+        .assert_header("cache-control", "private, no-store")
+        .assert_json_path("name", "balasan.png")
+        .assert_json_path("mimeType", "image/png")
+        .assert_json_path("size", png.len() as i64);
+    let file_id = uploaded.json()["id"].as_str().expect("file id").to_owned();
+    let file_uuid = Uuid::parse_str(&file_id).expect("file uuid");
+    let token_scope: Option<Option<Uuid>> =
+        db::query!("SELECT uploaded_by_token_id FROM submission_discussion_files WHERE id = {file_uuid}")
+            .select_one_as()
+            .await?;
+    assert!(
+        token_scope.flatten().is_some(),
+        "staged file must be bound to link token"
+    );
+
+    // Another officer's session cannot attach the staged file.
+    public_action(
+        &app,
+        &cookie_name_two,
+        &cookie_two,
+        Some(&csrf_two),
+        [203, 0, 113, 246],
+        json!({
+            "body": "Coba ambil lampiran orang lain",
+            "client_action_id": "public-up-other",
+            "attachment_ids": [&file_id]
+        }),
+    )
+    .await
+    .assert_unprocessable()
+    .assert_json_path("code", "INVALID_ATTACHMENTS");
+    let other_messages: i64 = db::query!(
+        "SELECT count(*) FROM submission_discussion_messages
+         WHERE submission_id = {submission_uuid} AND author_name = 'Petugas Eksternal Dua'"
+    )
+    .scalar::<i64>()
+    .await?
+    .unwrap_or(0);
+    assert_eq!(other_messages, 0);
+
+    // The owner session attaches it to a message, visible in the thread and downloadable.
+    let sent = public_action(
+        &app,
+        &cookie_name_one,
+        &cookie_one,
+        Some(&csrf_one),
+        [203, 0, 113, 245],
+        json!({
+            "body": "Ini bukti dari petugas.",
+            "client_action_id": "public-up-1",
+            "notify_emails": false,
+            "attachment_ids": [&file_id]
+        }),
+    )
+    .await;
+    sent.assert_ok()
+        .assert_json_path("message.attachments.0.id", file_id.as_str())
+        .assert_json_path("message.attachments.0.name", "balasan.png")
+        .assert_json_path("message.attachments.0.mimeType", "image/png")
+        .assert_json_path("message.attachments.0.size", png.len() as i64)
+        .assert_json_path("messages.0.attachments.0.id", file_id.as_str());
+    let message_id = sent.json()["message"]["id"].as_str().expect("message id").to_owned();
+    let replay = public_action(
+        &app,
+        &cookie_name_one,
+        &cookie_one,
+        Some(&csrf_one),
+        [203, 0, 113, 245],
+        json!({
+            "body": "Ini bukti dari petugas.",
+            "client_action_id": "public-up-1",
+            "notify_emails": false,
+            "attachment_ids": [&file_id]
+        }),
+    )
+    .await;
+    replay
+        .assert_ok()
+        .assert_json_path("message.id", message_id.as_str())
+        .assert_json_path("message.attachments.0.id", file_id.as_str());
+
+    let context = app
+        .get("/api/v1/public/discussion-access/context")
+        .cookie(&cookie_name_one, &cookie_one)
+        .await;
+    context
+        .assert_ok()
+        .assert_json_path("messages.0.attachments.0.id", file_id.as_str());
+    let download = app
+        .get(format!("/api/v1/public/discussion-access/files/{file_id}"))
+        .cookie(&cookie_name_one, &cookie_one)
+        .await;
+    download.assert_ok().assert_header("content-type", "image/png");
+    assert_eq!(download.bytes().as_ref(), png);
+
+    // Staff cannot attach a staged file created by an external officer session.
+    let staff_attempt = app
+        .post(format!(
+            "/api/v1/assets/{asset_id}/submissions/{submission_id}/discussion/actions"
+        ))
+        .token(DEMO_API_TOKEN)
+        .json(json!({
+            "body": "Staf mencoba pakai file eksternal",
+            "client_action_id": "staff-other-file",
+            "notify_emails": false,
+            "attachment_ids": [&file_id]
+        }))
+        .await;
+    staff_attempt
+        .assert_unprocessable()
+        .assert_json_path("code", "INVALID_ATTACHMENTS");
+
+    // Orphan staged uploads older than 24h are purged along with their blobs.
+    let orphan = app
+        .post(upload_url)
+        .cookie(&cookie_name_one, &cookie_one)
+        .header("x-csrf-token", &csrf_one)
+        .attach(
+            "file",
+            Attachment::from_data(png.to_vec(), "orphan.png").mime("image/png"),
+        )
+        .await;
+    orphan.assert_created();
+    let orphan_id = Uuid::parse_str(orphan.json()["id"].as_str().expect("orphan id")).expect("orphan uuid");
+    let orphan_path: Option<String> =
+        db::query!("SELECT storage_path FROM submission_discussion_files WHERE id = {orphan_id}")
+            .select_one_as::<String>()
+            .await?;
+    let orphan_blob: PathBuf = Path::new("uploads").join(orphan_path.expect("orphan path"));
+    assert!(orphan_blob.exists(), "orphan blob should exist before cleanup");
+    let old_created_at = ts("2026-05-30T00:00:00Z");
+    db::query!("UPDATE submission_discussion_files SET created_at = {old_created_at} WHERE id = {orphan_id}")
+        .update()
+        .await?;
+    let removed = discussion::cleanup_orphan_attachments().await?;
+    assert!(removed >= 1, "orphan attachment must be removed");
+    let orphan_rows: i64 = db::query!("SELECT count(*) FROM submission_discussion_files WHERE id = {orphan_id}")
+        .scalar::<i64>()
+        .await?
+        .unwrap_or(0);
+    assert_eq!(orphan_rows, 0);
+    assert!(!orphan_blob.exists(), "orphan blob must be removed");
+    let attached_rows: i64 = db::query!(
+        "SELECT count(*) FROM submission_discussion_files WHERE id = {file_uuid} AND message_id IS NOT NULL"
+    )
+    .scalar::<i64>()
+    .await?
+    .unwrap_or(0);
+    assert_eq!(attached_rows, 1);
+    let still_downloadable = app
+        .get(format!("/api/v1/public/discussion-access/files/{file_id}"))
+        .cookie(&cookie_name_one, &cookie_one)
+        .await;
+    still_downloadable.assert_ok();
 
     Ok(())
 }
