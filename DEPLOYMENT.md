@@ -268,6 +268,7 @@ docker compose --env-file .env.production exec -T app \
 - File ditulis eksklusif (mode 0600 di Unix, direktori baru 0700), tidak pernah menimpa artefak yang sudah ada; kegagalan sidecar signature menghapus output kanonik baru. Canonical JSON + checksum SHA-256 + signature hex HMAC-SHA256 (kunci ≥32 byte) memastikan integritas byte-per-byte.
 - Varian `_FILE` (mis. `TAUTAN_BACKUP_MANIFEST_SIGNING_KEY_FILE`) dibaca lebih dulu dan tidak fallback ke env biasa; isi file di-strip LF lalu CR dan wajib minimal 32 byte setelah decode. Previous keys membutuhkan deadline rotasi yang belum lewat.
 - `--target-deployment` hanya diizinkan pada production, harus berbeda dari `source.deployment`, dan saat ini menghasilkan ringkasan rencana restore (`restore_plan=ready ...`) tanpa membaca storage target nyata.
+- Bukti audit restore bertanda tangan disimpan oleh service estore_audit ke file eksklusif {audit_uuid}.json/.sha256/.sig (mode 0600) atau tabel PostgreSQL estore_audit_records (migrasi 118; payload JSONB kanonik + checksum SHA-256 + signature HMAC-SHA256, keyring rotasi active/previous, policy durability produksi mewajibkan failure domain berbeda, retensi > 0, immutable, dan encryption at rest).
 ## 10. Logging dan monitoring
 
 - Default `LOG_CHANNEL=stderr`, `LOG_LEVEL=info`: log keluar ke stderr container dan ditangkap Docker logging driver. Lihat dengan `docker compose --env-file .env.production logs -f app`.
