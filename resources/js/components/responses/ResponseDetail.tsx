@@ -4,11 +4,19 @@ import { useState } from 'react';
 import { formatDate, formatDateTime } from '../../lib/format';
 import { httpExceptionMessage } from '../../schemas/checkin';
 import { formatSubmissionAnswer, resolveReviewErrors } from '../../schemas/responses';
-import type { ResponseAbilities, StaffClarification, StageTag, Submission } from '../../types';
+import type {
+    DiscussionMention,
+    DiscussionThread,
+    ResponseAbilities,
+    StaffClarification,
+    StageTag,
+    Submission,
+} from '../../types';
 import DocumentIssueModal from '../documents/DocumentIssueModal';
 import Badge from '../ui/Badge';
 import Button from '../ui/Button';
 import ClarificationPanel from './ClarificationPanel';
+import DiscussionPanel from './DiscussionPanel';
 import {
     AssignedOfficerBadge,
     ReviewStageBadge,
@@ -45,6 +53,8 @@ interface ResponseDetailProps {
     clarifications: StaffClarification[];
     clarificationStageTags: StageTag[];
     clarificationCanCreate: boolean;
+    discussion: DiscussionThread | null;
+    discussionMentions: DiscussionMention[];
 }
 
 export default function ResponseDetail({
@@ -55,6 +65,8 @@ export default function ResponseDetail({
     clarifications,
     clarificationStageTags,
     clarificationCanCreate,
+    discussion,
+    discussionMentions,
 }: ResponseDetailProps) {
     const [reason, setReason] = useState('');
     const [acknowledged, setAcknowledged] = useState(false);
@@ -476,6 +488,15 @@ export default function ResponseDetail({
                 stageTags={clarificationStageTags}
                 canCreate={clarificationCanCreate}
             />
+
+            {discussion ? (
+                <DiscussionPanel
+                    assetId={assetId}
+                    submission={submission}
+                    thread={discussion}
+                    mentionCandidates={discussionMentions}
+                />
+            ) : null}
 
             {hasTicketActivity ? (
                 <section aria-label="Tiket dan check-in" className={cardClasses}>

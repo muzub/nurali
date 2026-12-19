@@ -6,6 +6,7 @@ pub mod auth_security;
 pub mod backups;
 pub mod checkin;
 pub mod clarifications;
+pub mod discussion;
 pub mod document_issuance;
 pub mod documents;
 pub mod google_auth;

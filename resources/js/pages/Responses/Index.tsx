@@ -21,6 +21,8 @@ export default function Index({
     clarifications = [],
     clarification_stage_tags = [],
     clarification_can_create = false,
+    discussion = null,
+    discussion_mentions = [],
 }: ResponsesIndexProps) {
     const inertiaPage = usePage<SharedPageProps>();
     const canCheckin = hasPermission(inertiaPage.props.auth?.user ?? null, 'checkin');
@@ -124,6 +126,8 @@ export default function Index({
                                 clarifications={clarifications}
                                 clarificationStageTags={clarification_stage_tags}
                                 clarificationCanCreate={clarification_can_create}
+                                discussion={discussion}
+                                discussionMentions={discussion_mentions}
                             />
                         </aside>
                     </div>

@@ -120,6 +120,18 @@ pub fn routes(route: &mut Router) {
             "/responses/{asset}/{submission}/clarifications/files/{file}",
             responses::clarification_file,
         );
+        route.post(
+            "/responses/{asset}/{submission}/discussion/actions",
+            responses::discussion_action,
+        );
+        route.post(
+            "/responses/{asset}/{submission}/discussion/read",
+            responses::discussion_read,
+        );
+        route.post(
+            "/responses/{asset}/{submission}/whatsapp-intent",
+            responses::whatsapp_intent,
+        );
         route.get("/responses/{asset}/{submission}/documents", document_issuance::show);
         route.post("/responses/{asset}/{submission}/documents", document_issuance::issue);
         route.post("/responses/{asset}/{submission}/ticket/revoke", checkin::revoke_ticket);

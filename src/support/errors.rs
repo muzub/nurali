@@ -329,6 +329,15 @@ pub enum AppError {
     #[error("Clarification session unavailable")]
     #[status(500)]
     ClarificationServerError,
+    #[error("Invalid discussion cursor")]
+    #[status(400)]
+    InvalidCursor,
+    #[error("Discussion is temporarily unavailable")]
+    #[status(503)]
+    DiscussionUnavailable,
+    #[error("Discussion operation failed")]
+    #[status(500)]
+    DiscussionFailed,
     #[error("rejection reason is required")]
     #[status(422)]
     RejectionBasisRequired,
@@ -628,6 +637,9 @@ impl AppError {
             Self::ClarificationLinkUnavailable => "LINK_UNAVAILABLE",
             Self::AttachmentsUnavailable => "ATTACHMENTS_UNAVAILABLE",
             Self::ClarificationServerError => "SERVER_ERROR",
+            Self::InvalidCursor => "INVALID_CURSOR",
+            Self::DiscussionUnavailable => "DISCUSSION_UNAVAILABLE",
+            Self::DiscussionFailed => "DISCUSSION_FAILED",
             Self::RejectionBasisRequired => "REJECTION_BASIS_REQUIRED",
             Self::ReopenImpactRequired => "REOPEN_IMPACT_REQUIRED",
             Self::UnsupportedFormat => "UNSUPPORTED_FORMAT",
@@ -773,6 +785,13 @@ pub fn web_validation(error: AppError) -> laravel::Error {
             .into(),
         AppError::ClarificationCreateFailed => InvalidInput::new()
             .with("general", "The request was not saved. Reload before retrying.")
+            .into(),
+        AppError::InvalidCursor => InvalidInput::new().with("general", "Invalid discussion cursor.").into(),
+        AppError::DiscussionUnavailable => InvalidInput::new()
+            .with("general", "Discussion is temporarily unavailable.")
+            .into(),
+        AppError::DiscussionFailed => InvalidInput::new()
+            .with("general", "Discussion operation failed.")
             .into(),
         AppError::PhraseMismatch => InvalidInput::new()
             .with("general", "Confirmation phrase does not match.")

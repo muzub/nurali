@@ -4,6 +4,10 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 
 use crate::auth::{PERM_APPROVE, PERM_RESPONSES, Principal};
+use crate::dto::clarifications::StaffClarificationDto;
+use crate::dto::discussion::{
+    DiscussionActionRequest, DiscussionMentionDto, DiscussionThreadDto, WhatsAppIntentRequest,
+};
 use crate::dto::pages::{
     ResponseAbilitiesDto, ResponsesPageQuery, ReviewActionRequest, SubmissionDto, SubmissionListDto,
     SubmissionListQuery,
@@ -11,6 +15,7 @@ use crate::dto::pages::{
 use crate::http::handlers::clarification_support::clarification_file_response;
 use crate::http::handlers::master_data_support::decode_json;
 use crate::services::clarifications as clarification_service;
+use crate::services::discussion as discussion_service;
 use crate::services::pages as page_service;
 use crate::services::tickets as ticket_service;
 use crate::support::errors::web_validation;
@@ -78,8 +83,10 @@ pub async fn index(
         review: auth.has_permission(PERM_RESPONSES),
         decide: auth.has_permission(PERM_APPROVE),
     };
-    let mut clarifications = Vec::new();
+    let mut clarifications: Vec<StaffClarificationDto> = Vec::new();
     let mut clarification_stage_tags = Vec::new();
+    let mut discussion: Option<DiscussionThreadDto> = None;
+    let mut discussion_mentions: Vec<DiscussionMentionDto> = Vec::new();
     if let (Some(page_id), Some(selected_submission)) = (selected_page_id, selected.as_ref()) {
         match clarification_service::list_clarifications(&auth, page_id, selected_submission.id).await {
             Ok(list) => clarifications = list.clarifications,
@@ -87,6 +94,13 @@ pub async fn index(
         }
         if let Ok(catalog) = ticket_service::list_stage_tags(&auth, page_id).await {
             clarification_stage_tags = catalog.tags.into_iter().filter(|tag| tag.active).collect();
+        }
+        match discussion_service::list_thread(&auth, page_id, selected_submission.id, None, None).await {
+            Ok(thread) => discussion = Some(thread),
+            Err(error) => tracing::warn!(%error, "discussion could not be loaded for responses page"),
+        }
+        if let Ok(candidates) = discussion_service::mention_candidates(&auth, page_id).await {
+            discussion_mentions = candidates;
         }
     }
     let clarification_can_create = auth.has_permission(PERM_RESPONSES) && auth.has_permission(PERM_APPROVE);
@@ -103,6 +117,8 @@ pub async fn index(
             clarifications,
             clarification_stage_tags,
             clarification_can_create,
+            discussion,
+            discussion_mentions,
         },
     ))
 }
@@ -124,6 +140,60 @@ pub async fn store_clarification(
     inertia::flash("clarification_link", created.link)?;
     inertia::flash("clarification_token", created.token)?;
 
+    Ok(Redirect::to(format!(
+        "/responses?page={asset_id}&submission={submission_id}"
+    )))
+}
+
+pub async fn discussion_action(
+    Authenticated(principal): Authenticated<Principal>,
+    Params((asset, submission)): Params<(String, String)>,
+    body: Bytes,
+) -> laravel::Result<Redirect> {
+    let asset_id = parse_uuid(&asset)?;
+    let submission_id = parse_uuid(&submission)?;
+    let auth = principal.auth_user();
+    let request: DiscussionActionRequest =
+        serde_json::from_slice(body.as_ref()).map_err(|_| web_validation(crate::support::AppError::InvalidBody))?;
+    discussion_service::perform_action(&auth, asset_id, submission_id, request)
+        .await
+        .map_err(web_validation)?;
+    inertia::flash("toast", "Pesan diskusi dikirim.")?;
+    Ok(Redirect::to(format!(
+        "/responses?page={asset_id}&submission={submission_id}"
+    )))
+}
+
+pub async fn discussion_read(
+    Authenticated(principal): Authenticated<Principal>,
+    Params((asset, submission)): Params<(String, String)>,
+) -> laravel::Result<Redirect> {
+    let asset_id = parse_uuid(&asset)?;
+    let submission_id = parse_uuid(&submission)?;
+    let auth = principal.auth_user();
+    discussion_service::mark_read(&auth, asset_id, submission_id)
+        .await
+        .map_err(web_validation)?;
+    Ok(Redirect::to(format!(
+        "/responses?page={asset_id}&submission={submission_id}"
+    )))
+}
+
+pub async fn whatsapp_intent(
+    Authenticated(principal): Authenticated<Principal>,
+    Params((asset, submission)): Params<(String, String)>,
+    body: Bytes,
+) -> laravel::Result<Redirect> {
+    let asset_id = parse_uuid(&asset)?;
+    let submission_id = parse_uuid(&submission)?;
+    let auth = principal.auth_user();
+    let request: WhatsAppIntentRequest =
+        serde_json::from_slice(body.as_ref()).map_err(|_| web_validation(crate::support::AppError::InvalidBody))?;
+    let response = discussion_service::record_whatsapp_intent(&auth, asset_id, submission_id, request)
+        .await
+        .map_err(web_validation)?;
+    inertia::flash("toast", "Tautan WhatsApp disiapkan.")?;
+    inertia::flash("discussion_whatsapp_link", response.link)?;
     Ok(Redirect::to(format!(
         "/responses?page={asset_id}&submission={submission_id}"
     )))

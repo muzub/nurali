@@ -5,11 +5,11 @@ use serde_json::json;
 
 use crate::auth::ApiTokens;
 use crate::http::handlers::api::{
-    analytics, api_tokens, assets, audit, auth_security, backups, checkin, clarifications, document_issuance,
-    documents, google_auth, invitations, job_center, library, master_data, message_templates, microsites,
-    notifications, operations, pages, projects, public_links, public_lookup, public_microsites, public_pages,
-    public_reports, recycle_bin, report_grants, reports, roles, sample_data, submissions, tickets, workspace_settings,
-    workspace_users,
+    analytics, api_tokens, assets, audit, auth_security, backups, checkin, clarifications, discussion,
+    document_issuance, documents, google_auth, invitations, job_center, library, master_data, message_templates,
+    microsites, notifications, operations, pages, projects, public_links, public_lookup, public_microsites,
+    public_pages, public_reports, recycle_bin, report_grants, reports, roles, sample_data, submissions, tickets,
+    workspace_settings, workspace_users,
 };
 use crate::services::clarifications as clarification_service;
 
@@ -143,6 +143,22 @@ pub fn routes(route: &mut Router) {
         route.get(
             "/assets/{asset}/submissions/{submission}/clarifications/files/{file}",
             clarifications::download_file,
+        );
+        route.get(
+            "/assets/{asset}/submissions/{submission}/discussion",
+            discussion::thread,
+        );
+        route.post(
+            "/assets/{asset}/submissions/{submission}/discussion/actions",
+            discussion::action,
+        );
+        route.post(
+            "/assets/{asset}/submissions/{submission}/discussion/read",
+            discussion::mark_read,
+        );
+        route.post(
+            "/assets/{asset}/submissions/{submission}/whatsapp-intent",
+            discussion::whatsapp_intent,
         );
         route.get(
             "/assets/{asset}/submissions/{submission}/documents",

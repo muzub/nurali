@@ -203,6 +203,45 @@ export interface PublicClarification extends PublicReply {
     confirmation_template?: ClarificationTemplate | null;
 }
 
+export interface DiscussionMention {
+    user_id?: string;
+    officer_id?: string;
+    name: string;
+}
+
+export interface DiscussionMessage {
+    id: string;
+    submissionId: string;
+    authorName: string;
+    roleLabel?: string | null;
+    kind?: string | null;
+    body: string;
+    mentions?: DiscussionMention[] | null;
+    metadata?: Record<string, unknown> | null;
+    createdAt: string;
+}
+
+export interface DiscussionCapabilities {
+    canViewAnswers: boolean;
+    canReadThread: boolean;
+    canSendMessage: boolean;
+    canChangeStatus: boolean;
+    canViewSensitive: boolean;
+}
+
+export interface DiscussionThread {
+    messageTemplates: ClarificationTemplate[];
+    messages: DiscussionMessage[];
+    capabilities: DiscussionCapabilities;
+    status: string;
+    receipt: string;
+    pageTitle: string;
+    assignedOfficerId?: string | null;
+    assignedOfficerName?: string | null;
+    unreadCount: number;
+    nextBefore: string | null;
+}
+
 export interface PagesIndexProps {
     pages: PageAsset[];
     selected: PageDetail | null;
@@ -277,6 +316,8 @@ export interface ResponsesIndexProps {
     clarifications?: StaffClarification[];
     clarification_stage_tags?: StageTag[];
     clarification_can_create?: boolean;
+    discussion?: DiscussionThread | null;
+    discussion_mentions?: DiscussionMention[];
     [key: string]: unknown;
 }
 
