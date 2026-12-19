@@ -6,8 +6,8 @@ use laravel::prelude::*;
 use crate::auth::{PERM_APPROVE, PERM_RESPONSES, Principal};
 use crate::dto::clarifications::StaffClarificationDto;
 use crate::dto::discussion::{
-    DiscussionActionRequest, DiscussionMentionDto, DiscussionThreadDto, IssueDiscussionLinkRequest,
-    WhatsAppIntentRequest,
+    AccessListDto, AccessListQuery, DiscussionActionRequest, DiscussionMentionDto, DiscussionThreadDto,
+    IssueDiscussionLinkRequest, WhatsAppIntentRequest,
 };
 use crate::dto::pages::{
     ResponseAbilitiesDto, ResponsesPageQuery, ReviewActionRequest, SubmissionDto, SubmissionListDto,
@@ -17,6 +17,7 @@ use crate::http::handlers::clarification_support::clarification_file_response;
 use crate::http::handlers::master_data_support::decode_json;
 use crate::services::clarifications as clarification_service;
 use crate::services::discussion as discussion_service;
+use crate::services::discussion_access as discussion_access_service;
 use crate::services::discussion_links as discussion_links_service;
 use crate::services::pages as page_service;
 use crate::services::tickets as ticket_service;
@@ -206,6 +207,19 @@ pub async fn discussion_link(
     Ok(Redirect::to(format!(
         "/responses?page={asset_id}&submission={submission_id}"
     )))
+}
+
+pub async fn access_list(
+    Authenticated(principal): Authenticated<Principal>,
+    Params((asset, submission)): Params<(String, String)>,
+    Query(query): Query<AccessListQuery>,
+) -> laravel::Result<Json<AccessListDto>> {
+    let asset_id = parse_uuid(&asset)?;
+    let submission_id = parse_uuid(&submission)?;
+    let auth = principal.auth_user();
+    Ok(Json(
+        discussion_access_service::response_access_list(&auth, asset_id, submission_id, query).await?,
+    ))
 }
 
 pub async fn whatsapp_intent(

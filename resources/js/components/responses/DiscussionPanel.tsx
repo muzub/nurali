@@ -6,6 +6,7 @@ import type { DiscussionMention, DiscussionThread, SharedPageProps, Submission }
 import Badge from '../ui/Badge';
 import Button from '../ui/Button';
 import { FieldShell, TextareaField, TextField } from '../ui/Field';
+import AccessListSheet from './AccessListSheet';
 
 interface DiscussionPanelProps {
     assetId: string;
@@ -69,6 +70,7 @@ export default function DiscussionPanel({ assetId, submission, thread, mentionCa
     const [linkSending, setLinkSending] = useState(false);
     const [linkError, setLinkError] = useState<string | null>(null);
     const [linkCopied, setLinkCopied] = useState(false);
+    const [accessOpen, setAccessOpen] = useState(false);
 
     useEffect(() => {
         if (thread.unreadCount <= 0 || autoReadRef.current) {
@@ -240,6 +242,9 @@ export default function DiscussionPanel({ assetId, submission, thread, mentionCa
                     {thread.assignedOfficerName ? (
                         <Badge tone="info">Petugas: {thread.assignedOfficerName}</Badge>
                     ) : null}
+                    <Button type="button" variant="secondary" size="sm" onClick={() => setAccessOpen(true)}>
+                        Siapa yang punya akses
+                    </Button>
                 </div>
             </div>
 
@@ -553,6 +558,9 @@ export default function DiscussionPanel({ assetId, submission, thread, mentionCa
                     </div>
                 </form>
             </div>
+            {accessOpen ? (
+                <AccessListSheet assetId={assetId} submissionId={submission.id} onClose={() => setAccessOpen(false)} />
+            ) : null}
         </section>
     );
 }

@@ -74,6 +74,9 @@ export type {
 export type { OfficerKpi, OfficersIndexProps, OfficersKpiFilters, OfficersKpiReport, ReviewAssignee } from './officers';
 export type {
     Choice,
+    AccessActor,
+    AccessCapabilities,
+    AccessList,
     ClarificationFile,
     ClarificationTemplate,
     DiscussionCapabilities,

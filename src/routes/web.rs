@@ -133,6 +133,7 @@ pub fn routes(route: &mut Router) {
             "/responses/{asset}/{submission}/discussion/links",
             responses::discussion_link,
         );
+        route.get("/responses/{asset}/{submission}/access", responses::access_list);
         route.post(
             "/responses/{asset}/{submission}/whatsapp-intent",
             responses::whatsapp_intent,

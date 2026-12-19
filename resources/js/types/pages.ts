@@ -231,6 +231,29 @@ export interface DiscussionCapabilities {
     canViewSensitive: boolean;
 }
 
+export interface AccessCapabilities {
+    view_answers: boolean;
+    send_message: boolean;
+    change_status: boolean;
+}
+
+export interface AccessActor {
+    display_name: string;
+    role_label: string;
+    kind: string;
+    source: string;
+    access_state: string;
+    capabilities: AccessCapabilities;
+    page_count?: number | null;
+}
+
+export interface AccessList {
+    scope: string;
+    total: number;
+    actors: AccessActor[];
+    next_cursor: string | null;
+}
+
 export interface DiscussionThread {
     messageTemplates: ClarificationTemplate[];
     messages: DiscussionMessage[];

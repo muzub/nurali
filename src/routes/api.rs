@@ -160,6 +160,12 @@ pub fn routes(route: &mut Router) {
             "/assets/{asset}/submissions/{submission}/clarifications/files/{file}",
             clarifications::download_file,
         );
+        route.get("/workspace/pages-responses/access", discussion::workspace_access);
+        route.get("/assets/{asset}/access", discussion::page_access);
+        route.get(
+            "/assets/{asset}/submissions/{submission}/access",
+            discussion::response_access,
+        );
         route.get(
             "/assets/{asset}/submissions/{submission}/discussion",
             discussion::thread,
@@ -279,6 +285,7 @@ pub fn routes(route: &mut Router) {
     route.post("/public/pages/{slug}/track/recover", tickets::public_track_recover);
     route.post("/public/discussion-access/exchange", discussion::public_exchange);
     route.get("/public/discussion-access/context", discussion::public_context);
+    route.get("/public/discussion-access/access", discussion::public_access);
     route.post("/public/discussion-access/actions", discussion::public_action);
     route.post("/public/discussion-access/logout", discussion::public_logout);
     route.get("/public/clarifications/{token}", clarifications::public_detail);

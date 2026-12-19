@@ -141,7 +141,7 @@ pub(crate) fn base64_url_encode(input: &[u8]) -> String {
     output
 }
 
-fn base64_url_decode(input: &str) -> Option<Vec<u8>> {
+pub(crate) fn base64_url_decode(input: &str) -> Option<Vec<u8>> {
     let bytes = input.as_bytes();
     if bytes.len() % 4 == 1 {
         return None;

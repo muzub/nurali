@@ -9,7 +9,7 @@ use sha2::{Digest, Sha256};
 
 use crate::auth::{AuthUser, PERM_APPROVE, PERM_RESPONSES, PERM_SENSITIVE};
 use crate::dto::discussion::{
-    DiscussionActionRequest, DiscussionActionResultDto, DiscussionCapabilitiesDto, DiscussionMentionDto,
+    AccessListDto, DiscussionActionRequest, DiscussionActionResultDto, DiscussionCapabilitiesDto, DiscussionMentionDto,
     DiscussionMessageDto, IssueDiscussionLinkRequest, IssuedDiscussionLinkDto, PublicDiscussionAnswerDto,
     PublicDiscussionContextDto, PublicDiscussionExchangeRequest, PublicDiscussionExchangeResponseDto,
     PublicDiscussionLogoutResponseDto, PublicDiscussionPageDto, PublicDiscussionResponseDto, PublicDiscussionViewerDto,
@@ -603,7 +603,11 @@ async fn resolve_policy(token: &DiscussionTokenRow) -> Result<ResolvedPolicy, Ap
             return Err(AppError::Forbidden);
         }
         let can_send_message = officer_active || has_approve;
-        let can_change_status = project_access && has_responses && has_approve && approval_feature;
+        let pinned_approval =
+            crate::services::discussion_access::pinned_approval_for_submission(token.asset_id, token.submission_id)
+                .await?;
+        let can_change_status =
+            project_access && has_responses && has_approve && approval_feature && settings.approval && pinned_approval;
         let user = discussion::load_user(user_id).await;
         let viewer_name = user
             .as_ref()
@@ -855,6 +859,16 @@ async fn build_public_answers(
         });
     }
     Ok(public_answers)
+}
+
+pub async fn public_access_list(cookie_value: Option<&str>) -> Result<AccessListDto, AppError> {
+    let session = resolve_session(cookie_value).await?;
+    crate::services::discussion_access::public_response_access_list(
+        session.policy.workspace_id,
+        session.token.asset_id,
+        session.token.submission_id,
+    )
+    .await
 }
 
 pub async fn public_context(cookie_value: Option<&str>) -> Result<PublicDiscussionContextDto, AppError> {

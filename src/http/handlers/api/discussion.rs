@@ -7,11 +7,12 @@ use laravel::time::ToSpan;
 
 use crate::auth::Principal;
 use crate::dto::discussion::{
-    DiscussionActionRequest, DiscussionActionResultDto, DiscussionThreadDto, DiscussionThreadQuery,
-    IssueDiscussionLinkRequest, IssuedDiscussionLinkDto, MarkReadResponseDto, PublicDiscussionExchangeRequest,
-    WhatsAppIntentRequest, WhatsAppIntentResponseDto,
+    AccessListDto, AccessListQuery, DiscussionActionRequest, DiscussionActionResultDto, DiscussionThreadDto,
+    DiscussionThreadQuery, IssueDiscussionLinkRequest, IssuedDiscussionLinkDto, MarkReadResponseDto,
+    PublicDiscussionExchangeRequest, WhatsAppIntentRequest, WhatsAppIntentResponseDto,
 };
 use crate::services::discussion as discussion_service;
+use crate::services::discussion_access as discussion_access_service;
 use crate::services::discussion_links as discussion_links_service;
 use crate::support::{AppError, ClientIp, parse_uuid};
 
@@ -113,6 +114,47 @@ fn csrf_from_headers(headers: &HeaderMap) -> Option<String> {
         .get("x-csrf-token")
         .and_then(|value| value.to_str().ok())
         .map(|value| value.trim().to_owned())
+}
+
+pub async fn workspace_access(
+    Authenticated(principal): Authenticated<Principal>,
+    Query(query): Query<AccessListQuery>,
+) -> laravel::Result<Json<AccessListDto>> {
+    let auth = principal.auth_user();
+    Ok(Json(
+        discussion_access_service::workspace_access_list(&auth, query).await?,
+    ))
+}
+
+pub async fn page_access(
+    Authenticated(principal): Authenticated<Principal>,
+    Params(asset): Params<String>,
+    Query(query): Query<AccessListQuery>,
+) -> laravel::Result<Json<AccessListDto>> {
+    let asset_id = parse_uuid(&asset)?;
+    let auth = principal.auth_user();
+    Ok(Json(
+        discussion_access_service::page_access_list(&auth, asset_id, query).await?,
+    ))
+}
+
+pub async fn response_access(
+    Authenticated(principal): Authenticated<Principal>,
+    Params((asset, submission)): Params<(String, String)>,
+    Query(query): Query<AccessListQuery>,
+) -> laravel::Result<Json<AccessListDto>> {
+    let asset_id = parse_uuid(&asset)?;
+    let submission_id = parse_uuid(&submission)?;
+    let auth = principal.auth_user();
+    Ok(Json(
+        discussion_access_service::response_access_list(&auth, asset_id, submission_id, query).await?,
+    ))
+}
+
+pub async fn public_access(headers: HeaderMap) -> laravel::Result<Response> {
+    let cookie = session_cookie_from_headers(&headers);
+    let list = discussion_links_service::public_access_list(cookie.as_deref()).await?;
+    Ok(Json(list).with_header("cache-control", NO_STORE))
 }
 
 pub async fn public_exchange(ClientIp(ip): ClientIp, body: Bytes) -> laravel::Result<Response> {

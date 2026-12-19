@@ -127,6 +127,44 @@ pub struct IssuedDiscussionLinkDto {
     pub reused: bool,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct AccessCapabilitiesDto {
+    pub view_answers: bool,
+    pub send_message: bool,
+    pub change_status: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct AccessActorDto {
+    pub display_name: String,
+    pub role_label: String,
+    pub kind: String,
+    pub source: String,
+    pub access_state: String,
+    pub capabilities: AccessCapabilitiesDto,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page_count: Option<i64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct AccessListDto {
+    pub scope: String,
+    pub total: i64,
+    pub actors: Vec<AccessActorDto>,
+    pub next_cursor: Option<String>,
+}
+
+#[laravel::query]
+#[derive(Debug, Clone, Default)]
+pub struct AccessListQuery {
+    pub q: Option<String>,
+    pub kind: Option<String>,
+    pub capability: Option<String>,
+    pub limit: Option<String>,
+    pub after: Option<String>,
+    pub project_id: Option<String>,
+}
+
 #[derive(Debug, Clone, Default, Deserialize, PartialEq, Eq)]
 #[serde(default)]
 pub struct PublicDiscussionExchangeRequest {
