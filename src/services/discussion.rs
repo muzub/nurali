@@ -358,7 +358,7 @@ fn store_discussion_blob(storage_path: &str, data: &[u8]) -> Result<(), AppError
     Ok(())
 }
 
-fn remove_discussion_blob(storage_path: &str) {
+pub(crate) fn remove_discussion_blob(storage_path: &str) {
     if let Some(path) = discussion_storage_file_path(storage_path) {
         let _ = std::fs::remove_file(path);
     }

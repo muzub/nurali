@@ -195,6 +195,12 @@ fn storage_file_path(storage_path: &str) -> Option<PathBuf> {
     Some(Path::new(LIBRARY_ROOT).join(relative))
 }
 
+pub(crate) fn remove_library_blob(storage_path: &str) {
+    if let Some(path) = storage_file_path(storage_path) {
+        let _ = std::fs::remove_file(path);
+    }
+}
+
 fn store_library_file(asset_id: Uuid, extension: &str, data: &[u8]) -> Result<String, AppError> {
     let directory = Path::new(LIBRARY_ROOT).join(LIBRARY_SUBDIR);
     std::fs::create_dir_all(&directory).map_err(|_| AppError::InternalError)?;

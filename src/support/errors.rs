@@ -213,6 +213,12 @@ pub enum AppError {
     #[error("Submission not found.")]
     #[status(404)]
     SubmissionNotFound,
+    #[error("Submission not found.")]
+    #[status(404)]
+    AnonymizeSubmissionNotFound,
+    #[error("Failed to anonymize submission.")]
+    #[status(500)]
+    AnonymizeFailed,
     #[error("Receipt not found")]
     #[status(404)]
     ReceiptNotFound,
@@ -691,6 +697,8 @@ impl AppError {
             Self::UniqueKeyDuplicate => "UNIQUE_KEY_DUPLICATE",
             Self::RevisionConflict => "REVISION_CONFLICT",
             Self::SubmissionNotFound | Self::CheckinSubmissionNotFound => "NOT_FOUND",
+            Self::AnonymizeSubmissionNotFound => "SUBMISSION_NOT_FOUND",
+            Self::AnonymizeFailed => "ANONYMIZE_FAILED",
             Self::ReceiptNotFound => "RECEIPT_NOT_FOUND",
             Self::TicketNotFound => "TICKET_NOT_FOUND",
             Self::TicketRevoked | Self::TicketAlreadyRevoked => "TICKET_REVOKED",

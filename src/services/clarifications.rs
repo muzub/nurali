@@ -377,7 +377,7 @@ fn store_clarification_blob(storage_path: &str, data: &[u8]) -> Result<(), AppEr
     Ok(())
 }
 
-fn remove_clarification_blob(storage_path: &str) {
+pub(crate) fn remove_clarification_blob(storage_path: &str) {
     if let Some(path) = storage_file_path(storage_path) {
         let _ = std::fs::remove_file(path);
     }

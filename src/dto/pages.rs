@@ -484,6 +484,19 @@ pub struct SubmissionDto {
     pub anonymized_at: Option<Timestamp>,
 }
 
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct AnonymizeRequest {
+    #[serde(default)]
+    pub reason: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct AnonymizeResponseDto {
+    pub success: bool,
+    pub submission: SubmissionDto,
+    pub anonymized_at: Timestamp,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct SubmissionListDto {
     pub submissions: Vec<SubmissionDto>,

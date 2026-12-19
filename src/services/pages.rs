@@ -11,10 +11,10 @@ use sha2::{Digest, Sha256};
 
 use crate::auth::{AuthUser, PERM_APPROVE, PERM_CREATE, PERM_EDIT, PERM_PUBLISH, PERM_RESPONSES, PERM_SENSITIVE};
 use crate::dto::pages::{
-    CreatePageInput, FieldDto, PageAbilitiesDto, PageDetailDto, PageDraftDto, PageListDto, PageOfficerDto,
-    PageSettingsDto, PageSettingsInput, PublicPageDto, PublicPageSettingsDto, ReceiptDto, ReviewActionInput,
-    ReviewCriterionDto, SharedReportSettingsDto, SubmissionAnswerDto, SubmissionDto, SubmissionListDto,
-    SubmissionListQuery, SubmitRequest, SubmitResponseDto, UnlockPageResponse, UpdatePageDraftInput,
+    AnonymizeResponseDto, CreatePageInput, FieldDto, PageAbilitiesDto, PageDetailDto, PageDraftDto, PageListDto,
+    PageOfficerDto, PageSettingsDto, PageSettingsInput, PublicPageDto, PublicPageSettingsDto, ReceiptDto,
+    ReviewActionInput, ReviewCriterionDto, SharedReportSettingsDto, SubmissionAnswerDto, SubmissionDto,
+    SubmissionListDto, SubmissionListQuery, SubmitRequest, SubmitResponseDto, UnlockPageResponse, UpdatePageDraftInput,
 };
 use crate::dto::shortlinks::AssetDto;
 use crate::services::master_data;
@@ -2847,6 +2847,326 @@ pub async fn get_submission(auth: &AuthUser, asset_id: Uuid, submission_id: Uuid
         .await;
     }
     Ok(dto)
+}
+
+fn random_anonymize_hash() -> Result<String, AppError> {
+    let mut bytes = [0u8; 32];
+    getrandom::fill(&mut bytes).map_err(|error| AppError::Internal(format!("random source unavailable: {error}")))?;
+    Ok(hex::encode(bytes))
+}
+
+fn collect_answer_file_ids(value: &Value, target: &mut Vec<Uuid>) {
+    match value {
+        Value::String(raw) => {
+            if let Ok(id) = Uuid::parse_str(raw.trim()) {
+                target.push(id);
+            }
+        }
+        Value::Array(items) => {
+            for item in items {
+                collect_answer_file_ids(item, target);
+            }
+        }
+        Value::Object(map) => {
+            for key in ["file_id", "id"] {
+                if let Some(Value::String(raw)) = map.get(key)
+                    && let Ok(id) = Uuid::parse_str(raw.trim())
+                {
+                    target.push(id);
+                }
+            }
+            if let Some(Value::Array(items)) = map.get("files") {
+                for item in items {
+                    collect_answer_file_ids(item, target);
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+async fn load_anonymize_actor(auth: &AuthUser) -> (String, String) {
+    let user_id = auth.id;
+    let workspace_id = auth.workspace_id;
+    let email: Option<String> = db::query!("SELECT email FROM users WHERE id = {user_id}")
+        .select_one_as::<String>()
+        .await
+        .ok()
+        .flatten();
+    let email = email
+        .map(|value| value.trim().to_owned())
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| "Admin".to_owned());
+    let role: Option<String> = db::query!(
+        "SELECT r.name FROM memberships m
+         JOIN roles r ON r.id = m.role_id
+         WHERE m.user_id = {user_id} AND m.workspace_id = {workspace_id}
+         LIMIT 1"
+    )
+    .select_one_as::<String>()
+    .await
+    .ok()
+    .flatten();
+    let role = role
+        .map(|value| value.trim().to_owned())
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| auth.role_id.clone());
+    (email, role)
+}
+
+/// Permanently anonymizes a submission's subject data: answers, network identity, ticket and
+/// tracking hashes, clarification grants/files, discussion thread/attachments/links, and
+/// `clarification_replied` actors. Storage blobs are removed best-effort after the transaction
+/// commits.
+pub async fn anonymize_submission(
+    auth: &AuthUser,
+    asset_id: Uuid,
+    submission_id: Uuid,
+    reason: Option<String>,
+) -> Result<AnonymizeResponseDto, AppError> {
+    require_pages_feature(auth.workspace_id).await?;
+    if !(auth.has_permission(PERM_RESPONSES) && auth.has_permission(PERM_APPROVE)) {
+        return Err(AppError::Forbidden);
+    }
+    let asset = load_page_asset_row(auth.workspace_id, asset_id)
+        .await?
+        .ok_or(AppError::AssetNotFound)?;
+    ensure_response_project_access(auth, &asset)?;
+
+    let raw_reason = reason.unwrap_or_default().trim().to_owned();
+    let reason = if raw_reason.is_empty() {
+        "Permintaan penghapusan data subjek sesuai UU PDP No. 27/2022".to_owned()
+    } else {
+        raw_reason
+    };
+    let workspace_id = auth.workspace_id;
+    let (actor_email, role_label) = load_anonymize_actor(auth).await;
+    let actor_key = actor_email.as_str();
+    let actor_name = actor_email.as_str();
+    let now = laravel::now().timestamp();
+    let submission_id_text = submission_id.to_string();
+    let submission_id_text_ref = submission_id_text.as_str();
+    let reason_for_tx = reason.clone();
+
+    #[derive(db::FromRow)]
+    struct AnonymizeLockRow {
+        status: String,
+        answers: String,
+    }
+    #[derive(db::FromRow)]
+    struct StoragePathRow {
+        storage_path: String,
+    }
+
+    type AnonymizeStoragePaths = (Vec<String>, Vec<String>, Vec<String>);
+    let outcome: Result<Result<AnonymizeStoragePaths, AppError>, laravel::Error> = db::transaction(async |_| {
+        let locked: Option<AnonymizeLockRow> = db::query!(
+            "SELECT status, answers::text AS answers FROM submissions
+                 WHERE id = {submission_id} AND asset_id = {asset_id} AND workspace_id = {workspace_id}
+                 FOR UPDATE"
+        )
+        .select_one_as::<AnonymizeLockRow>()
+        .await?;
+        let Some(locked) = locked else {
+            return Ok(Err(AppError::AnonymizeSubmissionNotFound));
+        };
+        let Ok(mut answers) = serde_json::from_str::<BTreeMap<String, SubmissionAnswerDto>>(&locked.answers) else {
+            return Ok(Err(AppError::AnonymizeFailed));
+        };
+        let mut direct_file_ids = Vec::new();
+        for answer in answers.values_mut() {
+            if answer.field_type.eq_ignore_ascii_case("file") {
+                collect_answer_file_ids(&answer.value, &mut direct_file_ids);
+                answer.value = json!({ "file_id": "", "file_name": "[DELETED_FILE]" });
+            } else {
+                answer.value = Value::String("[ANONYMIZED]".to_owned());
+            }
+        }
+        direct_file_ids.sort();
+        direct_file_ids.dedup();
+        let mut direct_paths = Vec::new();
+        for file_id in &direct_file_ids {
+            let path: Option<String> = db::query!(
+                "SELECT storage_path FROM library_assets
+                     WHERE id = {file_id} AND workspace_id = {workspace_id}"
+            )
+            .select_one_as::<String>()
+            .await?;
+            if let Some(path) = path {
+                direct_paths.push(path);
+            }
+        }
+        let answers_json = serde_json::to_value(&answers).map_err(|_| AppError::AnonymizeFailed)?;
+        let updated: Option<Uuid> = db::query!(
+            "UPDATE submissions
+                 SET answers = {answers_json}, client_ip = '', user_agent = '', fingerprint = '',
+                     ticket_token = NULL, ticket_hash = NULL, tracking_hash = NULL, tracking_rotated_at = NULL,
+                     unique_key_value = NULL, updated_at = {now}, anonymized_at = {now}
+                 WHERE id = {submission_id} AND asset_id = {asset_id} AND workspace_id = {workspace_id}
+                 RETURNING id"
+        )
+        .update_returning_as::<Uuid>()
+        .await?;
+        if updated.is_none() {
+            return Ok(Err(AppError::AnonymizeSubmissionNotFound));
+        }
+
+        let clarification_paths: Vec<String> = db::query!(
+            "SELECT storage_path FROM clarification_files
+                 WHERE submission_id = {submission_id} AND asset_id = {asset_id} AND workspace_id = {workspace_id}"
+        )
+        .select_as::<StoragePathRow>()
+        .await?
+        .into_iter()
+        .map(|row| row.storage_path)
+        .collect();
+        db::query!(
+            "DELETE FROM clarification_files
+                 WHERE submission_id = {submission_id} AND asset_id = {asset_id} AND workspace_id = {workspace_id}"
+        )
+        .delete()
+        .await?;
+        let clarification_ids: Vec<Uuid> = db::query!(
+            "SELECT id FROM submission_clarifications
+                 WHERE submission_id = {submission_id} AND asset_id = {asset_id} AND workspace_id = {workspace_id}"
+        )
+        .select_as::<Uuid>()
+        .await?;
+        for clarification_id in clarification_ids {
+            let Ok(token_hash) = random_anonymize_hash() else {
+                return Ok(Err(AppError::AnonymizeFailed));
+            };
+            let token_hash_ref = token_hash.as_str();
+            db::query!(
+                "UPDATE submission_clarifications
+                     SET status = 'revoked', token_hash = {token_hash_ref}, recipient_phone = '', recipient_name = '',
+                         officer_message = '', reply_text = '', reply_file_ids = '[]'::jsonb, updated_at = {now}
+                     WHERE id = {clarification_id} AND submission_id = {submission_id}
+                       AND workspace_id = {workspace_id}"
+            )
+            .update()
+            .await?;
+        }
+
+        let discussion_paths: Vec<String> = db::query!(
+            "SELECT storage_path FROM submission_discussion_files
+                 WHERE submission_id = {submission_id} AND asset_id = {asset_id} AND workspace_id = {workspace_id}"
+        )
+        .select_as::<StoragePathRow>()
+        .await?
+        .into_iter()
+        .map(|row| row.storage_path)
+        .collect();
+        db::query!(
+            "DELETE FROM submission_discussion_files
+                 WHERE submission_id = {submission_id} AND asset_id = {asset_id} AND workspace_id = {workspace_id}"
+        )
+        .delete()
+        .await?;
+        db::query!(
+            "DELETE FROM submission_discussion_messages
+                 WHERE submission_id = {submission_id} AND asset_id = {asset_id} AND workspace_id = {workspace_id}"
+        )
+        .delete()
+        .await?;
+        db::query!(
+            "DELETE FROM submission_discussion_reads
+                 WHERE submission_id = {submission_id} AND workspace_id = {workspace_id}"
+        )
+        .delete()
+        .await?;
+        let token_ids: Vec<Uuid> = db::query!(
+            "SELECT id FROM submission_discussion_tokens
+                 WHERE submission_id = {submission_id} AND asset_id = {asset_id} AND workspace_id = {workspace_id}"
+        )
+        .select_as::<Uuid>()
+        .await?;
+        for token_id in token_ids {
+            let Ok(token_hash) = random_anonymize_hash() else {
+                return Ok(Err(AppError::AnonymizeFailed));
+            };
+            let token_hash_ref = token_hash.as_str();
+            db::query!(
+                "UPDATE submission_discussion_tokens
+                     SET token_hash = {token_hash_ref}, token_enc = '', revoked_at = {now}, session_hash = NULL,
+                         session_expires_at = NULL, updated_at = {now}
+                     WHERE id = {token_id} AND workspace_id = {workspace_id}"
+            )
+            .update()
+            .await?;
+        }
+
+        db::query!(
+            "UPDATE audit_events
+                 SET user_id = NULL, metadata = metadata - 'actor_name' - 'actor_email' - 'actor' - 'actor_role'
+                 WHERE workspace_id = {workspace_id} AND action = 'clarification_replied'
+                   AND target_type = 'submission' AND target_id = {submission_id_text_ref}"
+        )
+        .update()
+        .await?;
+        db::query!(
+            "UPDATE submission_events SET actor_key = '', actor_name = ''
+                 WHERE submission_id = {submission_id} AND workspace_id = {workspace_id}
+                   AND action = 'clarification_replied'"
+        )
+        .update()
+        .await?;
+
+        let event_id = laravel::str::uuid7();
+        let metadata_json = json!({ "reason": reason_for_tx, "role": role_label });
+        let old_status = locked.status.as_str();
+        let new_status = locked.status.as_str();
+        db::query!(
+            "INSERT INTO submission_events
+                 (id, workspace_id, asset_id, submission_id, action, actor_key, actor_name, old_status, new_status,
+                  metadata, created_at)
+                 VALUES ({event_id}, {workspace_id}, {asset_id}, {submission_id}, 'anonymized', {actor_key},
+                         {actor_name}, {old_status}, {new_status}, {metadata_json}, {now})"
+        )
+        .insert()
+        .await?;
+
+        Ok(Ok((direct_paths, clarification_paths, discussion_paths)))
+    })
+    .await;
+
+    let (direct_paths, clarification_paths, discussion_paths) = match outcome {
+        Ok(Ok(paths)) => paths,
+        Ok(Err(error)) => return Err(error),
+        Err(error) => {
+            tracing::error!(%error, "submission anonymization transaction failed");
+            return Err(AppError::AnonymizeFailed);
+        }
+    };
+
+    for path in &direct_paths {
+        crate::services::library::remove_library_blob(path);
+    }
+    for path in &clarification_paths {
+        crate::services::clarifications::remove_clarification_blob(path);
+    }
+    for path in &discussion_paths {
+        crate::services::discussion::remove_discussion_blob(path);
+    }
+
+    ticket_sla::sync_ticket_sla_state(workspace_id, asset_id, submission_id).await;
+    let _ = crate::services::audit::record_event(
+        workspace_id,
+        Some(auth.id),
+        "submission_anonymized",
+        "submission",
+        &submission_id_text,
+        json!({ "asset_id": asset_id, "reason": reason }),
+    )
+    .await;
+
+    let submission = get_submission(auth, asset_id, submission_id).await?;
+    let anonymized_at = submission.anonymized_at.unwrap_or(now);
+    Ok(AnonymizeResponseDto {
+        success: true,
+        submission,
+        anonymized_at,
+    })
 }
 
 pub async fn review_submission(
