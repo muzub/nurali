@@ -5,6 +5,7 @@ pub mod backup;
 pub mod checkin;
 pub mod clarifications;
 pub mod discussion;
+pub mod discussion_links;
 pub mod document_docx;
 pub mod document_issuance;
 pub mod documents;

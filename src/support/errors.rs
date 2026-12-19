@@ -338,6 +338,12 @@ pub enum AppError {
     #[error("Discussion operation failed")]
     #[status(500)]
     DiscussionFailed,
+    #[error("Invalid discussion link")]
+    #[status(401)]
+    LinkInvalid,
+    #[error("Invalid CSRF token")]
+    #[status(403)]
+    CsrfError,
     #[error("rejection reason is required")]
     #[status(422)]
     RejectionBasisRequired,
@@ -640,6 +646,8 @@ impl AppError {
             Self::InvalidCursor => "INVALID_CURSOR",
             Self::DiscussionUnavailable => "DISCUSSION_UNAVAILABLE",
             Self::DiscussionFailed => "DISCUSSION_FAILED",
+            Self::LinkInvalid => "LINK_INVALID",
+            Self::CsrfError => "CSRF_ERROR",
             Self::RejectionBasisRequired => "REJECTION_BASIS_REQUIRED",
             Self::ReopenImpactRequired => "REOPEN_IMPACT_REQUIRED",
             Self::UnsupportedFormat => "UNSUPPORTED_FORMAT",
@@ -793,6 +801,8 @@ pub fn web_validation(error: AppError) -> laravel::Error {
         AppError::DiscussionFailed => InvalidInput::new()
             .with("general", "Discussion operation failed.")
             .into(),
+        AppError::LinkInvalid => InvalidInput::new().with("general", "Invalid discussion link.").into(),
+        AppError::CsrfError => InvalidInput::new().with("general", "Invalid CSRF token.").into(),
         AppError::PhraseMismatch => InvalidInput::new()
             .with("general", "Confirmation phrase does not match.")
             .into(),

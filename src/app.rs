@@ -28,11 +28,12 @@ pub fn configure() -> ApplicationBuilder {
                 .channels(routes::channels::routes);
         })
         .with_middleware(|middleware, config| {
-            // Visitor sessions are read by stateless public API routes, which do not decrypt
-            // web-group cookies, so this cookie stays plaintext and is validated server-side.
-            middleware.replace(EncryptCookies::except([
-                crate::services::visitor_sessions::VISITOR_COOKIE,
-            ]));
+            // Visitor sessions and discussion sessions are read by stateless public API routes,
+            // which do not decrypt web-group cookies, so these cookies stay plaintext and are
+            // validated server-side.
+            let mut plaintext_cookies = vec![crate::services::visitor_sessions::VISITOR_COOKIE];
+            plaintext_cookies.extend_from_slice(crate::services::discussion_links::COOKIE_NAMES);
+            middleware.replace(EncryptCookies::except(plaintext_cookies));
             let proxies = &config.section::<TrustedProxies>().proxies;
             if !proxies.is_empty()
                 && let Err(error) = middleware.try_trust_proxies(proxies.iter().map(String::as_str))

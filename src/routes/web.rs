@@ -129,6 +129,10 @@ pub fn routes(route: &mut Router) {
             responses::discussion_read,
         );
         route.post(
+            "/responses/{asset}/{submission}/discussion/links",
+            responses::discussion_link,
+        );
+        route.post(
             "/responses/{asset}/{submission}/whatsapp-intent",
             responses::whatsapp_intent,
         );
@@ -190,6 +194,8 @@ pub fn routes(route: &mut Router) {
     route.get("/track/{slug}", public_pages::tracking);
     route.get("/track/{slug}/{token}", public_pages::tracking_with_token);
     route.get("/clarify/{token}", public_pages::clarify);
+    route.get("/discussion-access", public_pages::discussion_landing);
+    route.get("/discussion-access/{token}", public_pages::discussion_landing_token);
     route.get("/m/{slug}", public_microsites::show);
     route.get("/shared-report/{slug}", shared_reports_public::show);
     route.get("/activate/{token}", invitations::activate);

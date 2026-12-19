@@ -242,6 +242,51 @@ export interface DiscussionThread {
     nextBefore: string | null;
 }
 
+export interface PublicDiscussionAnswer {
+    field_id: string;
+    label: string;
+    type: string;
+    value: unknown;
+}
+
+export interface PublicDiscussionCapabilities {
+    can_view_answers: boolean;
+    can_read_thread: boolean;
+    can_send_message: boolean;
+    can_change_status: boolean;
+    can_view_sensitive: boolean;
+}
+
+export interface PublicDiscussionContext {
+    reply_templates: ClarificationTemplate[];
+    page: { title: string; receipt: string };
+    response: { status: string; answers: PublicDiscussionAnswer[] };
+    viewer: { name: string; role_label: string; is_external: boolean };
+    capabilities: PublicDiscussionCapabilities;
+    csrf_token: string;
+    messages: DiscussionMessage[];
+    next_before: string | null;
+}
+
+export interface PublicDiscussionExchangeResponse {
+    success: boolean;
+    csrf_token: string;
+    expiresAt: string;
+}
+
+export interface PublicDiscussionActionResponse {
+    message?: DiscussionMessage | null;
+    status?: string | null;
+    statusChanged: boolean;
+    notifiedCount?: number | null;
+    messages: DiscussionMessage[];
+}
+
+export interface PublicDiscussionLogoutResponse {
+    success: boolean;
+    cookieExpired: boolean;
+}
+
 export interface PagesIndexProps {
     pages: PageAsset[];
     selected: PageDetail | null;

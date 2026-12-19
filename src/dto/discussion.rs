@@ -110,3 +110,103 @@ pub struct DiscussionThreadQuery {
     pub before: Option<String>,
     pub limit: Option<String>,
 }
+
+#[derive(Debug, Clone, Default, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct IssueDiscussionLinkRequest {
+    pub page_officer_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct IssuedDiscussionLinkDto {
+    pub page_officer_id: String,
+    pub officer_id: String,
+    pub link: String,
+    pub expires_at: Timestamp,
+    pub reused: bool,
+}
+
+#[derive(Debug, Clone, Default, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct PublicDiscussionExchangeRequest {
+    pub token: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct PublicDiscussionExchangeResponseDto {
+    pub success: bool,
+    #[serde(rename = "csrf_token")]
+    pub csrf_token: String,
+    #[serde(rename = "expiresAt")]
+    pub expires_at: Timestamp,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct PublicDiscussionPageDto {
+    pub title: String,
+    pub receipt: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct PublicDiscussionAnswerDto {
+    pub field_id: String,
+    pub label: String,
+    #[serde(rename = "type")]
+    pub field_type: String,
+    pub value: Value,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct PublicDiscussionResponseDto {
+    pub status: String,
+    pub answers: Vec<PublicDiscussionAnswerDto>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct PublicDiscussionViewerDto {
+    pub name: String,
+    pub role_label: String,
+    pub is_external: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct PublicDiscussionCapabilitiesDto {
+    pub can_view_answers: bool,
+    pub can_read_thread: bool,
+    pub can_send_message: bool,
+    pub can_change_status: bool,
+    pub can_view_sensitive: bool,
+}
+
+impl From<&DiscussionCapabilitiesDto> for PublicDiscussionCapabilitiesDto {
+    fn from(value: &DiscussionCapabilitiesDto) -> Self {
+        Self {
+            can_view_answers: value.can_view_answers,
+            can_read_thread: value.can_read_thread,
+            can_send_message: value.can_send_message,
+            can_change_status: value.can_change_status,
+            can_view_sensitive: value.can_view_sensitive,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct PublicDiscussionContextDto {
+    pub reply_templates: Vec<TemplateDto>,
+    pub page: PublicDiscussionPageDto,
+    pub response: PublicDiscussionResponseDto,
+    pub viewer: PublicDiscussionViewerDto,
+    pub capabilities: PublicDiscussionCapabilitiesDto,
+    #[serde(rename = "csrf_token")]
+    pub csrf_token: String,
+    pub messages: Vec<DiscussionMessageDto>,
+    pub next_before: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct PublicDiscussionLogoutResponseDto {
+    pub success: bool,
+    #[serde(rename = "cookieExpired")]
+    pub cookie_expired: bool,
+}

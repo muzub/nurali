@@ -160,6 +160,10 @@ pub fn routes(route: &mut Router) {
             "/assets/{asset}/submissions/{submission}/whatsapp-intent",
             discussion::whatsapp_intent,
         );
+        route.post(
+            "/assets/{asset}/submissions/{submission}/discussion/links",
+            discussion::issue_link,
+        );
         route.get(
             "/assets/{asset}/submissions/{submission}/documents",
             document_issuance::index,
@@ -257,6 +261,10 @@ pub fn routes(route: &mut Router) {
     route.post("/public/pages/{slug}/lookup/verify", public_lookup::otp_verify);
     route.post("/public/pages/{slug}/track", tickets::public_track);
     route.post("/public/pages/{slug}/track/recover", tickets::public_track_recover);
+    route.post("/public/discussion-access/exchange", discussion::public_exchange);
+    route.get("/public/discussion-access/context", discussion::public_context);
+    route.post("/public/discussion-access/actions", discussion::public_action);
+    route.post("/public/discussion-access/logout", discussion::public_logout);
     route.get("/public/clarifications/{token}", clarifications::public_detail);
     route.post("/public/clarifications/{token}/view", clarifications::public_view);
     route

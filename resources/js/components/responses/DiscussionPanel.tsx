@@ -47,6 +47,7 @@ export default function DiscussionPanel({ assetId, submission, thread, mentionCa
     const page = usePage<SharedPageProps>();
     const flash = (page as { flash?: Record<string, unknown> }).flash ?? {};
     const flashWhatsAppLink = typeof flash.discussion_whatsapp_link === 'string' ? flash.discussion_whatsapp_link : '';
+    const flashDiscussionLink = typeof flash.discussion_link === 'string' ? flash.discussion_link : '';
     const autoReadRef = useRef(false);
 
     const [body, setBody] = useState('');
@@ -63,6 +64,11 @@ export default function DiscussionPanel({ assetId, submission, thread, mentionCa
     const [waSending, setWaSending] = useState(false);
     const [waError, setWaError] = useState<string | null>(null);
     const [copied, setCopied] = useState(false);
+
+    const [linkOfficerId, setLinkOfficerId] = useState('');
+    const [linkSending, setLinkSending] = useState(false);
+    const [linkError, setLinkError] = useState<string | null>(null);
+    const [linkCopied, setLinkCopied] = useState(false);
 
     useEffect(() => {
         if (thread.unreadCount <= 0 || autoReadRef.current) {
@@ -86,6 +92,19 @@ export default function DiscussionPanel({ assetId, submission, thread, mentionCa
             window.setTimeout(() => setCopied(false), 2000);
         } catch {
             setCopied(false);
+        }
+    }
+
+    async function copyDiscussionLink() {
+        if (flashDiscussionLink === '') {
+            return;
+        }
+        try {
+            await navigator.clipboard.writeText(flashDiscussionLink);
+            setLinkCopied(true);
+            window.setTimeout(() => setLinkCopied(false), 2000);
+        } catch {
+            setLinkCopied(false);
         }
     }
 
@@ -175,7 +194,35 @@ export default function DiscussionPanel({ assetId, submission, thread, mentionCa
         );
     }
 
+    function handleIssueLink(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        if (linkSending) {
+            return;
+        }
+        if (linkOfficerId.trim() === '') {
+            setLinkError('Pilih petugas terlebih dahulu.');
+            return;
+        }
+        setLinkError(null);
+        setLinkSending(true);
+        router.post(
+            `/responses/${assetId}/${submission.id}/discussion/links`,
+            { page_officer_id: linkOfficerId },
+            {
+                preserveScroll: true,
+                onSuccess: () => setLinkError(null),
+                onError: (errors) => setLinkError(firstError(errors, 'Tautan diskusi gagal dibuat.')),
+                onFinish: () => setLinkSending(false),
+            },
+        );
+    }
+
     const replyTemplates = thread.messageTemplates.filter((template) => template.group === 'discussion_reply');
+    const linkOfficers = mentionCandidates.filter(
+        (candidate, index, all) =>
+            Boolean(candidate.officer_id) &&
+            all.findIndex((other) => other.officer_id === candidate.officer_id) === index,
+    );
 
     return (
         <section aria-label="Diskusi internal" className="card-surface p-5 sm:p-6">
@@ -284,6 +331,76 @@ export default function DiscussionPanel({ assetId, submission, thread, mentionCa
                             </a>
                         </div>
                     </div>
+                ) : null}
+
+                {linkOfficers.length > 0 ? (
+                    <form
+                        onSubmit={handleIssueLink}
+                        noValidate
+                        className="flex flex-col gap-3 border-t border-[var(--border)] pt-4"
+                    >
+                        <div>
+                            <h3 className="text-sm font-semibold text-ink">Undang petugas eksternal</h3>
+                            <p className="mt-1 text-xs leading-relaxed text-muted">
+                                Buat tautan diskusi sementara untuk petugas terdaftar di halaman ini. Tautan berlaku 14
+                                hari dan dapat dibuka tanpa akun workspace.
+                            </p>
+                        </div>
+                        {linkError ? (
+                            <p role="alert" className="alert alert-danger">
+                                {linkError}
+                            </p>
+                        ) : null}
+                        <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
+                            <FieldShell id={`discussion-link-officer-${submission.id}`} label="Petugas">
+                                <select
+                                    id={`discussion-link-officer-${submission.id}`}
+                                    value={linkOfficerId}
+                                    onChange={(event) => {
+                                        setLinkOfficerId(event.target.value);
+                                        if (linkError) setLinkError(null);
+                                    }}
+                                    disabled={linkSending}
+                                    className="select-field h-11"
+                                >
+                                    <option value="">Pilih petugas…</option>
+                                    {linkOfficers.map((officer) => (
+                                        <option key={officer.officer_id} value={officer.officer_id}>
+                                            {officer.name}
+                                            {officer.user_id ? '' : ' (eksternal)'}
+                                        </option>
+                                    ))}
+                                </select>
+                            </FieldShell>
+                            <Button type="submit" variant="secondary" disabled={linkSending}>
+                                {linkSending ? 'Membuat…' : 'Buat tautan diskusi'}
+                            </Button>
+                        </div>
+                        {flashDiscussionLink !== '' ? (
+                            <div className="flex flex-col gap-2 surface-inset px-3 py-2.5">
+                                <p className="text-xs font-semibold text-ink">Tautan diskusi petugas</p>
+                                <code className="font-mono text-xs break-all text-ink/85">{flashDiscussionLink}</code>
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <Button
+                                        type="button"
+                                        variant="secondary"
+                                        size="sm"
+                                        onClick={() => void copyDiscussionLink()}
+                                    >
+                                        {linkCopied ? 'Tersalin' : 'Salin tautan'}
+                                    </Button>
+                                    <a
+                                        href={flashDiscussionLink}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="btn btn-secondary btn-sm"
+                                    >
+                                        Buka tautan
+                                    </a>
+                                </div>
+                            </div>
+                        ) : null}
+                    </form>
                 ) : null}
 
                 {thread.capabilities.canSendMessage ? (

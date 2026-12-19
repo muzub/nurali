@@ -27,9 +27,9 @@ const MAX_NOTIFY_RECIPIENTS: usize = 50;
 const DISCUSSION_TEMPLATE_GROUPS: &[&str] = &["discussion_reply", "officer_whatsapp", "respondent_whatsapp"];
 
 #[derive(Debug, Clone)]
-struct AssetScope {
-    project_id: Option<Uuid>,
-    title: String,
+pub(crate) struct AssetScope {
+    pub(crate) project_id: Option<Uuid>,
+    pub(crate) title: String,
 }
 
 #[derive(db::FromRow)]
@@ -53,9 +53,9 @@ struct DraftSettingsRow {
 }
 
 #[derive(db::FromRow)]
-struct UserRow {
-    name: String,
-    email: String,
+pub(crate) struct UserRow {
+    pub(crate) name: String,
+    pub(crate) email: String,
 }
 
 #[derive(db::FromRow, Clone)]
@@ -87,7 +87,7 @@ struct AccessScope {
     capabilities: DiscussionCapabilitiesDto,
 }
 
-fn non_empty_option(value: Option<&str>) -> Option<String> {
+pub(crate) fn non_empty_option(value: Option<&str>) -> Option<String> {
     value
         .map(str::trim)
         .filter(|value| !value.is_empty())
@@ -98,7 +98,7 @@ async fn require_pages_feature(workspace_id: Uuid) -> Result<(), AppError> {
     workspace_settings::require_feature(workspace_id, "pages").await
 }
 
-async fn load_settings(asset_id: Uuid) -> Result<StoredPageSettings, AppError> {
+pub(crate) async fn load_settings(asset_id: Uuid) -> Result<StoredPageSettings, AppError> {
     let row: Option<DraftSettingsRow> =
         db::query!("SELECT settings::text AS settings FROM asset_drafts WHERE asset_id = {asset_id}")
             .select_one_as::<DraftSettingsRow>()
@@ -110,7 +110,7 @@ async fn load_settings(asset_id: Uuid) -> Result<StoredPageSettings, AppError> {
     serde_json::from_str::<StoredPageSettings>(&row.settings).map_err(|_| AppError::DiscussionUnavailable)
 }
 
-async fn load_asset_scope(workspace_id: Uuid, asset_id: Uuid) -> Result<Option<AssetScope>, AppError> {
+pub(crate) async fn load_asset_scope(workspace_id: Uuid, asset_id: Uuid) -> Result<Option<AssetScope>, AppError> {
     let row: Option<AssetRow> = db::query!(
         "SELECT project_id, title
          FROM assets
@@ -125,7 +125,7 @@ async fn load_asset_scope(workspace_id: Uuid, asset_id: Uuid) -> Result<Option<A
     }))
 }
 
-async fn load_user(auth_id: Uuid) -> Option<UserRow> {
+pub(crate) async fn load_user(auth_id: Uuid) -> Option<UserRow> {
     db::query!("SELECT name, email FROM users WHERE id = {auth_id}")
         .select_one_as::<UserRow>()
         .await
@@ -385,6 +385,20 @@ async fn unread_count(workspace_id: Uuid, submission_id: Uuid, viewer_id: Uuid) 
         .map_err(|_| AppError::DiscussionUnavailable)?,
     };
     Ok(count.unwrap_or(0))
+}
+
+pub(crate) async fn load_recent_messages(
+    workspace_id: Uuid,
+    submission_id: Uuid,
+    limit: i64,
+) -> Result<(Vec<DiscussionMessageDto>, Option<String>), AppError> {
+    let rows = load_messages(workspace_id, submission_id, None, limit).await?;
+    let next_before = rows.first().map(|row| format!("{}|{}", row.created_at, row.id));
+    let messages = rows
+        .into_iter()
+        .map(message_row_to_dto)
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok((messages, next_before))
 }
 
 async fn thread_templates(workspace_id: Uuid) -> Vec<TemplateDto> {

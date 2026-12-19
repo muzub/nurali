@@ -29,6 +29,24 @@ pub async fn tracking_with_token(Params((slug, token)): Params<(String, String)>
     )
 }
 
+pub async fn discussion_landing() -> Page {
+    inertia::render(
+        "Discussion/Landing",
+        props! {
+            token => Option::<String>::None,
+        },
+    )
+}
+
+pub async fn discussion_landing_token(Params(token): Params<String>) -> Page {
+    inertia::render(
+        "Discussion/Landing",
+        props! {
+            token => Some(token),
+        },
+    )
+}
+
 pub async fn clarify(Params(token): Params<String>, ClientIp(ip): ClientIp) -> Page {
     match clarifications::get_public_clarification(&token, &ip.to_string()).await {
         Ok(detail) => inertia::render(
