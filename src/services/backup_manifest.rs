@@ -197,7 +197,7 @@ impl BackupManifest {
     }
 }
 
-fn valid_sha256(raw: &str) -> bool {
+pub(crate) fn valid_sha256(raw: &str) -> bool {
     let trimmed = raw.trim();
     trimmed.len() == 64 && trimmed.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
@@ -368,7 +368,7 @@ pub fn manifest_checksum(manifest: &BackupManifest) -> Result<String, BackupMani
     Ok(hex::encode(Sha256::digest(&canonical)))
 }
 
-fn hmac_sha256(key: &[u8], message: &[u8]) -> [u8; 32] {
+pub(crate) fn hmac_sha256(key: &[u8], message: &[u8]) -> [u8; 32] {
     let mut block = [0u8; HMAC_BLOCK_BYTES];
     if key.len() > HMAC_BLOCK_BYTES {
         let hashed = Sha256::digest(key);
@@ -395,7 +395,7 @@ fn hmac_sha256(key: &[u8], message: &[u8]) -> [u8; 32] {
     output
 }
 
-fn constant_time_eq(left: &[u8], right: &[u8]) -> bool {
+pub(crate) fn constant_time_eq(left: &[u8], right: &[u8]) -> bool {
     if left.len() != right.len() {
         return false;
     }

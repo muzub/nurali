@@ -28,6 +28,7 @@ pub mod qr;
 pub mod recycle_bin;
 pub mod reports;
 pub mod response_insights;
+pub mod restore_audit;
 pub mod roles;
 pub mod sample_data;
 pub mod shared_reports;
