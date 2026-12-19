@@ -6,34 +6,80 @@
 @source not '../../storage';
 @source not '../../target';
 
+/* Self-hosted variable fonts (latin + latin-ext) — Plus Jakarta Sans & JetBrains Mono. */
+@font-face {
+    font-family: 'Plus Jakarta Sans';
+    font-style: normal;
+    font-weight: 400 800;
+    font-display: swap;
+    src: url('/fonts/plus-jakarta-sans-latin-ext.woff2') format('woff2');
+    unicode-range:
+        U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF,
+        U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+    font-family: 'Plus Jakarta Sans';
+    font-style: normal;
+    font-weight: 400 800;
+    font-display: swap;
+    src: url('/fonts/plus-jakarta-sans-latin.woff2') format('woff2');
+    unicode-range:
+        U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F,
+        U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+    font-family: 'JetBrains Mono';
+    font-style: normal;
+    font-weight: 400 700;
+    font-display: swap;
+    src: url('/fonts/jetbrains-mono-latin-ext.woff2') format('woff2');
+    unicode-range:
+        U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF,
+        U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+    font-family: 'JetBrains Mono';
+    font-style: normal;
+    font-weight: 400 700;
+    font-display: swap;
+    src: url('/fonts/jetbrains-mono-latin.woff2') format('woff2');
+    unicode-range:
+        U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F,
+        U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 /*
- * Nuralink design system — Soft Neumorphism / Clay × Soft Rounded (8px) ×
- * Sun Gold & Royal Navy × Mechanical Stepped × Subtle × Auto theme.
- * All color, shape, depth, type and motion values are driven by the tokens below.
+ * Nuralink design system — Tactile Minimal × Soft Rounded (6/8/12/16px) ×
+ * Royal Navy & Sun Gold × Crisp Smooth × Subtle × Plus Jakarta Sans + JetBrains Mono.
+ * Every color, radius, depth, type and motion value is driven by the tokens below.
+ * Never mix tokens from another recipe, and never hard-code box-shadow outside the
+ * --shadow-1/2/3 tokens declared in :root.
  */
 @theme {
     --font-sans:
-        'Avenir Next', 'Avenir', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial,
-        sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
-    --font-display:
-        'Avenir Next', 'Avenir', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial,
-        sans-serif;
-    --font-mono: ui-monospace, 'SFMono-Regular', 'Cascadia Mono', Menlo, Consolas, monospace;
+        'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif,
+        'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-display: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
 
     --color-canvas: var(--bg);
     --color-panel: var(--surface);
+    --color-surface-2: var(--surface-2);
     --color-ink: var(--text);
     --color-muted: var(--text-muted);
     --color-line: var(--border);
     --color-primary: var(--primary);
-    --color-primary-hover: color-mix(in srgb, var(--primary) 88%, var(--text));
+    --color-primary-hover: var(--primary-hover);
+    --color-primary-contrast: var(--primary-contrast);
     --color-focus: var(--primary);
     --color-accent: var(--accent);
+    --color-accent-text: var(--accent-text);
+    --color-accent-contrast: var(--accent-contrast);
     --color-success: var(--success);
     --color-warning: var(--warning);
     --color-danger: var(--danger);
 
-    /* Legacy hue names are re-mapped onto the recipe palette so no off-recipe hues remain. */
+    /* Legacy hue names are re-mapped onto the Royal Navy & Sun Gold semantic palette. */
     --color-emerald-50: color-mix(in srgb, var(--success) 10%, var(--surface));
     --color-emerald-100: color-mix(in srgb, var(--success) 16%, var(--surface));
     --color-emerald-200: color-mix(in srgb, var(--success) 28%, var(--surface));
@@ -41,9 +87,9 @@
     --color-emerald-400: color-mix(in srgb, var(--success) 72%, var(--surface));
     --color-emerald-500: var(--success);
     --color-emerald-600: var(--success);
-    --color-emerald-700: color-mix(in srgb, var(--success) 72%, var(--text));
-    --color-emerald-800: color-mix(in srgb, var(--success) 55%, var(--text));
-    --color-emerald-900: color-mix(in srgb, var(--success) 38%, var(--text));
+    --color-emerald-700: color-mix(in srgb, var(--success) 68%, var(--text));
+    --color-emerald-800: color-mix(in srgb, var(--success) 52%, var(--text));
+    --color-emerald-900: color-mix(in srgb, var(--success) 34%, var(--text));
 
     --color-rose-50: color-mix(in srgb, var(--danger) 10%, var(--surface));
     --color-rose-100: color-mix(in srgb, var(--danger) 16%, var(--surface));
@@ -52,9 +98,9 @@
     --color-rose-400: color-mix(in srgb, var(--danger) 72%, var(--surface));
     --color-rose-500: var(--danger);
     --color-rose-600: var(--danger);
-    --color-rose-700: color-mix(in srgb, var(--danger) 74%, var(--text));
-    --color-rose-800: color-mix(in srgb, var(--danger) 60%, var(--text));
-    --color-rose-900: color-mix(in srgb, var(--danger) 44%, var(--text));
+    --color-rose-700: color-mix(in srgb, var(--danger) 78%, var(--text));
+    --color-rose-800: color-mix(in srgb, var(--danger) 64%, var(--text));
+    --color-rose-900: color-mix(in srgb, var(--danger) 46%, var(--text));
 
     --color-amber-50: color-mix(in srgb, var(--warning) 10%, var(--surface));
     --color-amber-100: color-mix(in srgb, var(--warning) 16%, var(--surface));
@@ -67,24 +113,24 @@
     --color-amber-800: color-mix(in srgb, var(--warning) 58%, var(--text));
     --color-amber-900: color-mix(in srgb, var(--warning) 42%, var(--text));
 
-    --color-sky-50: color-mix(in srgb, var(--accent) 8%, var(--surface));
+    --color-sky-50: color-mix(in srgb, var(--accent) 10%, var(--surface));
     --color-sky-100: color-mix(in srgb, var(--accent) 14%, var(--surface));
     --color-sky-200: color-mix(in srgb, var(--accent) 24%, var(--surface));
     --color-sky-300: color-mix(in srgb, var(--accent) 40%, var(--surface));
     --color-sky-400: color-mix(in srgb, var(--accent) 68%, var(--surface));
     --color-sky-500: var(--accent);
     --color-sky-600: var(--accent);
-    --color-sky-700: color-mix(in srgb, var(--accent) 55%, var(--text));
+    --color-sky-700: var(--accent-text);
     --color-sky-800: color-mix(in srgb, var(--accent) 45%, var(--text));
     --color-sky-900: color-mix(in srgb, var(--accent) 35%, var(--text));
 
-    --color-violet-50: color-mix(in srgb, var(--accent) 8%, var(--surface));
+    --color-violet-50: color-mix(in srgb, var(--accent) 10%, var(--surface));
     --color-violet-100: color-mix(in srgb, var(--accent) 14%, var(--surface));
     --color-violet-200: color-mix(in srgb, var(--accent) 24%, var(--surface));
     --color-violet-600: var(--accent);
-    --color-violet-700: color-mix(in srgb, var(--accent) 55%, var(--text));
+    --color-violet-700: var(--accent-text);
 
-    /* Soft Rounded geometry tokens (6 / 8 / 12px). */
+    /* Soft Rounded geometry tokens (6 / 8 / 12 / 16px) driven by html[data-style="soft-rounded"]. */
     --radius-xs: var(--r-sm);
     --radius-sm: var(--r-sm);
     --radius-md: var(--r-md);
@@ -94,7 +140,7 @@
     --radius-3xl: var(--r-lg);
     --radius-4xl: var(--r-lg);
 
-    /* Subtle elevation tokens. */
+    /* Subtle elevation tokens — single source of truth. */
     --shadow-2xs: var(--shadow-1);
     --shadow-xs: var(--shadow-1);
     --shadow-sm: var(--shadow-1);
@@ -102,11 +148,11 @@
     --shadow-lg: var(--shadow-2);
     --shadow-xl: var(--shadow-3);
     --shadow-2xl: var(--shadow-3);
-    --shadow-card: var(--shadow-raised);
-    --shadow-card-hover: var(--shadow-raised-hover);
-    --shadow-float: var(--shadow-raised);
+    --shadow-card: var(--shadow-1);
+    --shadow-card-hover: var(--shadow-2);
+    --shadow-float: var(--shadow-2);
     --shadow-modal: var(--shadow-3);
-    --shadow-segment: var(--shadow-raised-sm);
+    --shadow-segment: var(--shadow-1);
 
     /* Modular 1.2 type scale driven by --fs-* tokens. */
     --text-xs: var(--fs-xs);
@@ -114,23 +160,23 @@
     --text-base: var(--fs-base);
     --text-lg: var(--fs-lg);
     --text-xl: var(--fs-xl);
-    --text-2xl: var(--fs-2xl);
-    --text-3xl: var(--fs-3xl);
+    --text-2xl: var(--fs-display);
+    --text-3xl: var(--fs-display);
     --text-4xl: var(--fs-display);
 
-    /* Mechanical Stepped motion. */
-    --ease-apple: var(--ease);
-    --default-transition-duration: var(--dur);
+    /* Crisp Smooth motion. */
+    --default-transition-duration: var(--dur-fast);
     --default-transition-timing-function: var(--ease);
     --animate-fade-up: fade-up var(--dur) var(--ease) backwards;
     --animate-scale-in: scale-in var(--dur) var(--ease) both;
     --animate-fade-in: fade-in var(--dur) var(--ease) both;
     --animate-toast-in: toast-in var(--dur) var(--ease) both;
+    --animate-panel-in: panel-in var(--dur) var(--ease) both;
 
     @keyframes fade-up {
         from {
             opacity: 0;
-            transform: translateY(0.625rem);
+            transform: translateY(8px);
         }
         to {
             opacity: 1;
@@ -141,11 +187,11 @@
     @keyframes scale-in {
         from {
             opacity: 0;
-            transform: scale(0.97) translateY(0.5rem);
+            transform: scale(0.97);
         }
         to {
             opacity: 1;
-            transform: scale(1) translateY(0);
+            transform: scale(1);
         }
     }
 
@@ -161,85 +207,128 @@
     @keyframes toast-in {
         from {
             opacity: 0;
-            transform: translateY(-0.5rem) scale(0.98);
+            transform: translateY(-8px);
         }
         to {
             opacity: 1;
-            transform: translateY(0) scale(1);
+            transform: translateY(0);
+        }
+    }
+
+    @keyframes panel-in {
+        from {
+            opacity: 0;
+            transform: translateX(-16px);
+        }
+        to {
+            opacity: 1;
+            transform: translateX(0);
         }
     }
 }
 
 :root,
 html[data-theme='light'] {
+    /* Royal Navy & Sun Gold — light palette */
     --bg: #f8f9fa;
     --surface: #ffffff;
     --surface-2: #f1f5f9;
-    --text: #231f20;
-    --text-muted: #6c757d;
-    --primary: #ffcc00;
-    --primary-contrast: #231f20;
-    --accent: #003366;
-    --accent-contrast: #ffffff;
+    --text: #0f172a;
+    --text-muted: #64748b;
+    --primary: #003366;
+    --primary-hover: #00264d;
+    --primary-contrast: #ffffff;
+    --accent: #ffcc00;
+    --accent-text: #9a6700;
+    --accent-contrast: #0f172a;
     --border: #e2e8f0;
     --success: #16a34a;
     --warning: #d97706;
     --danger: #dc2626;
 
-    --neu-dark: color-mix(in srgb, var(--text) 16%, var(--bg));
-    --neu-light: color-mix(in srgb, white 65%, var(--bg));
+    /* Semantic derived tokens (all mixed from the palette above). */
+    --success-ink: color-mix(in srgb, var(--success) 68%, var(--text));
+    --warning-ink: color-mix(in srgb, var(--warning) 72%, var(--text));
+    --danger-ink: color-mix(in srgb, var(--danger) 78%, var(--text));
+    --focus-ring: rgb(0 51 102 / 0.16);
+    --row-hover: rgb(0 51 102 / 0.03);
+    --backdrop: rgb(15 23 42 / 0.35);
+    --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 8 4 4 4-4'/%3E%3C/svg%3E");
 
+    /* Shape geometry — Soft Rounded (declared again on html[data-style="soft-rounded"]). */
     --r-sm: 6px;
     --r-md: 8px;
     --r-lg: 12px;
+    --r-xl: 16px;
 
-    --dur: 420ms;
-    --ease: steps(5, end);
+    /* Crisp Smooth motion physics. */
+    --dur-fast: 150ms;
+    --dur: 220ms;
+    --dur-slow: 320ms;
+    --ease: cubic-bezier(0.16, 1, 0.3, 1);
 
-    --fs-xs: 0.65625rem;
-    --fs-sm: 0.7875rem;
-    --fs-base: 0.945rem;
-    --fs-lg: 1.134rem;
-    --fs-xl: 1.3608rem;
-    --fs-2xl: 1.633rem;
-    --fs-3xl: 1.9596rem;
-    --fs-display: 2.3515rem;
+    /* Type scale (1.2 modular). */
+    --fs-xs: 0.75rem;
+    --fs-sm: 0.875rem;
+    --fs-base: 0.9375rem;
+    --fs-lg: 1.125rem;
+    --fs-xl: 1.35rem;
+    --fs-display: 1.75rem;
 
-    --shadow-1: 0 1px 2px color-mix(in srgb, var(--text) 8%, transparent);
-    --shadow-2: 0 2px 5px color-mix(in srgb, var(--text) 10%, transparent);
-    --shadow-3: 0 5px 12px color-mix(in srgb, var(--text) 14%, transparent);
-    --shadow-raised-sm: 3px 3px 8px var(--neu-dark), -3px -3px 8px var(--neu-light);
-    --shadow-raised: 5px 5px 12px var(--neu-dark), -5px -5px 12px var(--neu-light);
-    --shadow-raised-hover: 8px 8px 14px var(--neu-dark), -8px -8px 14px var(--neu-light);
-    --shadow-recessed-sm: inset 3px 3px 8px var(--neu-dark), inset -3px -3px 8px var(--neu-light);
-    --shadow-recessed: inset 5px 5px 12px var(--neu-dark), inset -5px -5px 12px var(--neu-light);
+    /* Subtle elevation — single-source tokens. Never hard-code box-shadow. */
+    --shadow-1: 0 1px 2px rgb(15 23 42 / 0.05);
+    --shadow-2: 0 4px 12px -2px rgb(15 23 42 / 0.08), 0 2px 4px -2px rgb(15 23 42 / 0.04);
+    --shadow-3: 0 16px 32px -8px rgb(15 23 42 / 0.14), 0 4px 8px -4px rgb(15 23 42 / 0.06);
+
     color-scheme: light;
 }
 
 html[data-theme='dark'] {
     --bg: #0a1424;
-    --surface: #12203a;
-    --surface-2: #162844;
-    --text: #e8edf5;
+    --surface: #111f36;
+    --surface-2: #182947;
+    --text: #f1f5f9;
     --text-muted: #94a3b8;
-    --border: #22304a;
-    --neu-dark: color-mix(in srgb, #000000 45%, var(--bg));
-    --neu-light: color-mix(in srgb, var(--text) 8%, var(--surface));
+    --primary: #ffcc00;
+    --primary-hover: #ffd84d;
+    --primary-contrast: #0a1424;
+    --accent: #38bdf8;
+    --accent-text: #7dd3fc;
+    --accent-contrast: #0a1424;
+    --border: #223554;
+    --focus-ring: color-mix(in srgb, var(--primary) 22%, transparent);
+    --row-hover: rgb(255 204 0 / 0.04);
+    --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 8 4 4 4-4'/%3E%3C/svg%3E");
     color-scheme: dark;
 }
 
 @media (prefers-color-scheme: dark) {
     html:not([data-theme='light']) {
         --bg: #0a1424;
-        --surface: #12203a;
-        --surface-2: #162844;
-        --text: #e8edf5;
+        --surface: #111f36;
+        --surface-2: #182947;
+        --text: #f1f5f9;
         --text-muted: #94a3b8;
-        --border: #22304a;
-        --neu-dark: color-mix(in srgb, #000000 45%, var(--bg));
-        --neu-light: color-mix(in srgb, var(--text) 8%, var(--surface));
+        --primary: #ffcc00;
+        --primary-hover: #ffd84d;
+        --primary-contrast: #0a1424;
+        --accent: #38bdf8;
+        --accent-text: #7dd3fc;
+        --accent-contrast: #0a1424;
+        --border: #223554;
+        --focus-ring: color-mix(in srgb, var(--primary) 22%, transparent);
+        --row-hover: rgb(255 204 0 / 0.04);
+        --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 8 4 4 4-4'/%3E%3C/svg%3E");
         color-scheme: dark;
     }
+}
+
+/* Soft Rounded is declared on the root element so geometry can be swapped without touching markup. */
+html[data-style='soft-rounded'] {
+    --r-sm: 6px;
+    --r-md: 8px;
+    --r-lg: 12px;
+    --r-xl: 16px;
 }
 
 @layer base {
@@ -255,7 +344,9 @@ html[data-theme='dark'] {
         color: var(--text);
         font-family: var(--font-sans);
         font-size: var(--fs-base);
+        font-weight: 400;
         line-height: 1.55;
+        letter-spacing: 0;
         -webkit-font-smoothing: antialiased;
         -moz-osx-font-smoothing: grayscale;
         text-rendering: optimizeLegibility;
@@ -265,16 +356,23 @@ html[data-theme='dark'] {
     h2,
     h3,
     h4 {
-        text-wrap: balance;
         font-family: var(--font-display);
+        font-weight: 700;
+        line-height: 1.2;
+        letter-spacing: -0.02em;
+        text-wrap: balance;
     }
 
     p {
         text-wrap: pretty;
     }
 
+    time {
+        font-variant-numeric: tabular-nums;
+    }
+
     ::selection {
-        background-color: color-mix(in srgb, var(--primary) 35%, transparent);
+        background-color: color-mix(in srgb, var(--accent) 45%, transparent);
         color: var(--text);
     }
 
@@ -315,71 +413,110 @@ html[data-theme='dark'] {
     }
 }
 
-/* Clay card surface: surface + hairline + dual neumorphic raised shadow. */
+/* Typography helpers: display face tracking/weight and tabular numeric face. */
+.font-display {
+    font-family: var(--font-display);
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+}
+
+.chart-label {
+    font-size: 11px;
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+}
+
+.font-mono {
+    font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+    font-variant-numeric: tabular-nums;
+}
+
+/* Crisp elevated card resting on the canvas. Interactive cards add `.card-interactive`. */
 @utility card-surface {
     border-radius: var(--r-lg);
-    border: 1px solid color-mix(in srgb, var(--border) 88%, transparent);
+    border: 1px solid var(--border);
     background-color: var(--surface);
-    box-shadow: var(--shadow-raised);
+    box-shadow: var(--shadow-1);
     transition:
-        box-shadow var(--dur) var(--ease),
-        transform var(--dur) var(--ease),
-        border-color var(--dur) var(--ease);
+        box-shadow var(--dur-fast) var(--ease),
+        border-color var(--dur-fast) var(--ease),
+        transform var(--dur-fast) var(--ease);
 }
 
-/* Recessed well used inside cards for metadata, hints and nested groups. */
+/* Secondary wells (nested groups, hints, fragments) use surface-2 with hairline border. */
 @utility surface-inset {
     border-radius: var(--r-md);
-    border: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
-    background-color: color-mix(in srgb, var(--surface) 78%, var(--bg));
-    box-shadow: var(--shadow-recessed-sm);
+    border: 1px solid var(--border);
+    background-color: var(--surface-2);
 }
 
-/* Uppercase micro label from the component recipe (10.5px, 0.1em tracking). */
+/* Sentence-case form labels: 12.5px, medium 500, ink text, 6px bottom margin. */
 @utility field-label {
     display: block;
-    font-size: var(--fs-xs);
+    margin-bottom: 6px;
+    font-size: 12.5px;
     line-height: 1.3;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--text-muted);
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--text);
 }
 
-/* Recessed input well with 3px primary focus ring at 22%. */
+/* Inputs: 8px radius, 1px border on surface, 3px focus ring at 16% primary + solid primary border. */
 @utility input-field {
     width: 100%;
     border-radius: var(--r-md);
     border: 1px solid var(--border);
     background-color: var(--surface);
-    padding: 0 0.875rem;
+    padding: 0 0.75rem;
     font-size: var(--fs-base);
+    line-height: 1.45;
     color: var(--text);
-    box-shadow: var(--shadow-recessed-sm);
+    box-shadow: none;
     transition:
-        border-color var(--dur) var(--ease),
-        box-shadow var(--dur) var(--ease),
-        background-color var(--dur) var(--ease);
+        border-color var(--dur-fast) var(--ease),
+        box-shadow var(--dur-fast) var(--ease),
+        background-color var(--dur-fast) var(--ease);
 }
 .input-field::placeholder {
-    color: color-mix(in srgb, var(--text-muted) 75%, transparent);
+    color: var(--text-muted);
+    opacity: 0.85;
 }
 .input-field:hover:not(:disabled) {
-    border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
+    border-color: color-mix(in srgb, var(--primary) 38%, var(--border));
 }
 .input-field:focus {
     outline: none;
     border-color: var(--primary);
-    box-shadow:
-        0 0 0 3px color-mix(in srgb, var(--primary) 22%, transparent),
-        var(--shadow-recessed-sm);
+    box-shadow: 0 0 0 3px var(--focus-ring);
+}
+.input-field[aria-invalid='true'] {
+    border-color: var(--danger);
+}
+.input-field[aria-invalid='true']:focus {
+    border-color: var(--danger);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 16%, transparent);
 }
 .input-field:disabled {
     cursor: not-allowed;
-    opacity: 0.6;
+    opacity: 0.55;
+}
+.input-field[readonly] {
+    cursor: default;
+    border-color: var(--border);
+    background-color: var(--surface-2);
+    color: var(--text-muted);
+}
+.input-field[readonly]:focus {
+    border-color: var(--border);
+    box-shadow: none;
 }
 
-/* Native select matching input-field with chevron indicator. */
+/* Native select matching input-field with token-driven chevron indicator. */
 @utility select-field {
     width: 100%;
     cursor: pointer;
@@ -387,31 +524,33 @@ html[data-theme='dark'] {
     border-radius: var(--r-md);
     border: 1px solid var(--border);
     background-color: var(--surface);
+    background-image: var(--select-chevron);
     background-repeat: no-repeat;
-    padding: 0 2.25rem 0 0.875rem;
-    font-size: var(--fs-base);
-    color: var(--text);
-    box-shadow: var(--shadow-recessed-sm);
-    transition:
-        border-color var(--dur) var(--ease),
-        box-shadow var(--dur) var(--ease);
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%236c757d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 8 4 4 4-4'/%3E%3C/svg%3E");
     background-position: right 0.75rem center;
     background-size: 1rem 1rem;
+    padding: 0 2.25rem 0 0.75rem;
+    font-size: var(--fs-base);
+    line-height: 1.45;
+    color: var(--text);
+    box-shadow: none;
+    transition:
+        border-color var(--dur-fast) var(--ease),
+        box-shadow var(--dur-fast) var(--ease);
+}
+.select-field:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--primary) 38%, var(--border));
 }
 .select-field:focus {
     outline: none;
     border-color: var(--primary);
-    box-shadow:
-        0 0 0 3px color-mix(in srgb, var(--primary) 22%, transparent),
-        var(--shadow-recessed-sm);
+    box-shadow: 0 0 0 3px var(--focus-ring);
 }
 .select-field:disabled {
     cursor: not-allowed;
-    opacity: 0.6;
+    opacity: 0.55;
 }
 
-/* Segmented control: recessed track with raised active segment. */
+/* Segmented control: surface-2 track with a crisp raised surface segment. */
 @utility segmented {
     display: inline-flex;
     max-width: 100%;
@@ -419,9 +558,8 @@ html[data-theme='dark'] {
     align-items: center;
     gap: 0.25rem;
     border-radius: var(--r-md);
-    border: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+    border: 1px solid var(--border);
     background-color: var(--surface-2);
-    box-shadow: var(--shadow-recessed-sm);
     padding: 0.25rem;
 }
 
@@ -434,12 +572,12 @@ html[data-theme='dark'] {
     border-radius: var(--r-sm);
     padding: 0 0.875rem;
     font-size: var(--fs-sm);
-    font-weight: 700;
+    font-weight: 600;
     white-space: nowrap;
     transition:
-        background-color var(--dur) var(--ease),
-        box-shadow var(--dur) var(--ease),
-        color var(--dur) var(--ease);
+        background-color var(--dur-fast) var(--ease),
+        box-shadow var(--dur-fast) var(--ease),
+        color var(--dur-fast) var(--ease);
 }
 .segmented-item:focus-visible {
     outline: 2px solid var(--primary);
@@ -449,7 +587,7 @@ html[data-theme='dark'] {
 @utility segmented-item-active {
     background-color: var(--surface);
     color: var(--text);
-    box-shadow: var(--shadow-raised-sm);
+    box-shadow: var(--shadow-1);
 }
 
 @utility segmented-item-idle {
@@ -459,21 +597,19 @@ html[data-theme='dark'] {
     color: var(--text);
 }
 
-/* Stat chip: soft rounded 6px tinted pill. */
+/* Compact metadata chip: 6px radius, hairline border, restrained surface. */
 @utility chip {
     display: inline-flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.375rem;
     border-radius: var(--r-sm);
     border: 1px solid var(--border);
     background-color: var(--surface);
-    padding: 0.4rem 0.75rem;
+    padding: 0.25rem 0.625rem;
     font-size: var(--fs-xs);
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+    font-weight: 500;
+    letter-spacing: 0;
     color: var(--text-muted);
-    box-shadow: var(--shadow-raised-sm);
 }
 
 @utility no-scrollbar {
@@ -485,8 +621,8 @@ html[data-theme='dark'] {
 }
 
 @layer components {
-    /* Buttons */
-    .btn-clay {
+    /* Buttons — tactile minimal: lift 1px + shadow-2 on hover, scale .98 on press. */
+    .btn {
         display: inline-flex;
         flex-shrink: 0;
         align-items: center;
@@ -495,318 +631,460 @@ html[data-theme='dark'] {
         border-radius: var(--r-md);
         border-width: 1px;
         font-family: var(--font-sans);
-        font-weight: 700;
+        font-size: var(--fs-sm);
+        font-weight: 600;
         line-height: 1;
         white-space: nowrap;
         text-decoration: none;
-        box-shadow: var(--shadow-raised-sm);
+        cursor: pointer;
+        user-select: none;
+        box-shadow: var(--shadow-1);
         transition:
-            background-color var(--dur) var(--ease),
-            box-shadow var(--dur) var(--ease),
-            color var(--dur) var(--ease),
-            transform var(--dur) var(--ease);
+            background-color var(--dur-fast) var(--ease),
+            border-color var(--dur-fast) var(--ease),
+            box-shadow var(--dur-fast) var(--ease),
+            color var(--dur-fast) var(--ease),
+            transform var(--dur-fast) var(--ease);
     }
-    .btn-clay:hover:not(:disabled) {
+    .btn:hover:not(:disabled) {
         transform: translateY(-1px);
+        box-shadow: var(--shadow-2);
+    }
+    .btn:active:not(:disabled) {
+        transform: scale(0.98);
         box-shadow: var(--shadow-1);
     }
-    .btn-clay:active:not(:disabled) {
-        transform: translateY(1px);
-        box-shadow: var(--shadow-recessed-sm);
-    }
-    .btn-clay:focus-visible {
+    .btn:focus-visible {
         outline: 2px solid var(--primary);
         outline-offset: 2px;
     }
-    .btn-clay:disabled {
+    .btn:disabled,
+    .btn[aria-disabled='true'] {
         pointer-events: none;
         opacity: 0.5;
+        box-shadow: none;
     }
-    .btn-clay-sm {
+    .btn-sm {
         height: 2.25rem;
         padding: 0 0.875rem;
         font-size: var(--fs-sm);
     }
-    .btn-clay-md {
-        height: 2.75rem;
-        padding: 0 1.125rem;
-        font-size: var(--fs-base);
+    .btn-md {
+        height: 2.5rem;
+        padding: 0 1rem;
+        font-size: var(--fs-sm);
     }
-    .btn-clay-primary {
-        border-color: color-mix(in srgb, var(--primary) 68%, var(--text));
+    .btn-primary {
+        border-color: var(--primary);
         background-color: var(--primary);
         color: var(--primary-contrast);
     }
-    .btn-clay-primary:hover:not(:disabled) {
-        background-color: color-mix(in srgb, var(--primary) 90%, white);
+    .btn-primary:hover:not(:disabled) {
+        border-color: var(--primary-hover);
+        background-color: var(--primary-hover);
     }
-    .btn-clay-secondary {
+    .btn-secondary {
         border-color: var(--border);
         background-color: var(--surface);
         color: var(--text);
     }
-    .btn-clay-secondary:hover:not(:disabled) {
-        background-color: color-mix(in srgb, var(--surface) 82%, var(--bg));
+    .btn-secondary:hover:not(:disabled) {
+        background-color: var(--surface-2);
     }
-    .btn-clay-ghost {
+    .btn-ghost {
         border-color: transparent;
         background-color: transparent;
         color: var(--text-muted);
         box-shadow: none;
     }
-    .btn-clay-ghost:hover:not(:disabled) {
+    .btn-ghost:hover:not(:disabled) {
         background-color: var(--surface-2);
         color: var(--text);
-        box-shadow: none;
+        box-shadow: var(--shadow-2);
     }
-    .btn-clay-ghost:active:not(:disabled) {
-        box-shadow: var(--shadow-recessed-sm);
+    .btn-ghost:active:not(:disabled) {
+        box-shadow: var(--shadow-1);
     }
-    .btn-clay-danger {
-        border-color: color-mix(in srgb, var(--danger) 38%, var(--border));
-        background-color: color-mix(in srgb, var(--danger) 12%, var(--surface));
-        color: var(--danger);
+    .btn-danger {
+        border-color: color-mix(in srgb, var(--danger) 30%, var(--border));
+        background-color: color-mix(in srgb, var(--danger) 10%, var(--surface));
+        color: var(--danger-ink);
     }
-    .btn-clay-danger:hover:not(:disabled) {
-        background-color: color-mix(in srgb, var(--danger) 18%, var(--surface));
+    .btn-danger:hover:not(:disabled) {
+        background-color: color-mix(in srgb, var(--danger) 16%, var(--surface));
+        border-color: color-mix(in srgb, var(--danger) 42%, var(--border));
+    }
+    .btn-accent {
+        border-color: color-mix(in srgb, var(--accent) 78%, var(--text));
+        background-color: var(--accent);
+        color: var(--accent-contrast);
+    }
+    .btn-accent:hover:not(:disabled) {
+        background-color: color-mix(in srgb, var(--accent) 88%, white);
     }
 
-    /* Badges */
-    .clay-badge {
+    /* Badges — 6px radius, soft 10% semantic tint, crisp readable ink. */
+    .badge {
         display: inline-flex;
         align-items: center;
         gap: 0.3rem;
         border-radius: var(--r-sm);
-        padding: 0.25rem 0.55rem;
-        font-size: var(--fs-xs);
-        font-weight: 700;
-        line-height: 1;
-        letter-spacing: 0.02em;
-        white-space: nowrap;
         border: 1px solid transparent;
+        padding: 0.25rem 0.5rem;
+        font-size: var(--fs-xs);
+        font-weight: 600;
+        line-height: 1.2;
+        letter-spacing: 0;
+        white-space: nowrap;
     }
-    .clay-badge-neutral {
+    .badge-neutral {
         border-color: var(--border);
         background-color: var(--surface-2);
         color: var(--text-muted);
     }
-    .clay-badge-primary {
-        border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
-        background-color: color-mix(in srgb, var(--primary) 18%, var(--surface));
-        color: color-mix(in srgb, var(--primary) 55%, var(--text));
+    .badge-primary {
+        border-color: color-mix(in srgb, var(--primary) 24%, var(--border));
+        background-color: color-mix(in srgb, var(--primary) 10%, var(--surface));
+        color: var(--primary);
     }
-    .clay-badge-success {
-        border-color: color-mix(in srgb, var(--success) 30%, var(--border));
-        background-color: color-mix(in srgb, var(--success) 12%, var(--surface));
-        color: color-mix(in srgb, var(--success) 74%, var(--text));
+    .badge-success {
+        border-color: color-mix(in srgb, var(--success) 26%, var(--border));
+        background-color: color-mix(in srgb, var(--success) 10%, var(--surface));
+        color: var(--success-ink);
     }
-    .clay-badge-info {
+    .badge-info {
         border-color: color-mix(in srgb, var(--accent) 28%, var(--border));
         background-color: color-mix(in srgb, var(--accent) 10%, var(--surface));
-        color: color-mix(in srgb, var(--accent) 55%, var(--text));
+        color: var(--accent-text);
     }
-    .clay-badge-warning {
-        border-color: color-mix(in srgb, var(--warning) 30%, var(--border));
-        background-color: color-mix(in srgb, var(--warning) 12%, var(--surface));
-        color: color-mix(in srgb, var(--warning) 72%, var(--text));
+    .badge-warning {
+        border-color: color-mix(in srgb, var(--warning) 28%, var(--border));
+        background-color: color-mix(in srgb, var(--warning) 10%, var(--surface));
+        color: var(--warning-ink);
     }
-    .clay-badge-danger {
-        border-color: color-mix(in srgb, var(--danger) 30%, var(--border));
-        background-color: color-mix(in srgb, var(--danger) 12%, var(--surface));
-        color: color-mix(in srgb, var(--danger) 74%, var(--text));
+    .badge-danger {
+        border-color: color-mix(in srgb, var(--danger) 28%, var(--border));
+        background-color: color-mix(in srgb, var(--danger) 10%, var(--surface));
+        color: var(--danger-ink);
     }
 
-    /* Sidebar navigation */
-    .clay-sidebar {
-        background-color: var(--surface);
-        border-right: 1px solid var(--border);
-        box-shadow: var(--shadow-raised-sm);
+    /* Alerts & toasts — soft 10% semantic tint, hairline border, crisp ink. */
+    .alert {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.625rem;
+        border-radius: var(--r-md);
+        border: 1px solid var(--border);
+        padding: 0.75rem 1rem;
+        font-size: var(--fs-sm);
+        line-height: 1.55;
     }
-    .clay-nav-group-label {
+    .alert-neutral {
+        border-color: var(--border);
+        background-color: var(--surface-2);
+        color: var(--text);
+    }
+    .alert-info {
+        border-color: color-mix(in srgb, var(--accent) 28%, var(--border));
+        background-color: color-mix(in srgb, var(--accent) 10%, var(--surface));
+        color: var(--accent-text);
+    }
+    .alert-success {
+        border-color: color-mix(in srgb, var(--success) 26%, var(--border));
+        background-color: color-mix(in srgb, var(--success) 10%, var(--surface));
+        color: var(--success-ink);
+    }
+    .alert-warning {
+        border-color: color-mix(in srgb, var(--warning) 28%, var(--border));
+        background-color: color-mix(in srgb, var(--warning) 10%, var(--surface));
+        color: var(--warning-ink);
+    }
+    .alert-danger {
+        border-color: color-mix(in srgb, var(--danger) 28%, var(--border));
+        background-color: color-mix(in srgb, var(--danger) 10%, var(--surface));
+        color: var(--danger-ink);
+    }
+
+    /* Interactive cards elevate to --shadow-2 on hover and settle on press. */
+    .card-interactive:hover {
+        border-color: color-mix(in srgb, var(--primary) 24%, var(--border));
+        box-shadow: var(--shadow-2);
+        transform: translateY(-1px);
+    }
+    .card-interactive:active {
+        transform: scale(0.995);
+        box-shadow: var(--shadow-1);
+    }
+    .card-interactive:focus-visible,
+    .card-interactive:focus-within {
+        outline: none;
+    }
+
+    /* Navigation — surface-2 sidebar, tactile 8px items, Royal Navy active state. */
+    .app-sidebar {
+        background-color: var(--surface-2);
+        border-right: 1px solid var(--border);
+        color: var(--text);
+    }
+    .nav-group-label {
+        padding: 0 0.75rem;
+        margin-bottom: 0.25rem;
         font-size: var(--fs-xs);
-        font-weight: 700;
-        letter-spacing: 0.1em;
+        font-weight: 600;
+        letter-spacing: 0.08em;
         text-transform: uppercase;
         color: var(--text-muted);
-        padding: 0 0.75rem;
     }
-    .clay-nav-item {
+    .nav-item {
         display: flex;
         align-items: center;
-        gap: 0.7rem;
-        min-height: 2.55rem;
+        gap: 0.75rem;
+        min-height: 2.5rem;
         border-radius: var(--r-md);
         border: 1px solid transparent;
         padding: 0 0.75rem;
         font-size: var(--fs-sm);
-        font-weight: 700;
+        font-weight: 500;
         color: var(--text-muted);
         text-decoration: none;
         transition:
-            background-color var(--dur) var(--ease),
-            box-shadow var(--dur) var(--ease),
-            color var(--dur) var(--ease),
-            transform var(--dur) var(--ease);
+            background-color var(--dur-fast) var(--ease),
+            border-color var(--dur-fast) var(--ease),
+            box-shadow var(--dur-fast) var(--ease),
+            color var(--dur-fast) var(--ease),
+            transform var(--dur-fast) var(--ease);
     }
-    .clay-nav-item:hover {
+    .nav-item:hover {
         color: var(--text);
-        background-color: color-mix(in srgb, var(--surface) 70%, var(--bg));
-        box-shadow: var(--shadow-raised-sm);
+        background-color: var(--surface);
+        border-color: var(--border);
+        box-shadow: var(--shadow-1);
+        transform: translateY(-1px);
     }
-    .clay-nav-item:focus-visible {
+    .nav-item:active {
+        transform: scale(0.985);
+    }
+    .nav-item:focus-visible {
         outline: 2px solid var(--primary);
         outline-offset: 2px;
     }
-    .clay-nav-item-active {
-        color: var(--accent-contrast);
-        background-color: var(--accent);
-        border-color: color-mix(in srgb, var(--accent) 82%, var(--text));
+    .nav-item-active,
+    .nav-item-active:hover {
+        color: var(--primary-contrast);
+        background-color: var(--primary);
+        border-color: var(--primary);
         box-shadow: var(--shadow-1);
+        font-weight: 600;
     }
-    .clay-nav-item-active:hover {
-        color: var(--accent-contrast);
-        background-color: var(--accent);
-        box-shadow: var(--shadow-1);
+    .nav-item-active:active {
+        transform: scale(0.985);
     }
-    .clay-nav-icon {
+    .nav-icon {
         display: inline-flex;
         height: 1.125rem;
         width: 1.125rem;
         flex-shrink: 0;
         align-items: center;
         justify-content: center;
-    }
-    .clay-nav-item-active .clay-nav-icon {
-        color: var(--primary);
+        color: currentColor;
     }
 
-    /* Overlay + dialog panel */
-    .clay-overlay {
-        background-color: rgb(5 8 14 / 0.55);
-        backdrop-filter: blur(5px);
+    /* Overlays — blurred navy backdrop + 16px dialog with shadow-3. */
+    .ui-overlay {
+        background-color: var(--backdrop);
+        backdrop-filter: blur(8px);
     }
-    .clay-dialog {
-        border-radius: var(--r-lg);
+    .ui-dialog {
+        border-radius: var(--r-xl);
         border: 1px solid var(--border);
         background-color: var(--surface);
-        box-shadow: var(--shadow-3), var(--shadow-raised);
+        box-shadow: var(--shadow-3);
     }
-
-    /* Tables: monospace micro-caps headers on surface-2, hairline rows, gold hover tint. */
-    table thead th {
-        background-color: var(--surface-2);
-        font-family: var(--font-mono);
-        font-size: var(--fs-xs);
-        font-weight: 700;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-        color: var(--text-muted);
-    }
-    table tbody tr:hover {
-        background-color: color-mix(in srgb, var(--primary) 6%, transparent);
+    .drawer-panel {
+        box-shadow: var(--shadow-3);
     }
 }
 
-@layer utilities {
-    /* Legacy helpers mapped to recipe tokens so every surface follows the active theme. */
-    .bg-white {
-        background-color: var(--surface);
-    }
-    .bg-white\/60 {
-        background-color: color-mix(in srgb, var(--surface) 60%, transparent);
-    }
-    .bg-white\/70 {
-        background-color: color-mix(in srgb, var(--surface) 70%, transparent);
-    }
-    .bg-white\/75 {
-        background-color: color-mix(in srgb, var(--surface) 75%, transparent);
-    }
-    .bg-white\/80 {
-        background-color: color-mix(in srgb, var(--surface) 80%, transparent);
-    }
-    .bg-white\/90 {
-        background-color: color-mix(in srgb, var(--surface) 90%, transparent);
-    }
-    .bg-white\/95 {
-        background-color: color-mix(in srgb, var(--surface) 95%, transparent);
-    }
-    /* Gold and navy are surface/accent colors; text uses the recipe-safe mix of ink. */
-    .text-primary {
-        color: color-mix(in srgb, var(--primary) 52%, var(--text));
-    }
-    .text-accent {
-        color: color-mix(in srgb, var(--accent) 62%, var(--text));
-    }
-    .hover\:bg-white:hover {
-        background-color: var(--surface);
-    }
-    .border-black\/5,
-    .border-black\/8,
-    .border-black\/10 {
-        border-color: color-mix(in srgb, var(--border) 85%, transparent);
-    }
-    .divide-black\/5 > :not(:last-child) {
-        border-color: color-mix(in srgb, var(--border) 85%, transparent);
-    }
-    .ring-black\/5 {
-        --tw-ring-color: color-mix(in srgb, var(--border) 85%, transparent);
-    }
-    .bg-black\/25 {
-        background-color: rgb(5 8 14 / 0.55);
-    }
-    .backdrop-blur-md {
-        --tw-backdrop-blur: blur(5px);
-    }
+/* Tables — sticky surface-2 headers, 12px semibold muted labels, hairline rows, tinted hover. */
+.surface-inset.border-dashed {
+    border-style: dashed;
+}
 
-    /* Modular 1.2 type scale overrides for legacy arbitrary pixel sizes. */
-    .text-\[10px\],
-    .text-\[11px\],
-    .text-\[12px\] {
-        font-size: var(--fs-xs);
-    }
-    .text-\[13px\] {
+table {
+    font-variant-numeric: tabular-nums;
+}
+table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background-color: var(--surface-2);
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--text-muted);
+}
+table thead th .sort-indicator,
+table thead th [data-sort] {
+    color: var(--primary);
+}
+table tbody tr {
+    transition: background-color var(--dur-fast) var(--ease);
+}
+table tbody tr:hover {
+    background-color: var(--row-hover);
+}
+table tbody tr + tr > td,
+table tbody tr + tr > th {
+    border-top: 1px solid var(--border);
+}
+
+/* Compatibility mapping (unlayered so it wins over generated utilities): legacy helpers map to
+   recipe tokens so every surface follows the active theme even before a component is touched. */
+.bg-white {
+    background-color: var(--surface);
+}
+.bg-white\/60 {
+    background-color: color-mix(in srgb, var(--surface) 60%, transparent);
+}
+.bg-white\/70 {
+    background-color: color-mix(in srgb, var(--surface) 70%, transparent);
+}
+.bg-white\/75 {
+    background-color: color-mix(in srgb, var(--surface) 75%, transparent);
+}
+.bg-white\/80 {
+    background-color: color-mix(in srgb, var(--surface) 80%, transparent);
+}
+.bg-white\/90 {
+    background-color: color-mix(in srgb, var(--surface) 90%, transparent);
+}
+.bg-white\/95 {
+    background-color: color-mix(in srgb, var(--surface) 95%, transparent);
+}
+.hover\:bg-white:hover {
+    background-color: var(--surface);
+}
+.border-black\/5,
+.border-black\/8,
+.border-black\/10 {
+    border-color: var(--border);
+}
+.divide-black\/5 > :not(:last-child),
+.divide-black\/8 > :not(:last-child),
+.divide-black\/10 > :not(:last-child) {
+    border-color: var(--border);
+}
+.ring-black\/5,
+.ring-black\/10 {
+    --tw-ring-color: var(--border);
+}
+.bg-black\/5,
+.bg-black\/8,
+.bg-black\/10,
+.bg-black\/15 {
+    background-color: color-mix(in srgb, var(--text) 8%, transparent);
+}
+.bg-black\/25 {
+    background-color: var(--backdrop);
+}
+.bg-black\/\[0\.02\],
+.bg-black\/\[0\.025\],
+.bg-black\/\[0\.03\],
+.bg-black\/\[0\.035\],
+.bg-black\/\[0\.04\],
+.bg-black\/\[0\.045\],
+.bg-black\/\[0\.05\],
+.bg-black\/\[0\.06\],
+.bg-black\/\[0\.07\] {
+    background-color: color-mix(in srgb, var(--text) 5%, transparent);
+}
+.bg-black\/\[0\.015\] {
+    background-color: var(--row-hover);
+}
+.bg-black\/\[0\.055\] {
+    background-color: var(--surface-2);
+}
+.hover\:bg-black\/\[0\.015\]:hover,
+.hover\:bg-black\/\[0\.02\]:hover,
+.hover\:bg-black\/\[0\.03\]:hover,
+.hover\:bg-black\/\[0\.035\]:hover {
+    background-color: var(--row-hover);
+}
+.backdrop-blur-md {
+    --tw-backdrop-blur: blur(8px);
+}
+.text-primary {
+    color: var(--primary);
+}
+.text-accent {
+    color: var(--accent-text);
+}
+
+/* Type scale overrides for legacy arbitrary pixel sizes (responsive variants included). */
+.text-\[10px\],
+.text-\[11px\],
+.text-\[12px\] {
+    font-size: var(--fs-xs);
+}
+.text-\[13px\] {
+    font-size: var(--fs-sm);
+}
+.text-\[14px\],
+.text-\[15px\],
+.text-\[16px\] {
+    font-size: var(--fs-base);
+}
+.text-\[17px\],
+.text-\[18px\] {
+    font-size: var(--fs-lg);
+}
+.text-\[20px\] {
+    font-size: var(--fs-xl);
+}
+.text-\[22px\],
+.text-\[24px\],
+.text-\[26px\],
+.text-\[28px\],
+.text-\[30px\],
+.text-\[32px\],
+.text-\[34px\],
+.text-\[36px\],
+.text-\[40px\],
+.text-\[56px\] {
+    font-size: var(--fs-display);
+}
+@media (min-width: 40rem) {
+    .sm\:text-\[13px\] {
         font-size: var(--fs-sm);
     }
-    .text-\[14px\],
-    .text-\[15px\],
-    .text-\[16px\] {
+    .sm\:text-\[15px\],
+    .sm\:text-\[16px\] {
         font-size: var(--fs-base);
     }
-    .text-\[17px\],
-    .text-\[18px\] {
-        font-size: var(--fs-lg);
-    }
-    .text-\[20px\] {
+    .sm\:text-\[20px\] {
         font-size: var(--fs-xl);
     }
-    .text-\[22px\],
-    .text-\[24px\],
-    .text-\[26px\],
-    .text-\[28px\] {
-        font-size: var(--fs-2xl);
+    .sm\:text-\[18px\],
+    .sm\:text-\[22px\],
+    .sm\:text-\[24px\],
+    .sm\:text-\[26px\],
+    .sm\:text-\[28px\],
+    .sm\:text-\[30px\],
+    .sm\:text-\[32px\],
+    .sm\:text-\[34px\],
+    .sm\:text-\[36px\],
+    .sm\:text-\[40px\] {
+        font-size: var(--fs-display);
     }
-    .text-\[30px\],
-    .text-\[32px\],
-    .text-\[34px\],
-    .text-\[36px\] {
-        font-size: var(--fs-3xl);
-    }
+}
 
-    /* Mechanical stepped motion duration override for legacy duration-* helpers. */
-    .duration-100,
-    .duration-150,
-    .duration-200,
-    .duration-300,
-    .duration-500,
-    .duration-700 {
-        transition-duration: var(--dur);
-    }
-
-    /* Mechanical stepped feedback: spinners tick in 8 frames, progress bars in 12. */
-    .animate-spin {
-        animation-timing-function: steps(8, end);
-    }
-    [role='progressbar'] {
-        transition-timing-function: steps(12, end);
-    }
+/* Crisp Smooth motion for legacy duration helpers. */
+.duration-100,
+.duration-150,
+.duration-200,
+.duration-300,
+.duration-500,
+.duration-700 {
+    transition-duration: var(--dur-fast);
 }

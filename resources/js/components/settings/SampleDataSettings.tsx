@@ -304,7 +304,7 @@ export default function SampleDataSettings({ status, canManage, timezone }: Samp
                         <div className="flex min-w-0 items-start gap-4">
                             <span
                                 aria-hidden="true"
-                                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-primary/10 to-primary/5 text-primary ring-1 ring-primary/10"
+                                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[var(--r-md)] border border-[var(--border)] bg-[var(--surface-2)] text-primary"
                             >
                                 <FlaskIcon className="h-6 w-6" />
                             </span>
@@ -414,7 +414,7 @@ export default function SampleDataSettings({ status, canManage, timezone }: Samp
                     >
                         <span
                             aria-hidden="true"
-                            className="mb-2 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-b from-primary/10 to-primary/5 text-primary ring-1 ring-primary/10"
+                            className="mb-2 flex h-14 w-14 items-center justify-center rounded-[var(--r-md)] border border-[var(--border)] bg-[var(--surface-2)] text-primary"
                         >
                             <FlaskIcon className="h-7 w-7" />
                         </span>
@@ -439,10 +439,7 @@ export default function SampleDataSettings({ status, canManage, timezone }: Samp
                                     </Button>
                                 </div>
                                 {generateError ? (
-                                    <p
-                                        role="alert"
-                                        className="mt-3 max-w-md rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-[13px] leading-relaxed text-rose-800"
-                                    >
+                                    <p role="alert" className="mt-3 max-w-md alert alert-danger">
                                         {generateError}
                                     </p>
                                 ) : null}
@@ -468,7 +465,7 @@ export default function SampleDataSettings({ status, canManage, timezone }: Samp
                             <div className="surface-inset flex items-start gap-3 p-3.5">
                                 <span
                                     aria-hidden="true"
-                                    className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary"
+                                    className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-[var(--r-sm)] bg-primary/10 text-primary"
                                 >
                                     <CheckIcon className="h-3 w-3" />
                                 </span>
@@ -531,7 +528,7 @@ export default function SampleDataSettings({ status, canManage, timezone }: Samp
                         <div className="flex items-center gap-2.5">
                             <span
                                 aria-hidden="true"
-                                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-black/[0.05] text-muted"
+                                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--r-md)] bg-[var(--surface-2)] text-muted"
                             >
                                 <LockIcon className="h-4 w-4" />
                             </span>
@@ -549,7 +546,7 @@ export default function SampleDataSettings({ status, canManage, timezone }: Samp
 
             {deleteOpen ? (
                 <div
-                    className="animate-fade-in fixed inset-0 z-50 flex items-end justify-center bg-black/25 p-0 backdrop-blur-md sm:items-center sm:p-4"
+                    className="ui-overlay animate-fade-in fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4"
                     onMouseDown={(event) => {
                         if (event.target === event.currentTarget) {
                             closeDeleteModal();
@@ -564,12 +561,12 @@ export default function SampleDataSettings({ status, canManage, timezone }: Samp
                         aria-describedby="sample-data-delete-description"
                         tabIndex={-1}
                         onKeyDown={handleDialogKeyDown}
-                        className="animate-scale-in relative flex max-h-[92vh] w-full max-w-md flex-col gap-5 overflow-y-auto rounded-t-[28px] bg-white p-6 shadow-modal ring-1 ring-black/5 outline-none sm:rounded-[var(--r-lg)] sm:p-7"
+                        className="ui-dialog animate-scale-in relative flex max-h-[92vh] w-full max-w-md flex-col gap-5 overflow-y-auto rounded-t-[var(--r-xl)] p-6 outline-none sm:rounded-[var(--r-xl)] sm:p-7"
                     >
                         <div className="flex items-start gap-3.5">
                             <span
                                 aria-hidden="true"
-                                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-700 ring-1 ring-rose-200/70"
+                                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--r-md)] border border-[color-mix(in_srgb,var(--danger)_26%,var(--border))] bg-[color-mix(in_srgb,var(--danger)_10%,var(--surface))] text-[var(--danger-ink)]"
                             >
                                 <TrashIcon className="h-5 w-5" />
                             </span>
@@ -605,7 +602,7 @@ export default function SampleDataSettings({ status, canManage, timezone }: Samp
 
                         <label
                             htmlFor={DELETE_ACK_ID}
-                            className={`flex items-start gap-3 rounded-2xl border border-black/5 bg-black/[0.02] px-3.5 py-3 text-[13px] leading-relaxed text-ink transition-colors ${
+                            className={`flex items-start gap-3 surface-inset px-3.5 py-3 text-[13px] leading-relaxed text-ink transition-colors ${
                                 deleting ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:bg-black/[0.035]'
                             }`}
                         >
@@ -627,10 +624,7 @@ export default function SampleDataSettings({ status, canManage, timezone }: Samp
                         </label>
 
                         {deleteError ? (
-                            <p
-                                role="alert"
-                                className="rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-[13px] leading-relaxed text-rose-800"
-                            >
+                            <p role="alert" className="alert alert-danger">
                                 {deleteError}
                             </p>
                         ) : null}

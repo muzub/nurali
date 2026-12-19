@@ -5,7 +5,7 @@ use laravel::view;
 use crate::support::ClientIp;
 
 const PRODUCTION_CSP: &str = "default-src 'self'; script-src 'nonce-{nonce}' 'strict-dynamic'; \
-style-src 'self' 'unsafe-inline' https://fonts.bunny.net; font-src 'self' data: https://fonts.bunny.net; \
+style-src 'self' 'unsafe-inline'; font-src 'self' data:; \
 img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'; \
 object-src 'none'";
 

@@ -33,7 +33,7 @@ export default function MicrositeThemeSection({ theme, errors, disabled, onChang
                             onChange={(event) => onChange({ accent: event.target.value })}
                             disabled={disabled}
                             aria-label="Pilih warna aksen"
-                            className="h-11 w-14 shrink-0 cursor-pointer rounded-xl border border-black/5 bg-white p-1 shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50"
+                            className="h-11 w-14 shrink-0 cursor-pointer rounded-[var(--r-md)] border border-[var(--border)] bg-[var(--surface)] p-1 shadow-sm transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50"
                         />
                         <input
                             id="microsite-theme-accent"

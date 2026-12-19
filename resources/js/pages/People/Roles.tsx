@@ -73,7 +73,7 @@ export default function Roles({ roles, permission_catalog, abilities }: RolesInd
                     </section>
 
                     {manage ? (
-                        <aside className="rounded-3xl border border-black/5 bg-white p-6 shadow-card lg:sticky lg:top-24">
+                        <aside className="card-surface p-5 sm:p-6 lg:sticky lg:top-24">
                             <div className="mb-4">
                                 <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
                                     Role baru
@@ -83,10 +83,7 @@ export default function Roles({ roles, permission_catalog, abilities }: RolesInd
                                 </p>
                             </div>
                             {createErrors.role ? (
-                                <p
-                                    role="alert"
-                                    className="mb-3 rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800"
-                                >
+                                <p role="alert" className="mb-3 alert alert-danger">
                                     {createErrors.role}
                                 </p>
                             ) : null}

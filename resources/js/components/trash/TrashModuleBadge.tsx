@@ -1,11 +1,12 @@
 import { trashModuleMeta, type TrashModuleTone } from '../../lib/recycleBin';
 
 const toneClasses: Record<TrashModuleTone, string> = {
-    emerald: 'bg-emerald-50 text-emerald-700',
-    sky: 'bg-sky-50 text-sky-700',
-    amber: 'bg-amber-50 text-amber-800',
-    violet: 'bg-violet-50 text-violet-700',
-    neutral: 'bg-black/[0.055] text-ink/75',
+    emerald:
+        'border-[color-mix(in_srgb,var(--success)_26%,var(--border))] bg-[color-mix(in_srgb,var(--success)_10%,var(--surface))] text-[var(--success-ink)]',
+    sky: 'border-[color-mix(in_srgb,var(--accent)_26%,var(--border))] bg-[color-mix(in_srgb,var(--accent)_10%,var(--surface))] text-[var(--accent-text)]',
+    amber: 'border-[color-mix(in_srgb,var(--warning)_26%,var(--border))] bg-[color-mix(in_srgb,var(--warning)_10%,var(--surface))] text-[var(--warning-ink)]',
+    violet: 'border-[color-mix(in_srgb,var(--accent)_26%,var(--border))] bg-[color-mix(in_srgb,var(--accent)_10%,var(--surface))] text-[var(--accent-text)]',
+    neutral: 'border-[var(--border)] bg-[var(--surface-2)] text-muted',
 };
 
 function ModuleIcon({ module }: { module: string }) {
@@ -113,7 +114,7 @@ export default function TrashModuleBadge({ module }: { module: string | null | u
 
     return (
         <span
-            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs leading-none font-medium whitespace-nowrap ${toneClasses[meta.tone]}`}
+            className={`inline-flex items-center gap-1 rounded-[var(--r-sm)] border px-2.5 py-1 text-xs leading-none font-medium whitespace-nowrap ${toneClasses[meta.tone]}`}
         >
             <ModuleIcon module={module ?? ''} />
             {meta.label}

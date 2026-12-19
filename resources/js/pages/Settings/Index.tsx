@@ -250,7 +250,7 @@ export default function Settings({
             >
                 <section
                     aria-label="Informasi workspace"
-                    className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl border border-black/5 bg-white px-5 py-3.5 text-[13px] shadow-card"
+                    className="flex flex-wrap items-center gap-x-6 gap-y-2 card-surface px-5 py-3.5 text-[13px]"
                 >
                     <div className="flex items-center gap-2">
                         <span className="font-semibold text-muted">Workspace</span>
@@ -615,7 +615,7 @@ function GeneralTab({
     }
 
     return (
-        <section aria-label="Pengaturan umum" className="rounded-3xl border border-black/5 bg-white p-6 shadow-card">
+        <section aria-label="Pengaturan umum" className="card-surface p-5 sm:p-6">
             <div className="mb-4">
                 <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
                     Umum
@@ -626,7 +626,7 @@ function GeneralTab({
             </div>
 
             {!canEdit ? (
-                <p className="mb-4 rounded-2xl border border-black/5 bg-black/[0.02] px-4 py-3 text-xs leading-relaxed text-muted">
+                <p className="mb-4 surface-inset px-4 py-3 text-xs leading-relaxed text-muted">
                     Perubahan pengaturan membutuhkan izin <span className="font-mono">settings</span>, jadi formulir ini
                     hanya dapat dilihat.
                 </p>
@@ -796,10 +796,7 @@ function GoogleIntegrationCard({
     }
 
     return (
-        <aside
-            aria-label="Integrasi Google"
-            className="rounded-3xl border border-black/5 bg-white p-6 shadow-card lg:sticky lg:top-24"
-        >
+        <aside aria-label="Integrasi Google" className="card-surface p-5 sm:p-6 lg:sticky lg:top-24">
             <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                     <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
@@ -915,7 +912,7 @@ function GoogleIntegrationCard({
                         </div>
                     </dl>
 
-                    <p className="mt-4 rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2.5 text-xs leading-relaxed text-muted">
+                    <p className="mt-4 surface-inset px-3 py-2.5 text-xs leading-relaxed text-muted">
                         Hanya Super Admin yang dapat mengubah konfigurasi OAuth Google.
                     </p>
                 </>
@@ -980,7 +977,7 @@ function FeaturesTab({
     return (
         <>
             {!canUpdate ? (
-                <p className="rounded-2xl border border-black/5 bg-black/[0.02] px-4 py-3 text-xs leading-relaxed text-muted">
+                <p className="surface-inset px-4 py-3 text-xs leading-relaxed text-muted">
                     Hanya Super Admin dengan izin <span className="font-mono">features</span> yang dapat mengubah fitur.
                 </p>
             ) : null}
@@ -1001,10 +998,7 @@ function FeaturesTab({
                         const error = featureErrors[feature.key];
 
                         return (
-                            <article
-                                key={feature.key}
-                                className="rounded-3xl border border-black/5 bg-white p-6 shadow-card"
-                            >
+                            <article key={feature.key} className="card-surface p-5 sm:p-6">
                                 <div className="flex items-start justify-between gap-4">
                                     <div className="flex min-w-0 flex-1 flex-col gap-2">
                                         <div className="flex flex-wrap items-center gap-2">
@@ -1017,10 +1011,7 @@ function FeaturesTab({
                                         </div>
                                         <p className="text-sm leading-relaxed text-ink/75">{feature.description}</p>
                                         {googleIncomplete ? (
-                                            <p
-                                                className="rounded-2xl border border-amber-200/70 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900"
-                                                role="note"
-                                            >
+                                            <p className="alert alert-warning" role="note">
                                                 Konfigurasi OAuth Google workspace belum lengkap
                                             </p>
                                         ) : null}
@@ -1045,16 +1036,18 @@ function FeaturesTab({
                                             aria-label={`${feature.enabled ? 'Nonaktifkan' : 'Aktifkan'} fitur ${feature.label}`}
                                             disabled={toggleDisabled}
                                             onClick={() => toggleFeature(feature)}
-                                            className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors duration-200 before:absolute before:-inset-2 before:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50 ${
+                                            className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors duration-150 before:absolute before:-inset-2 before:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50 ${
                                                 feature.enabled
                                                     ? 'border-transparent bg-primary'
-                                                    : 'border-transparent bg-black/15'
+                                                    : 'border-[var(--border)] bg-[var(--surface-2)]'
                                             }`}
                                         >
                                             <span
                                                 aria-hidden="true"
-                                                className={`inline-block h-5 w-5 rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.25)] transition-transform duration-200 ease-apple ${
-                                                    feature.enabled ? 'translate-x-[26px]' : 'translate-x-0.5'
+                                                className={`inline-block h-5 w-5 rounded-full border border-[var(--border)] shadow-sm transition-transform duration-150 ease-[var(--ease)] ${
+                                                    feature.enabled
+                                                        ? 'translate-x-[26px] bg-[var(--primary-contrast)]'
+                                                        : 'translate-x-0.5 bg-[var(--surface)]'
                                                 }`}
                                             />
                                         </button>

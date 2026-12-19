@@ -98,12 +98,12 @@ export default function DocumentBlocksBuilder({
             </div>
 
             {disabled ? (
-                <p className="mb-4 rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2.5 text-xs leading-relaxed text-muted">
+                <p className="mb-4 surface-inset px-3 py-2.5 text-xs leading-relaxed text-muted">
                     Mode baca saja: blok hanya dapat dilihat. Perubahan membutuhkan izin{' '}
                     <span className="font-mono">edit</span>.
                 </p>
             ) : (
-                <div className="mb-4 flex flex-col gap-2 rounded-2xl border border-black/5 bg-black/[0.02] p-3">
+                <div className="mb-4 flex flex-col gap-2 surface-inset p-3">
                     <div className="flex flex-wrap items-end gap-2">
                         <div className="w-full sm:w-64">
                             <FieldShell id="document-add-block-type" label="Tipe block baru">
@@ -136,16 +136,13 @@ export default function DocumentBlocksBuilder({
             )}
 
             {errors.blocks ? (
-                <p
-                    role="alert"
-                    className="mb-4 rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800"
-                >
+                <p role="alert" className="mb-4 alert alert-danger">
                     {errors.blocks}
                 </p>
             ) : null}
 
             {blocks.length === 0 ? (
-                <p className="rounded-2xl border border-dashed border-black/10 bg-black/[0.02] px-4 py-8 text-center text-xs leading-relaxed text-muted">
+                <p className="surface-inset border-dashed px-4 py-8 text-center text-xs leading-relaxed text-muted">
                     Belum ada block. Pilih tipe block lalu tekan Tambah block untuk mulai menyusun template.
                 </p>
             ) : (

@@ -68,7 +68,7 @@ export default function RoleCard({ role, permissionCatalog, canManage }: RoleCar
 
     return (
         <article
-            className={`rounded-3xl border border-black/5 bg-white p-6 shadow-card transition-[border-color,box-shadow] duration-200 hover:shadow-card-hover ${
+            className={`card-surface card-interactive p-5 sm:p-6 ${
                 editing ? 'border-primary/40' : 'hover:border-primary/25'
             }`}
         >
@@ -87,10 +87,7 @@ export default function RoleCard({ role, permissionCatalog, canManage }: RoleCar
                     </div>
 
                     {editErrors.role ? (
-                        <p
-                            role="alert"
-                            className="rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800"
-                        >
+                        <p role="alert" className="alert alert-danger">
                             {editErrors.role}
                         </p>
                     ) : null}
@@ -138,7 +135,7 @@ export default function RoleCard({ role, permissionCatalog, canManage }: RoleCar
                                     <li
                                         key={permissionId}
                                         title={permissionId}
-                                        className="inline-flex items-center rounded-full bg-black/[0.055] px-2.5 py-1 text-xs font-medium text-ink/75"
+                                        className="inline-flex items-center rounded-[var(--r-sm)] border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 text-xs font-medium text-muted"
                                     >
                                         {permissionLabels.get(permissionId) ?? permissionId}
                                     </li>
@@ -170,7 +167,7 @@ export default function RoleCard({ role, permissionCatalog, canManage }: RoleCar
                             </div>
 
                             {confirmingDelete ? (
-                                <div className="flex flex-col gap-2 rounded-2xl border border-rose-200/70 bg-rose-50 p-3.5">
+                                <div className="flex flex-col gap-2 alert alert-danger p-3.5">
                                     <p className="text-xs leading-relaxed text-rose-900">
                                         Hapus role <span className="font-semibold">{role.name}</span>? Tindakan ini
                                         tidak dapat dibatalkan.

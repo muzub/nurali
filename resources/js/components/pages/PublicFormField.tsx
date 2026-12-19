@@ -91,7 +91,7 @@ export default function PublicFormField({ field, value, error, disabled, onChang
 
         return (
             <fieldset className="flex flex-col gap-1.5">
-                <legend className="text-sm font-medium text-ink">
+                <legend className="text-[12.5px] font-medium text-ink">
                     {field.label}
                     {requiredMark}
                 </legend>
@@ -140,7 +140,7 @@ export default function PublicFormField({ field, value, error, disabled, onChang
 
         return (
             <fieldset className="flex flex-col gap-1.5">
-                <legend className="text-sm font-medium text-ink">
+                <legend className="text-[12.5px] font-medium text-ink">
                     {field.label}
                     {requiredMark}
                 </legend>
@@ -187,7 +187,7 @@ export default function PublicFormField({ field, value, error, disabled, onChang
 
         return (
             <div className="flex flex-col gap-1.5">
-                <span id={`${controlId}-label`} className="text-sm font-medium text-ink">
+                <span id={`${controlId}-label`} className="text-[12.5px] font-medium text-ink">
                     {field.label}
                     {requiredMark}
                 </span>
@@ -214,9 +214,9 @@ export default function PublicFormField({ field, value, error, disabled, onChang
                                 aria-pressed={active}
                                 disabled={disabled}
                                 onClick={() => onChange(active && !field.required ? '' : ratingValue)}
-                                className={`h-11 w-11 rounded-full border text-[15px] font-semibold transition-[background-color,border-color,box-shadow,transform] duration-200 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-60 ${
+                                className={`h-11 w-11 rounded-[var(--r-md)] border text-[15px] font-semibold transition-[background-color,border-color,box-shadow,transform] duration-150 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-60 ${
                                     active
-                                        ? 'border-transparent bg-primary text-white shadow-sm'
+                                        ? 'border-transparent bg-primary text-[var(--primary-contrast)] shadow-sm'
                                         : 'border-black/5 bg-white text-ink hover:border-primary/25 hover:bg-black/[0.02]'
                                 }`}
                             >
@@ -240,7 +240,7 @@ export default function PublicFormField({ field, value, error, disabled, onChang
 
         return (
             <div className="flex flex-col gap-1.5">
-                <label htmlFor={controlId} className="text-sm font-medium text-ink">
+                <label htmlFor={controlId} className="text-[12.5px] font-medium text-ink">
                     {field.label}
                     {requiredMark}
                 </label>
@@ -279,7 +279,7 @@ export default function PublicFormField({ field, value, error, disabled, onChang
 
         return (
             <div className="flex flex-col gap-1.5">
-                <label htmlFor={controlId} className="text-sm font-medium text-ink">
+                <label htmlFor={controlId} className="text-[12.5px] font-medium text-ink">
                     {field.label}
                     {requiredMark}
                 </label>
@@ -335,7 +335,7 @@ export default function PublicFormField({ field, value, error, disabled, onChang
 
     return (
         <div className="flex flex-col gap-1.5">
-            <label htmlFor={controlId} className="text-sm font-medium text-ink">
+            <label htmlFor={controlId} className="text-[12.5px] font-medium text-ink">
                 {field.label}
                 {requiredMark}
             </label>

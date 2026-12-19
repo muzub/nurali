@@ -148,7 +148,7 @@ export default function UserForm({
             />
 
             <div className="flex flex-col gap-2">
-                <span className="text-[13px] font-medium text-ink/80">Warna avatar</span>
+                <span className="text-[12.5px] font-medium text-ink">Warna avatar</span>
                 <div className="flex flex-wrap items-center gap-2">
                     <input
                         id={`${idPrefix}-color`}
@@ -206,7 +206,7 @@ export default function UserForm({
             {mode === 'edit' ? (
                 <label
                     htmlFor={`${idPrefix}-active`}
-                    className="flex cursor-pointer items-start gap-3 rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2.5"
+                    className="flex cursor-pointer items-start gap-3 surface-inset px-3 py-2.5"
                 >
                     <input
                         id={`${idPrefix}-active`}
@@ -229,7 +229,7 @@ export default function UserForm({
             {mode === 'create' ? passwordField : null}
 
             <fieldset className="flex flex-col gap-1.5">
-                <legend className="text-[13px] font-medium text-ink/80">Proyek</legend>
+                <legend className="text-[12.5px] font-medium text-ink">Proyek</legend>
                 {projects.length === 0 ? (
                     <p className="rounded-2xl border border-dashed border-black/10 px-3 py-2 text-xs text-muted">
                         Belum ada proyek di workspace.

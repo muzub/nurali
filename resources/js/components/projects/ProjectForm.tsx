@@ -79,7 +79,7 @@ export default function ProjectForm({
             />
 
             <div className="flex flex-col gap-2">
-                <span className="text-[13px] font-medium text-ink/80">Warna proyek</span>
+                <span className="text-[12.5px] font-medium text-ink">Warna proyek</span>
                 <div className="flex flex-wrap items-center gap-2">
                     <input
                         id={`${idPrefix}-color`}

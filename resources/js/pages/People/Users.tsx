@@ -61,7 +61,7 @@ export default function Users({ users, roles, projects, abilities }: UsersIndexP
                 </div>
 
                 {!abilities.update ? (
-                    <div className="rounded-2xl border border-black/5 bg-black/[0.02] px-4 py-3 text-xs leading-relaxed text-muted">
+                    <div className="surface-inset px-4 py-3 text-xs leading-relaxed text-muted">
                         Peran Anda tidak memiliki izin mengubah anggota, jadi tombol edit dan formulir perubahan data
                         disembunyikan.
                     </div>
@@ -98,7 +98,7 @@ export default function Users({ users, roles, projects, abilities }: UsersIndexP
                     </section>
 
                     {abilities.create ? (
-                        <aside className="rounded-3xl border border-black/5 bg-white p-6 shadow-card lg:sticky lg:top-24">
+                        <aside className="card-surface p-5 sm:p-6 lg:sticky lg:top-24">
                             <div className="mb-4">
                                 <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
                                     Anggota baru

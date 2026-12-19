@@ -28,7 +28,7 @@ export default function DatasetCatalog({ datasets, selectedId, canCreate }: Data
     return (
         <section
             aria-label="Daftar dataset"
-            className="flex flex-col gap-4 rounded-3xl border border-black/5 bg-white p-6 shadow-card lg:sticky lg:top-24"
+            className="flex flex-col gap-4 card-surface p-5 sm:p-6 lg:sticky lg:top-24"
         >
             <div className="flex items-start justify-between gap-2">
                 <div>
@@ -62,11 +62,11 @@ export default function DatasetCatalog({ datasets, selectedId, canCreate }: Data
             ) : null}
 
             {datasets.length === 0 ? (
-                <p className="rounded-2xl border border-dashed border-black/10 bg-black/[0.02] px-4 py-6 text-center text-xs leading-relaxed text-muted">
+                <p className="surface-inset border-dashed px-4 py-6 text-center text-xs leading-relaxed text-muted">
                     Belum ada dataset di workspace ini.
                 </p>
             ) : filtered.length === 0 ? (
-                <p className="rounded-2xl border border-dashed border-black/10 bg-black/[0.02] px-4 py-6 text-center text-xs leading-relaxed text-muted">
+                <p className="surface-inset border-dashed px-4 py-6 text-center text-xs leading-relaxed text-muted">
                     Tidak ada dataset yang cocok dengan pencarian.
                 </p>
             ) : (

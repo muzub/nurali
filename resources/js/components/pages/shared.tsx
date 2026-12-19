@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 
 import Button from '../ui/Button';
 
-export const pageCardClasses = 'rounded-3xl border border-black/5 bg-white p-6 shadow-card';
+export const pageCardClasses = 'card-surface p-5 sm:p-6';
 
 export const pageSelectClasses = 'select-field h-11';
 
@@ -42,10 +42,7 @@ export function PageErrorBanner({
     }
 
     return (
-        <div
-            role="alert"
-            className="flex flex-col gap-2 rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800"
-        >
+        <div role="alert" className="flex flex-col gap-2 alert alert-danger">
             <p className="leading-relaxed">{message}</p>
             {conflict && onReload ? (
                 <div>

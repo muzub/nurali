@@ -409,19 +409,13 @@ export default function MessageTemplateSettings({ document, canEdit }: MessageTe
     return (
         <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
             {!canEdit ? (
-                <p
-                    role="note"
-                    className="rounded-2xl border border-black/5 bg-black/[0.02] px-4 py-3 text-xs leading-relaxed text-muted"
-                >
+                <p role="note" className="surface-inset px-4 py-3 text-xs leading-relaxed text-muted">
                     Butuh izin settings untuk mengubah template.
                 </p>
             ) : null}
 
             {genericMessage || fieldErrorCount > 0 ? (
-                <div
-                    role="alert"
-                    className="rounded-2xl border border-rose-200/70 bg-rose-50 px-4 py-3 text-xs leading-relaxed text-rose-800"
-                >
+                <div role="alert" className="alert alert-danger">
                     {genericMessage ? <p className="font-medium">{genericMessage}</p> : null}
                     {fieldErrorCount > 0 ? (
                         <p className={genericMessage ? 'mt-1' : undefined}>
@@ -460,7 +454,7 @@ export default function MessageTemplateSettings({ document, canEdit }: MessageTe
 
             <section
                 aria-label="Aksi template"
-                className="sticky bottom-4 z-10 flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-black/5 bg-white/95 px-5 py-3.5 shadow-float backdrop-blur"
+                className="sticky bottom-4 z-10 flex flex-wrap items-center justify-between gap-3 card-surface px-5 py-3.5 backdrop-blur"
             >
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
                     <span className="flex items-center gap-1.5 text-muted">

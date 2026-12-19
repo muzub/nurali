@@ -64,7 +64,7 @@ export default function OptionListCatalog({
     return (
         <section
             aria-label="Katalog option list"
-            className="flex flex-col gap-4 rounded-3xl border border-black/5 bg-white p-6 shadow-card lg:sticky lg:top-24"
+            className="flex flex-col gap-4 card-surface p-5 sm:p-6 lg:sticky lg:top-24"
         >
             <div className="flex items-start justify-between gap-2">
                 <div>
@@ -106,11 +106,11 @@ export default function OptionListCatalog({
             </div>
 
             {optionLists.length === 0 ? (
-                <p className="rounded-2xl border border-dashed border-black/10 bg-black/[0.02] px-4 py-6 text-center text-xs leading-relaxed text-muted">
+                <p className="surface-inset border-dashed px-4 py-6 text-center text-xs leading-relaxed text-muted">
                     Belum ada option list di workspace ini.
                 </p>
             ) : filtered.length === 0 ? (
-                <p className="rounded-2xl border border-dashed border-black/10 bg-black/[0.02] px-4 py-6 text-center text-xs leading-relaxed text-muted">
+                <p className="surface-inset border-dashed px-4 py-6 text-center text-xs leading-relaxed text-muted">
                     Tidak ada option list yang cocok dengan pencarian.
                 </p>
             ) : (
@@ -220,7 +220,7 @@ function OptionListCard({
                 </span>
             </div>
 
-            <dl className="flex flex-col gap-1 rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2 text-[11px]">
+            <dl className="flex flex-col gap-1 surface-inset px-3 py-2 text-[11px]">
                 <div className="flex gap-1.5">
                     <dt className="shrink-0 font-semibold text-muted">Status</dt>
                     <dd className="min-w-0 break-words text-ink/80">
@@ -275,7 +275,7 @@ function OptionListCard({
                 <div
                     role="alertdialog"
                     aria-label={`Konfirmasi hapus ${list.name}`}
-                    className="flex flex-col gap-2 rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-900"
+                    className="flex flex-col gap-2 alert alert-danger"
                 >
                     <p className="leading-relaxed">Hapus option list ini? Tindakan ini tidak dapat dibatalkan.</p>
                     <div className="flex flex-wrap items-center gap-2">

@@ -46,7 +46,7 @@ export default function DocumentConditionEditor({
         <div className="flex flex-col gap-2">
             {label || (value !== null && !disabled) ? (
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                    {label ? <p className="text-[13px] font-medium text-ink/80">{label}</p> : <span />}
+                    {label ? <p className="text-[12.5px] font-medium text-ink">{label}</p> : <span />}
                     {value !== null && !disabled ? (
                         <Button type="button" variant="ghost" size="sm" onClick={() => onChange(null)}>
                             Hapus kondisi

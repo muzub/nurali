@@ -247,10 +247,7 @@ function normalizeErrors(raw: Record<string, string | undefined>): MaintenanceEr
 
 function GeneralError({ message }: { message: string }) {
     return (
-        <p
-            role="alert"
-            className="rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-[13px] leading-relaxed text-rose-800"
-        >
+        <p role="alert" className="alert alert-danger">
             {message}
         </p>
     );
@@ -415,7 +412,7 @@ export default function MaintenanceSettingsPanel({ maintenance, timezone }: Main
                         <div className="flex min-w-0 items-start gap-4">
                             <span
                                 aria-hidden="true"
-                                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-primary/10 to-primary/5 text-primary ring-1 ring-primary/10"
+                                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[var(--r-md)] border border-[var(--border)] bg-[var(--surface-2)] text-primary"
                             >
                                 <WrenchIcon className="h-6 w-6" />
                             </span>
@@ -498,7 +495,7 @@ export default function MaintenanceSettingsPanel({ maintenance, timezone }: Main
                     </p>
                 </div>
 
-                <div className="flex flex-col gap-2">
+                <div className="flex flex-col">
                     <span id="maintenance-scope-label" className="field-label">
                         Scope
                     </span>
@@ -534,7 +531,7 @@ export default function MaintenanceSettingsPanel({ maintenance, timezone }: Main
                     <div role="note" className="surface-inset flex items-start gap-3 p-4">
                         <span
                             aria-hidden="true"
-                            className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-black/[0.05] text-muted"
+                            className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--r-md)] bg-[var(--surface-2)] text-muted"
                         >
                             <LockIcon className="h-4 w-4" />
                         </span>
@@ -635,7 +632,7 @@ export default function MaintenanceSettingsPanel({ maintenance, timezone }: Main
                         <div className="flex flex-col gap-1.5">
                             <label
                                 htmlFor="maintenance-acknowledge"
-                                className={`flex items-start gap-3 rounded-2xl border border-black/5 bg-black/[0.02] px-3.5 py-3 text-[13px] leading-relaxed text-ink transition-colors ${
+                                className={`flex items-start gap-3 surface-inset px-3.5 py-3 text-[13px] leading-relaxed text-ink transition-colors ${
                                     busy !== null
                                         ? 'cursor-not-allowed opacity-60'
                                         : 'cursor-pointer hover:bg-black/[0.035]'
@@ -706,7 +703,7 @@ function ScopeCard({
     return (
         <article
             aria-label={`Status maintenance scope ${meta.label}`}
-            className={`card-surface flex flex-col gap-4 p-6 transition-shadow duration-200 ${
+            className={`card-surface flex flex-col gap-4 p-6 transition-shadow duration-150 ${
                 selected ? 'ring-1 ring-primary/30' : ''
             }`}
         >

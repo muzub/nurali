@@ -141,10 +141,7 @@ export default function PurgeItemDialog({ item, onClose }: PurgeItemDialogProps)
                     </div>
                 </dl>
 
-                <p
-                    role="note"
-                    className="rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-[13px] leading-relaxed text-rose-800"
-                >
+                <p role="note" className="alert alert-danger">
                     {children > 0
                         ? `Menghapus permanen juga akan menghapus ${children} item turunan (${responses} respons · ${attachments} lampiran) secara permanen.`
                         : 'Tidak ada respons atau lampiran terkait yang tercatat untuk item ini.'}

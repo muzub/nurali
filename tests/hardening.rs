@@ -224,6 +224,21 @@ async fn production_responses_set_csp_nonce_hsts_and_public_qr_rate_limit(app: A
     assert!(csp.contains("object-src 'none'"), "csp: {csp}");
     first.assert_header("x-frame-options", "SAMEORIGIN");
     first.assert_header_missing("strict-transport-security");
+    assert!(
+        !csp.contains("fonts.bunny.net"),
+        "CSP should only allow self-hosted fonts: {csp}"
+    );
+    let nonce = csp
+        .split("'nonce-")
+        .nth(1)
+        .and_then(|rest| rest.split('\'').next())
+        .expect("CSP header should include a nonce value")
+        .to_owned();
+    let html = first.text();
+    assert!(
+        html.contains(&format!("<script nonce=\"{nonce}\">")),
+        "inline theme bootstrap must carry the per-request CSP nonce"
+    );
 
     let second = app.get("/login").await;
     let csp_second = second

@@ -14,7 +14,7 @@ type ReviewAction = 'start' | 'approve' | 'reject' | 'reopen';
 
 const textareaClasses = 'input-field min-h-[92px] py-2.5 leading-relaxed';
 
-const cardClasses = 'rounded-3xl border border-black/5 bg-white p-6 shadow-card';
+const cardClasses = 'card-surface p-5 sm:p-6';
 
 function firstErrorText(errors: Record<string, string | undefined> | null | undefined, fallback: string): string {
     if (!errors) {
@@ -197,7 +197,7 @@ export default function ResponseDetail({ submission, abilities, assetId, pageTit
                     </div>
                 </div>
 
-                <dl className="mt-4 grid grid-cols-2 gap-2 rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2.5 text-xs sm:grid-cols-4">
+                <dl className="mt-4 grid grid-cols-2 gap-2 surface-inset px-3 py-2.5 text-xs sm:grid-cols-4">
                     <div>
                         <dt className="text-xs font-medium text-muted">Status</dt>
                         <dd className="mt-0.5 font-medium break-words text-ink">{submission.status || '—'}</dd>
@@ -230,7 +230,7 @@ export default function ResponseDetail({ submission, abilities, assetId, pageTit
                 </div>
 
                 {answers.length === 0 ? (
-                    <p className="rounded-2xl border border-dashed border-black/10 bg-black/[0.02] px-4 py-5 text-center text-xs text-muted">
+                    <p className="surface-inset border-dashed px-4 py-5 text-center text-xs text-muted">
                         Belum ada jawaban pada respons ini.
                     </p>
                 ) : (
@@ -239,10 +239,7 @@ export default function ResponseDetail({ submission, abilities, assetId, pageTit
                             const formatted = formatSubmissionAnswer(answer.value);
 
                             return (
-                                <div
-                                    key={`${answer.field_id}-${index}`}
-                                    className="rounded-2xl border border-black/5 bg-black/[0.02] px-3 py-2.5"
-                                >
+                                <div key={`${answer.field_id}-${index}`} className="surface-inset px-3 py-2.5">
                                     <dt className="text-xs font-semibold break-words text-ink/80">
                                         {answer.label.trim() || answer.field_id}
                                     </dt>
@@ -265,7 +262,7 @@ export default function ResponseDetail({ submission, abilities, assetId, pageTit
                     <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
                         Riwayat alasan review
                     </h2>
-                    <p className="mt-2 rounded-2xl border border-black/5 bg-black/[0.02] px-3 py-2.5 text-sm break-words whitespace-pre-wrap text-ink/85">
+                    <p className="mt-2 surface-inset px-3 py-2.5 text-sm break-words whitespace-pre-wrap text-ink/85">
                         {reviewReason}
                     </p>
                 </section>
@@ -283,10 +280,7 @@ export default function ResponseDetail({ submission, abilities, assetId, pageTit
 
                 <div className="flex flex-col gap-3">
                     {actionError ? (
-                        <div
-                            role="alert"
-                            className="flex flex-col gap-2 rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800"
-                        >
+                        <div role="alert" className="flex flex-col gap-2 alert alert-danger">
                             <p className="leading-relaxed">{actionError}</p>
                             {conflict ? (
                                 <div>
@@ -299,14 +293,14 @@ export default function ResponseDetail({ submission, abilities, assetId, pageTit
                     ) : null}
 
                     {!canReview ? (
-                        <p className="rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2.5 text-xs leading-relaxed text-muted">
+                        <p className="surface-inset px-3 py-2.5 text-xs leading-relaxed text-muted">
                             Mode baca saja: Anda hanya dapat melihat detail respons. Aksi review membutuhkan izin
                             review.
                         </p>
                     ) : null}
 
                     {!canDecide ? (
-                        <p className="rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2.5 text-xs leading-relaxed text-muted">
+                        <p className="surface-inset px-3 py-2.5 text-xs leading-relaxed text-muted">
                             Keputusan review (setujui, tolak, atau buka kembali) membutuhkan izin{' '}
                             <span className="font-mono">approve</span>.
                         </p>
@@ -325,7 +319,7 @@ export default function ResponseDetail({ submission, abilities, assetId, pageTit
                             {stage === 'in_review' && canDecide ? (
                                 <div className="flex flex-col gap-3">
                                     <div className="flex flex-col gap-1.5">
-                                        <label htmlFor={reasonId} className="text-[13px] font-medium text-ink/80">
+                                        <label htmlFor={reasonId} className="text-[12.5px] font-medium text-ink">
                                             Alasan review
                                         </label>
                                         <textarea
@@ -361,7 +355,7 @@ export default function ResponseDetail({ submission, abilities, assetId, pageTit
                                 <div className="flex flex-col gap-3">
                                     <label
                                         htmlFor={ackId}
-                                        className="flex cursor-pointer items-start gap-2.5 rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2.5 text-sm leading-relaxed text-ink"
+                                        className="flex cursor-pointer items-start gap-2.5 surface-inset px-3 py-2.5 text-sm leading-relaxed text-ink"
                                     >
                                         <input
                                             id={ackId}
@@ -374,7 +368,7 @@ export default function ResponseDetail({ submission, abilities, assetId, pageTit
                                         <span>Saya memahami dampak pembukaan kembali</span>
                                     </label>
                                     <div className="flex flex-col gap-1.5">
-                                        <label htmlFor={reasonId} className="text-[13px] font-medium text-ink/80">
+                                        <label htmlFor={reasonId} className="text-[12.5px] font-medium text-ink">
                                             Alasan membuka kembali
                                         </label>
                                         <textarea
@@ -439,7 +433,7 @@ export default function ResponseDetail({ submission, abilities, assetId, pageTit
                         </div>
 
                         {checkedInAt !== '' || ticketRevokedAt !== '' ? (
-                            <dl className="flex flex-col gap-2 rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2.5 text-xs">
+                            <dl className="flex flex-col gap-2 surface-inset px-3 py-2.5 text-xs">
                                 {checkedInAt !== '' ? (
                                     <div className="flex flex-wrap items-center justify-between gap-2">
                                         <dt className="font-medium text-muted">Waktu check-in</dt>
@@ -464,10 +458,7 @@ export default function ResponseDetail({ submission, abilities, assetId, pageTit
                         ) : null}
 
                         {revokeError ? (
-                            <div
-                                role="alert"
-                                className="flex flex-col gap-2 rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800"
-                            >
+                            <div role="alert" className="flex flex-col gap-2 alert alert-danger">
                                 <p className="leading-relaxed">{revokeError}</p>
                             </div>
                         ) : null}
@@ -477,7 +468,7 @@ export default function ResponseDetail({ submission, abilities, assetId, pageTit
                                 <div
                                     role="alertdialog"
                                     aria-label="Konfirmasi cabut tiket"
-                                    className="flex flex-col gap-2 rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-3 text-xs text-rose-900"
+                                    className="flex flex-col gap-2 alert alert-danger"
                                 >
                                     <p className="leading-relaxed">
                                         Cabut tiket pengajuan ini? Tiket tidak bisa dipakai check-in lagi.

@@ -84,7 +84,7 @@ export default function Index({ projects, abilities }: ProjectsIndexProps) {
                     </section>
 
                     {abilities.create ? (
-                        <aside className="sticky top-24 rounded-3xl border border-black/5 bg-white p-6 shadow-card">
+                        <aside className="sticky top-24 card-surface p-5 sm:p-6">
                             <div className="mb-4">
                                 <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
                                     Proyek baru

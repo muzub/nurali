@@ -8,7 +8,7 @@ initializeTheme();
 void createInertiaApp({
     serverHead: true,
     progress: {
-        color: '#FFCC00',
+        color: 'var(--primary)',
     },
 });
 

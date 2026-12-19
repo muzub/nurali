@@ -210,7 +210,7 @@ export default function RoleForm({
             />
 
             <fieldset className="flex flex-col gap-2">
-                <legend className="text-[13px] font-medium text-ink/80">
+                <legend className="text-[12.5px] font-medium text-ink">
                     Izin ({values.permissions.length} dipilih)
                 </legend>
                 {matchedPreset ? (
@@ -262,10 +262,7 @@ export default function RoleForm({
             </fieldset>
 
             {dependencyIssues.length > 0 ? (
-                <div
-                    role="status"
-                    className="flex flex-col gap-2 rounded-2xl border border-amber-200/70 bg-amber-50 px-3 py-2.5 text-xs text-amber-900"
-                >
+                <div role="status" className="flex flex-col gap-2 alert alert-warning">
                     <div className="flex flex-col gap-1">
                         <p className="font-semibold">Peringatan ketergantungan izin</p>
                         <ul className="list-disc space-y-0.5 pl-4">

@@ -125,10 +125,7 @@ function AnalyticsCard({ asset }: { asset: Asset }) {
     const ctr = asset.views > 0 ? `${Math.round((asset.clicks / asset.views) * 100)}%` : '—';
 
     return (
-        <section
-            aria-label="Ringkasan analytics"
-            className="rounded-3xl border border-black/5 bg-white p-6 shadow-card"
-        >
+        <section aria-label="Ringkasan analytics" className="card-surface p-5 sm:p-6">
             <div className="mb-3">
                 <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
                     Analytics
@@ -136,19 +133,19 @@ function AnalyticsCard({ asset }: { asset: Asset }) {
                 <p className="mt-1 text-xs leading-relaxed text-muted">Ringkasan dari data aset saat ini.</p>
             </div>
             <dl className="grid grid-cols-3 gap-2">
-                <div className="rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2.5">
+                <div className="surface-inset px-3 py-2.5">
                     <dt className="text-xs font-medium text-muted">Views</dt>
                     <dd className="mt-0.5 font-display text-[20px] leading-tight font-semibold tracking-[-0.02em] text-ink">
                         {asset.views}
                     </dd>
                 </div>
-                <div className="rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2.5">
+                <div className="surface-inset px-3 py-2.5">
                     <dt className="text-xs font-medium text-muted">Clicks</dt>
                     <dd className="mt-0.5 font-display text-[20px] leading-tight font-semibold tracking-[-0.02em] text-ink">
                         {asset.clicks}
                     </dd>
                 </div>
-                <div className="rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2.5">
+                <div className="surface-inset px-3 py-2.5">
                     <dt className="text-xs font-medium text-muted">CTR</dt>
                     <dd className="mt-0.5 font-display text-[20px] leading-tight font-semibold tracking-[-0.02em] text-ink">
                         {ctr}
@@ -348,7 +345,7 @@ export default function LinkEditor({ detail, abilities }: LinkEditorProps) {
             <div className="flex flex-col gap-6">
                 <section
                     aria-label="Ringkasan tautan"
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-black/5 bg-white px-5 py-3.5 text-[13px] shadow-card"
+                    className="flex flex-wrap items-center justify-between gap-3 card-surface px-5 py-3.5 text-[13px]"
                 >
                     <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
                         <div className="flex items-center gap-2">
@@ -388,10 +385,7 @@ export default function LinkEditor({ detail, abilities }: LinkEditorProps) {
 
                 <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
                     <form onSubmit={handleFormSubmit} noValidate className="flex flex-col gap-6">
-                        <section
-                            aria-label="Aksi tautan"
-                            className="flex flex-col gap-3 rounded-3xl border border-black/5 bg-white p-6 shadow-card"
-                        >
+                        <section aria-label="Aksi tautan" className="flex flex-col gap-3 card-surface p-5 sm:p-6">
                             <div className="flex flex-wrap items-center gap-2">
                                 <Button type="submit" disabled={!editable || busy}>
                                     {form.processing ? 'Menyimpan…' : 'Simpan draft'}
@@ -434,7 +428,7 @@ export default function LinkEditor({ detail, abilities }: LinkEditorProps) {
                                 <div
                                     role="alertdialog"
                                     aria-label="Konfirmasi nonaktifkan tautan"
-                                    className="flex flex-col gap-2 rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-3 text-xs text-rose-900"
+                                    className="flex flex-col gap-2 alert alert-danger"
                                 >
                                     <p className="leading-relaxed">
                                         Nonaktifkan tautan ini? Pengunjung tidak akan diarahkan ke tujuan sampai tautan
@@ -464,10 +458,7 @@ export default function LinkEditor({ detail, abilities }: LinkEditorProps) {
                             ) : null}
 
                             {generalError ? (
-                                <p
-                                    role="alert"
-                                    className="rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800"
-                                >
+                                <p role="alert" className="alert alert-danger">
                                     {generalError}
                                 </p>
                             ) : null}

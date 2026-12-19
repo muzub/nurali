@@ -460,9 +460,9 @@ export default function DocumentPaperPreview({ response }: { response: IssueResp
     const footer = text(response.footer_text).trim();
 
     return (
-        <div className="overflow-x-auto rounded-2xl border border-black/5 bg-black/[0.025] p-2 sm:p-3">
+        <div className="overflow-x-auto surface-inset p-2 sm:p-3">
             <div
-                className="mx-auto box-border bg-white shadow-float ring-1 ring-black/5"
+                className="mx-auto box-border border border-[var(--border)] bg-[#ffffff] shadow-sm"
                 style={{
                     width: '100%',
                     maxWidth: `${paper}px`,

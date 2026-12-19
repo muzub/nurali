@@ -755,7 +755,7 @@ export default function EmailSettingsPanel({
                             <div className="flex min-w-0 items-start gap-4">
                                 <span
                                     aria-hidden="true"
-                                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-primary/10 to-primary/5 text-primary ring-1 ring-primary/10"
+                                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[var(--r-md)] border border-[var(--border)] bg-[var(--surface-2)] text-primary"
                                 >
                                     <MailIcon className="h-6 w-6" />
                                 </span>
@@ -809,19 +809,13 @@ export default function EmailSettingsPanel({
                         </dl>
 
                         {mailerInfo.isLog ? (
-                            <p
-                                role="note"
-                                className="relative rounded-2xl border border-amber-200/70 bg-amber-50 px-3.5 py-2.5 text-[13px] leading-relaxed text-amber-900"
-                            >
+                            <p role="note" className="relative alert alert-warning">
                                 Mailer <span className="font-mono text-xs">log</span> hanya menulis email ke log server
                                 dan tidak mengirimkannya ke alamat tujuan. Gunakan mailer lain, misalnya{' '}
                                 <span className="font-mono text-xs">resend</span>, agar email benar-benar terkirim.
                             </p>
                         ) : mailerInfo.isConfigured ? (
-                            <p
-                                role="note"
-                                className="relative rounded-2xl border border-emerald-200/70 bg-emerald-50 px-3.5 py-2.5 text-[13px] leading-relaxed text-emerald-900"
-                            >
+                            <p role="note" className="relative alert alert-success">
                                 Pengiriman email aktif melalui mailer{' '}
                                 <span className="font-mono text-xs">{mailer.toLowerCase()}</span>. Pastikan kredensial
                                 mailer di environment server sudah benar sebelum mengirim email tes.
@@ -882,10 +876,7 @@ export default function EmailSettingsPanel({
                                 permintaan per menit.
                             </p>
                             {sendError ? (
-                                <p
-                                    role="alert"
-                                    className="rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-[13px] leading-relaxed text-rose-800"
-                                >
+                                <p role="alert" className="alert alert-danger">
                                     {sendError}
                                 </p>
                             ) : null}
@@ -1141,10 +1132,7 @@ export default function EmailSettingsPanel({
                         </div>
 
                         {generalNotificationErrors.length > 0 ? (
-                            <div
-                                role="alert"
-                                className="rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-[13px] leading-relaxed text-rose-800"
-                            >
+                            <div role="alert" className="alert alert-danger">
                                 {generalNotificationErrors.map((message) => (
                                     <p key={message}>{message}</p>
                                 ))}
@@ -1166,7 +1154,7 @@ export default function EmailSettingsPanel({
                                 return (
                                     <div
                                         key={toggle.key}
-                                        className="flex items-start justify-between gap-4 rounded-2xl border border-black/5 bg-black/[0.025] px-4 py-3"
+                                        className="flex items-start justify-between gap-4 surface-inset px-4 py-3"
                                     >
                                         <div className="min-w-0">
                                             <dt className="text-sm font-medium text-ink">{toggle.label}</dt>
@@ -1302,10 +1290,7 @@ export default function EmailSettingsPanel({
                             </div>
                         </div>
 
-                        <p
-                            role="note"
-                            className="rounded-2xl border border-black/5 bg-black/[0.02] px-4 py-3 text-xs leading-relaxed text-muted"
-                        >
+                        <p role="note" className="surface-inset px-4 py-3 text-xs leading-relaxed text-muted">
                             Hanya Admin atau Super Admin dengan izin pengaturan yang dapat mengubah pengaturan
                             notifikasi.
                         </p>
@@ -1434,10 +1419,7 @@ function ChannelTestPanel({
             {!ready ? <p className="text-xs leading-relaxed text-muted">{hint}</p> : null}
 
             {error ? (
-                <p
-                    role="alert"
-                    className="rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-[13px] leading-relaxed text-rose-800"
-                >
+                <p role="alert" className="alert alert-danger">
                     {error}
                 </p>
             ) : null}
@@ -1456,7 +1438,7 @@ function OutboxItem({ item, timezone }: { item: EmailOutboxItem; timezone?: stri
 
     return (
         <li>
-            <article className="flex flex-col gap-3 rounded-2xl border border-black/5 bg-black/[0.02] p-4">
+            <article className="flex flex-col gap-3 surface-inset p-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0 flex-1 basis-56">
                         <h3 className="text-[15px] leading-snug font-semibold break-words text-ink">{subject}</h3>

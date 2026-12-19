@@ -33,7 +33,7 @@ function parseNumberInput(raw: string): number {
 
 function EditorSection({ title, description, children }: { title: string; description: string; children: ReactNode }) {
     return (
-        <section className="rounded-3xl border border-black/5 bg-white p-6 shadow-card">
+        <section className="card-surface p-5 sm:p-6">
             <div className="mb-4">
                 <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
                     {title}
@@ -182,7 +182,7 @@ export default function LinkEditorFields({
 
                     <label
                         htmlFor={`${idPrefix}-open-new-tab`}
-                        className={`flex items-center justify-between gap-3 rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2.5 ${
+                        className={`flex items-center justify-between gap-3 surface-inset px-3 py-2.5 ${
                             disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
                         }`}
                     >

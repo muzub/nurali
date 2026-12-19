@@ -269,7 +269,7 @@ function FieldTableFields({ block, index, errors, disabled, onChange }: BlockFie
             ) : null}
 
             {rows.length === 0 ? (
-                <p className="rounded-2xl border border-dashed border-black/10 bg-white/60 px-4 py-5 text-center text-xs leading-relaxed text-muted">
+                <p className="surface-inset border-dashed px-4 py-5 text-center text-xs leading-relaxed text-muted">
                     Belum ada baris field. Gunakan tombol Tambah baris untuk mulai.
                 </p>
             ) : (
@@ -328,7 +328,7 @@ function FieldTableFields({ block, index, errors, disabled, onChange }: BlockFie
                                     />
                                 </div>
 
-                                <div className="rounded-2xl border border-black/5 bg-black/[0.025] p-3">
+                                <div className="surface-inset p-3">
                                     <DocumentConditionEditor
                                         idPrefix={`${rowPrefix}-condition`}
                                         label="Kondisi baris (opsional)"
@@ -668,7 +668,7 @@ export default function DocumentBlockCard({
     };
 
     return (
-        <article className="flex flex-col gap-4 rounded-2xl border border-black/5 bg-black/[0.02] p-4">
+        <article className="flex flex-col gap-4 surface-inset p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                     <Badge tone="neutral">Block #{index + 1}</Badge>

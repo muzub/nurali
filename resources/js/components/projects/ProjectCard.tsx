@@ -57,7 +57,7 @@ export default function ProjectCard({ project, abilities, timezone = 'Asia/Jakar
 
     return (
         <article
-            className={`rounded-3xl border border-black/5 bg-white p-6 shadow-card transition-[border-color,box-shadow] duration-200 hover:shadow-card-hover ${
+            className={`card-surface card-interactive p-5 sm:p-6 ${
                 project.is_archived ? 'opacity-80' : 'hover:border-primary/25'
             }`}
         >

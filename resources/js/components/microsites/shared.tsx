@@ -47,10 +47,7 @@ export function MicrositeErrorBanner({
     }
 
     return (
-        <div
-            role="alert"
-            className="flex flex-col gap-2 rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800"
-        >
+        <div role="alert" className="flex flex-col gap-2 alert alert-danger">
             <p className="leading-relaxed">{message}</p>
             {conflict && onReload ? (
                 <div>

@@ -42,7 +42,7 @@ export default function PageSummaryList({ pages }: PageSummaryListProps) {
 
             {items.length === 0 ? (
                 <div className="px-5 pb-5 sm:px-6 sm:pb-6">
-                    <div className="flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-dashed border-black/10 bg-black/[0.02] px-5 py-10 text-center">
+                    <div className="flex flex-col items-center justify-center gap-1.5 surface-inset border-dashed px-5 py-10 text-center">
                         <p className="text-[15px] leading-snug font-semibold text-ink">
                             Belum ada halaman aktif di proyek ini.
                         </p>
@@ -55,7 +55,7 @@ export default function PageSummaryList({ pages }: PageSummaryListProps) {
                 <>
                     <div
                         aria-hidden="true"
-                        className="hidden border-t border-black/5 bg-black/[0.015] px-6 py-2.5 text-xs font-medium text-muted sm:grid sm:grid-cols-[minmax(0,1fr)_96px_112px_24px] sm:gap-x-4"
+                        className="hidden border-t border-[var(--border)] bg-[var(--surface-2)] px-6 py-2.5 text-xs font-semibold text-muted sm:grid sm:grid-cols-[minmax(0,1fr)_96px_112px_24px] sm:gap-x-4"
                     >
                         <span>Halaman</span>
                         <span className="text-right">Respons</span>
@@ -63,7 +63,7 @@ export default function PageSummaryList({ pages }: PageSummaryListProps) {
                         <span />
                     </div>
 
-                    <ul className="divide-y divide-black/5 border-t border-black/5 sm:border-t-0">
+                    <ul className="divide-y divide-[var(--border)] border-t border-[var(--border)] sm:border-t-0">
                         {items.map((item) => {
                             const title = item.title.trim() || item.slug.trim() || 'Tanpa judul';
                             const slug = item.slug.trim();
@@ -74,7 +74,7 @@ export default function PageSummaryList({ pages }: PageSummaryListProps) {
                                 <li key={item.asset_id}>
                                     <Link
                                         href={responsesHref(item.asset_id)}
-                                        className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-5 py-3.5 transition-colors duration-200 hover:bg-black/[0.02] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus sm:grid-cols-[minmax(0,1fr)_96px_112px_24px] sm:px-6"
+                                        className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-5 py-3.5 transition-colors duration-150 hover:bg-[var(--row-hover)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus sm:grid-cols-[minmax(0,1fr)_96px_112px_24px] sm:px-6"
                                     >
                                         <div className="min-w-0">
                                             <p className="truncate text-[15px] leading-snug font-medium text-ink">
@@ -88,7 +88,7 @@ export default function PageSummaryList({ pages }: PageSummaryListProps) {
                                         <div className="col-span-2 row-start-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 sm:contents">
                                             <span className="inline-flex items-center gap-1.5 sm:col-start-2 sm:row-start-1 sm:justify-self-end">
                                                 <span className="text-[11px] text-muted sm:sr-only">Respons</span>
-                                                <span className="text-[13px] font-semibold text-ink tabular-nums sm:text-[15px]">
+                                                <span className="font-mono text-sm font-semibold text-ink tabular-nums sm:text-base">
                                                     {formatCount(responses)}
                                                 </span>
                                             </span>
@@ -97,7 +97,7 @@ export default function PageSummaryList({ pages }: PageSummaryListProps) {
                                                 {pending > 0 ? (
                                                     <Badge tone="warning">{formatCount(pending)}</Badge>
                                                 ) : (
-                                                    <span className="text-[13px] text-muted tabular-nums sm:text-[15px]">
+                                                    <span className="font-mono text-sm text-muted tabular-nums sm:text-base">
                                                         0
                                                     </span>
                                                 )}
@@ -112,7 +112,7 @@ export default function PageSummaryList({ pages }: PageSummaryListProps) {
                                             strokeWidth="1.8"
                                             strokeLinecap="round"
                                             strokeLinejoin="round"
-                                            className="col-start-2 row-start-1 h-4 w-4 justify-self-end text-muted/70 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-primary sm:col-start-4"
+                                            className="col-start-2 row-start-1 h-4 w-4 justify-self-end text-muted/70 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-primary sm:col-start-4"
                                         >
                                             <path d="m7.5 5 5 5-5 5" />
                                         </svg>

@@ -97,7 +97,7 @@ export default function Public({ slug }: PublicMicrositeProps) {
                 <PublicMessageShell>
                     <span
                         aria-hidden="true"
-                        className="flex h-14 w-14 items-center justify-center rounded-full bg-primary/10 text-primary ring-1 ring-primary/10"
+                        className="flex h-14 w-14 items-center justify-center rounded-[var(--r-md)] border border-primary/20 bg-primary/10 text-primary"
                     >
                         <svg
                             viewBox="0 0 24 24"
@@ -123,7 +123,7 @@ export default function Public({ slug }: PublicMicrositeProps) {
                 <PublicMessageShell>
                     <span
                         aria-hidden="true"
-                        className="flex h-14 w-14 items-center justify-center rounded-full bg-rose-50 text-rose-700 ring-1 ring-rose-200/70"
+                        className="flex h-14 w-14 items-center justify-center rounded-[var(--r-md)] border border-[color-mix(in_srgb,var(--danger)_26%,var(--border))] bg-[color-mix(in_srgb,var(--danger)_10%,var(--surface))] text-[var(--danger-ink)]"
                     >
                         <svg
                             viewBox="0 0 24 24"
@@ -161,13 +161,8 @@ function PublicMessageShell({ children }: { children: ReactNode }) {
     return (
         <div className="relative min-h-screen overflow-hidden bg-canvas font-sans text-ink">
             <div className="relative h-1 w-full bg-primary" aria-hidden="true" />
-            <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 top-0 h-72"
-                style={{ background: 'radial-gradient(48rem 20rem at 50% 0%, rgba(15,122,79,0.12), transparent 70%)' }}
-            />
             <main className="relative mx-auto flex w-full max-w-xl items-center px-4 py-12 sm:px-6 sm:py-16">
-                <section className="flex w-full flex-col items-center gap-3 rounded-[var(--r-lg)] border border-black/5 bg-white p-8 text-center shadow-float sm:p-10">
+                <section className="flex w-full flex-col items-center gap-3 card-surface p-8 text-center sm:p-10">
                     {children}
                 </section>
             </main>
@@ -178,7 +173,7 @@ function PublicMessageShell({ children }: { children: ReactNode }) {
 function PublicLoadingSkeleton() {
     return (
         <div className="relative min-h-screen overflow-hidden bg-canvas font-sans text-ink">
-            <div className="relative h-1 w-full bg-primary/70" aria-hidden="true" />
+            <div className="relative h-1 w-full bg-primary" aria-hidden="true" />
             <main
                 role="status"
                 aria-live="polite"
@@ -186,47 +181,38 @@ function PublicLoadingSkeleton() {
             >
                 <span className="sr-only">Memuat microsite…</span>
 
-                <div
-                    aria-hidden="true"
-                    className="animate-pulse rounded-[var(--r-lg)] border border-black/5 bg-white p-6 shadow-card sm:p-8"
-                >
+                <div aria-hidden="true" className="animate-pulse card-surface p-6 sm:p-8">
                     <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-6">
-                        <div className="h-20 w-20 shrink-0 rounded-[var(--r-lg)] bg-black/[0.06] sm:h-24 sm:w-24" />
+                        <div className="h-20 w-20 shrink-0 rounded-[var(--r-lg)] bg-[var(--border)] sm:h-24 sm:w-24" />
                         <div className="flex flex-1 flex-col gap-2.5">
-                            <div className="h-7 w-2/3 max-w-xs rounded-full bg-black/[0.07]" />
-                            <div className="h-4 w-1/2 max-w-[14rem] rounded-full bg-black/[0.05]" />
+                            <div className="h-7 w-2/3 max-w-xs rounded-full bg-[var(--border)]" />
+                            <div className="h-4 w-1/2 max-w-[14rem] rounded-full bg-[var(--border)]" />
                         </div>
                     </div>
                     <div className="mt-6 flex flex-col gap-2">
-                        <div className="h-3.5 w-full rounded-full bg-black/[0.045]" />
-                        <div className="h-3.5 w-5/6 rounded-full bg-black/[0.045]" />
+                        <div className="h-3.5 w-full rounded-full bg-[var(--border)]" />
+                        <div className="h-3.5 w-5/6 rounded-full bg-[var(--border)]" />
                     </div>
                     <div className="mt-5 flex flex-wrap gap-2">
-                        <div className="h-7 w-28 rounded-full bg-black/[0.05]" />
-                        <div className="h-7 w-24 rounded-full bg-black/[0.05]" />
+                        <div className="h-7 w-28 rounded-full bg-[var(--border)]" />
+                        <div className="h-7 w-24 rounded-full bg-[var(--border)]" />
                     </div>
                 </div>
 
-                <div
-                    aria-hidden="true"
-                    className="animate-pulse rounded-[var(--r-lg)] border border-black/5 bg-white p-6 shadow-card sm:p-8"
-                >
-                    <div className="h-5 w-40 rounded-full bg-black/[0.07]" />
+                <div aria-hidden="true" className="animate-pulse card-surface p-6 sm:p-8">
+                    <div className="h-5 w-40 rounded-full bg-[var(--border)]" />
                     <div className="mt-4 flex flex-col gap-2">
-                        <div className="h-3.5 w-full rounded-full bg-black/[0.045]" />
-                        <div className="h-3.5 w-11/12 rounded-full bg-black/[0.045]" />
-                        <div className="h-3.5 w-3/5 rounded-full bg-black/[0.045]" />
+                        <div className="h-3.5 w-full rounded-full bg-[var(--border)]" />
+                        <div className="h-3.5 w-11/12 rounded-full bg-[var(--border)]" />
+                        <div className="h-3.5 w-3/5 rounded-full bg-[var(--border)]" />
                     </div>
                 </div>
 
-                <div
-                    aria-hidden="true"
-                    className="animate-pulse rounded-[var(--r-lg)] border border-black/5 bg-white p-6 shadow-card sm:p-8"
-                >
-                    <div className="h-5 w-32 rounded-full bg-black/[0.07]" />
+                <div aria-hidden="true" className="animate-pulse card-surface p-6 sm:p-8">
+                    <div className="h-5 w-32 rounded-full bg-[var(--border)]" />
                     <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                        <div className="h-16 rounded-2xl bg-black/[0.04]" />
-                        <div className="h-16 rounded-2xl bg-black/[0.04]" />
+                        <div className="h-16 rounded-[var(--r-md)] bg-[var(--surface-2)]" />
+                        <div className="h-16 rounded-[var(--r-md)] bg-[var(--surface-2)]" />
                     </div>
                 </div>
             </main>

@@ -84,7 +84,7 @@ export default function ResponsesList({
 
             <nav
                 aria-label="Navigasi halaman respons"
-                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-black/5 bg-white px-4 py-3 text-[13px] shadow-card"
+                className="flex flex-wrap items-center justify-between gap-3 card-surface px-4 py-3 text-[13px]"
             >
                 <span className="text-muted">
                     Halaman {page} dari {totalPages} · {pagination.total} respons

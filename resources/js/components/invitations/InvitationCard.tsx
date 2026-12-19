@@ -75,7 +75,7 @@ export default function InvitationCard({ invitation, projects, timezone = 'Asia/
     }
 
     return (
-        <article className="rounded-3xl border border-black/5 bg-white p-6 shadow-card transition-[border-color,box-shadow] duration-200 hover:border-primary/25 hover:shadow-card-hover">
+        <article className="card-surface card-interactive p-5 sm:p-6">
             <div className="flex flex-col gap-3">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
@@ -112,7 +112,7 @@ export default function InvitationCard({ invitation, projects, timezone = 'Asia/
                                 return (
                                     <li
                                         key={projectId}
-                                        className="inline-flex items-center gap-1.5 rounded-full bg-black/[0.055] px-2.5 py-1 text-xs font-medium text-ink/75"
+                                        className="inline-flex items-center gap-1.5 rounded-[var(--r-sm)] border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 text-xs font-medium text-muted"
                                     >
                                         <span
                                             className="h-2 w-2 shrink-0 rounded-full"
@@ -129,16 +129,13 @@ export default function InvitationCard({ invitation, projects, timezone = 'Asia/
                 </div>
 
                 {actionError ? (
-                    <p
-                        role="alert"
-                        className="rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-xs leading-relaxed text-rose-800"
-                    >
+                    <p role="alert" className="alert alert-danger">
                         {actionError}
                     </p>
                 ) : null}
 
                 {confirmingRevoke ? (
-                    <div className="flex flex-col gap-2 rounded-2xl border border-rose-200/70 bg-rose-50 p-3.5">
+                    <div className="flex flex-col gap-2 alert alert-danger p-3.5">
                         <p className="text-xs leading-relaxed text-rose-900">
                             Cabut undangan untuk <span className="font-semibold">{invitation.email}</span>? Tautan
                             undangan tidak dapat dipakai lagi.

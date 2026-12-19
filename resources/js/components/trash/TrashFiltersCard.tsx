@@ -50,7 +50,7 @@ export default function TrashFiltersCard({
 
             <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between lg:gap-4">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:gap-4">
-                    <div className="flex flex-col gap-1.5">
+                    <div className="flex flex-col">
                         <span id="trash-module-filter-label" className="field-label">
                             Modul
                         </span>

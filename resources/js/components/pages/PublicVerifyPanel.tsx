@@ -154,10 +154,7 @@ export default function PublicVerifyPanel({ slug }: PublicVerifyPanelProps) {
     }
 
     return (
-        <section
-            aria-label="Verifikasi receipt dan tiket"
-            className="rounded-[var(--r-lg)] border border-black/5 bg-white p-6 shadow-float sm:p-8"
-        >
+        <section aria-label="Verifikasi receipt dan tiket" className="card-surface p-6 sm:p-8">
             <div className="flex items-start gap-3">
                 <span
                     className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary"
@@ -220,7 +217,7 @@ export default function PublicVerifyPanel({ slug }: PublicVerifyPanelProps) {
                 noValidate
                 className="mt-4 flex flex-col gap-3"
             >
-                <div className="flex flex-col gap-1.5">
+                <div className="flex flex-col">
                     <label htmlFor={inputId} className="field-label">
                         {isReceipt ? 'Nomor receipt' : 'Token tiket'}
                     </label>
@@ -252,10 +249,7 @@ export default function PublicVerifyPanel({ slug }: PublicVerifyPanelProps) {
             </form>
 
             {error ? (
-                <div
-                    role="alert"
-                    className="mt-4 rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-[13px] leading-relaxed text-rose-800"
-                >
+                <div role="alert" className="mt-4 alert alert-danger">
                     {error}
                 </div>
             ) : null}
@@ -264,7 +258,7 @@ export default function PublicVerifyPanel({ slug }: PublicVerifyPanelProps) {
                 <section
                     aria-label="Hasil verifikasi"
                     aria-live="polite"
-                    className="animate-fade-in mt-4 flex flex-col gap-3 rounded-2xl border border-black/5 bg-black/[0.025] p-4 sm:p-5"
+                    className="animate-fade-in mt-4 flex flex-col gap-3 surface-inset p-4 sm:p-5"
                 >
                     <div className="flex flex-wrap items-start justify-between gap-2">
                         <div className="min-w-0">

@@ -279,10 +279,7 @@ export default function MicrositeEditor({ detail, abilities }: MicrositeEditorPr
 
     return (
         <div className="flex min-w-0 flex-col gap-4">
-            <section
-                aria-label="Ringkasan microsite"
-                className="flex flex-col gap-3 rounded-3xl border border-black/5 bg-white px-5 py-4 text-xs shadow-card"
-            >
+            <section aria-label="Ringkasan microsite" className="flex flex-col gap-3 card-surface px-5 py-4 text-xs">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="flex min-w-0 flex-col gap-1.5">
                         <div className="flex flex-wrap items-center gap-2">
@@ -357,7 +354,7 @@ export default function MicrositeEditor({ detail, abilities }: MicrositeEditorPr
                     <div
                         role="alertdialog"
                         aria-label="Konfirmasi nonaktifkan microsite"
-                        className="flex flex-col gap-2 rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-3 text-xs text-rose-900"
+                        className="flex flex-col gap-2 alert alert-danger"
                     >
                         <p className="leading-relaxed">
                             Nonaktifkan microsite ini? Halaman publik tidak dapat diakses sampai diterbitkan ulang.
@@ -380,13 +377,13 @@ export default function MicrositeEditor({ detail, abilities }: MicrositeEditorPr
                 ) : null}
 
                 {!editable ? (
-                    <p className="rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2.5 leading-relaxed text-muted">
+                    <p className="surface-inset px-3 py-2.5 leading-relaxed text-muted">
                         Mode baca saja: Anda dapat melihat konfigurasi microsite, tetapi perubahan membutuhkan izin{' '}
                         <span className="font-mono">edit</span>.
                     </p>
                 ) : null}
                 {!canPublish ? (
-                    <p className="rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2.5 leading-relaxed text-muted">
+                    <p className="surface-inset px-3 py-2.5 leading-relaxed text-muted">
                         Penerbitan dan penonaktifan microsite membutuhkan izin{' '}
                         <span className="font-mono">publish</span>.
                     </p>
@@ -462,10 +459,7 @@ export default function MicrositeEditor({ detail, abilities }: MicrositeEditorPr
                     onChange={handleBlocksChange}
                 />
 
-                <section
-                    aria-label="Aksi microsite"
-                    className="flex flex-col gap-3 rounded-3xl border border-black/5 bg-white p-6 shadow-card"
-                >
+                <section aria-label="Aksi microsite" className="flex flex-col gap-3 card-surface p-5 sm:p-6">
                     <MicrositeErrorBanner message={generalError} conflict={conflict} onReload={() => router.reload()} />
 
                     <div className="flex flex-wrap items-center gap-2">

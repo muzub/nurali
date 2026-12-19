@@ -240,7 +240,7 @@ export default function TrashItemsList({ items, onRestore, onPurge }: TrashItems
 
                     return (
                         <li key={item.id}>
-                            <article className="flex flex-col gap-3 rounded-2xl border border-black/5 bg-black/[0.02] p-4">
+                            <article className="flex flex-col gap-3 surface-inset p-4">
                                 <ItemIdentity item={item} headingLevel="card" />
 
                                 <dl className="grid grid-cols-2 gap-x-3 gap-y-2.5 text-xs">

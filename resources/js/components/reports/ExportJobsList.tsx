@@ -32,7 +32,7 @@ function ExportJobCard({ job }: { job: ExportJob }) {
     const downloadHref = `/reports/download/${encodeURIComponent(token)}`;
 
     return (
-        <article className="flex flex-col gap-3 rounded-2xl border border-black/5 bg-black/[0.02] p-4">
+        <article className="flex flex-col gap-3 surface-inset p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1.5">
                     <ExportFormatBadge format={job.format} />
@@ -71,10 +71,7 @@ function ExportJobCard({ job }: { job: ExportJob }) {
             </div>
 
             {failed ? (
-                <p
-                    role="alert"
-                    className="rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-xs leading-relaxed text-rose-800"
-                >
+                <p role="alert" className="alert alert-danger">
                     {errorMessage || 'Export gagal tanpa pesan kesalahan.'}
                 </p>
             ) : null}
@@ -117,7 +114,7 @@ export default function ExportJobsList({ jobs }: { jobs: ExportJob[] }) {
     }
 
     return (
-        <section aria-label="Daftar export" className="rounded-3xl border border-black/5 bg-white p-6 shadow-card">
+        <section aria-label="Daftar export" className="card-surface p-5 sm:p-6">
             <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
                 <div>
                     <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">

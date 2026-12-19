@@ -10,6 +10,7 @@ import {
     resolveMicrositeThemeStyle,
     type PublicThemeTokens,
 } from '../../lib/micrositeTheme';
+import { useThemeRevision } from '../../lib/theme';
 import { isBasicEmail, isHttpUrl } from '../../schemas/microsites';
 import type {
     MicrositeBlock,
@@ -33,18 +34,21 @@ interface ViewTheme {
     tokens: PublicThemeTokens;
 }
 
-function buildViewTheme(microsite: PublicMicrositeDto): ViewTheme {
+function buildViewTheme(microsite: PublicMicrositeDto, resolvedTheme: 'light' | 'dark'): ViewTheme {
     const style = resolveMicrositeThemeStyle(microsite.content.theme.style);
     const tokens = PUBLIC_THEMES[style];
     const accent =
         normalizeHexColor(microsite.content.theme.accent) ??
         normalizeHexColor(microsite.color) ??
         DEFAULT_MICROSITE_ACCENT;
+    // The minimal preset follows the app canvas/surface tokens, so accent text must be
+    // evaluated against the active dark surface; warm/bold keep their fixed palettes.
+    const surfaceHex = style === 'minimal' && resolvedTheme === 'dark' ? '#111f36' : tokens.surfaceHex;
 
     return {
         style,
         accent,
-        accentInk: accentForSurface(accent, tokens.surfaceHex),
+        accentInk: accentForSurface(accent, surfaceHex),
         accentText: readableTextOn(accent),
         tokens,
     };
@@ -154,7 +158,7 @@ function ProfileAvatar({
                 loading="lazy"
                 referrerPolicy="no-referrer"
                 onError={() => setFailed(true)}
-                className="h-20 w-20 shrink-0 rounded-[var(--r-lg)] object-cover shadow-float ring-1 ring-black/10 sm:h-24 sm:w-24"
+                className="h-20 w-20 shrink-0 rounded-[var(--r-lg)] border border-[var(--border)] object-cover shadow-sm sm:h-24 sm:w-24"
             />
         );
     }
@@ -162,7 +166,7 @@ function ProfileAvatar({
     return (
         <span
             aria-hidden="true"
-            className="flex h-20 w-20 shrink-0 items-center justify-center rounded-[var(--r-lg)] font-display text-[26px] font-semibold tracking-[-0.02em] shadow-float ring-1 ring-black/10 sm:h-24 sm:w-24 sm:text-[30px]"
+            className="flex h-20 w-20 shrink-0 items-center justify-center rounded-[var(--r-lg)] font-display text-4xl shadow-sm sm:h-24 sm:w-24"
             style={{ backgroundColor: accent, color: accentText }}
         >
             {initialsFor(name, fallback)}
@@ -244,7 +248,7 @@ function HeroBlockView({ block, theme }: { block: MicrositeHeroBlock; theme: Vie
                                 href={ctaUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex h-11 items-center justify-center gap-2 rounded-full px-6 text-[15px] font-semibold shadow-float ring-1 ring-white/20 transition duration-200 ease-apple hover:brightness-105 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                                className="inline-flex h-11 items-center justify-center gap-2 rounded-[var(--r-md)] px-5 text-sm font-semibold shadow-sm transition duration-150 ease-[var(--ease)] hover:-translate-y-px hover:shadow-md active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                                 style={{ backgroundColor: accent, color: accentText }}
                             >
                                 {ctaLabel}
@@ -292,7 +296,7 @@ function HeroBlockView({ block, theme }: { block: MicrositeHeroBlock; theme: Vie
                             href={ctaUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex h-11 items-center justify-center gap-2 rounded-full px-6 text-[15px] font-semibold shadow-float transition duration-200 ease-apple hover:opacity-90 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
+                            className="inline-flex h-11 items-center justify-center gap-2 rounded-[var(--r-md)] px-5 text-sm font-semibold shadow-sm transition duration-150 ease-[var(--ease)] hover:-translate-y-px hover:shadow-md active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
                             style={{
                                 backgroundColor: textColor === '#ffffff' ? '#ffffff' : '#1d1d1f',
                                 color: textColor === '#ffffff' ? '#1d1d1f' : '#ffffff',
@@ -352,7 +356,7 @@ function LinksBlockView({ block, theme }: { block: MicrositeLinksBlock; theme: V
                             href={item.url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className={`group flex items-center justify-between gap-4 rounded-2xl border p-4 transition-[border-color,box-shadow,background-color] duration-200 ease-apple focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current ${tokens.linkCard}`}
+                            className={`group flex items-center justify-between gap-4 rounded-[var(--r-md)] border p-4 transition-[border-color,box-shadow,background-color] duration-150 ease-[var(--ease)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current ${tokens.linkCard}`}
                         >
                             <span className="min-w-0">
                                 <span className={`block text-[15px] font-semibold break-words ${tokens.heading}`}>
@@ -368,7 +372,7 @@ function LinksBlockView({ block, theme }: { block: MicrositeLinksBlock; theme: V
                             </span>
                             <span
                                 aria-hidden="true"
-                                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-transform duration-200 ease-apple group-hover:translate-x-0.5"
+                                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--r-sm)] transition-transform duration-150 ease-[var(--ease)] group-hover:translate-x-0.5"
                                 style={{ backgroundColor: `${accent}1f`, color: accentInk }}
                             >
                                 {icons.arrowUpRight}
@@ -543,7 +547,7 @@ function ContactBlockView({ block, theme }: { block: MicrositeContactBlock; them
                         <>
                             <span
                                 aria-hidden="true"
-                                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl"
+                                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--r-md)]"
                                 style={{ backgroundColor: `${accent}1a`, color: accentInk }}
                             >
                                 {entry.icon}
@@ -567,7 +571,7 @@ function ContactBlockView({ block, theme }: { block: MicrositeContactBlock; them
                                 key={entry.key}
                                 href={entry.href}
                                 {...(entry.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-                                className={`group transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current ${rowClasses}`}
+                                className={`group transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current ${rowClasses}`}
                             >
                                 {inner}
                             </a>
@@ -610,7 +614,7 @@ function StatsBlockView({ block, theme }: { block: MicrositeStatsBlock; theme: V
                     >
                         <dt className={`text-xs leading-snug sm:text-[13px] ${tokens.muted}`}>{item.label}</dt>
                         <dd
-                            className="font-display text-[26px] leading-none font-semibold tracking-[-0.02em] tabular-nums break-words sm:text-[32px]"
+                            className="font-mono text-4xl leading-none font-bold tracking-[-0.02em] tabular-nums break-words"
                             style={{ color: accentInk }}
                         >
                             {item.value || '—'}
@@ -640,12 +644,12 @@ function FaqBlockView({ block, theme }: { block: MicrositeFaqBlock; theme: ViewT
                 {items.map((item, index) => (
                     <details key={`${item.question}-${index}`} className={`group overflow-hidden ${tokens.panel}`}>
                         <summary
-                            className={`flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3.5 text-left text-[15px] leading-snug font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current [&::-webkit-details-marker]:hidden ${tokens.heading}`}
+                            className={`flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3.5 text-left text-[15px] leading-snug font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current [&::-webkit-details-marker]:hidden ${tokens.heading}`}
                         >
                             <span className="min-w-0 break-words">{item.question}</span>
                             <span
                                 aria-hidden="true"
-                                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition-transform duration-200 ease-apple group-open:rotate-180"
+                                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--r-sm)] transition-transform duration-150 ease-[var(--ease)] group-open:rotate-180"
                                 style={{ backgroundColor: `${accentInk}1a`, color: accentInk }}
                             >
                                 {icons.chevronDown}
@@ -683,8 +687,11 @@ function BlockRenderer({ block, theme }: { block: MicrositeBlock; theme: ViewThe
 }
 
 export default function MicrositePublicView({ microsite }: { microsite: PublicMicrositeDto }) {
+    useThemeRevision();
     const content = microsite.content;
-    const theme = buildViewTheme(microsite);
+    const resolvedTheme =
+        typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+    const theme = buildViewTheme(microsite, resolvedTheme);
     const { accent, accentInk, accentText, tokens } = theme;
     const profile = content.profile;
     const displayName = profile.display_name.trim() || microsite.title.trim() || 'Microsite';
@@ -806,7 +813,7 @@ export default function MicrositePublicView({ microsite }: { microsite: PublicMi
                                 {chips.map((chip) => (
                                     <span
                                         key={chip.key}
-                                        className={`inline-flex max-w-full items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] leading-snug font-medium ${tokens.chip}`}
+                                        className={`inline-flex max-w-full items-center gap-1.5 rounded-[var(--r-sm)] px-3 py-1.5 text-xs leading-snug font-medium ${tokens.chip}`}
                                     >
                                         <span aria-hidden="true" className="shrink-0" style={{ color: accentInk }}>
                                             {chip.icon}

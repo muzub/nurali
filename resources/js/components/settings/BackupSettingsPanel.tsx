@@ -585,7 +585,7 @@ export default function BackupSettingsPanel({ canManage, timezone }: BackupSetti
                         <div className="flex min-w-0 items-start gap-4">
                             <span
                                 aria-hidden="true"
-                                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-primary/10 to-primary/5 text-primary ring-1 ring-primary/10"
+                                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[var(--r-md)] border border-[var(--border)] bg-[var(--surface-2)] text-primary"
                             >
                                 <ArchiveIcon className="h-6 w-6" />
                             </span>
@@ -628,10 +628,7 @@ export default function BackupSettingsPanel({ canManage, timezone }: BackupSetti
                         </div>
                     </div>
 
-                    <p
-                        role="note"
-                        className="relative rounded-2xl border border-amber-200/70 bg-amber-50 px-3.5 py-2.5 text-[13px] leading-relaxed text-amber-900"
-                    >
+                    <p role="note" className="relative alert alert-warning">
                         Memulihkan backup akan mengganti seluruh konten workspace saat ini dengan isi backup. Tindakan
                         ini tidak dapat dibatalkan.
                     </p>
@@ -642,7 +639,7 @@ export default function BackupSettingsPanel({ canManage, timezone }: BackupSetti
                 <section aria-label="Akses backup" className="card-surface flex items-start gap-3.5 p-6">
                     <span
                         aria-hidden="true"
-                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-black/[0.05] text-muted"
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--r-md)] bg-[var(--surface-2)] text-muted"
                     >
                         <LockIcon className="h-5 w-5" />
                     </span>
@@ -696,7 +693,7 @@ export default function BackupSettingsPanel({ canManage, timezone }: BackupSetti
                         <div className="flex min-w-0 items-start gap-4">
                             <span
                                 aria-hidden="true"
-                                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-700 ring-1 ring-rose-200/70"
+                                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--r-md)] border border-[color-mix(in_srgb,var(--danger)_26%,var(--border))] bg-[color-mix(in_srgb,var(--danger)_10%,var(--surface))] text-[var(--danger-ink)]"
                             >
                                 <RestoreIcon className="h-5 w-5" />
                             </span>
@@ -729,7 +726,7 @@ export default function BackupSettingsPanel({ canManage, timezone }: BackupSetti
                                 />
                                 <label
                                     htmlFor="backup-restore-file"
-                                    className={`flex flex-col items-start gap-3 rounded-2xl border border-dashed border-black/10 bg-black/[0.02] p-4 transition-colors duration-200 sm:flex-row sm:items-center sm:gap-4 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus ${
+                                    className={`flex flex-col items-start gap-3 surface-inset border-dashed p-4 transition-colors duration-150 sm:flex-row sm:items-center sm:gap-4 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus ${
                                         controlsDisabled
                                             ? 'cursor-not-allowed opacity-60'
                                             : 'cursor-pointer hover:border-primary/25 hover:bg-primary/[0.03]'
@@ -737,7 +734,7 @@ export default function BackupSettingsPanel({ canManage, timezone }: BackupSetti
                                 >
                                     <span
                                         aria-hidden="true"
-                                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-primary shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 ring-black/5"
+                                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-primary shadow-sm border border-[var(--border)]"
                                     >
                                         <UploadIcon className="h-5 w-5" />
                                     </span>
@@ -768,10 +765,7 @@ export default function BackupSettingsPanel({ canManage, timezone }: BackupSetti
                         </div>
 
                         {clientError ? (
-                            <p
-                                role="alert"
-                                className="rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-[13px] leading-relaxed break-words text-rose-800"
-                            >
+                            <p role="alert" className="alert alert-danger break-words text-rose-800">
                                 {clientError}
                             </p>
                         ) : null}
@@ -838,10 +832,7 @@ export default function BackupSettingsPanel({ canManage, timezone }: BackupSetti
                             />
                         ) : null}
 
-                        <p
-                            role="note"
-                            className="flex items-start gap-2.5 rounded-2xl border border-amber-200/70 bg-amber-50 px-3.5 py-3 text-[13px] leading-relaxed text-amber-900"
-                        >
+                        <p role="note" className="flex items-start gap-2.5 alert alert-warning">
                             <AlertIcon className="mt-0.5 h-4 w-4 shrink-0" />
                             <span>
                                 Memulihkan backup akan mengganti seluruh konten workspace saat ini dengan isi backup.
@@ -859,7 +850,7 @@ export default function BackupSettingsPanel({ canManage, timezone }: BackupSetti
                             <div className="flex flex-col gap-1.5">
                                 <label
                                     htmlFor="backup-restore-acknowledge"
-                                    className={`flex items-start gap-3 rounded-2xl border border-black/5 bg-black/[0.02] px-3.5 py-3 text-[13px] leading-relaxed text-ink transition-colors ${
+                                    className={`flex items-start gap-3 surface-inset px-3.5 py-3 text-[13px] leading-relaxed text-ink transition-colors ${
                                         controlsDisabled
                                             ? 'cursor-not-allowed opacity-60'
                                             : 'cursor-pointer hover:bg-black/[0.035]'
@@ -890,7 +881,7 @@ export default function BackupSettingsPanel({ canManage, timezone }: BackupSetti
                                 ) : null}
                             </div>
 
-                            <div className="flex flex-col gap-1.5">
+                            <div className="flex flex-col">
                                 <label htmlFor="backup-restore-phrase" className="field-label">
                                     Ketik RESTORE WORKSPACE untuk konfirmasi
                                 </label>
@@ -941,19 +932,13 @@ export default function BackupSettingsPanel({ canManage, timezone }: BackupSetti
                             </div>
 
                             {errors.backup ? (
-                                <p
-                                    role="alert"
-                                    className="rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-[13px] leading-relaxed break-words text-rose-800"
-                                >
+                                <p role="alert" className="alert alert-danger break-words text-rose-800">
                                     {errors.backup}
                                 </p>
                             ) : null}
 
                             {errors.general ? (
-                                <p
-                                    role="alert"
-                                    className="rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-[13px] leading-relaxed text-rose-800"
-                                >
+                                <p role="alert" className="alert alert-danger">
                                     {errors.general}
                                 </p>
                             ) : null}

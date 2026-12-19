@@ -68,7 +68,7 @@ export default function LibraryAssetCard({ asset, canDelete }: LibraryAssetCardP
         );
 
     return (
-        <article className="flex h-full flex-col overflow-hidden rounded-3xl border border-black/5 bg-white shadow-card transition-[border-color,box-shadow] duration-200 hover:border-primary/25 hover:shadow-card-hover">
+        <article className="flex h-full flex-col overflow-hidden card-surface card-interactive">
             <div className="relative flex h-52 items-center justify-center overflow-hidden border-b border-black/5 bg-black/[0.02] p-2">
                 <span className="absolute top-2 left-2 z-10">
                     <Badge tone={kind.tone}>{kind.extension}</Badge>
@@ -79,14 +79,14 @@ export default function LibraryAssetCard({ asset, canDelete }: LibraryAssetCardP
                         src={asset.web_download_url}
                         alt={displayName}
                         loading="lazy"
-                        className="max-h-48 w-full rounded-xl object-cover"
+                        className="max-h-48 w-full rounded-[var(--r-md)] object-cover"
                         onError={(event) => {
                             event.currentTarget.style.display = 'none';
                             setImageFailed(true);
                         }}
                     />
                 ) : (
-                    <div className="flex h-full w-full flex-col items-center justify-center gap-2 rounded-xl border border-black/5 bg-white text-muted">
+                    <div className="flex h-full w-full flex-col items-center justify-center gap-2 rounded-[var(--r-md)] border border-[var(--border)] bg-[var(--surface)] text-muted">
                         <svg
                             viewBox="0 0 24 24"
                             fill="none"
@@ -104,7 +104,7 @@ export default function LibraryAssetCard({ asset, canDelete }: LibraryAssetCardP
                 )}
             </div>
 
-            <div className="flex flex-1 flex-col gap-3 p-4">
+            <div className="flex flex-1 flex-col gap-3 p-5">
                 <div className="min-w-0">
                     <h3 className="text-sm font-medium break-all text-ink" title={originalName || displayName}>
                         {displayName}
@@ -138,17 +138,14 @@ export default function LibraryAssetCard({ asset, canDelete }: LibraryAssetCardP
                 </dl>
 
                 {deleteError ? (
-                    <p
-                        role="alert"
-                        className="rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-xs leading-relaxed text-rose-800"
-                    >
+                    <p role="alert" className="alert alert-danger">
                         {deleteError}
                     </p>
                 ) : null}
 
                 <div className="mt-auto border-t border-black/8 pt-3">
                     {canDelete && confirmingDelete ? (
-                        <div className="flex flex-col gap-2 rounded-2xl border border-rose-200/70 bg-rose-50 p-3.5">
+                        <div className="flex flex-col gap-2 alert alert-danger p-3.5">
                             <p className="text-xs leading-relaxed text-rose-900">Yakin hapus file ini?</p>
                             <div className="flex flex-wrap items-center gap-2">
                                 <Button

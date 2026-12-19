@@ -87,7 +87,7 @@ export default function Index({ overview, projects, filters, page_summaries, err
                     <>
                         <div
                             role="alert"
-                            className="flex flex-col gap-3 rounded-2xl border border-rose-200/70 bg-rose-50 px-4 py-3.5 text-[13px] text-rose-700 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+                            className="flex flex-col gap-3 alert alert-danger sm:flex-row sm:items-center sm:justify-between sm:gap-4"
                         >
                             <div className="flex items-start gap-2.5">
                                 <svg
@@ -127,7 +127,7 @@ export default function Index({ overview, projects, filters, page_summaries, err
                 ) : (
                     <div
                         aria-busy={loading}
-                        className={`flex flex-col gap-6 transition-opacity duration-200 ${
+                        className={`flex flex-col gap-6 transition-opacity duration-150 ${
                             loading ? 'opacity-60' : 'opacity-100'
                         }`}
                     >

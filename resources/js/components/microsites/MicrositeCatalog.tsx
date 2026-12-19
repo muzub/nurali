@@ -90,7 +90,7 @@ export default function MicrositeCatalog({ microsites, projects, selected, canCr
     return (
         <section
             aria-label="Katalog microsite"
-            className="flex flex-col gap-4 rounded-3xl border border-black/5 bg-white p-6 shadow-card lg:sticky lg:top-24"
+            className="flex flex-col gap-4 card-surface p-5 sm:p-6 lg:sticky lg:top-24"
         >
             <div className="flex items-start justify-between gap-2">
                 <div>
@@ -131,7 +131,7 @@ export default function MicrositeCatalog({ microsites, projects, selected, canCr
                             type="button"
                             aria-pressed={active}
                             onClick={() => setStatusFilter(option.value)}
-                            className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
+                            className={`inline-flex h-8 items-center gap-1.5 rounded-[var(--r-sm)] px-3 text-xs font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
                                 active
                                     ? 'bg-white text-ink shadow-segment ring-1 ring-black/5'
                                     : 'text-muted hover:text-ink'
@@ -180,11 +180,11 @@ export default function MicrositeCatalog({ microsites, projects, selected, canCr
             ) : null}
 
             {microsites.length === 0 ? (
-                <p className="rounded-2xl border border-dashed border-black/10 bg-black/[0.02] px-4 py-6 text-center text-xs leading-relaxed text-muted">
+                <p className="surface-inset border-dashed px-4 py-6 text-center text-xs leading-relaxed text-muted">
                     Belum ada microsite di workspace ini.
                 </p>
             ) : filtered.length === 0 ? (
-                <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-black/10 bg-black/[0.02] px-4 py-6 text-center">
+                <div className="flex flex-col items-center gap-3 surface-inset border-dashed px-4 py-6 text-center">
                     <p className="text-xs leading-relaxed text-muted">
                         Tidak ada microsite yang cocok dengan pencarian atau filter.
                     </p>
@@ -245,7 +245,7 @@ export default function MicrositeCatalog({ microsites, projects, selected, canCr
                                     </p>
                                 ) : null}
 
-                                <dl className="grid grid-cols-2 gap-2 rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2 text-[11px]">
+                                <dl className="grid grid-cols-2 gap-2 surface-inset px-3 py-2 text-[11px]">
                                     <div className="min-w-0">
                                         <dt className="text-muted">Proyek</dt>
                                         <dd className="mt-0.5 truncate font-medium text-ink" title={projectLabel}>

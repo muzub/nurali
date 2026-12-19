@@ -270,7 +270,7 @@ export default function PageSettingsPanel({
                     </div>
 
                     <div className="grid gap-4 md:grid-cols-2 md:items-start">
-                        <div className="flex flex-col gap-1.5">
+                        <div className="flex flex-col">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                                 <label htmlFor={checkinPinId} className="field-label">
                                     PIN check-in petugas
@@ -377,11 +377,7 @@ export default function PageSettingsPanel({
                     </div>
 
                     {errors.shared_report ? (
-                        <p
-                            id="page-setting-shared-report-error"
-                            role="alert"
-                            className="rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-[13px] leading-relaxed text-rose-800"
-                        >
+                        <p id="page-setting-shared-report-error" role="alert" className="alert alert-danger">
                             {errors.shared_report}
                         </p>
                     ) : null}
@@ -396,7 +392,7 @@ export default function PageSettingsPanel({
                             disabled={disabled}
                         />
 
-                        <div className="flex flex-col justify-center gap-1 rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2.5">
+                        <div className="flex flex-col justify-center gap-1 surface-inset px-3 py-2.5">
                             <span className="text-xs font-medium text-ink/80">Tautan laporan publik</span>
                             {sharedReport.enabled ? (
                                 sharedReportUrl ? (
@@ -450,7 +446,7 @@ export default function PageSettingsPanel({
                             disabled={disabled}
                         />
 
-                        <div className="flex flex-col gap-1.5">
+                        <div className="flex flex-col">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                                 <label htmlFor="page-setting-shared-report-password" className="field-label">
                                     Password laporan
@@ -514,7 +510,7 @@ export default function PageSettingsPanel({
                         />
                     </div>
 
-                    <div className="flex flex-col gap-2 rounded-2xl border border-black/5 bg-black/[0.025] p-3.5">
+                    <div className="flex flex-col gap-2 surface-inset p-3.5">
                         <div>
                             <h4 className="text-sm font-medium text-ink">Field yang ditampilkan</h4>
                             <p className="mt-0.5 text-xs leading-relaxed text-muted">
@@ -523,7 +519,7 @@ export default function PageSettingsPanel({
                         </div>
 
                         {selectableSharedFields.length === 0 ? (
-                            <p className="rounded-xl border border-dashed border-black/10 bg-white/60 px-3 py-2.5 text-xs text-muted">
+                            <p className="surface-inset border-dashed px-3 py-2.5 text-xs text-muted">
                                 Belum ada field yang dapat ditampilkan. Tambahkan field input terlebih dahulu.
                             </p>
                         ) : (

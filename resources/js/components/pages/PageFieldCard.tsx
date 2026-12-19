@@ -102,7 +102,7 @@ export default function PageFieldCard({
     const defaultValueError = errors[`field-${index}-default`];
 
     return (
-        <article className="flex flex-col gap-4 rounded-2xl border border-black/5 bg-black/[0.02] p-4">
+        <article className="flex flex-col gap-4 surface-inset p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                     <Badge tone="neutral">Field #{index + 1}</Badge>
@@ -323,7 +323,7 @@ export default function PageFieldCard({
                         >
                             <div id={`${idPrefix}-options`} className="flex flex-col gap-2">
                                 {options.length === 0 ? (
-                                    <p className="rounded-2xl border border-dashed border-black/10 bg-white/60 px-3 py-2 text-xs text-muted">
+                                    <p className="surface-inset border-dashed px-3 py-2 text-xs text-muted">
                                         Belum ada pilihan. Tambahkan minimal satu pilihan.
                                     </p>
                                 ) : null}

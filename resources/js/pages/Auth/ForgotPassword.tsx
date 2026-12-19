@@ -1,10 +1,11 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
 
+import AuthShell from '../../components/auth/AuthShell';
 import { buttonClasses } from '../../components/ui/Button';
 import type { SharedPageProps } from '../../types';
 
-const inputClasses = 'input-field h-12';
+const inputClasses = 'input-field h-11';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -63,107 +64,77 @@ export default function ForgotPassword() {
         <>
             <Head title="Lupa Kata Sandi · Nuralink" />
 
-            <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-canvas px-4 py-10 font-sans text-ink">
-                <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 bg-[radial-gradient(56rem_36rem_at_50%_-10%,rgba(15,122,79,0.10),transparent_60%)]"
-                />
+            <AuthShell
+                title="Lupa kata sandi?"
+                description="Masukkan email akun workspace Anda. Kami akan mengirimkan tautan untuk mengatur ulang kata sandi."
+                footer={
+                    <>
+                        Ingat kata sandi Anda?{' '}
+                        <Link
+                            href="/login"
+                            className="rounded-[var(--r-sm)] font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
+                        >
+                            Kembali untuk masuk
+                        </Link>
+                    </>
+                }
+            >
+                {toast ? (
+                    <div role="status" className="alert alert-success mb-4">
+                        {toast}
+                    </div>
+                ) : null}
 
-                <div className="relative w-full max-w-md">
-                    <div className="mb-6 flex items-center justify-center gap-2.5">
-                        <span className="flex h-10 w-10 items-center justify-center rounded-[13px] bg-gradient-to-b from-primary to-primary-hover font-display text-lg font-bold text-white shadow-[0_1px_2px_rgba(0,0,0,0.14),inset_0_1px_0_rgba(255,255,255,0.22)]">
-                            N
-                        </span>
-                        <span className="font-display text-[17px] font-semibold tracking-[-0.02em]">Nuralink</span>
+                <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
+                    <div className="flex flex-col">
+                        <label htmlFor="email" className="field-label">
+                            Email
+                        </label>
+                        <input
+                            id="email"
+                            name="email"
+                            type="email"
+                            autoComplete="email"
+                            placeholder="nama@institusi.ac.id"
+                            value={form.data.email}
+                            onChange={(event) => {
+                                form.setData('email', event.target.value);
+                                setClientError(null);
+                                setSent(false);
+
+                                if (form.errors.email) {
+                                    form.clearErrors('email');
+                                }
+                            }}
+                            aria-invalid={emailError ? true : undefined}
+                            aria-describedby={emailError ? 'email-error' : undefined}
+                            className={inputClasses}
+                            disabled={form.processing}
+                            required
+                        />
+                        {emailError ? (
+                            <p id="email-error" role="alert" className="mt-1.5 text-xs text-[var(--danger-ink)]">
+                                {emailError}
+                            </p>
+                        ) : null}
                     </div>
 
-                    <main className="animate-scale-in rounded-[var(--r-lg)] bg-white p-7 shadow-float ring-1 ring-black/5 sm:p-9">
-                        <h1 className="font-display text-[26px] leading-tight font-semibold tracking-[-0.025em]">
-                            Lupa kata sandi?
-                        </h1>
-                        <p className="mt-1.5 text-[15px] leading-relaxed text-muted">
-                            Masukkan email akun workspace Anda. Kami akan mengirimkan tautan untuk mengatur ulang kata
-                            sandi.
+                    {sent ? (
+                        <p role="status" className="alert alert-neutral">
+                            Jika email terdaftar, tautan reset password telah dikirim. Periksa kotak masuk dan folder
+                            spam Anda sebelum mencoba lagi.
                         </p>
+                    ) : null}
 
-                        {toast ? (
-                            <div
-                                role="status"
-                                className="mt-6 rounded-2xl border border-emerald-200/70 bg-emerald-50 px-4 py-3 text-[13px] leading-relaxed text-emerald-900"
-                            >
-                                {toast}
-                            </div>
-                        ) : null}
-
-                        <form
-                            onSubmit={handleSubmit}
-                            noValidate
-                            className={`${toast ? 'mt-4' : 'mt-6'} flex flex-col gap-4`}
-                        >
-                            <div className="flex flex-col gap-1.5">
-                                <label htmlFor="email" className="field-label">
-                                    Email
-                                </label>
-                                <input
-                                    id="email"
-                                    name="email"
-                                    type="email"
-                                    autoComplete="email"
-                                    placeholder="nama@institusi.ac.id"
-                                    value={form.data.email}
-                                    onChange={(event) => {
-                                        form.setData('email', event.target.value);
-                                        setClientError(null);
-                                        setSent(false);
-
-                                        if (form.errors.email) {
-                                            form.clearErrors('email');
-                                        }
-                                    }}
-                                    aria-invalid={emailError ? true : undefined}
-                                    aria-describedby={emailError ? 'email-error' : undefined}
-                                    className={inputClasses}
-                                    disabled={form.processing}
-                                    required
-                                />
-                                {emailError ? (
-                                    <p id="email-error" role="alert" className="text-[13px] text-rose-700">
-                                        {emailError}
-                                    </p>
-                                ) : null}
-                            </div>
-
-                            {sent ? (
-                                <p
-                                    role="status"
-                                    className="rounded-2xl border border-black/5 bg-black/[0.025] px-4 py-3 text-[13px] leading-relaxed text-muted"
-                                >
-                                    Jika email terdaftar, tautan reset password telah dikirim. Periksa kotak masuk dan
-                                    folder spam Anda sebelum mencoba lagi.
-                                </p>
-                            ) : null}
-
-                            <button
-                                type="submit"
-                                disabled={form.processing}
-                                className={buttonClasses('primary', 'md', 'mt-1 h-12 w-full')}
-                            >
-                                {form.processing ? 'Mengirim…' : 'Kirim tautan reset'}
-                            </button>
-                        </form>
-
-                        <p className="mt-6 text-center text-[13px] text-muted">
-                            Ingat kata sandi Anda?{' '}
-                            <Link
-                                href="/login"
-                                className="rounded-md font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-                            >
-                                Kembali untuk masuk
-                            </Link>
-                        </p>
-                    </main>
-                </div>
-            </div>
+                    <button
+                        type="submit"
+                        disabled={form.processing}
+                        className={buttonClasses('primary', 'md', 'mt-1 h-11 w-full')}
+                    >
+                        {form.processing ? 'Mengirim…' : 'Kirim tautan reset'}
+                    </button>
+                </form>
+            </AuthShell>
         </>
     );
 }

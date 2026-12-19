@@ -194,7 +194,7 @@ export default function Index({ jobs, filters, error }: OperationsIndexProps) {
                     <>
                         <div
                             role="alert"
-                            className="flex flex-col gap-3 rounded-2xl border border-rose-200/70 bg-rose-50 px-4 py-3.5 text-[13px] text-rose-700 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+                            className="flex flex-col gap-3 alert alert-danger sm:flex-row sm:items-center sm:justify-between sm:gap-4"
                         >
                             <div className="flex items-start gap-2.5">
                                 <svg
@@ -251,7 +251,7 @@ export default function Index({ jobs, filters, error }: OperationsIndexProps) {
                         >
                             <span
                                 aria-hidden="true"
-                                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary ring-1 ring-primary/10"
+                                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--r-md)] border border-primary/20 bg-primary/10 text-primary"
                             >
                                 <svg
                                     viewBox="0 0 24 24"
@@ -345,17 +345,14 @@ export default function Index({ jobs, filters, error }: OperationsIndexProps) {
                             ) : (
                                 <div
                                     aria-busy={navigating || loadingMore || undefined}
-                                    className={`flex flex-col gap-4 transition-opacity duration-200 ${
+                                    className={`flex flex-col gap-4 transition-opacity duration-150 ${
                                         navigating ? 'opacity-60' : 'opacity-100'
                                     }`}
                                 >
                                     <JobsList items={items} onAction={openActionDialog} />
 
                                     {loadMoreError !== null ? (
-                                        <div
-                                            role="alert"
-                                            className="flex items-start gap-2.5 rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-[13px] leading-relaxed text-rose-800"
-                                        >
+                                        <div role="alert" className="flex items-start gap-2.5 alert alert-danger">
                                             <svg
                                                 aria-hidden="true"
                                                 viewBox="0 0 24 24"

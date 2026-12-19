@@ -72,10 +72,7 @@ export default function InvitationForm({
     return (
         <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
             {errors.general ? (
-                <p
-                    role="alert"
-                    className="rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-xs leading-relaxed text-rose-800"
-                >
+                <p role="alert" className="alert alert-danger">
                     {errors.general}
                 </p>
             ) : null}
@@ -126,7 +123,7 @@ export default function InvitationForm({
             </FieldShell>
 
             <fieldset className="flex flex-col gap-1.5">
-                <legend className="text-[13px] font-medium text-ink/80">Proyek</legend>
+                <legend className="text-[12.5px] font-medium text-ink">Proyek</legend>
                 {projects.length === 0 ? (
                     <p className="rounded-2xl border border-dashed border-black/10 px-3 py-2 text-xs text-muted">
                         Belum ada proyek di workspace.

@@ -17,7 +17,7 @@ export default function LinkDistributionPanel({ detail, publicUrl }: LinkDistrib
     const title = asset.title.trim() || asset.slug.trim() || 'tautan';
 
     return (
-        <section aria-label="Distribusi dan QR" className="rounded-3xl border border-black/5 bg-white p-6 shadow-card">
+        <section aria-label="Distribusi dan QR" className="card-surface p-5 sm:p-6">
             <div className="mb-4">
                 <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
                     Distribusi & QR
@@ -28,13 +28,13 @@ export default function LinkDistributionPanel({ detail, publicUrl }: LinkDistrib
             </div>
 
             <div className="flex flex-col gap-4">
-                <div className="flex flex-col items-center gap-3 rounded-2xl border border-black/5 bg-black/[0.025] p-4">
+                <div className="flex flex-col items-center gap-3 surface-inset p-4">
                     <img
                         src={qrPreviewUrl}
                         alt={`Kode QR untuk ${title}`}
                         width={256}
                         height={256}
-                        className="h-auto w-full max-w-[200px] rounded-lg bg-white"
+                        className="h-auto w-full max-w-[200px] rounded-[var(--r-md)] bg-[#ffffff]"
                     />
                     <div className="flex w-full flex-wrap items-center justify-center gap-2">
                         <a
@@ -58,7 +58,7 @@ export default function LinkDistributionPanel({ detail, publicUrl }: LinkDistrib
                     </div>
                 </div>
 
-                <div className="flex flex-col gap-2">
+                <div className="flex flex-col">
                     {published ? (
                         <>
                             <label htmlFor={`public-url-${asset.id}`} className="field-label">
@@ -72,13 +72,10 @@ export default function LinkDistributionPanel({ detail, publicUrl }: LinkDistrib
                                 onFocus={(event) => event.currentTarget.select()}
                                 className="input-field h-11 font-mono text-[13px]"
                             />
-                            <CopyButton text={publicUrl} className="w-full" />
+                            <CopyButton text={publicUrl} className="mt-2 w-full" />
                         </>
                     ) : (
-                        <p
-                            role="note"
-                            className="rounded-2xl border border-amber-200/70 bg-amber-50 px-3 py-2.5 text-xs leading-relaxed text-amber-900"
-                        >
+                        <p role="note" className="alert alert-warning">
                             Publish untuk mengaktifkan tautan publik
                         </p>
                     )}

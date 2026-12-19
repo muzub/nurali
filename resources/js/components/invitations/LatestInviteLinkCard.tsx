@@ -28,10 +28,7 @@ export default function LatestInviteLinkCard({ inviteUrl }: LatestInviteLinkCard
     const absoluteUrl = toAbsoluteUrl(inviteUrl, origin);
 
     return (
-        <section
-            aria-label="Tautan undangan terbaru"
-            className="flex flex-col gap-3 rounded-2xl border border-emerald-200/70 bg-emerald-50/60 p-5 shadow-card"
-        >
+        <section aria-label="Tautan undangan terbaru" className="card-surface flex flex-col gap-3 p-5">
             <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                     <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
@@ -45,7 +42,7 @@ export default function LatestInviteLinkCard({ inviteUrl }: LatestInviteLinkCard
                 <Badge tone="success">Siap dikirim</Badge>
             </div>
 
-            <code className="block rounded-2xl border border-black/5 bg-white px-3 py-2 font-mono text-xs break-all text-ink">
+            <code className="block rounded-[var(--r-md)] border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 font-mono text-xs break-all text-ink">
                 {absoluteUrl}
             </code>
 

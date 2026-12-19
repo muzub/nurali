@@ -1,4 +1,9 @@
+import { useEffect, useState } from 'react';
+
 export type ThemePreference = 'system' | 'light' | 'dark';
+export type ResolvedTheme = 'light' | 'dark';
+
+export const THEME_CHANGE_EVENT = 'nuralink:themechange';
 
 const STORAGE_KEY = 'nuralink-theme';
 
@@ -14,7 +19,7 @@ export function readThemePreference(): ThemePreference {
     return isThemePreference(stored) ? stored : 'system';
 }
 
-export function resolveTheme(preference: ThemePreference): 'light' | 'dark' {
+export function resolveTheme(preference: ThemePreference): ResolvedTheme {
     if (preference !== 'system') {
         return preference;
     }
@@ -29,8 +34,19 @@ export function applyThemePreference(preference: ThemePreference): void {
         return;
     }
     const resolved = resolveTheme(preference);
-    document.documentElement.dataset.theme = resolved;
-    document.documentElement.dataset.themePreference = preference;
+    const root = document.documentElement;
+    const changed = root.dataset.theme !== resolved || root.dataset.themePreference !== preference;
+
+    root.dataset.theme = resolved;
+    root.dataset.themePreference = preference;
+
+    if (changed) {
+        window.dispatchEvent(
+            new CustomEvent(THEME_CHANGE_EVENT, {
+                detail: { preference, theme: resolved },
+            }),
+        );
+    }
 }
 
 export function saveThemePreference(preference: ThemePreference): void {
@@ -51,4 +67,31 @@ export function initializeTheme(): void {
             applyThemePreference('system');
         }
     });
+}
+
+/**
+ * Re-renders SVG/canvas charts whenever the resolved theme changes so art painted from
+ * CSS custom properties (`var(--primary)`, `var(--border)`, …) is always current.
+ */
+export function useThemeRevision(): number {
+    const [revision, setRevision] = useState(0);
+
+    useEffect(() => {
+        if (typeof window === 'undefined') {
+            return;
+        }
+
+        const bump = () => setRevision((current) => current + 1);
+        window.addEventListener(THEME_CHANGE_EVENT, bump);
+
+        const media = window.matchMedia('(prefers-color-scheme: dark)');
+        media.addEventListener('change', bump);
+
+        return () => {
+            window.removeEventListener(THEME_CHANGE_EVENT, bump);
+            media.removeEventListener('change', bump);
+        };
+    }, []);
+
+    return revision;
 }

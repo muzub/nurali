@@ -4,7 +4,7 @@ import { FieldShell } from '../ui/Field';
 
 export const selectClasses = 'select-field h-11';
 
-export const cardClasses = 'rounded-3xl border border-black/5 bg-white p-6 shadow-card';
+export const cardClasses = 'card-surface p-5 sm:p-6';
 
 interface ProjectSelectFieldProps {
     id: string;
@@ -62,10 +62,7 @@ export function ErrorBanner({ message, conflict = false, onReload }: ErrorBanner
     }
 
     return (
-        <div
-            role="alert"
-            className="flex flex-col gap-2 rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800"
-        >
+        <div role="alert" className="flex flex-col gap-2 alert alert-danger">
             <p className="leading-relaxed">{message}</p>
             {conflict && onReload ? (
                 <div>

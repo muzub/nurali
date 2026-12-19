@@ -262,16 +262,13 @@ export default function ApiTokensPanel({ tokens, canEdit }: ApiTokensPanelProps)
     return (
         <div className="flex flex-col gap-4">
             {newToken ? (
-                <section
-                    aria-label="Token API baru"
-                    className="flex flex-col gap-3 rounded-2xl border border-amber-200/70 bg-amber-50/70 p-5 shadow-card"
-                >
+                <section aria-label="Token API baru" className="card-surface flex flex-col gap-3 p-5">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                         <div>
                             <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
                                 Token API baru
                             </h2>
-                            <p className="mt-1 text-xs leading-relaxed text-amber-900">
+                            <p className="mt-1 text-xs leading-relaxed text-muted">
                                 {newTokenName ? (
                                     <>
                                         Token <span className="font-semibold">{newTokenName}</span> berhasil
@@ -286,7 +283,7 @@ export default function ApiTokensPanel({ tokens, canEdit }: ApiTokensPanelProps)
                         <Badge tone="warning">Hanya sekali</Badge>
                     </div>
 
-                    <code className="block rounded-xl border border-amber-200/70 bg-white px-3 py-2 font-mono text-xs break-all text-ink">
+                    <code className="block rounded-[var(--r-md)] border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 font-mono text-xs break-all text-ink">
                         {newToken}
                     </code>
 
@@ -297,7 +294,7 @@ export default function ApiTokensPanel({ tokens, canEdit }: ApiTokensPanelProps)
                         </Button>
                     </div>
 
-                    <p className="text-[11px] leading-relaxed text-amber-900/80">
+                    <p className="text-xs leading-relaxed text-muted">
                         Demi keamanan, token mentah hanya ditampilkan sekali setelah dibuat dan tidak dapat dilihat lagi
                         setelah halaman ditinggalkan atau kartu ini disembunyikan.
                     </p>
@@ -331,10 +328,7 @@ export default function ApiTokensPanel({ tokens, canEdit }: ApiTokensPanelProps)
                 </section>
 
                 {canEdit ? (
-                    <aside
-                        aria-label="Buat token baru"
-                        className="rounded-3xl border border-black/5 bg-white p-6 shadow-card lg:sticky lg:top-24"
-                    >
+                    <aside aria-label="Buat token baru" className="card-surface p-5 sm:p-6 lg:sticky lg:top-24">
                         <div className="mb-4">
                             <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
                                 Buat token baru
@@ -347,10 +341,7 @@ export default function ApiTokensPanel({ tokens, canEdit }: ApiTokensPanelProps)
 
                         <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
                             {errors.general ? (
-                                <p
-                                    role="alert"
-                                    className="rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-xs leading-relaxed text-rose-800"
-                                >
+                                <p role="alert" className="alert alert-danger">
                                     {errors.general}
                                 </p>
                             ) : null}
@@ -447,7 +438,7 @@ function ApiTokenCard({ token, canEdit }: { token: ApiToken; canEdit: boolean })
     }
 
     return (
-        <article className="rounded-3xl border border-black/5 bg-white p-6 shadow-card transition-[border-color,box-shadow] duration-200 hover:border-primary/25 hover:shadow-card-hover">
+        <article className="card-surface card-interactive p-5 sm:p-6">
             <div className="flex flex-col gap-3">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
@@ -466,7 +457,7 @@ function ApiTokenCard({ token, canEdit }: { token: ApiToken; canEdit: boolean })
                     </div>
                 </div>
 
-                <dl className="grid gap-x-4 gap-y-2 rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2.5 text-xs sm:grid-cols-2 lg:grid-cols-4">
+                <dl className="grid gap-x-4 gap-y-2 surface-inset px-3 py-2.5 text-xs sm:grid-cols-2 lg:grid-cols-4">
                     <div className="min-w-0">
                         <dt className="text-xs font-medium text-muted">Pemilik</dt>
                         <dd className="mt-0.5 break-words text-ink/85" title={nonEmpty(token.user_email) ?? undefined}>
@@ -502,17 +493,14 @@ function ApiTokenCard({ token, canEdit }: { token: ApiToken; canEdit: boolean })
                 </dl>
 
                 {actionError ? (
-                    <p
-                        role="alert"
-                        className="rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-xs leading-relaxed text-rose-800"
-                    >
+                    <p role="alert" className="alert alert-danger">
                         {actionError}
                     </p>
                 ) : null}
 
                 {canEdit && !token.is_revoked ? (
                     confirmingRevoke ? (
-                        <div className="flex flex-col gap-2 rounded-2xl border border-rose-200/70 bg-rose-50 p-3.5">
+                        <div className="flex flex-col gap-2 alert alert-danger p-3.5">
                             <p className="text-xs leading-relaxed text-rose-900">
                                 Cabut token <span className="font-semibold">{name}</span>? Aplikasi yang memakai token
                                 ini akan langsung ditolak.

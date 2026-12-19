@@ -155,7 +155,7 @@ export default function DocumentLetterheadEditor({
             </div>
 
             {isBanner ? (
-                <div className="flex flex-col gap-4 rounded-2xl border border-black/5 bg-black/[0.02] p-3.5">
+                <div className="flex flex-col gap-4 surface-inset p-3.5">
                     <div className="flex flex-col gap-1.5">
                         <DocumentCheckbox
                             id={`${idPrefix}-preset`}

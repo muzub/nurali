@@ -10,7 +10,7 @@ export default function RolePresetsPicker({ activePresetId, onSelect }: RolePres
 
     return (
         <fieldset className="flex flex-col gap-2">
-            <legend className="text-[13px] font-medium text-ink/80">Mulai dari preset</legend>
+            <legend className="text-[12.5px] font-medium text-ink">Mulai dari preset</legend>
             <p className="text-xs leading-relaxed text-muted">
                 Pilih template izin untuk role kustom baru. ID dan nama yang masih kosong akan diisi otomatis, dan izin
                 tetap dapat diubah manual. Preset tidak mengubah role bawaan.
@@ -48,7 +48,7 @@ export default function RolePresetsPicker({ activePresetId, onSelect }: RolePres
             </div>
 
             {activePreset ? (
-                <div className="rounded-lg border border-primary/20 bg-primary/5 px-2.5 py-2 text-[11px] leading-relaxed text-ink/75">
+                <div className="rounded-[var(--r-md)] border border-primary/20 bg-primary/5 px-2.5 py-2 text-xs leading-relaxed text-muted">
                     <span className="font-semibold text-primary">{activePreset.label}</span> dipilih — izin sudah diisi
                     dan masih bisa diubah manual. {activePreset.description}
                 </div>

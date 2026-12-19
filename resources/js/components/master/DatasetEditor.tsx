@@ -165,10 +165,7 @@ export default function DatasetEditor({ detail, abilities }: DatasetEditorProps)
 
     return (
         <div className="flex min-w-0 flex-col gap-4">
-            <section
-                aria-label="Ringkasan dataset"
-                className="flex flex-col gap-3 rounded-3xl border border-black/5 bg-white px-5 py-4 text-xs shadow-card"
-            >
+            <section aria-label="Ringkasan dataset" className="flex flex-col gap-3 card-surface px-5 py-4 text-xs">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="flex min-w-0 flex-col gap-1.5">
                         <div className="flex flex-wrap items-center gap-2">
@@ -211,7 +208,7 @@ export default function DatasetEditor({ detail, abilities }: DatasetEditorProps)
                     <div
                         role="alertdialog"
                         aria-label="Konfirmasi arsipkan dataset"
-                        className="flex flex-col gap-2 rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-3 text-xs text-rose-900"
+                        className="flex flex-col gap-2 alert alert-danger"
                     >
                         <p className="leading-relaxed">
                             Arsipkan dataset ini? Dataset tidak lagi tampil sebagai data aktif, tetapi riwayat versinya
@@ -236,7 +233,7 @@ export default function DatasetEditor({ detail, abilities }: DatasetEditorProps)
             </section>
 
             {!editable ? (
-                <p className="rounded-2xl border border-black/5 bg-black/[0.02] px-4 py-3 text-xs leading-relaxed text-muted">
+                <p className="surface-inset px-4 py-3 text-xs leading-relaxed text-muted">
                     Anda hanya dapat melihat dataset ini. Perubahan membutuhkan izin{' '}
                     <span className="font-mono">edit</span>; tombol simpan dan arsipkan disembunyikan.
                 </p>

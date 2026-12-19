@@ -70,7 +70,7 @@ function ErrorCode({ code }: { code: string }) {
     return (
         <code
             title={code}
-            className="inline-block max-w-full rounded-md bg-rose-50 px-1.5 py-0.5 align-middle font-mono text-[11px] leading-snug font-medium break-all text-rose-700"
+            className="inline-block max-w-full rounded-[var(--r-sm)] border border-[color-mix(in_srgb,var(--danger)_26%,var(--border))] bg-[color-mix(in_srgb,var(--danger)_10%,var(--surface))] px-1.5 py-0.5 align-middle font-mono text-xs leading-snug font-medium break-all text-[var(--danger-ink)]"
         >
             {code}
         </code>
@@ -228,7 +228,7 @@ export default function JobsList({ items, onAction }: JobsListProps) {
 
                     return (
                         <li key={jobKey(job)}>
-                            <article className="flex flex-col gap-3 rounded-2xl border border-black/5 bg-black/[0.02] p-4">
+                            <article className="flex flex-col gap-3 surface-inset p-4">
                                 <div className="flex flex-wrap items-start justify-between gap-2">
                                     <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                                         <JobKindBadge kind={job.kind} />

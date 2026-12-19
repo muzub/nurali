@@ -94,7 +94,7 @@ export default function UserCard({ user, roles, projects, abilities, timezone = 
 
     return (
         <article
-            className={`rounded-3xl border border-black/5 bg-white p-6 shadow-card transition-[border-color,box-shadow] duration-200 hover:shadow-card-hover ${
+            className={`card-surface card-interactive p-5 sm:p-6 ${
                 editing ? 'border-primary/40' : 'hover:border-primary/25'
             }`}
         >
@@ -171,7 +171,7 @@ export default function UserCard({ user, roles, projects, abilities, timezone = 
                                     return (
                                         <li
                                             key={projectId}
-                                            className="inline-flex items-center gap-1.5 rounded-full bg-black/[0.055] px-2.5 py-1 text-xs font-medium text-ink/75"
+                                            className="inline-flex items-center gap-1.5 rounded-[var(--r-sm)] border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 text-xs font-medium text-muted"
                                         >
                                             <span
                                                 className="h-2 w-2 shrink-0 rounded-full"

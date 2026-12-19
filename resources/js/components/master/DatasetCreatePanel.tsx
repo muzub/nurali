@@ -108,10 +108,7 @@ export default function DatasetCreatePanel({ projects }: DatasetCreatePanelProps
 
     return (
         <div className="flex min-w-0 flex-col gap-4">
-            <section
-                aria-label="Dataset baru"
-                className="rounded-2xl border border-black/5 bg-white px-5 py-4 shadow-card"
-            >
+            <section aria-label="Dataset baru" className="card-surface px-5 py-4">
                 <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
                     Dataset baru
                 </h2>

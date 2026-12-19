@@ -373,7 +373,7 @@ body {
     margin: 12mm auto;
     padding: var(--margin-top) var(--margin-right) var(--margin-bottom) var(--margin-left);
     background: #fff;
-    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.15);
+    border: 1px solid #e2e8f0;
 }
 .letterhead {
     padding-bottom: 4mm;
@@ -443,7 +443,7 @@ body {
         min-height: 0;
         margin: 0;
         padding: 0;
-        box-shadow: none;
+        border: 0;
     }
 }
 `.trim();

@@ -239,7 +239,7 @@ export default function TrashPolicyCard({ policy, canManage }: TrashPolicyCardPr
                     <div className="flex flex-col gap-1.5">
                         <label
                             htmlFor={ACKNOWLEDGE_CHECKBOX_ID}
-                            className={`flex items-start gap-3 rounded-2xl border border-black/5 bg-black/[0.02] px-3.5 py-3 text-[13px] leading-relaxed text-ink transition-colors ${
+                            className={`flex items-start gap-3 surface-inset px-3.5 py-3 text-[13px] leading-relaxed text-ink transition-colors ${
                                 saving ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:bg-black/[0.035]'
                             }`}
                         >
@@ -273,10 +273,7 @@ export default function TrashPolicyCard({ policy, canManage }: TrashPolicyCardPr
                     </div>
 
                     {generalError !== null ? (
-                        <p
-                            role="alert"
-                            className="rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-[13px] leading-relaxed text-rose-800"
-                        >
+                        <p role="alert" className="alert alert-danger">
                             {generalError}
                         </p>
                     ) : null}
@@ -291,7 +288,7 @@ export default function TrashPolicyCard({ policy, canManage }: TrashPolicyCardPr
                     </div>
                 </form>
             ) : (
-                <p className="rounded-2xl border border-black/5 bg-black/[0.025] px-3.5 py-2.5 text-xs leading-relaxed text-muted">
+                <p className="surface-inset px-3.5 py-2.5 text-xs leading-relaxed text-muted">
                     Hanya Super Admin yang dapat mengubah kebijakan retensi.
                 </p>
             )}

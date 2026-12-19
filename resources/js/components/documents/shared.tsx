@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 
 import Button from '../ui/Button';
 
-export const documentCardClasses = 'rounded-3xl border border-black/5 bg-white p-6 shadow-card';
+export const documentCardClasses = 'card-surface p-5 sm:p-6';
 
 export const documentSelectClasses = 'select-field h-11';
 
@@ -75,10 +75,7 @@ export function DocumentErrorBanner({
     }
 
     return (
-        <div
-            role="alert"
-            className="flex flex-col gap-2 rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800"
-        >
+        <div role="alert" className="flex flex-col gap-2 alert alert-danger">
             <p className="leading-relaxed">{message}</p>
             {conflict && onReload ? (
                 <div>
@@ -109,7 +106,7 @@ export function DocumentCheckbox({
     return (
         <label
             htmlFor={id}
-            className={`flex items-start gap-2.5 rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2.5 ${
+            className={`flex items-start gap-2.5 surface-inset px-3 py-2.5 ${
                 disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
             }`}
         >

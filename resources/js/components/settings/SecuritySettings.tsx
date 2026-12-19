@@ -141,7 +141,7 @@ export default function SecuritySettings() {
 
     return (
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-            <section aria-label="Ubah password" className="rounded-3xl border border-black/5 bg-white p-6 shadow-card">
+            <section aria-label="Ubah password" className="card-surface p-5 sm:p-6">
                 <div className="mb-4">
                     <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
                         Ubah password
@@ -154,10 +154,7 @@ export default function SecuritySettings() {
 
                 <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
                     {errors.general ? (
-                        <p
-                            role="alert"
-                            className="rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-xs leading-relaxed text-rose-800"
-                        >
+                        <p role="alert" className="alert alert-danger">
                             {errors.general}
                         </p>
                     ) : null}
@@ -219,10 +216,7 @@ export default function SecuritySettings() {
                 </form>
             </section>
 
-            <aside
-                aria-label="Keluarkan semua sesi lain"
-                className="rounded-3xl border border-black/5 bg-white p-6 shadow-card lg:sticky lg:top-24"
-            >
+            <aside aria-label="Keluarkan semua sesi lain" className="card-surface p-5 sm:p-6 lg:sticky lg:top-24">
                 <div className="mb-4">
                     <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
                         Keluarkan semua sesi lain
@@ -234,10 +228,7 @@ export default function SecuritySettings() {
                 </div>
 
                 {revokeError ? (
-                    <p
-                        role="alert"
-                        className="mb-3 rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-xs leading-relaxed text-rose-800"
-                    >
+                    <p role="alert" className="mb-3 alert alert-danger">
                         {revokeError}
                     </p>
                 ) : null}
@@ -248,7 +239,7 @@ export default function SecuritySettings() {
                     </Button>
                 </div>
 
-                <p className="mt-4 rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2.5 text-xs leading-relaxed text-muted">
+                <p className="mt-4 surface-inset px-3 py-2.5 text-xs leading-relaxed text-muted">
                     Sesi di perangkat ini tidak ikut dikeluarkan, sehingga Anda tetap dapat melanjutkan pekerjaan tanpa
                     perlu masuk ulang.
                 </p>

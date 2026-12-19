@@ -776,7 +776,7 @@ export default function DocumentIssueModal({
 
     return (
         <div
-            className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/25 p-0 backdrop-blur-md sm:p-4"
+            className="ui-overlay animate-fade-in fixed inset-0 z-50 flex items-center justify-center p-0 sm:p-4"
             onMouseDown={(event) => {
                 if (event.target === event.currentTarget) {
                     onClose();
@@ -790,9 +790,9 @@ export default function DocumentIssueModal({
                 aria-labelledby="document-issue-title"
                 tabIndex={-1}
                 onKeyDown={handleDialogKeyDown}
-                className="animate-scale-in relative flex h-full w-full max-w-6xl flex-col overflow-hidden border border-black/5 bg-canvas shadow-modal outline-none sm:h-[92vh] sm:rounded-[var(--r-lg)]"
+                className="ui-dialog animate-scale-in relative flex h-full w-full max-w-6xl flex-col overflow-hidden rounded-none bg-canvas outline-none sm:h-[92vh] sm:rounded-[var(--r-xl)]"
             >
-                <header className="flex shrink-0 flex-wrap items-start justify-between gap-3 border-b border-black/5 bg-white/85 px-4 py-4 backdrop-blur-xl sm:px-6">
+                <header className="flex shrink-0 flex-wrap items-start justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface)] px-4 py-4 sm:px-6">
                     <div className="min-w-0">
                         <h2
                             id="document-issue-title"
@@ -832,17 +832,14 @@ export default function DocumentIssueModal({
                             className="flex flex-col items-center justify-center gap-3 py-16 text-sm text-muted"
                         >
                             <span
-                                className="h-6 w-6 animate-spin rounded-full border-2 border-black/10 border-t-primary"
+                                className="h-6 w-6 animate-spin rounded-full border-2 border-[var(--border)] border-t-primary"
                                 aria-hidden="true"
                             />
                             <span>Memuat data dokumen…</span>
                         </div>
                     ) : loadError ? (
                         <div className="flex flex-col items-start gap-3">
-                            <div
-                                role="alert"
-                                className="w-full rounded-2xl border border-rose-200/70 bg-rose-50 px-4 py-3 text-sm text-rose-800"
-                            >
+                            <div role="alert" className="alert alert-danger w-full text-sm">
                                 {loadError}
                             </div>
                             <Button
@@ -857,26 +854,20 @@ export default function DocumentIssueModal({
                     ) : view ? (
                         <div className="flex flex-col gap-5">
                             {blocked ? (
-                                <div
-                                    role="alert"
-                                    className="flex flex-col gap-1 rounded-2xl border border-amber-200/70 bg-amber-50 px-4 py-3 text-amber-900"
-                                >
+                                <div role="alert" className="flex flex-col gap-1 alert alert-warning">
                                     <p className="text-sm font-semibold">Penerbitan dokumen tidak tersedia</p>
                                     <p className="text-xs leading-relaxed">{blockedReasonMessage(view)}</p>
                                 </div>
                             ) : null}
 
                             {successMessage ? (
-                                <div
-                                    role="status"
-                                    className="rounded-2xl border border-emerald-200/70 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
-                                >
+                                <div role="status" className="alert alert-success text-sm">
                                     {successMessage}
                                 </div>
                             ) : null}
 
                             {!blocked && templates.length === 0 ? (
-                                <div className="rounded-3xl border border-black/5 bg-white p-6 shadow-card">
+                                <div className="card-surface p-5 sm:p-6">
                                     <p className="text-sm font-semibold text-ink">
                                         Belum ada template aktif untuk halaman ini.
                                     </p>
@@ -936,7 +927,7 @@ export default function DocumentIssueModal({
                                                 </fieldset>
 
                                                 {format === 'docx' ? (
-                                                    <div className="flex flex-col gap-1.5 rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2.5 text-xs text-muted">
+                                                    <div className="flex flex-col gap-1.5 surface-inset px-3 py-2.5 text-xs text-muted">
                                                         <p className="leading-relaxed">
                                                             DOCX mengikuti template &amp; pengaturan (A4/F4, font,
                                                             margin); gambar tanda tangan/gambar hanya placeholder teks
@@ -988,7 +979,7 @@ export default function DocumentIssueModal({
                                                 </FieldShell>
 
                                                 {selectedTemplate ? (
-                                                    <div className="flex flex-col gap-2 rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2.5 text-xs text-muted">
+                                                    <div className="flex flex-col gap-2 surface-inset px-3 py-2.5 text-xs text-muted">
                                                         <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
                                                             {selectedTemplate.id === view.recommended_template_id ? (
                                                                 <Badge tone="success">Direkomendasikan</Badge>
@@ -1016,7 +1007,7 @@ export default function DocumentIssueModal({
                                                         ) : null}
                                                     </div>
                                                 ) : (
-                                                    <p className="rounded-2xl border border-dashed border-black/10 bg-black/[0.02] px-3 py-2.5 text-xs text-muted">
+                                                    <p className="surface-inset border-dashed px-3 py-2.5 text-xs text-muted">
                                                         Pilih template untuk melihat ringkasannya.
                                                     </p>
                                                 )}
@@ -1230,10 +1221,7 @@ export default function DocumentIssueModal({
 
                                         <div className="flex flex-col gap-3">
                                             {actionError ? (
-                                                <div
-                                                    role="alert"
-                                                    className="flex flex-col gap-2 rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800"
-                                                >
+                                                <div role="alert" className="flex flex-col gap-2 alert alert-danger">
                                                     <p className="leading-relaxed">{actionError}</p>
                                                     {errorReload ? (
                                                         <div>
@@ -1291,7 +1279,7 @@ export default function DocumentIssueModal({
 
                                     <section
                                         aria-label="Pratinjau dokumen"
-                                        className="flex min-w-0 flex-col gap-3 rounded-3xl border border-black/5 bg-white p-5 shadow-card sm:p-5 xl:sticky xl:top-0"
+                                        className="flex min-w-0 flex-col gap-3 card-surface p-5 sm:p-5 xl:sticky xl:top-0"
                                     >
                                         <div className="flex flex-wrap items-start justify-between gap-2">
                                             <div>
@@ -1331,10 +1319,7 @@ export default function DocumentIssueModal({
                                         </div>
 
                                         {printError ? (
-                                            <div
-                                                role="alert"
-                                                className="rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800"
-                                            >
+                                            <div role="alert" className="alert alert-danger">
                                                 {printError}
                                             </div>
                                         ) : null}
@@ -1342,7 +1327,7 @@ export default function DocumentIssueModal({
                                         {previewResponse ? (
                                             <DocumentPaperPreview response={previewResponse} />
                                         ) : (
-                                            <div className="flex min-h-48 flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-black/10 bg-black/[0.02] px-4 py-8 text-center text-xs text-muted">
+                                            <div className="flex min-h-48 flex-col items-center justify-center gap-1 surface-inset border-dashed px-4 py-8 text-center text-xs text-muted">
                                                 <p className="font-medium text-ink/75">
                                                     {format === 'docx' ? 'Pratinjau Word' : 'Belum ada pratinjau'}
                                                 </p>
@@ -1378,10 +1363,7 @@ export default function DocumentIssueModal({
                                 ) : (
                                     <ul className="flex flex-col gap-2.5">
                                         {history.map((document) => (
-                                            <li
-                                                key={document.id}
-                                                className="rounded-2xl border border-black/5 bg-black/[0.02] px-3 py-3"
-                                            >
+                                            <li key={document.id} className="surface-inset px-3 py-3">
                                                 <div className="flex flex-wrap items-start justify-between gap-2">
                                                     <div className="min-w-0">
                                                         <p className="text-sm font-semibold break-words text-ink">

@@ -104,10 +104,7 @@ export default function MessageTemplateEditor({
     }
 
     return (
-        <section
-            aria-label={`Editor grup ${group.label}`}
-            className="rounded-3xl border border-black/5 bg-white p-6 shadow-card"
-        >
+        <section aria-label={`Editor grup ${group.label}`} className="card-surface p-5 sm:p-6">
             <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
@@ -166,9 +163,9 @@ export default function MessageTemplateEditor({
                                 type="button"
                                 onClick={() => onSelectTemplate(entry.index)}
                                 aria-pressed={selected}
-                                className={`inline-flex max-w-full items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
+                                className={`inline-flex max-w-full items-center gap-1.5 rounded-[var(--r-sm)] border px-3 py-1.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
                                     selected
-                                        ? 'border-transparent bg-primary text-white shadow-sm'
+                                        ? 'border-transparent bg-primary text-[var(--primary-contrast)] shadow-sm'
                                         : 'border-black/5 bg-white text-ink hover:border-primary/20 hover:bg-black/[0.02]'
                                 }`}
                             >
@@ -178,7 +175,7 @@ export default function MessageTemplateEditor({
                                 {isStock ? (
                                     <span
                                         className={`text-[11px] font-semibold ${
-                                            selected ? 'text-white/80' : 'text-muted'
+                                            selected ? 'opacity-80' : 'text-muted'
                                         }`}
                                     >
                                         Bawaan
@@ -248,10 +245,7 @@ export default function MessageTemplateEditor({
                             autoComplete="off"
                         />
                     ) : (
-                        <p
-                            role="note"
-                            className="rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2.5 text-xs leading-relaxed text-muted"
-                        >
+                        <p role="note" className="surface-inset px-3 py-2.5 text-xs leading-relaxed text-muted">
                             Channel ini tidak memakai subject. Subject akan disimpan kosong.
                         </p>
                     )}
@@ -293,8 +287,8 @@ export default function MessageTemplateEditor({
                         </div>
                     </div>
 
-                    <div className="rounded-2xl border border-black/5 bg-black/[0.025] p-3.5">
-                        <p className="text-[13px] font-medium text-ink/80">Variabel tersedia</p>
+                    <div className="surface-inset p-3.5">
+                        <p className="text-[12.5px] font-medium text-ink">Variabel tersedia</p>
                         <p className="mt-1 text-xs leading-relaxed text-muted">
                             Klik variabel untuk menyisipkannya ke body pada posisi kursor. Tanda{' '}
                             <span className="font-semibold text-rose-700">*</span> wajib ada di body.
@@ -347,7 +341,7 @@ export default function MessageTemplateEditor({
                         </p>
                     </div>
 
-                    <div className="rounded-2xl border border-black/5 bg-black/[0.025] p-3.5">
+                    <div className="surface-inset p-3.5">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                             <h3 className="font-display text-[15px] leading-snug font-semibold tracking-[-0.01em] text-ink">
                                 Pratinjau
@@ -403,7 +397,7 @@ export default function MessageTemplateEditor({
                     ) : null}
                 </div>
             ) : (
-                <div className="mt-5 rounded-2xl border border-dashed border-black/10 bg-black/[0.02] px-4 py-8 text-center">
+                <div className="mt-5 surface-inset border-dashed px-4 py-8 text-center">
                     <p className="text-sm font-medium text-ink">Belum ada template di grup ini.</p>
                     <p className="mt-1 text-xs text-muted">
                         {group.selectable

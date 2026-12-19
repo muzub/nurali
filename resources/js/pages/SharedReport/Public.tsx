@@ -372,14 +372,6 @@ export default function Public({ slug }: SharedReportPublicProps) {
 
             <div className="relative min-h-screen overflow-hidden bg-canvas font-sans text-ink">
                 <div className="relative h-1 w-full bg-primary" aria-hidden="true" />
-                <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-0 top-0 h-72"
-                    style={{
-                        background: 'radial-gradient(48rem 20rem at 50% 0%, rgba(15,122,79,0.12), transparent 70%)',
-                    }}
-                />
-
                 <main className="relative mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 py-8 sm:px-6 sm:py-12">
                     {metaError !== null ? (
                         <StatusCard
@@ -404,11 +396,11 @@ export default function Public({ slug }: SharedReportPublicProps) {
                     ) : meta !== null ? (
                         <section
                             aria-labelledby="shared-report-access-heading"
-                            className="animate-scale-in mx-auto flex w-full max-w-xl flex-col gap-5 rounded-[var(--r-lg)] border border-black/5 bg-white p-6 shadow-float sm:p-8"
+                            className="animate-scale-in mx-auto flex w-full max-w-xl flex-col gap-5 card-surface p-6 sm:p-8"
                         >
                             <div className="flex items-start gap-3">
                                 <span
-                                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary"
+                                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--r-md)] border border-primary/20 bg-primary/10 text-primary"
                                     aria-hidden="true"
                                 >
                                     <svg
@@ -443,7 +435,7 @@ export default function Public({ slug }: SharedReportPublicProps) {
                             </div>
 
                             {gateDescription !== '' ? (
-                                <p className="rounded-2xl border border-black/5 bg-black/[0.025] px-3.5 py-2.5 text-sm leading-relaxed break-words whitespace-pre-wrap text-muted">
+                                <p className="surface-inset px-3.5 py-2.5 text-sm leading-relaxed break-words whitespace-pre-wrap text-muted">
                                     {gateDescription}
                                 </p>
                             ) : null}
@@ -451,7 +443,7 @@ export default function Public({ slug }: SharedReportPublicProps) {
                             {hasAccessInputs ? (
                                 <form onSubmit={handleUnlockSubmit} noValidate className="flex flex-col gap-4">
                                     {gateProtected ? (
-                                        <div className="flex flex-col gap-1.5">
+                                        <div className="flex flex-col">
                                             <label htmlFor="shared-report-password" className="field-label">
                                                 Password
                                             </label>
@@ -473,7 +465,7 @@ export default function Public({ slug }: SharedReportPublicProps) {
                                     ) : null}
 
                                     {gateProtected && gateIdScoped ? (
-                                        <div className="flex flex-col gap-1.5">
+                                        <div className="flex flex-col">
                                             <label htmlFor="shared-report-identity" className="field-label">
                                                 NIP / ID pegawai (opsional)
                                             </label>
@@ -502,7 +494,7 @@ export default function Public({ slug }: SharedReportPublicProps) {
                                     ) : null}
 
                                     {gateIdScoped ? (
-                                        <div className="flex flex-col gap-1.5">
+                                        <div className="flex flex-col">
                                             <label htmlFor="shared-report-grant" className="field-label">
                                                 Token akses
                                             </label>
@@ -537,7 +529,7 @@ export default function Public({ slug }: SharedReportPublicProps) {
                                         <div
                                             id="shared-report-access-error"
                                             role="alert"
-                                            className="rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-[13px] leading-relaxed text-rose-800"
+                                            className="alert alert-danger"
                                         >
                                             {accessError}
                                         </div>
@@ -552,10 +544,7 @@ export default function Public({ slug }: SharedReportPublicProps) {
                             ) : (
                                 <div className="flex flex-col gap-3">
                                     {accessError !== null ? (
-                                        <div
-                                            role="alert"
-                                            className="rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-[13px] leading-relaxed text-rose-800"
-                                        >
+                                        <div role="alert" className="alert alert-danger">
                                             {accessError}
                                         </div>
                                     ) : null}
@@ -594,13 +583,13 @@ function StatusCard({
     onRetry?: () => void;
 }) {
     return (
-        <section className="animate-scale-in mx-auto flex w-full max-w-xl flex-col items-center gap-3 rounded-[var(--r-lg)] border border-black/5 bg-white p-8 text-center shadow-float sm:p-10">
+        <section className="animate-scale-in mx-auto flex w-full max-w-xl flex-col items-center gap-3 card-surface p-8 text-center sm:p-10">
             <span
                 aria-hidden="true"
-                className={`flex h-14 w-14 items-center justify-center rounded-full ring-1 ${
+                className={`flex h-14 w-14 items-center justify-center rounded-[var(--r-md)] border ${
                     tone === 'danger'
-                        ? 'bg-rose-50 text-rose-700 ring-rose-200/70'
-                        : 'bg-primary/10 text-primary ring-primary/10'
+                        ? 'border-[color-mix(in_srgb,var(--danger)_26%,var(--border))] bg-[color-mix(in_srgb,var(--danger)_10%,var(--surface))] text-[var(--danger-ink)]'
+                        : 'border-primary/20 bg-primary/10 text-primary'
                 }`}
             >
                 {tone === 'danger' ? (
@@ -656,47 +645,35 @@ function LoadingSkeleton() {
         <div role="status" aria-live="polite" className="flex flex-col gap-5">
             <span className="sr-only">Memuat laporan…</span>
 
-            <div
-                aria-hidden="true"
-                className="animate-pulse rounded-[var(--r-lg)] border border-black/5 bg-white p-6 shadow-card sm:p-8"
-            >
+            <div aria-hidden="true" className="animate-pulse card-surface p-6 sm:p-8">
                 <div className="flex flex-wrap gap-2">
-                    <div className="h-6 w-32 rounded-full bg-black/[0.05]" />
-                    <div className="h-6 w-24 rounded-full bg-black/[0.05]" />
+                    <div className="h-6 w-32 rounded-[var(--r-sm)] bg-[var(--border)]" />
+                    <div className="h-6 w-24 rounded-[var(--r-sm)] bg-[var(--border)]" />
                 </div>
-                <div className="mt-4 h-8 w-2/3 max-w-md rounded-full bg-black/[0.07]" />
-                <div className="mt-3 h-3.5 w-full rounded-full bg-black/[0.045]" />
-                <div className="mt-2 h-3.5 w-4/5 rounded-full bg-black/[0.045]" />
+                <div className="mt-4 h-8 w-2/3 max-w-md rounded-[var(--r-sm)] bg-[var(--border)]" />
+                <div className="mt-3 h-3.5 w-full rounded-[var(--r-sm)] bg-[var(--border)]" />
+                <div className="mt-2 h-3.5 w-4/5 rounded-[var(--r-sm)] bg-[var(--border)]" />
             </div>
 
-            <div
-                aria-hidden="true"
-                className="animate-pulse rounded-3xl border border-black/5 bg-white p-6 shadow-card"
-            >
-                <div className="h-4 w-32 rounded-full bg-black/[0.06]" />
-                <div className="mt-4 h-9 w-24 rounded-full bg-black/[0.07]" />
+            <div aria-hidden="true" className="animate-pulse card-surface p-5 sm:p-6">
+                <div className="h-4 w-32 rounded-[var(--r-sm)] bg-[var(--border)]" />
+                <div className="mt-4 h-9 w-24 rounded-[var(--r-sm)] bg-[var(--border)]" />
             </div>
 
-            <div
-                aria-hidden="true"
-                className="animate-pulse rounded-3xl border border-black/5 bg-white p-6 shadow-card"
-            >
-                <div className="h-5 w-44 rounded-full bg-black/[0.07]" />
+            <div aria-hidden="true" className="animate-pulse card-surface p-5 sm:p-6">
+                <div className="h-5 w-44 rounded-[var(--r-sm)] bg-[var(--border)]" />
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                    <div className="h-24 rounded-2xl bg-black/[0.04]" />
-                    <div className="h-24 rounded-2xl bg-black/[0.04]" />
+                    <div className="h-24 rounded-[var(--r-md)] bg-[var(--surface-2)]" />
+                    <div className="h-24 rounded-[var(--r-md)] bg-[var(--surface-2)]" />
                 </div>
             </div>
 
-            <div
-                aria-hidden="true"
-                className="animate-pulse rounded-3xl border border-black/5 bg-white p-6 shadow-card"
-            >
-                <div className="h-5 w-40 rounded-full bg-black/[0.07]" />
+            <div aria-hidden="true" className="animate-pulse card-surface p-5 sm:p-6">
+                <div className="h-5 w-40 rounded-[var(--r-sm)] bg-[var(--border)]" />
                 <div className="mt-4 flex flex-col gap-2">
-                    <div className="h-9 rounded-xl bg-black/[0.04]" />
-                    <div className="h-9 rounded-xl bg-black/[0.04]" />
-                    <div className="h-9 rounded-xl bg-black/[0.04]" />
+                    <div className="h-9 rounded-[var(--r-md)] bg-[var(--surface-2)]" />
+                    <div className="h-9 rounded-[var(--r-md)] bg-[var(--surface-2)]" />
+                    <div className="h-9 rounded-[var(--r-md)] bg-[var(--surface-2)]" />
                 </div>
             </div>
         </div>
@@ -724,10 +701,10 @@ function ReportView({ report, meta, slug, exporting, exportError, onExport }: Re
 
     return (
         <div className="animate-fade-up flex flex-col gap-5">
-            <header className="flex flex-col gap-3 rounded-[var(--r-lg)] border border-black/5 bg-white p-6 shadow-float sm:p-8">
+            <header className="flex flex-col gap-3 card-surface p-6 sm:p-8">
                 <div className="flex flex-wrap items-center gap-2">
                     <Badge tone="primary">Laporan bersama</Badge>
-                    <code className="rounded-md bg-black/[0.05] px-2 py-0.5 font-mono text-[11px] text-ink/75">
+                    <code className="rounded-[var(--r-sm)] border border-[var(--border)] bg-[var(--surface-2)] px-2 py-0.5 font-mono text-xs text-muted">
                         {slugLabel}
                     </code>
                 </div>
@@ -741,23 +718,20 @@ function ReportView({ report, meta, slug, exporting, exportError, onExport }: Re
 
             <section
                 aria-label="Ringkasan laporan"
-                className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-primary/15 bg-primary/[0.06] p-5 shadow-card sm:p-6"
+                className="card-surface flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6"
             >
                 <div className="min-w-0">
-                    <h2 className="text-[13px] font-medium text-primary">Total responden</h2>
+                    <h2 className="text-sm font-medium text-muted">Total responden</h2>
                     <p className="mt-1 text-sm leading-relaxed text-ink/80">
                         Jumlah rekaman yang dapat ditampilkan pada laporan ini.
                     </p>
                 </div>
-                <p className="font-display text-[34px] leading-none font-semibold tracking-[-0.03em] tabular-nums text-ink">
+                <p className="font-mono text-4xl leading-none font-bold tracking-[-0.02em] tabular-nums text-ink">
                     {report.total_submissions}
                 </p>
             </section>
 
-            <section
-                aria-labelledby="shared-report-metrics-heading"
-                className="rounded-3xl border border-black/5 bg-white p-6 shadow-card"
-            >
+            <section aria-labelledby="shared-report-metrics-heading" className="card-surface p-5 sm:p-6">
                 <div className="mb-4">
                     <h2
                         id="shared-report-metrics-heading"
@@ -771,7 +745,7 @@ function ReportView({ report, meta, slug, exporting, exportError, onExport }: Re
                 </div>
 
                 {visibleMetrics.length === 0 ? (
-                    <p className="rounded-2xl border border-dashed border-black/10 bg-black/[0.02] px-4 py-6 text-center text-sm text-muted">
+                    <p className="surface-inset border-dashed px-4 py-6 text-center text-sm text-muted">
                         Belum ada jawaban yang dapat dirangkum.
                     </p>
                 ) : (
@@ -783,10 +757,7 @@ function ReportView({ report, meta, slug, exporting, exportError, onExport }: Re
                 )}
             </section>
 
-            <section
-                aria-labelledby="shared-report-records-heading"
-                className="rounded-3xl border border-black/5 bg-white p-6 shadow-card"
-            >
+            <section aria-labelledby="shared-report-records-heading" className="card-surface p-5 sm:p-6">
                 <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
                     <div>
                         <h2
@@ -803,7 +774,7 @@ function ReportView({ report, meta, slug, exporting, exportError, onExport }: Re
                 </div>
 
                 {records.length === 0 ? (
-                    <p className="rounded-2xl border border-dashed border-black/10 bg-black/[0.02] px-4 py-8 text-center text-sm text-muted">
+                    <p className="surface-inset border-dashed px-4 py-8 text-center text-sm text-muted">
                         Belum ada responden yang dapat ditampilkan.
                     </p>
                 ) : (
@@ -811,7 +782,7 @@ function ReportView({ report, meta, slug, exporting, exportError, onExport }: Re
                         role="region"
                         aria-label="Tabel rekaman laporan"
                         tabIndex={0}
-                        className="no-scrollbar overflow-x-auto rounded-2xl border border-black/5 bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                        className="no-scrollbar overflow-x-auto rounded-[var(--r-lg)] border border-[var(--border)] bg-[var(--surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                     >
                         <table className="w-full min-w-[560px] text-left text-sm">
                             <thead>
@@ -848,7 +819,7 @@ function ReportView({ report, meta, slug, exporting, exportError, onExport }: Re
             {allowExport ? (
                 <section
                     aria-labelledby="shared-report-export-heading"
-                    className="flex flex-col gap-4 rounded-3xl border border-black/5 bg-white p-6 shadow-card"
+                    className="flex flex-col gap-4 card-surface p-5 sm:p-6"
                 >
                     <div>
                         <h2
@@ -878,10 +849,7 @@ function ReportView({ report, meta, slug, exporting, exportError, onExport }: Re
                     </div>
 
                     {exportError !== null ? (
-                        <div
-                            role="alert"
-                            className="rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-[13px] leading-relaxed text-rose-800"
-                        >
+                        <div role="alert" className="alert alert-danger">
                             {exportError}
                         </div>
                     ) : null}
@@ -908,7 +876,7 @@ function MetricCard({ metric }: { metric: SharedReportFieldMetric }) {
     const typeLabel = metric.type.trim() !== '' ? fieldTypeLabel(metric.type) : '';
 
     return (
-        <article className="flex flex-col gap-3 rounded-2xl border border-black/5 bg-black/[0.02] p-4">
+        <article className="flex flex-col gap-3 surface-inset p-4">
             <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                     <h3 className="text-[15px] leading-snug font-semibold break-words text-ink">{label}</h3>
@@ -933,7 +901,10 @@ function MetricCard({ metric }: { metric: SharedReportFieldMetric }) {
                                         <span className="font-semibold text-ink">{count}</span> · {percentLabel}%
                                     </span>
                                 </div>
-                                <div className="h-2 overflow-hidden rounded-full bg-black/[0.06]" aria-hidden="true">
+                                <div
+                                    className="h-2 overflow-hidden rounded-[var(--r-sm)] bg-[var(--border)]"
+                                    aria-hidden="true"
+                                >
                                     <div className="h-full rounded-full bg-primary" style={{ width: `${percent}%` }} />
                                 </div>
                             </li>
@@ -944,7 +915,7 @@ function MetricCard({ metric }: { metric: SharedReportFieldMetric }) {
 
             {ratingAverage !== null ? (
                 <div className="flex items-baseline gap-2">
-                    <span className="font-display text-[24px] leading-none font-semibold tracking-[-0.02em] tabular-nums text-ink">
+                    <span className="font-mono text-4xl leading-none font-bold tracking-[-0.02em] tabular-nums text-ink">
                         {ratingAverage.toFixed(1)}
                     </span>
                     <span className="text-xs text-muted">Rata-rata</span>
@@ -958,7 +929,7 @@ function RecordRow({ record, columns }: { record: SharedReportRecord; columns: S
     const submittedLabel = formatDateTime(record.submitted_at) || record.submitted_at.trim() || '—';
 
     return (
-        <tr className="border-t border-black/5 align-top transition-colors hover:bg-black/[0.02]">
+        <tr className="border-t border-[var(--border)] align-top">
             <td className="px-4 py-3">
                 <span className="font-mono text-xs break-all text-ink">{record.receipt.trim() || '—'}</span>
             </td>

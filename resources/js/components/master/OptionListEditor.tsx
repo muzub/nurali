@@ -56,10 +56,7 @@ export default function OptionListEditor({ list, projects, abilities }: OptionLi
 
     return (
         <div className="flex min-w-0 flex-col gap-4">
-            <section
-                aria-label="Ringkasan option list"
-                className="flex flex-col gap-3 rounded-3xl border border-black/5 bg-white px-5 py-4 text-xs shadow-card"
-            >
+            <section aria-label="Ringkasan option list" className="flex flex-col gap-3 card-surface px-5 py-4 text-xs">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="flex min-w-0 flex-col gap-1.5">
                         <div className="flex flex-wrap items-center gap-2">
@@ -109,7 +106,7 @@ export default function OptionListEditor({ list, projects, abilities }: OptionLi
                     <div
                         role="alertdialog"
                         aria-label="Konfirmasi hapus option list"
-                        className="flex flex-col gap-2 rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-3 text-xs text-rose-900"
+                        className="flex flex-col gap-2 alert alert-danger"
                     >
                         <p className="leading-relaxed">Hapus option list ini? Tindakan ini tidak dapat dibatalkan.</p>
                         <div className="flex flex-wrap items-center gap-2">
@@ -211,7 +208,7 @@ function OptionListEditSection({ list, editable }: { list: OptionList; editable:
             </div>
 
             {!editable ? (
-                <p className="mb-4 rounded-2xl border border-black/5 bg-black/[0.02] px-4 py-3 text-xs leading-relaxed text-muted">
+                <p className="mb-4 surface-inset px-4 py-3 text-xs leading-relaxed text-muted">
                     Perubahan option list membutuhkan izin <span className="font-mono">edit</span>, jadi formulir ini
                     hanya dapat dilihat.
                 </p>
@@ -487,7 +484,7 @@ function PublicationFormSection({ list, projects }: { list: OptionList; projects
                         hint="Pilih proyek yang boleh memakai option list resmi ini."
                     >
                         {projects.length === 0 ? (
-                            <p className="rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2 text-xs text-muted">
+                            <p className="surface-inset px-3 py-2 text-xs text-muted">
                                 Belum ada proyek di workspace ini.
                             </p>
                         ) : (

@@ -88,13 +88,12 @@ export default function DatasetTableEditor({
         setPage(Math.floor(rows.length / PAGE_SIZE));
     }
 
-    const cellBaseClasses =
-        'h-9 w-full min-w-[120px] rounded-lg border bg-white px-2.5 text-xs text-ink transition duration-200 focus:border-primary/40 focus:ring-2 focus:ring-primary/10 focus:outline-none disabled:bg-black/[0.025] disabled:text-muted';
+    const cellBaseClasses = 'input-field h-9 min-w-[120px] px-2.5 text-xs';
 
     return (
         <div className="flex flex-col gap-3">
             {columns.length === 0 ? (
-                <p className="rounded-2xl border border-dashed border-black/10 bg-black/[0.02] px-4 py-6 text-center text-xs text-muted">
+                <p className="surface-inset border-dashed px-4 py-6 text-center text-xs text-muted">
                     Tambahkan minimal satu kolom untuk mulai mengisi data.
                 </p>
             ) : (
@@ -250,10 +249,7 @@ export default function DatasetTableEditor({
             </div>
 
             {error ? (
-                <p
-                    role="alert"
-                    className="rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-xs leading-relaxed text-rose-800"
-                >
+                <p role="alert" className="alert alert-danger">
                     {error}
                 </p>
             ) : null}

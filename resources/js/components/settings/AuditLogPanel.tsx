@@ -80,10 +80,7 @@ export default function AuditLogPanel({ events }: AuditLogPanelProps) {
     }
 
     return (
-        <section
-            aria-label="Log audit"
-            className="flex flex-col gap-4 rounded-3xl border border-black/5 bg-white p-6 shadow-card"
-        >
+        <section aria-label="Log audit" className="flex flex-col gap-4 card-surface p-5 sm:p-6">
             <div>
                 <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
                     Log audit
@@ -94,19 +91,19 @@ export default function AuditLogPanel({ events }: AuditLogPanelProps) {
             </div>
 
             <dl className="grid gap-2 sm:grid-cols-3">
-                <div className="rounded-2xl border border-black/5 bg-black/[0.02] px-3.5 py-2.5">
+                <div className="surface-inset px-3.5 py-2.5">
                     <dt className="text-xs font-medium text-muted">Total event</dt>
                     <dd className="mt-0.5 font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
                         {events.length}
                     </dd>
                 </div>
-                <div className="rounded-2xl border border-black/5 bg-black/[0.02] px-3.5 py-2.5">
+                <div className="surface-inset px-3.5 py-2.5">
                     <dt className="text-xs font-medium text-muted">Jumlah cocok</dt>
                     <dd className="mt-0.5 font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
                         {filtered.length}
                     </dd>
                 </div>
-                <div className="rounded-2xl border border-black/5 bg-black/[0.02] px-3.5 py-2.5">
+                <div className="surface-inset px-3.5 py-2.5">
                     <dt className="text-xs font-medium text-muted">Aksi unik</dt>
                     <dd className="mt-0.5 font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
                         {actions.length}
@@ -114,7 +111,7 @@ export default function AuditLogPanel({ events }: AuditLogPanelProps) {
                 </div>
             </dl>
 
-            <div className="flex flex-col gap-3 rounded-2xl border border-black/5 bg-black/[0.02] p-4">
+            <div className="flex flex-col gap-3 surface-inset p-4">
                 <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_220px_auto] md:items-end">
                     <TextField
                         id="audit-search"
@@ -200,7 +197,7 @@ function AuditEventRow({ row }: { row: AuditRow }) {
 
     return (
         <li>
-            <article className="flex flex-col gap-2.5 rounded-2xl border border-black/5 bg-black/[0.02] p-4">
+            <article className="flex flex-col gap-2.5 surface-inset p-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="flex min-w-0 flex-wrap items-center gap-2">
                         <Badge tone="info">{row.actionLabel}</Badge>

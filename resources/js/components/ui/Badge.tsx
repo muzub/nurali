@@ -3,14 +3,14 @@ import type { ReactNode } from 'react';
 type Tone = 'neutral' | 'success' | 'info' | 'warning' | 'danger' | 'primary';
 
 const tones: Record<Tone, string> = {
-    neutral: 'clay-badge-neutral',
-    primary: 'clay-badge-primary',
-    success: 'clay-badge-success',
-    info: 'clay-badge-info',
-    warning: 'clay-badge-warning',
-    danger: 'clay-badge-danger',
+    neutral: 'badge-neutral',
+    primary: 'badge-primary',
+    success: 'badge-success',
+    info: 'badge-info',
+    warning: 'badge-warning',
+    danger: 'badge-danger',
 };
 
 export default function Badge({ tone = 'neutral', children }: { tone?: Tone; children: ReactNode }) {
-    return <span className={`clay-badge ${tones[tone]}`}>{children}</span>;
+    return <span className={`badge ${tones[tone]}`}>{children}</span>;
 }

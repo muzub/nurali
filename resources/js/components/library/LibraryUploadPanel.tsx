@@ -254,10 +254,7 @@ export default function LibraryUploadPanel({ maxSizeBytes }: LibraryUploadPanelP
               : 'Unggah';
 
     return (
-        <section
-            aria-label="Unggah file"
-            className="flex flex-col gap-4 rounded-3xl border border-black/5 bg-white p-6 shadow-card"
-        >
+        <section aria-label="Unggah file" className="flex flex-col gap-4 card-surface p-5 sm:p-6">
             <div>
                 <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
                     Unggah file
@@ -269,19 +266,13 @@ export default function LibraryUploadPanel({ maxSizeBytes }: LibraryUploadPanelP
             </div>
 
             {error ? (
-                <p
-                    role="alert"
-                    className="rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-xs leading-relaxed text-rose-800"
-                >
+                <p role="alert" className="alert alert-danger">
                     {error}
                 </p>
             ) : null}
 
             {notice ? (
-                <p
-                    role="status"
-                    className="rounded-2xl border border-emerald-200/70 bg-emerald-50 px-3 py-2.5 text-xs leading-relaxed text-emerald-900"
-                >
+                <p role="status" className="alert alert-success">
                     {notice}
                 </p>
             ) : null}
@@ -348,7 +339,7 @@ export default function LibraryUploadPanel({ maxSizeBytes }: LibraryUploadPanelP
                         {selected.map((item) => (
                             <li
                                 key={item.key}
-                                className="flex items-center justify-between gap-3 rounded-2xl border border-black/5 bg-black/[0.02] px-3 py-2"
+                                className="flex items-center justify-between gap-3 surface-inset px-3 py-2"
                             >
                                 <div className="min-w-0">
                                     <p className="truncate text-sm font-medium text-ink" title={item.file.name}>

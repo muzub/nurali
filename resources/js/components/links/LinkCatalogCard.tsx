@@ -39,7 +39,7 @@ export default function LinkCatalogCard({ asset, target, publicUrl }: LinkCatalo
     const color = /^#[0-9a-fA-F]{6}$/.test(asset.color) ? asset.color : '#10b981';
 
     return (
-        <article className="flex flex-col gap-3 rounded-3xl border border-black/5 bg-white p-6 shadow-card transition-[border-color,box-shadow] duration-200 hover:border-primary/25 hover:shadow-card-hover">
+        <article className="flex flex-col gap-3 card-surface card-interactive p-5 sm:p-6">
             <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 items-start gap-3">
                     <span
@@ -59,7 +59,7 @@ export default function LinkCatalogCard({ asset, target, publicUrl }: LinkCatalo
                 <LinkStatusBadge status={asset.status} />
             </div>
 
-            <dl className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2.5 text-xs sm:grid-cols-4">
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-2 surface-inset px-3 py-2.5 text-xs sm:grid-cols-4">
                 <div className="col-span-2 min-w-0 sm:col-span-1">
                     <dt className="text-xs font-medium text-muted">Tujuan</dt>
                     <dd className="mt-0.5 truncate text-ink/85" title={host}>

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 
 import { buttonClasses } from '../components/ui/Button';
+import BrandMark from '../components/ui/BrandMark';
 import { hasPermission } from '../lib/access';
 import { readThemePreference, resolveTheme, saveThemePreference, type ThemePreference } from '../lib/theme';
 import type { SharedPageProps } from '../types';
@@ -175,9 +176,9 @@ function SidebarLink({ item, url, onNavigate }: { item: NavItem; url: string; on
             href={item.href}
             aria-current={active ? 'page' : undefined}
             onClick={onNavigate}
-            className={`clay-nav-item ${active ? 'clay-nav-item-active' : ''}`}
+            className={`nav-item ${active ? 'nav-item-active' : ''}`}
         >
-            <span className="clay-nav-icon" aria-hidden="true">
+            <span className="nav-icon" aria-hidden="true">
                 <NavIcon name={item.icon} />
             </span>
             <span className="truncate">{item.label}</span>
@@ -248,31 +249,27 @@ function SidebarContent({
 }) {
     return (
         <>
-            <div className="flex items-center gap-3 px-5 pb-5 pt-6">
+            <div className="flex items-center gap-3 border-b border-[var(--border)] px-5 py-5">
                 <Link
                     href="/projects"
                     onClick={onNavigate}
                     className="flex min-w-0 items-center gap-3 rounded-[var(--r-md)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
                 >
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--r-md)] border border-[color-mix(in_srgb,var(--primary)_65%,var(--text))] bg-[var(--primary)] font-display text-[18px] font-bold text-[var(--primary-contrast)] shadow-[var(--shadow-raised-sm)]">
-                        N
-                    </span>
+                    <BrandMark />
                     <span className="flex min-w-0 flex-col leading-none">
-                        <span className="font-display text-[17px] font-bold tracking-[-0.01em] text-ink">Nuralink</span>
+                        <span className="font-display text-lg text-ink">Nuralink</span>
                         {workspaceName ? (
-                            <span className="mt-1 truncate text-[11px] font-semibold tracking-[0.04em] text-muted uppercase">
-                                {workspaceName}
-                            </span>
+                            <span className="mt-1.5 truncate text-xs font-medium text-muted">{workspaceName}</span>
                         ) : null}
                     </span>
                 </Link>
             </div>
 
-            <div className="no-scrollbar flex-1 overflow-y-auto px-3 pb-4">
+            <div className="no-scrollbar flex-1 overflow-y-auto px-3 py-4">
                 <nav aria-label="Navigasi utama" className="flex flex-col gap-5">
                     {groups.map((group) => (
                         <div key={group.label} className="flex flex-col gap-1">
-                            <p className="clay-nav-group-label mb-1">{group.label}</p>
+                            <p className="nav-group-label">{group.label}</p>
                             {group.items.map((item) => (
                                 <SidebarLink key={item.href} item={item} url={url} onNavigate={onNavigate} />
                             ))}
@@ -282,16 +279,16 @@ function SidebarContent({
             </div>
 
             <div className="border-t border-[var(--border)] p-3">
-                <div className="mb-2 flex items-center gap-2.5 rounded-[var(--r-md)] border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5">
+                <div className="mb-2 flex items-center gap-2.5 rounded-[var(--r-md)] border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5">
                     <span
                         aria-hidden="true"
-                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--r-sm)] bg-[var(--accent)] text-[13px] font-bold text-[var(--primary)]"
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--r-sm)] bg-[var(--accent)] text-sm font-bold text-[var(--accent-contrast)]"
                     >
                         {userName.slice(0, 1).toUpperCase()}
                     </span>
                     <div className="min-w-0 flex-1 leading-tight">
-                        <p className="truncate text-[13px] font-bold text-ink">{userName}</p>
-                        <p className="truncate text-[11px] text-muted">{userEmail}</p>
+                        <p className="truncate text-sm font-semibold text-ink">{userName}</p>
+                        <p className="mt-0.5 truncate text-xs text-muted">{userEmail}</p>
                     </div>
                 </div>
                 <div className="grid grid-cols-[1fr_auto] gap-2">
@@ -299,13 +296,13 @@ function SidebarContent({
                         type="button"
                         onClick={onCycleTheme}
                         title={`Tema: ${THEME_LABEL[themePreference]} (klik untuk mengganti)`}
-                        className="btn-clay btn-clay-secondary btn-clay-sm justify-between"
+                        className={buttonClasses('secondary', 'sm', 'justify-between')}
                     >
                         <span className="flex items-center gap-2">
                             <ThemeIcon theme={resolvedTheme} />
                             Tema
                         </span>
-                        <span className="text-[11px] font-semibold text-muted">{THEME_LABEL[themePreference]}</span>
+                        <span className="text-xs font-medium text-muted">{THEME_LABEL[themePreference]}</span>
                     </button>
                     <Link
                         href="/logout"
@@ -419,7 +416,7 @@ export default function WorkspaceLayout({ title, description, actions, children 
     return (
         <div className="min-h-screen bg-canvas font-sans text-ink lg:flex">
             {user ? (
-                <aside className="clay-sidebar sticky top-0 hidden h-screen w-[17rem] shrink-0 flex-col lg:flex">
+                <aside className="app-sidebar sticky top-0 hidden h-screen w-[17rem] shrink-0 flex-col lg:flex">
                     <SidebarContent
                         groups={groups}
                         url={url}
@@ -436,7 +433,7 @@ export default function WorkspaceLayout({ title, description, actions, children 
 
             {user && mobileOpen ? (
                 <div
-                    className="clay-overlay animate-fade-in fixed inset-0 z-50 flex lg:hidden"
+                    className="ui-overlay animate-fade-in fixed inset-0 z-50 flex lg:hidden"
                     role="presentation"
                     onMouseDown={(event) => {
                         if (event.target === event.currentTarget) {
@@ -445,7 +442,7 @@ export default function WorkspaceLayout({ title, description, actions, children 
                     }}
                 >
                     <aside
-                        className="clay-sidebar animate-fade-up flex h-full w-[18rem] max-w-[86vw] flex-col"
+                        className="app-sidebar drawer-panel animate-panel-in flex h-full w-[18rem] max-w-[86vw] flex-col"
                         aria-label="Menu navigasi"
                     >
                         <SidebarContent
@@ -465,13 +462,13 @@ export default function WorkspaceLayout({ title, description, actions, children 
 
             <div className="flex min-w-0 flex-1 flex-col">
                 {user ? (
-                    <header className="clay-sidebar sticky top-0 z-30 flex items-center gap-3 border-r-0 border-b border-[var(--border)] px-4 py-3 lg:hidden">
+                    <header className="app-sidebar sticky top-0 z-30 flex items-center gap-3 border-r-0 border-b border-[var(--border)] px-4 py-3 lg:hidden">
                         <button
                             type="button"
                             aria-label="Buka menu navigasi"
                             aria-expanded={mobileOpen}
                             onClick={() => setMobileOpen(true)}
-                            className="btn-clay btn-clay-secondary btn-clay-sm h-10 w-10 px-0"
+                            className={buttonClasses('secondary', 'sm', 'h-10 w-10 px-0')}
                         >
                             <svg
                                 viewBox="0 0 24 24"
@@ -486,23 +483,21 @@ export default function WorkspaceLayout({ title, description, actions, children 
                             </svg>
                         </button>
                         <Link href="/projects" className="flex min-w-0 items-center gap-2.5">
-                            <span className="flex h-9 w-9 items-center justify-center rounded-[var(--r-md)] bg-[var(--primary)] font-display text-[16px] font-bold text-[var(--primary-contrast)] shadow-[var(--shadow-raised-sm)]">
-                                N
-                            </span>
-                            <span className="truncate font-display text-[16px] font-bold text-ink">Nuralink</span>
+                            <BrandMark size="sm" />
+                            <span className="truncate font-display text-base text-ink">Nuralink</span>
                         </Link>
                         <div className="ml-auto flex items-center gap-2">
                             <button
                                 type="button"
                                 onClick={cycleTheme}
                                 aria-label={`Ganti tema (saat ini: ${THEME_LABEL[themePreference]})`}
-                                className="btn-clay btn-clay-secondary btn-clay-sm h-10 w-10 px-0"
+                                className={buttonClasses('secondary', 'sm', 'h-10 w-10 px-0')}
                             >
                                 <ThemeIcon theme={resolvedTheme} />
                             </button>
                             <span
                                 aria-hidden="true"
-                                className="flex h-9 w-9 items-center justify-center rounded-[var(--r-sm)] bg-[var(--accent)] text-[13px] font-bold text-[var(--primary)]"
+                                className="flex h-9 w-9 items-center justify-center rounded-[var(--r-sm)] bg-[var(--accent)] text-sm font-bold text-[var(--accent-contrast)]"
                             >
                                 {userName.slice(0, 1).toUpperCase()}
                             </span>
@@ -512,10 +507,7 @@ export default function WorkspaceLayout({ title, description, actions, children 
 
                 <main className="mx-auto flex w-full max-w-[1320px] flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
                     {toast ? (
-                        <div
-                            role="status"
-                            className="card-surface animate-toast-in flex items-start gap-3 px-4 py-3.5 text-sm font-semibold text-ink"
-                        >
+                        <div role="status" className="alert alert-success animate-toast-in font-medium">
                             <span
                                 aria-hidden="true"
                                 className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-[var(--r-sm)] bg-[var(--success)] text-white"
@@ -537,13 +529,9 @@ export default function WorkspaceLayout({ title, description, actions, children 
                     <div className="animate-fade-up flex flex-col gap-6">
                         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                             <div className="min-w-0">
-                                <h1 className="font-display text-[28px] leading-[1.12] font-bold tracking-[-0.02em] text-ink sm:text-[34px]">
-                                    {title}
-                                </h1>
+                                <h1 className="font-display text-4xl text-ink">{title}</h1>
                                 {description ? (
-                                    <p className="mt-1.5 max-w-2xl text-[15px] leading-relaxed text-muted">
-                                        {description}
-                                    </p>
+                                    <p className="mt-2 max-w-2xl text-base leading-relaxed text-muted">{description}</p>
                                 ) : null}
                             </div>
                             {actions ? (

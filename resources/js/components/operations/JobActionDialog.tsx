@@ -216,7 +216,7 @@ export default function JobActionDialog({ item, action, onClose }: JobActionDial
 
     return (
         <div
-            className="animate-fade-in fixed inset-0 z-50 flex items-end justify-center bg-black/25 p-0 backdrop-blur-md sm:items-center sm:p-4"
+            className="ui-overlay animate-fade-in fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4"
             onMouseDown={(event) => {
                 if (event.target === event.currentTarget) {
                     requestClose();
@@ -231,15 +231,15 @@ export default function JobActionDialog({ item, action, onClose }: JobActionDial
                 aria-describedby="job-action-dialog-description"
                 tabIndex={-1}
                 onKeyDown={handleDialogKeyDown}
-                className="animate-scale-in relative flex max-h-[92vh] w-full max-w-md flex-col gap-5 overflow-y-auto rounded-t-[28px] bg-white p-6 shadow-modal ring-1 ring-black/5 outline-none sm:rounded-[var(--r-lg)] sm:p-7"
+                className="ui-dialog animate-scale-in relative flex max-h-[92vh] w-full max-w-md flex-col gap-5 overflow-y-auto rounded-t-[var(--r-xl)] p-6 outline-none sm:rounded-[var(--r-xl)] sm:p-7"
             >
                 <div className="flex items-start gap-3.5">
                     <span
                         aria-hidden="true"
-                        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ring-1 ${
+                        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--r-md)] border ${
                             isCancel
-                                ? 'bg-rose-50 text-rose-700 ring-rose-200/70'
-                                : 'bg-primary/10 text-primary ring-primary/15'
+                                ? 'border-[color-mix(in_srgb,var(--danger)_26%,var(--border))] bg-[color-mix(in_srgb,var(--danger)_10%,var(--surface))] text-[var(--danger-ink)]'
+                                : 'border-[color-mix(in_srgb,var(--primary)_22%,var(--border))] bg-[color-mix(in_srgb,var(--primary)_10%,var(--surface))] text-primary'
                         }`}
                     >
                         {isCancel ? <BlockIcon className="h-5 w-5" /> : <RetryIcon className="h-5 w-5" />}
@@ -291,7 +291,7 @@ export default function JobActionDialog({ item, action, onClose }: JobActionDial
                             <dd className="min-w-0 text-right">
                                 <code
                                     title={code}
-                                    className="inline-block max-w-full rounded-md bg-rose-50 px-1.5 py-0.5 font-mono text-[11px] leading-snug font-medium break-all text-rose-700"
+                                    className="inline-block max-w-full rounded-[var(--r-sm)] border border-[color-mix(in_srgb,var(--danger)_26%,var(--border))] bg-[color-mix(in_srgb,var(--danger)_10%,var(--surface))] px-1.5 py-0.5 font-mono text-xs leading-snug font-medium break-all text-[var(--danger-ink)]"
                                 >
                                     {code}
                                 </code>
@@ -303,7 +303,7 @@ export default function JobActionDialog({ item, action, onClose }: JobActionDial
                 {showDuplicateConfirm ? (
                     <label
                         htmlFor={DUPLICATE_ACK_ID}
-                        className={`flex items-start gap-3 rounded-2xl border border-black/5 bg-black/[0.02] px-3.5 py-3 text-[13px] leading-relaxed text-ink transition-colors ${
+                        className={`flex items-start gap-3 surface-inset px-3.5 py-3 text-[13px] leading-relaxed text-ink transition-colors ${
                             submitting ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:bg-black/[0.035]'
                         }`}
                     >
@@ -325,10 +325,7 @@ export default function JobActionDialog({ item, action, onClose }: JobActionDial
                 ) : null}
 
                 {error !== null ? (
-                    <p
-                        role="alert"
-                        className="rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-[13px] leading-relaxed text-rose-800"
-                    >
+                    <p role="alert" className="alert alert-danger">
                         {error}
                     </p>
                 ) : null}

@@ -72,12 +72,12 @@ export default function MicrositeBlocksBuilder({ blocks, errors, disabled, onCha
             </div>
 
             {disabled ? (
-                <p className="mb-4 rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2.5 text-xs leading-relaxed text-muted">
+                <p className="mb-4 surface-inset px-3 py-2.5 text-xs leading-relaxed text-muted">
                     Mode baca saja: blok konten hanya dapat dilihat. Perubahan membutuhkan izin{' '}
                     <span className="font-mono">edit</span>.
                 </p>
             ) : (
-                <div className="mb-4 flex flex-col gap-2.5 rounded-2xl border border-black/5 bg-black/[0.02] p-3">
+                <div className="mb-4 flex flex-col gap-2.5 surface-inset p-3">
                     <p className="text-xs font-medium text-muted">Tambah blok</p>
                     <div className="flex flex-wrap gap-2">
                         {MICROSITE_BLOCK_TYPES.map((type) => (
@@ -108,16 +108,13 @@ export default function MicrositeBlocksBuilder({ blocks, errors, disabled, onCha
             )}
 
             {errors.blocks ? (
-                <p
-                    role="alert"
-                    className="mb-4 rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-xs leading-relaxed text-rose-800"
-                >
+                <p role="alert" className="mb-4 alert alert-danger">
                     {errors.blocks}
                 </p>
             ) : null}
 
             {blocks.length === 0 ? (
-                <p className="rounded-2xl border border-dashed border-black/10 bg-black/[0.02] px-4 py-8 text-center text-xs leading-relaxed text-muted">
+                <p className="surface-inset border-dashed px-4 py-8 text-center text-xs leading-relaxed text-muted">
                     Belum ada blok. Gunakan tombol di atas untuk menambah blok Hero, Teks, Tautan, Kontak, Statistik,
                     atau FAQ.
                 </p>

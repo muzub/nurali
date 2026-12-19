@@ -435,7 +435,7 @@ export default function Public({ slug }: PublicPageProps) {
     }
 
     const title = page?.title.trim() || 'Formulir';
-    const accent = page && /^#[0-9a-fA-F]{6}$/.test(page.color) ? page.color : '#0f7a4f';
+    const accent = page && /^#[0-9a-fA-F]{6}$/.test(page.color) ? page.color : '#003366';
     const fields = page?.fields ?? [];
     const locked = Boolean(page && page.locked && !unlockToken);
     const visitorGate = Boolean(page && page.require_ui_sign_in && !page.visitor_signed_in);
@@ -450,24 +450,15 @@ export default function Public({ slug }: PublicPageProps) {
 
             <div className="relative min-h-screen overflow-hidden bg-canvas font-sans text-ink">
                 <div className="relative h-1 w-full" style={{ backgroundColor: accent }} aria-hidden="true" />
-                <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-0 top-0 h-72"
-                    style={{ background: `radial-gradient(48rem 20rem at 50% 0%, ${accent}1f, transparent 70%)` }}
-                />
-
                 <main className="relative mx-auto flex w-full max-w-2xl flex-col gap-5 px-4 py-8 sm:px-6 sm:py-12">
                     {loading ? (
-                        <section
-                            role="status"
-                            className="rounded-[var(--r-lg)] border border-black/5 bg-white p-8 text-center shadow-float"
-                        >
+                        <section role="status" className="card-surface p-8 text-center">
                             <p className="text-sm text-muted">Memuat formulir…</p>
                         </section>
                     ) : null}
 
                     {!loading && unavailable ? (
-                        <section className="flex flex-col items-center gap-2 rounded-[var(--r-lg)] border border-black/5 bg-white p-8 text-center shadow-float">
+                        <section className="flex flex-col items-center gap-2 card-surface p-8 text-center">
                             <h1 className="font-display text-[22px] leading-tight font-semibold tracking-[-0.02em] text-ink">
                                 Halaman tidak tersedia
                             </h1>
@@ -481,7 +472,7 @@ export default function Public({ slug }: PublicPageProps) {
                                 <div className="flex justify-end">
                                     <span
                                         title={`Masuk sebagai ${visitorEmail}`}
-                                        className="inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700 ring-1 ring-emerald-200/70"
+                                        className="inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-[var(--r-sm)] border border-[color-mix(in_srgb,var(--success)_26%,var(--border))] bg-[color-mix(in_srgb,var(--success)_10%,var(--surface))] px-3 py-1.5 text-xs font-medium text-[var(--success-ink)]"
                                     >
                                         <svg
                                             viewBox="0 0 24 24"
@@ -503,7 +494,7 @@ export default function Public({ slug }: PublicPageProps) {
                             ) : null}
 
                             {!submitted ? (
-                                <header className="flex flex-col gap-2 rounded-[var(--r-lg)] border border-black/5 bg-white p-6 shadow-float sm:p-8">
+                                <header className="flex flex-col gap-2 card-surface p-6 sm:p-8">
                                     <h1 className="font-display text-[28px] leading-tight font-semibold tracking-[-0.03em] break-words text-ink sm:text-[34px]">
                                         {title}
                                     </h1>
@@ -518,21 +509,18 @@ export default function Public({ slug }: PublicPageProps) {
                             {visitorGate ? (
                                 <div className="flex flex-col gap-3">
                                     {visitorError ? (
-                                        <div
-                                            role="alert"
-                                            className="rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-[13px] leading-relaxed text-rose-800"
-                                        >
+                                        <div role="alert" className="alert alert-danger">
                                             {visitorError}
                                         </div>
                                     ) : null}
 
                                     <section
                                         aria-labelledby="public-visitor-gate-heading"
-                                        className="flex flex-col gap-5 rounded-[var(--r-lg)] border border-black/5 bg-white p-6 shadow-float sm:p-8"
+                                        className="flex flex-col gap-5 card-surface p-6 sm:p-8"
                                     >
                                         <div className="flex items-start gap-3">
                                             <span
-                                                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-black/5 bg-white shadow-card"
+                                                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[var(--r-md)] border border-[var(--border)] bg-[var(--surface)]"
                                                 aria-hidden="true"
                                             >
                                                 <GoogleGlyph className="h-6 w-6" />
@@ -554,7 +542,7 @@ export default function Public({ slug }: PublicPageProps) {
                                         {!visitorSignInConfigured ? (
                                             <div
                                                 id="public-visitor-gate-warning"
-                                                className="flex items-start gap-2.5 rounded-2xl border border-amber-200/70 bg-amber-50 px-3.5 py-2.5 text-[13px] leading-relaxed text-amber-800"
+                                                className="flex items-start gap-2.5 alert alert-warning"
                                             >
                                                 <svg
                                                     viewBox="0 0 24 24"
@@ -599,11 +587,11 @@ export default function Public({ slug }: PublicPageProps) {
                             ) : locked ? (
                                 <section
                                     aria-label="Halaman dilindungi password"
-                                    className="flex flex-col gap-4 rounded-[var(--r-lg)] border border-black/5 bg-white p-6 shadow-float sm:p-8"
+                                    className="flex flex-col gap-4 card-surface p-6 sm:p-8"
                                 >
                                     <div className="flex items-start gap-3">
                                         <span
-                                            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary"
+                                            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--r-md)] border border-primary/20 bg-primary/10 text-primary"
                                             aria-hidden="true"
                                         >
                                             <svg
@@ -628,7 +616,7 @@ export default function Public({ slug }: PublicPageProps) {
                                     </div>
 
                                     <form onSubmit={handleUnlockSubmit} noValidate className="flex flex-col gap-4">
-                                        <div className="flex flex-col gap-1.5">
+                                        <div className="flex flex-col">
                                             <label htmlFor="public-page-password" className="field-label">
                                                 Password
                                             </label>
@@ -664,10 +652,10 @@ export default function Public({ slug }: PublicPageProps) {
                             ) : submitted ? (
                                 <section
                                     aria-label="Bukti pengiriman"
-                                    className="flex flex-col items-center gap-4 rounded-[var(--r-lg)] border border-black/5 bg-white p-6 text-center shadow-float sm:p-8"
+                                    className="flex flex-col items-center gap-4 card-surface p-6 text-center sm:p-8"
                                 >
                                     <span
-                                        className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70"
+                                        className="flex h-12 w-12 items-center justify-center rounded-[var(--r-md)] border border-[color-mix(in_srgb,var(--success)_26%,var(--border))] bg-[color-mix(in_srgb,var(--success)_10%,var(--surface))] text-[var(--success-ink)]"
                                         aria-hidden="true"
                                     >
                                         <svg
@@ -693,7 +681,7 @@ export default function Public({ slug }: PublicPageProps) {
                                         </p>
                                     </div>
 
-                                    <dl className="flex w-full max-w-md flex-col rounded-2xl border border-black/5 bg-black/[0.025] px-4 py-2 text-left text-sm">
+                                    <dl className="flex w-full max-w-md flex-col surface-inset px-4 py-2 text-left text-sm">
                                         <div className="flex flex-col gap-0.5 border-b border-black/8 py-2">
                                             <dt className="text-xs font-medium text-muted">Nomor receipt</dt>
                                             <dd className="font-mono text-base font-semibold break-all text-ink">
@@ -734,10 +722,10 @@ export default function Public({ slug }: PublicPageProps) {
                                 <form
                                     onSubmit={handleSubmit}
                                     noValidate
-                                    className="flex flex-col gap-5 rounded-[var(--r-lg)] border border-black/5 bg-white p-6 shadow-float sm:p-8"
+                                    className="flex flex-col gap-5 card-surface p-6 sm:p-8"
                                 >
                                     {fields.length === 0 ? (
-                                        <p className="rounded-2xl border border-dashed border-black/10 bg-black/[0.02] px-4 py-6 text-center text-sm text-muted">
+                                        <p className="surface-inset border-dashed px-4 py-6 text-center text-sm text-muted">
                                             Formulir ini belum memiliki pertanyaan.
                                         </p>
                                     ) : (
@@ -754,10 +742,7 @@ export default function Public({ slug }: PublicPageProps) {
                                     )}
 
                                     {formError ? (
-                                        <div
-                                            role="alert"
-                                            className="flex flex-col gap-2 rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800"
-                                        >
+                                        <div role="alert" className="flex flex-col gap-2 alert alert-danger">
                                             <p className="leading-relaxed">{formError}</p>
                                             {reloadRequired ? (
                                                 <div>

@@ -188,7 +188,7 @@ function LinksFields({ block, index, errors, disabled, onChange }: BlockFieldsPr
             >
                 <div id={`${idPrefix}-items`} className="flex flex-col gap-2.5">
                     {items.length === 0 ? (
-                        <p className="rounded-2xl border border-dashed border-black/10 bg-white/60 px-3 py-2.5 text-xs leading-relaxed text-muted">
+                        <p className="surface-inset border-dashed px-3 py-2.5 text-xs leading-relaxed text-muted">
                             Belum ada tautan. Tambahkan tautan agar pengunjung dapat membukanya.
                         </p>
                     ) : null}
@@ -431,7 +431,7 @@ function StatsFields({ block, index, errors, disabled, onChange }: BlockFieldsPr
             >
                 <div id={`${idPrefix}-items`} className="flex flex-col gap-2.5">
                     {items.length === 0 ? (
-                        <p className="rounded-2xl border border-dashed border-black/10 bg-white/60 px-3 py-2.5 text-xs leading-relaxed text-muted">
+                        <p className="surface-inset border-dashed px-3 py-2.5 text-xs leading-relaxed text-muted">
                             Belum ada item statistik.
                         </p>
                     ) : null}
@@ -553,7 +553,7 @@ function FaqFields({ block, index, errors, disabled, onChange }: BlockFieldsProp
             >
                 <div id={`${idPrefix}-items`} className="flex flex-col gap-2.5">
                     {items.length === 0 ? (
-                        <p className="rounded-2xl border border-dashed border-black/10 bg-white/60 px-3 py-2.5 text-xs leading-relaxed text-muted">
+                        <p className="surface-inset border-dashed px-3 py-2.5 text-xs leading-relaxed text-muted">
                             Belum ada pertanyaan. Tambahkan pasangan pertanyaan dan jawaban.
                         </p>
                     ) : null}
@@ -665,7 +665,7 @@ export default function MicrositeBlockCard({
     const generalError = errors[`block-${index}`];
 
     return (
-        <article className="flex flex-col gap-4 rounded-2xl border border-black/5 bg-black/[0.02] p-4">
+        <article className="flex flex-col gap-4 surface-inset p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
                     <Badge tone="neutral">Blok #{index + 1}</Badge>

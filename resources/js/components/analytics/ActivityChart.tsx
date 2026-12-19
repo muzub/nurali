@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent, PointerEvent } from 'react';
 
 import { formatCount, formatLongSeriesDate, formatShortSeriesDate, safeCount } from '../../lib/analytics';
+import { useThemeRevision } from '../../lib/theme';
 import type { ResponseOverview } from '../../types';
 
 type ActivityPoint = ResponseOverview['time_series'][number];
@@ -73,6 +74,7 @@ function pointHasActivity(point: ActivityPoint): boolean {
 }
 
 export default function ActivityChart({ timeSeries }: ActivityChartProps) {
+    const themeRevision = useThemeRevision();
     const points = timeSeries ?? [];
     const hasActivity = points.some(pointHasActivity);
 
@@ -382,10 +384,10 @@ export default function ActivityChart({ timeSeries }: ActivityChartProps) {
                 className="card-surface flex flex-col gap-4 p-5 sm:p-6"
             >
                 {header}
-                <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-black/10 bg-black/[0.02] px-6 py-12 text-center">
+                <div className="surface-inset flex flex-col items-center justify-center gap-2 border-dashed px-6 py-12 text-center">
                     <span
                         aria-hidden="true"
-                        className="mb-1 flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-b from-primary/10 to-primary/5 text-primary ring-1 ring-primary/10"
+                        className="mb-1 flex h-11 w-11 items-center justify-center rounded-[var(--r-md)] border border-[color-mix(in_srgb,var(--primary)_22%,var(--border))] bg-[color-mix(in_srgb,var(--primary)_10%,var(--surface))] text-primary"
                     >
                         <svg
                             viewBox="0 0 24 24"
@@ -452,6 +454,7 @@ export default function ActivityChart({ timeSeries }: ActivityChartProps) {
             <div>
                 <div ref={containerRef} className="relative w-full select-none">
                     <svg
+                        key={themeRevision}
                         width={width}
                         height={CHART_HEIGHT}
                         viewBox={`0 0 ${width} ${CHART_HEIGHT}`}
@@ -471,15 +474,16 @@ export default function ActivityChart({ timeSeries }: ActivityChartProps) {
                                         y2={y}
                                         stroke={tick === 0 ? BASELINE_COLOR : GRID_COLOR}
                                         strokeWidth={1}
+                                        strokeDasharray={tick === 0 ? undefined : '3 3'}
                                         shapeRendering="crispEdges"
                                     />
                                     <text
                                         x={chart.plotLeft - 8}
-                                        y={y + 3.5}
+                                        y={y + 4}
                                         textAnchor="end"
-                                        fontSize={10.5}
+                                        fontSize={11}
                                         fill="var(--text-muted)"
-                                        className="tabular-nums"
+                                        className="font-mono"
                                     >
                                         {formatCount(tick)}
                                     </text>
@@ -526,10 +530,7 @@ export default function ActivityChart({ timeSeries }: ActivityChartProps) {
                     />
                 </div>
 
-                <div
-                    aria-hidden="true"
-                    className="mt-1 flex items-center justify-between gap-2 text-[11px] text-muted tabular-nums"
-                >
+                <div aria-hidden="true" className="chart-label mt-2 flex items-center justify-between gap-2 text-muted">
                     {chart.xLabels.map((label, index) => (
                         <span key={`${label}-${index}`}>{label}</span>
                     ))}

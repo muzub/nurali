@@ -217,7 +217,7 @@ export default function Index({
                 {hasError ? (
                     <div
                         role="alert"
-                        className="flex flex-col gap-3 rounded-2xl border border-rose-200/70 bg-rose-50 px-4 py-3.5 text-[13px] text-rose-700 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+                        className="flex flex-col gap-3 alert alert-danger sm:flex-row sm:items-center sm:justify-between sm:gap-4"
                     >
                         <div className="flex items-start gap-2.5">
                             <svg
@@ -316,17 +316,14 @@ export default function Index({
                     ) : (
                         <div
                             aria-busy={navigating || loadingMore || undefined}
-                            className={`flex flex-col gap-4 transition-opacity duration-200 ${
+                            className={`flex flex-col gap-4 transition-opacity duration-150 ${
                                 navigating ? 'opacity-60' : 'opacity-100'
                             }`}
                         >
                             <TrashItemsList items={items} onRestore={openRestore} onPurge={openPurge} />
 
                             {loadMoreError !== null ? (
-                                <div
-                                    role="alert"
-                                    className="flex items-start gap-2.5 rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-[13px] leading-relaxed text-rose-800"
-                                >
+                                <div role="alert" className="flex items-start gap-2.5 alert alert-danger">
                                     <svg
                                         aria-hidden="true"
                                         viewBox="0 0 24 24"

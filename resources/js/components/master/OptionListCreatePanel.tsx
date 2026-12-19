@@ -67,10 +67,7 @@ export default function OptionListCreatePanel({ projects }: OptionListCreatePane
 
     return (
         <div className="flex min-w-0 flex-col gap-4">
-            <section
-                aria-label="Option list baru"
-                className="rounded-2xl border border-black/5 bg-white px-5 py-4 shadow-card"
-            >
+            <section aria-label="Option list baru" className="card-surface px-5 py-4">
                 <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
                     Option list baru
                 </h2>

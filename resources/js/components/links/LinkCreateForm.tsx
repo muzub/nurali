@@ -46,10 +46,7 @@ export default function LinkCreateForm({
     return (
         <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
             {errors.form ? (
-                <p
-                    role="alert"
-                    className="rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800"
-                >
+                <p role="alert" className="alert alert-danger">
                     {errors.form}
                 </p>
             ) : null}

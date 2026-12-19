@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes, ReactNode, TextareaHTMLAttributes } from 'react';
+﻿import type { InputHTMLAttributes, ReactNode, TextareaHTMLAttributes } from 'react';
 
 interface FieldShellProps {
     id: string;
@@ -10,17 +10,17 @@ interface FieldShellProps {
 
 export function FieldShell({ id, label, error, hint, children }: FieldShellProps) {
     return (
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col">
             <label htmlFor={id} className="field-label">
                 {label}
             </label>
             {children}
             {error ? (
-                <p id={`${id}-error`} role="alert" className="text-[13px] leading-snug text-rose-700">
+                <p id={`${id}-error`} role="alert" className="mt-1.5 text-xs leading-snug text-[var(--danger-ink)]">
                     {error}
                 </p>
             ) : hint ? (
-                <p className="text-[13px] leading-snug text-muted">{hint}</p>
+                <p className="mt-1.5 text-xs leading-snug text-muted">{hint}</p>
             ) : null}
         </div>
     );

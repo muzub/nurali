@@ -131,10 +131,10 @@ export default function Index({ events, can_checkin, initial_asset_id }: Checkin
                     <section
                         role="alert"
                         aria-label="Akses check-in ditolak"
-                        className="flex items-start gap-3 rounded-3xl border border-amber-200/70 bg-amber-50 px-5 py-4 text-amber-900 shadow-card"
+                        className="alert alert-warning items-start gap-3"
                     >
                         <span
-                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-amber-100 text-amber-800"
+                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--r-md)] border border-[color-mix(in_srgb,var(--warning)_26%,var(--border))] bg-[color-mix(in_srgb,var(--warning)_10%,var(--surface))] text-[var(--warning-ink)]"
                             aria-hidden="true"
                         >
                             <svg
@@ -165,10 +165,7 @@ export default function Index({ events, can_checkin, initial_asset_id }: Checkin
                     />
                 ) : (
                     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-                        <section
-                            aria-label="Form check-in"
-                            className="min-w-0 rounded-3xl border border-black/5 bg-white p-6 shadow-card"
-                        >
+                        <section aria-label="Form check-in" className="min-w-0 card-surface p-5 sm:p-6">
                             <div className="mb-4">
                                 <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
                                     Form check-in
@@ -180,10 +177,7 @@ export default function Index({ events, can_checkin, initial_asset_id }: Checkin
 
                             <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
                                 {errorMessages.length > 0 ? (
-                                    <div
-                                        role="alert"
-                                        className="flex flex-col gap-1 rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-[13px] leading-relaxed text-rose-800"
-                                    >
+                                    <div role="alert" className="flex flex-col gap-1 alert alert-danger">
                                         {errorMessages.map((message, index) => (
                                             <p key={message} className={index === 0 ? 'font-medium' : undefined}>
                                                 {message}
@@ -266,10 +260,7 @@ export default function Index({ events, can_checkin, initial_asset_id }: Checkin
                         </section>
 
                         <aside className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-24">
-                            <section
-                                aria-label="Panduan check-in"
-                                className="rounded-3xl border border-black/5 bg-white p-6 shadow-card"
-                            >
+                            <section aria-label="Panduan check-in" className="card-surface p-5 sm:p-6">
                                 <div className="flex items-center gap-2.5">
                                     <span
                                         className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"
@@ -296,7 +287,7 @@ export default function Index({ events, can_checkin, initial_asset_id }: Checkin
 
                                 <ol className="mt-4 flex flex-col gap-3 text-sm leading-relaxed text-ink/85">
                                     <li className="flex gap-2.5">
-                                        <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[11px] font-semibold text-primary">
+                                        <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-[var(--r-sm)] bg-primary/10 text-xs font-semibold text-primary">
                                             1
                                         </span>
                                         <span>
@@ -305,7 +296,7 @@ export default function Index({ events, can_checkin, initial_asset_id }: Checkin
                                         </span>
                                     </li>
                                     <li className="flex gap-2.5">
-                                        <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[11px] font-semibold text-primary">
+                                        <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-[var(--r-sm)] bg-primary/10 text-xs font-semibold text-primary">
                                             2
                                         </span>
                                         <span>
@@ -314,7 +305,7 @@ export default function Index({ events, can_checkin, initial_asset_id }: Checkin
                                         </span>
                                     </li>
                                     <li className="flex gap-2.5">
-                                        <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[11px] font-semibold text-primary">
+                                        <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-[var(--r-sm)] bg-primary/10 text-xs font-semibold text-primary">
                                             3
                                         </span>
                                         <span>
@@ -324,7 +315,7 @@ export default function Index({ events, can_checkin, initial_asset_id }: Checkin
                                     </li>
                                 </ol>
 
-                                <p className="mt-4 rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2.5 text-xs leading-relaxed text-muted">
+                                <p className="mt-4 surface-inset px-3 py-2.5 text-xs leading-relaxed text-muted">
                                     Tiket yang sudah dicabut, sudah check-in, atau PIN yang kedaluwarsa tidak dapat
                                     dipakai untuk check-in.
                                 </p>

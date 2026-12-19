@@ -228,10 +228,7 @@ export default function PageEditor({ detail, abilities, canDelete }: PageEditorP
 
     return (
         <div className="flex min-w-0 flex-col gap-4">
-            <section
-                aria-label="Ringkasan halaman"
-                className="flex flex-col gap-3 rounded-3xl border border-black/5 bg-white px-5 py-4 text-xs shadow-card"
-            >
+            <section aria-label="Ringkasan halaman" className="flex flex-col gap-3 card-surface px-5 py-4 text-xs">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="flex min-w-0 flex-col gap-1.5">
                         <div className="flex flex-wrap items-center gap-2">
@@ -300,7 +297,7 @@ export default function PageEditor({ detail, abilities, canDelete }: PageEditorP
                     <div
                         role="alertdialog"
                         aria-label="Konfirmasi nonaktifkan halaman"
-                        className="flex flex-col gap-2 rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-3 text-xs text-rose-900"
+                        className="flex flex-col gap-2 alert alert-danger"
                     >
                         <p className="leading-relaxed">
                             Nonaktifkan halaman ini? Halaman publik tidak dapat diakses sampai dipublikasikan ulang.
@@ -323,13 +320,13 @@ export default function PageEditor({ detail, abilities, canDelete }: PageEditorP
                 ) : null}
 
                 {!editable ? (
-                    <p className="rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2.5 leading-relaxed text-muted">
+                    <p className="surface-inset px-3 py-2.5 leading-relaxed text-muted">
                         Mode baca saja: Anda dapat melihat konfigurasi halaman, tetapi perubahan membutuhkan izin{' '}
                         <span className="font-mono">edit</span>.
                     </p>
                 ) : null}
                 {!canPublish ? (
-                    <p className="rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2.5 leading-relaxed text-muted">
+                    <p className="surface-inset px-3 py-2.5 leading-relaxed text-muted">
                         Publikasi dan penonaktifan halaman membutuhkan izin <span className="font-mono">publish</span>.
                     </p>
                 ) : null}
@@ -401,10 +398,7 @@ export default function PageEditor({ detail, abilities, canDelete }: PageEditorP
                     }
                 />
 
-                <section
-                    aria-label="Aksi halaman"
-                    className="flex flex-col gap-3 rounded-3xl border border-black/5 bg-white p-6 shadow-card"
-                >
+                <section aria-label="Aksi halaman" className="flex flex-col gap-3 card-surface p-5 sm:p-6">
                     <PageErrorBanner message={generalError} conflict={conflict} onReload={() => router.reload()} />
 
                     <div className="flex flex-wrap items-center gap-2">

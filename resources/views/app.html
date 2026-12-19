@@ -6,6 +6,21 @@
         <meta name="color-scheme" content="light dark">
         <meta name="theme-color" content="#F8F9FA" media="(prefers-color-scheme: light)">
         <meta name="theme-color" content="#0A1424" media="(prefers-color-scheme: dark)">
+        <script nonce="{{ csp_nonce() }}">
+            (function () {
+                try {
+                    var preference = localStorage.getItem('nuralink-theme') || 'system';
+                    var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+                    var resolved = preference === 'dark' || (preference !== 'light' && prefersDark) ? 'dark' : 'light';
+                    document.documentElement.dataset.theme = resolved;
+                    document.documentElement.dataset.themePreference = preference;
+                } catch (error) {
+                    document.documentElement.dataset.theme = 'light';
+                }
+            })();
+        </script>
+        <link rel="preload" href="/fonts/plus-jakarta-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+        <link rel="preload" href="/fonts/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
 
         {{ vite_react_refresh() }}
         {{ vite("resources/js/app.tsx", "resources/js/pages/" ~ page.component ~ ".tsx") }}

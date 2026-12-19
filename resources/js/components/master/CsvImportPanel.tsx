@@ -135,7 +135,7 @@ export default function CsvImportPanel({ idPrefix, disabled = false, onApply }: 
                     accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain"
                     onChange={handleFileChange}
                     disabled={disabled}
-                    className="block w-full cursor-pointer rounded-xl bg-black/[0.035] text-[13px] text-muted transition-colors file:mr-3 file:cursor-pointer file:rounded-xl file:border-0 file:bg-white file:px-4 file:py-2.5 file:text-[13px] file:font-medium file:text-ink file:shadow-sm file:ring-1 file:ring-black/5 hover:file:bg-black/[0.03] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-60"
+                    className="input-field block w-full cursor-pointer py-1.5 text-sm text-muted file:mr-3 file:cursor-pointer file:rounded-[var(--r-sm)] file:border-0 file:bg-[var(--surface-2)] file:px-4 file:py-2 file:text-sm file:font-medium file:text-ink hover:file:bg-[var(--border)] disabled:cursor-not-allowed disabled:opacity-60"
                 />
             </FieldShell>
 
@@ -149,16 +149,13 @@ export default function CsvImportPanel({ idPrefix, disabled = false, onApply }: 
             </div>
 
             {parseError ? (
-                <p
-                    role="alert"
-                    className="rounded-2xl border border-rose-200/70 bg-rose-50 px-3 py-2 text-xs leading-relaxed text-rose-800"
-                >
+                <p role="alert" className="alert alert-danger">
                     {parseError}
                 </p>
             ) : null}
 
             {preview && parsed ? (
-                <div className="flex flex-col gap-3 rounded-2xl border border-black/5 bg-black/[0.025] p-4">
+                <div className="flex flex-col gap-3 surface-inset p-4">
                     <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs sm:grid-cols-4">
                         <div>
                             <dt className="text-xs font-medium text-muted">Kolom</dt>

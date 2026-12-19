@@ -170,7 +170,7 @@ export default function ExportCreatePanel({ assetId }: ExportCreatePanelProps) {
     }
 
     return (
-        <section aria-label="Buat export" className="rounded-3xl border border-black/5 bg-white p-6 shadow-card">
+        <section aria-label="Buat export" className="card-surface p-5 sm:p-6">
             <div className="mb-4">
                 <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
                     Buat export
@@ -182,19 +182,13 @@ export default function ExportCreatePanel({ assetId }: ExportCreatePanelProps) {
 
             <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
                 {assetError ? (
-                    <p
-                        role="alert"
-                        className="rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800"
-                    >
+                    <p role="alert" className="alert alert-danger">
                         {assetError}
                     </p>
                 ) : null}
 
                 {generalError ? (
-                    <p
-                        role="alert"
-                        className="rounded-2xl border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800"
-                    >
+                    <p role="alert" className="alert alert-danger">
                         {generalError}
                     </p>
                 ) : null}
@@ -221,10 +215,7 @@ export default function ExportCreatePanel({ assetId }: ExportCreatePanelProps) {
                 </FieldShell>
 
                 {form.data.format === 'zip' ? (
-                    <p
-                        role="note"
-                        className="rounded-lg border border-amber-200/70 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900"
-                    >
+                    <p role="note" className="alert alert-warning px-3 py-2 text-xs">
                         Saat ini belum ada lampiran file yang didukung. Export ZIP dapat gagal bila halaman tidak
                         memiliki lampiran; gunakan CSV, XLSX, atau PDF untuk data jawaban.
                     </p>
@@ -284,7 +275,7 @@ export default function ExportCreatePanel({ assetId }: ExportCreatePanelProps) {
                     {form.processing ? 'Memproses…' : 'Buat export'}
                 </Button>
 
-                <p className="rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2 text-xs leading-relaxed text-muted">
+                <p className="surface-inset px-3 py-2 text-xs leading-relaxed text-muted">
                     File export berlaku 24 jam. Unduhan tersedia di daftar export setelah status completed.
                 </p>
             </form>

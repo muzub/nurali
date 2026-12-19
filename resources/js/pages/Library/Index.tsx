@@ -60,7 +60,7 @@ export default function Index({ assets, abilities, max_size_bytes }: LibraryInde
 
                 <section
                     aria-label="Pencarian dan ringkasan file"
-                    className="flex flex-col gap-3 rounded-3xl border border-black/5 bg-white p-5 shadow-card sm:flex-row sm:items-end sm:justify-between"
+                    className="flex flex-col gap-3 card-surface p-5 sm:flex-row sm:items-end sm:justify-between"
                 >
                     <div className="w-full sm:max-w-md">
                         <TextField

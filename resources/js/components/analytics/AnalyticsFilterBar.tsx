@@ -44,7 +44,7 @@ export default function AnalyticsFilterBar({ filters, projects, onChange }: Anal
                     </select>
                 </FieldShell>
 
-                <div className="flex flex-col gap-1.5">
+                <div className="flex flex-col">
                     <span id="analytics-period-label" className="field-label">
                         Periode
                     </span>

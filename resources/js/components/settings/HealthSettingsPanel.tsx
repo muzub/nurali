@@ -222,7 +222,7 @@ export default function HealthSettingsPanel({ health, timezone }: HealthSettings
                         <div className="flex min-w-0 items-start gap-4">
                             <span
                                 aria-hidden="true"
-                                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-primary/10 to-primary/5 text-primary ring-1 ring-primary/10"
+                                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[var(--r-md)] border border-[var(--border)] bg-[var(--surface-2)] text-primary"
                             >
                                 <PulseIcon className="h-6 w-6" />
                             </span>
@@ -278,18 +278,12 @@ export default function HealthSettingsPanel({ health, timezone }: HealthSettings
                     </div>
 
                     {maintenance.blocked ? (
-                        <p
-                            role="note"
-                            className="relative rounded-2xl border border-amber-200/70 bg-amber-50 px-3.5 py-2.5 text-[13px] leading-relaxed text-amber-900"
-                        >
+                        <p role="note" className="relative alert alert-warning">
                             <span className="font-semibold">Mode maintenance aktif.</span>{' '}
                             {maintenanceMessage || 'Operasi tulis sedang dijeda sementara; akses baca tetap tersedia.'}
                         </p>
                     ) : (
-                        <p
-                            role="note"
-                            className="relative rounded-2xl border border-emerald-200/70 bg-emerald-50 px-3.5 py-2.5 text-[13px] leading-relaxed text-emerald-900"
-                        >
+                        <p role="note" className="relative alert alert-success">
                             Tidak ada maintenance aktif.
                         </p>
                     )}
@@ -381,7 +375,7 @@ function ComponentRow({ component }: { component: HealthComponent }) {
     const message = typeof component.message === 'string' ? component.message.trim() : '';
 
     return (
-        <li className="flex flex-col gap-2 rounded-2xl border border-black/5 bg-black/[0.02] p-4">
+        <li className="flex flex-col gap-2 surface-inset p-4">
             <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                     <h3 className="text-[15px] leading-snug font-semibold break-words text-ink">

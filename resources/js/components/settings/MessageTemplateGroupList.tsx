@@ -46,10 +46,7 @@ export default function MessageTemplateGroupList({
     onSelect,
 }: MessageTemplateGroupListProps) {
     return (
-        <section
-            aria-label="Grup template"
-            className="rounded-3xl border border-black/5 bg-white shadow-card lg:sticky lg:top-24"
-        >
+        <section aria-label="Grup template" className="card-surface lg:sticky lg:top-24">
             <div className="border-b border-black/8 px-4 py-4">
                 <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
                     Grup template
@@ -84,7 +81,7 @@ export default function MessageTemplateGroupList({
                                     {errorCount > 0 ? (
                                         <span
                                             aria-label={`${errorCount} kesalahan pada grup ini`}
-                                            className="inline-flex min-w-5 items-center justify-center rounded-full bg-rose-100 px-1.5 text-[11px] font-semibold text-rose-700"
+                                            className="inline-flex min-w-5 items-center justify-center rounded-[var(--r-sm)] border border-[color-mix(in_srgb,var(--danger)_26%,var(--border))] bg-[color-mix(in_srgb,var(--danger)_10%,var(--surface))] px-1.5 text-xs font-semibold text-[var(--danger-ink)]"
                                         >
                                             {errorCount}
                                         </span>

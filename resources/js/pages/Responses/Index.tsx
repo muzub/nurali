@@ -48,10 +48,7 @@ export default function Index({
                     ) : undefined
                 }
             >
-                <section
-                    aria-label="Filter halaman"
-                    className="rounded-3xl border border-black/5 bg-white p-6 shadow-card"
-                >
+                <section aria-label="Filter halaman" className="card-surface p-5 sm:p-6">
                     <div className="grid gap-3 sm:grid-cols-[minmax(0,340px)_minmax(0,1fr)] sm:items-end">
                         <FieldShell
                             id="responses-page-filter"
@@ -78,7 +75,7 @@ export default function Index({
                         </FieldShell>
 
                         {selectedPage ? (
-                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl border border-black/5 bg-black/[0.025] px-3 py-2.5 text-xs text-muted sm:justify-between">
+                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 surface-inset px-3 py-2.5 text-xs text-muted sm:justify-between">
                                 <span className="min-w-0">
                                     <span className="font-semibold text-ink/70">Halaman:</span>{' '}
                                     <span className="text-ink">

@@ -7,7 +7,7 @@ interface OverviewCardsProps {
     overview: ResponseOverview;
 }
 
-type StatTone = 'accent' | 'neutral' | 'warning' | 'info';
+type StatTone = 'primary' | 'neutral' | 'warning' | 'info';
 
 interface StatCard {
     label: string;
@@ -17,32 +17,27 @@ interface StatCard {
     tone: StatTone;
 }
 
-const cardToneClasses: Record<StatTone, string> = {
-    accent: 'border-primary/15 bg-primary/[0.06]',
-    neutral: 'border-black/5 bg-white',
-    warning: 'border-black/5 bg-white',
-    info: 'border-black/5 bg-white',
+const iconToneClasses: Record<StatTone, string> = {
+    primary:
+        'border-[color-mix(in_srgb,var(--primary)_22%,var(--border))] bg-[color-mix(in_srgb,var(--primary)_10%,var(--surface))] text-primary',
+    neutral: 'border-[var(--border)] bg-[var(--surface-2)] text-muted',
+    warning:
+        'border-[color-mix(in_srgb,var(--warning)_26%,var(--border))] bg-[color-mix(in_srgb,var(--warning)_10%,var(--surface))] text-[var(--warning-ink)]',
+    info: 'border-[color-mix(in_srgb,var(--accent)_26%,var(--border))] bg-[color-mix(in_srgb,var(--accent)_10%,var(--surface))] text-accent-text',
 };
 
 const labelToneClasses: Record<StatTone, string> = {
-    accent: 'text-primary/80',
+    primary: 'text-primary',
     neutral: 'text-muted',
     warning: 'text-muted',
     info: 'text-muted',
 };
 
 const valueToneClasses: Record<StatTone, string> = {
-    accent: 'text-primary',
+    primary: 'text-primary',
     neutral: 'text-ink',
     warning: 'text-ink',
     info: 'text-ink',
-};
-
-const iconToneClasses: Record<StatTone, string> = {
-    accent: 'bg-primary/10 text-primary',
-    neutral: 'bg-black/[0.04] text-muted',
-    warning: 'bg-amber-50 text-amber-800',
-    info: 'bg-sky-50 text-sky-700',
 };
 
 function InboxIcon() {
@@ -129,7 +124,7 @@ export default function OverviewCards({ overview }: OverviewCardsProps) {
             value: totalResponses,
             caption: 'Tidak termasuk data sample.',
             icon: <InboxIcon />,
-            tone: 'accent',
+            tone: 'primary',
         },
         {
             label: 'Menunggu tindakan',
@@ -157,23 +152,20 @@ export default function OverviewCards({ overview }: OverviewCardsProps) {
     return (
         <ul aria-label="Ringkasan insights" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {cards.map((card) => (
-                <li
-                    key={card.label}
-                    className={`flex min-w-0 flex-col gap-3 rounded-3xl border p-5 shadow-card transition-[border-color,box-shadow] duration-200 hover:shadow-card-hover sm:p-6 ${cardToneClasses[card.tone]}`}
-                >
+                <li key={card.label} className="card-surface flex min-w-0 flex-col gap-3 p-5 sm:p-6">
                     <div className="flex items-start justify-between gap-3">
-                        <p className={`text-[13px] leading-snug font-medium ${labelToneClasses[card.tone]}`}>
+                        <p className={`text-sm leading-snug font-medium ${labelToneClasses[card.tone]}`}>
                             {card.label}
                         </p>
                         <span
                             aria-hidden="true"
-                            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${iconToneClasses[card.tone]}`}
+                            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--r-md)] border ${iconToneClasses[card.tone]}`}
                         >
                             {card.icon}
                         </span>
                     </div>
                     <p
-                        className={`font-display text-[28px] leading-none font-semibold tracking-[-0.02em] tabular-nums sm:text-[32px] ${valueToneClasses[card.tone]}`}
+                        className={`font-mono text-4xl leading-none font-bold tracking-[-0.02em] tabular-nums ${valueToneClasses[card.tone]}`}
                     >
                         {formatCount(card.value)}
                     </p>
