@@ -252,6 +252,10 @@ async fn web_issue_rate_limit_is_shared_per_user_and_recovers_after_a_minute(app
     });
     let documents_url = format!("/responses/{asset_id}/{submission_id}/documents");
 
+    // The limiter is a token bucket that refills during the loop on a slow run; freeze the
+    // application clock so the 30-per-minute boundary is deterministic.
+    app.freeze_time();
+
     for _ in 0..15 {
         issue_document_request(&app, DEMO_API_TOKEN, &asset_id, &submission_id, body.clone())
             .await
