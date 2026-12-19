@@ -6,12 +6,12 @@ Implementasi berada di repo ini (folder `nurali`), yang sebelumnya hanya berisi 
 
 ## Status Saat Ini (19 Desember 2026)
 
-- **Commit produksi**: `505b102` — *Enforce workspace feature gates and align master data permissions* (`main`, sudah di-push ke `https://github.com/muzub/nurali`; di atas `6449ce2` docs dan `ad41598` redesign UI Tactile Minimal).
-- **CI terakhir**: run `50438016638` **sukses** — Frontend (typecheck, lint/format, build) + Rust (fmt, clippy `-D warnings`, test) 1 menit 20 detik.
-- **Verifikasi lokal**: `cargo test` **574 passed, 0 failed** (65 target test), `cargo fmt --check` & `cargo clippy --all-targets -- -D warnings` bersih, `migrate:fresh --seed` **45 migrasi** sukses, `npm run types:check`, `npm run check` (193 file, 185 diperiksa), `npm run build` lulus.
-- **Deploy live**: `https://nurali.152.118.116.155.nip.io` — `/home/feb/nurali` HEAD `505b102`; container `nurali-app-1` healthy, `nurali-db-1` healthy, `nurali-worker-1` running; `/up`, `/livez`, `/readyz`, `/api/v1/health`, `/api/v1/version` (`laravel-rust 0.4.0`) semuanya **200** via HTTPS (HTTP `:80` redirect 301). Backup sebelum deploy: `/home/feb/nurali-backups/nurali-pre-deploy-20261219-103200.sql.gz`. Data produksi/sample tidak dihapus atau di-reset.
+- **Commit produksi**: `7bf2e99` — *Add master lookup bindings, dataset page links and archive usage guard* (Slice 36, `main`, sudah di-push ke `https://github.com/muzub/nurali`; di atas `31cdacb` docs produksi dan `505b102` healthcheck/Dockerfile).
+- **CI terakhir**: run `50439489652` **sukses** — Frontend (typecheck, lint/format, build) + Rust (fmt, clippy `-D warnings`, test) 1 menit 20 detik.
+- **Verifikasi lokal**: `cargo test` **577 passed, 0 failed** (66 target test), `cargo fmt --check` & `cargo clippy --all-targets -- -D warnings` bersih, `migrate:fresh --seed` **45 migrasi** sukses, `npm run types:check`, `npm run check` (193 file, 185 diperiksa), `npm run build` lulus.
+- **Deploy live**: `https://nurali.152.118.116.155.nip.io` — `/home/feb/nurali` HEAD `7bf2e99`; container `nurali-app-1` healthy, `nurali-db-1` healthy, `nurali-worker-1` running; `/up`, `/livez`, `/readyz`, `/api/v1/health`, `/api/v1/version` (`laravel-rust 0.4.0`) semuanya **200** via HTTPS (HTTP `:80` redirect 301). Backup sebelum deploy: `/home/feb/nurali-backups/nurali-pre-deploy-20261219-104817.sql.gz`. Data produksi/sample tidak dihapus atau di-reset.
 - **UI aktif**: resep enam dimensi **Tactile Minimal × Soft Rounded (8/12px) × Royal Navy & Sun Gold × Crisp Smooth × Subtle × Plus Jakarta Sans + Tabular Mono** — lihat bagian *UI / Design System* dan `DESIGN_SYSTEM.md`.
-- **QA browser live**: login Super Admin (`admin@nuralink.test`, kredensial bootstrap server, tanpa reset password) → `/projects`, `/master-data`, `/settings/features`, `/pages` 200; shared props `features` memuat 13 flag efektif; tidak ada console error dan tidak ada horizontal overflow.
+- **QA browser live**: login Super Admin (`admin@nuralink.test`, kredensial bootstrap server, tanpa reset password) → `/projects`, `/master-data`, `/settings/features`, `/pages` 200; shared props `features` memuat 13 flag efektif; pasca-deploy Slice 36 `/master-data` dan `/pages` 200 tanpa console error dan tanpa horizontal overflow.
 - **Konfigurasi produksi yang sudah diterapkan di server 155 (19 Des 2026)**: `APP_URL=https://nurali.152.118.116.155.nip.io`, `CORS_ALLOWED_ORIGINS` mencakup origin HTTPS + HTTP host aktif (plus legacy), `METRICS_TOKEN` diisi acak 43 karakter (disimpan di `/home/feb/nurali/.metrics-token` mode 600; `/metrics` tanpa token `401`, dengan `Authorization: Bearer <token>` `200`), dan healthcheck container kini memakai host dari `APP_URL`/`localhost` (bukan hardcode domain legacy; override server memakai `Host: localhost`). **Yang masih butuh kredensial/user**: `MAIL_MAILER=resend` + `RESEND_API_KEY` (saat ini `log`), Google OAuth client ID/secret, routing `/api/*` gateway legacy `nurali.152.118.148.150.nip.io` (di luar server 155), dan regenerasi manual sertifikat custom CA sebelum 19 Des 2027.
 
 ## Stack Terdeteksi
@@ -451,7 +451,7 @@ Modul **People** melengkapi fondasi Phase 0: pengelolaan peran dan anggota works
 - **Penegakan gate**: `pages` (list/get/create/draft/publish/deactivate, submission list/detail, review/approve/reject, akses publik `/api/v1/public/pages/{slug}` beserta unlock/submit → `404 PAGE_NOT_FOUND`), `links` (list/get/create/draft/publish/deactivate, analytics, redirect/unlock/resolve/QR publik → `404 NOT_FOUND`), `reports` (daftar halaman, buat/daftar/detail/download export, direct export → `403 FORBIDDEN`), `assets` (library list/upload/detail/download/delete → `403 FORBIDDEN`), `approval` (aksi review `approve`/`reject` → `403 FORBIDDEN`; `start`/`reopen` tetap jalan). Modul dengan kode error khusus tetap memakai `FEATURE_DISABLED` (dokumen) dan `CHECKIN_DISABLED` (check-in); microsite publik nonaktif → `404 MICROSITE_NOT_FOUND`.
 - **Shared props & navigasi**: `HandleInertiaRequests` membagikan `features` efektif ke semua halaman Inertia; `WorkspaceLayout` menyembunyikan item navigasi modul yang dimatikan (Pages, Microsites, Documents, Library, Links, Master Data, Responses, Analytics, Reports, Check-in) tanpa mengubah aturan izin.
 - **Konsistensi izin master data**: semua mutasi dataset/option list kini mewajibkan izin `master` plus izin aksi — update butuh `master` + `edit`, arsip/delete butuh `master` + `deleteOwn`, publikasi butuh `settings` + `master`, create butuh `master`; `master_data::abilities` mencerminkan aturan yang sama. Test master data diperbarui untuk memasangkan izin tersebut (role `edit`/`deleteOwn` saja ditolak `403 FORBIDDEN`).
-- **Test**: `tests/feature_gates.rs` (5 test: shared props + gate pages/approval/links/reports/assets, termasuk akses publik), test master data disesuaikan; total **574 test, 65 target** lulus.
+- **Test**: `tests/feature_gates.rs` (5 test: shared props + gate pages/approval/links/reports/assets, termasuk akses publik), test master data disesuaikan; total **577 test, 66 target** lulus.
 - **Catatan**: halaman UI yang dinonaktifkan tetap dapat diakses langsung oleh pengguna berizin tetapi service mengembalikan `403`/ditolak sesuai gate (tidak ada data yang bocor); `approval` hanya membatasi keputusan approve/reject.
 
 ## Vertical Slice 36: Master Data Page Links & Archive Usage Guard
@@ -537,7 +537,7 @@ npm run check              # 193 file diformat, 185 file lolos lint/type
 npm run build
 ```
 
-Status verifikasi terakhir (19 Des 2026, `505b102`): seluruh perintah di atas lulus; CI `50438016638` sukses; `migrate:fresh --seed` 45 migrasi; 574 test / 65 target; QA browser live pasca-deploy untuk Projects, Master Data, Settings Features, dan Pages tanpa console error.
+Status verifikasi terakhir (19 Des 2026, `7bf2e99`): seluruh perintah di atas lulus; CI `50439489652` sukses; `migrate:fresh --seed` 45 migrasi; 577 test / 66 target; QA browser live pasca-deploy untuk Projects, Master Data, Settings Features, dan Pages tanpa console error.
 
 ## Catatan Slice, Deviasi & Backlog Saat Ini
 
