@@ -2,11 +2,11 @@
 
 Status per **20 Desember 2026**.
 
-- Commit terakhir terverifikasi: `38b6671` - *Add weighted resolution hours card and CSV export to officer KPI* (Slice 74; di atas `f0a16ee` Slice 73, `f2d4a43` docs Slice 72, `7a51419` Slice 72). Semua sudah di-push ke `origin/main`.
-- CI terakhir hijau (self-hosted 4 runner): **run `50552050244` sukses** (push HEAD `38b6671`; Changes + Frontend + Rust; mencakup Slice 73–74).
-- Verifikasi lokal: **667 passed, 0 failed** (89 target test), fmt/clippy bersih, `migrate:fresh --seed` **59 migrasi**, frontend `types:check`/`check` (215 file, 207 diperiksa)/`build` lulus
-- Deploy server `152.118.116.155` (`/home/feb/nurali`): HEAD `38b6671` (deploy 20 Des 2026, backup `/home/feb/nurali-backups/nurali-pre-deploy-20261220-061249.sql.gz`); `nurali-app-1` healthy, `nurali-db-1` healthy, `nurali-worker-1` running, `nurali-scheduler-1` running; **59 migrasi**; `/up`, `/livez`, `/readyz`, `/api/v1/health`, `/api/v1/version` 200 via HTTPS; `/api/v1/pages` 401; `/pages` & `/officers` tanpa auth 302; `GET .../clarifications` tanpa token 401; data sample utuh (60 submission, 10 aset Published, 6 halaman; `email_outbox=0`, `submission_discussion_files=0`)
-- QA terakhir: Slice 73 `tests/clarifications.rs` 9 test (evidence `file:`/`reply:`, `criterion_ids`, `required_evidence` last-reply-wins); Slice 74 browser QA lokal `/officers` menampilkan kartu **Jam penyelesaian tertimbang** + tombol **Ekspor CSV** (download `kpi-petugas-workspace-*.csv` `text/csv` 301 B) tanpa console error; detail & deviasi: `README.md` (Vertical Slice 73–74).
+- Commit terakhir terverifikasi: `dc61bec` - *Auto sign in invited member after web invitation activation* (Slice 75; di atas `0f0ac84` docs Slice 73–74, `38b6671` Slice 74, `f0a16ee` Slice 73). Semua sudah di-push ke `origin/main`.
+- CI terakhir hijau (self-hosted 4 runner): **run `50553999833` sukses** (push HEAD `dc61bec`; Changes + Frontend + Rust).
+- Verifikasi lokal: **668 passed, 0 failed** (89 target test), fmt/clippy bersih, `migrate:fresh --seed` **59 migrasi**, frontend `types:check`/`check` (215 file, 207 diperiksa)/`build` lulus
+- Deploy server `152.118.116.155` (`/home/feb/nurali`): HEAD `dc61bec` (deploy 20 Des 2026, backup `/home/feb/nurali-backups/nurali-pre-deploy-20261220-063241.sql.gz`); `nurali-app-1` healthy, `nurali-db-1` healthy, `nurali-worker-1` running, `nurali-scheduler-1` running; **59 migrasi**; `/up`, `/livez`, `/readyz`, `/api/v1/health`, `/api/v1/version` 200 via HTTPS; `/api/v1/pages` 401; `/pages` tanpa auth 302; `/activate/invalid-token` 200; data sample utuh (60 submission, 10 aset Published, 6 halaman; `email_outbox=0`, `submission_discussion_files=0`)
+- QA terakhir: Slice 75 web accept auto-login (`tests/invitations_web.rs` 9 test; missing name/short password 422 `VALIDATION_ERROR`, accept valid redirect `/projects` + session cookie + toast, membership dibuat, replay ditolak) + browser QA lokal `/activate/{token}` isi nama/password → **Gabung workspace** → redirect `/projects` dengan toast "Undangan diterima. Selamat datang di Nuralink." tanpa console error; detail: `README.md` (Vertical Slice 75).
 
 ## Legenda
 
@@ -207,6 +207,8 @@ Status per **20 Desember 2026**.
 
 - [x] **Slice 74 - Officer KPI Resolution Hours & CSV Export**: halaman `/officers` (`resources/js/pages/Officers/Index.tsx`) menambah kartu **Jam penyelesaian tertimbang** (`sum(reviews * (avg_resolution_minutes ?? median_first_action_minutes)) / sum(reviews) / 60`, 1 desimal, `—` bila bobot nol; kuirk legacy dipertahankan) dan tombol **Ekspor CSV** yang mengunduh `kpi-petugas-{scope}-{YYYY-MM-DD}.csv` (UTF-8 BOM, escaping sel, 22 kolom termasuk antrean, review, klarifikasi, tautan, SLA, halaman). Browser QA lokal lulus (kartu & tombol tampil, CSV `text/csv` terunduh, tanpa console error). Deviasi: trend KPI historis belum ada.
 
+- [x] **Slice 75 - Auto Sign-In After Invitation Activation**: route web publik `POST /activate/{token}` (`invitations::accept`) menerima JSON `{name?, password}`, memanggil `accept_invitation` (validasi & aktivasi transaksi yang sama dengan API), memetakan error form (`InvitationAuthRequired` → field `password`, `InvitationNotFound` → `general`, `AcceptFailed` → `general`), lalu memuat `Principal` via `NuralinkUsers.find_in_workspace` dan memanggil `auth.login(&principal)` sehingga anggota baru langsung memiliki sesi; redirect `/projects` dengan toast "Undangan diterima. Selamat datang di Nuralink." (fallback `/login` bila auto-login gagal). `Invitations/Activate.tsx` kini submit via Inertia `router.post` ke route web (bukan fetch API `credentials: omit`), menampilkan error validasi server, lalu redirect otomatis. Test baru di `tests/invitations_web.rs` (9 test) + browser QA lokal. Deviasi: audit delivery email nyata tetap belum ada.
+
 ## 3. Ceklis per Domain Blueprint
 
 
@@ -219,7 +221,7 @@ Status per **20 Desember 2026**.
 - [x] `workspace-projects` — proyek + arsip
 - [x] `workspace-settings` — settings + features + Google OAuth
 - [x] `workspace-users` — member management
-- [~] `identity-invitations` - alur token + email aktivasi via outbox (`invitation`) selesai (Slice 64); template grup undangan di Message Templates selesai (Slice 71); belum: auto-login setelah accept, audit delivery nyata
+- [~] `identity-invitations` - alur token + email aktivasi via outbox (`invitation`) selesai (Slice 64); template grup undangan di Message Templates selesai (Slice 71); auto-login setelah accept via web `POST /activate/{token}` + halaman aktivasi Inertia selesai (Slice 75); belum: audit delivery email nyata
 - [x] `identity-google-settings` — normalisasi domain + OAuth client workspace (visitor settings belum)
 - [x] `identity-google` — sign-in operator + visitor session Google untuk halaman publik (gate `require_ui_sign_in`, domain halaman/workspace, cookie 12 jam); microsite belum
 - [~] `people-members` — daftar/tambah/edit member dasar; profil lengkap belum
