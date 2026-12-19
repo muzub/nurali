@@ -128,9 +128,8 @@ export function parseGovernanceCsv(raw: string): string[][] {
                 fieldStarted = false;
                 if (!(row.length === 1 && row[0] === '')) {
                     rows.push(row);
-                } else {
-                    row = [];
                 }
+                row = [];
             }
             atRowStart = true;
             index += 1;
