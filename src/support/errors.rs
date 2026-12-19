@@ -329,6 +329,15 @@ pub enum AppError {
     #[error("Bulk reassignment could not be completed")]
     #[status(503)]
     ReassignFailed,
+    #[error("Only Super Admin can access snapshot history")]
+    #[status(403)]
+    SnapshotAccessDenied,
+    #[error("Snapshot is unavailable")]
+    #[status(404)]
+    SnapshotUnavailable,
+    #[error("Failed to trigger snapshot")]
+    #[status(500)]
+    SnapshotFailed,
     #[error("The request was saved but the public link could not be built.")]
     #[status(503)]
     ClarificationLinkUnavailable,
@@ -652,6 +661,8 @@ impl AppError {
             Self::InvalidDelegate => "INVALID_DELEGATE",
             Self::QueryFailed => "QUERY_FAILED",
             Self::ReassignFailed => "REASSIGN_FAILED",
+            Self::SnapshotAccessDenied | Self::SnapshotUnavailable => "SNAPSHOT_UNAVAILABLE",
+            Self::SnapshotFailed => "SNAPSHOT_FAILED",
             Self::ClarificationLinkUnavailable => "LINK_UNAVAILABLE",
             Self::AttachmentsUnavailable => "ATTACHMENTS_UNAVAILABLE",
             Self::ClarificationServerError => "SERVER_ERROR",
@@ -823,6 +834,16 @@ pub fn web_validation(error: AppError) -> laravel::Error {
             .into(),
         AppError::ReassignFailed => InvalidInput::new()
             .with("general", "Bulk reassignment could not be completed.")
+            .into(),
+        AppError::SnapshotAccessDenied => InvalidInput::new()
+            .with("general", "Only Super Admin can access snapshot history.")
+            .into(),
+        AppError::SnapshotUnavailable => InvalidInput::new().with("general", "Snapshot is unavailable.").into(),
+        AppError::SnapshotFailed => InvalidInput::new()
+            .with("general", "Failed to trigger snapshot.")
+            .into(),
+        AppError::ExportFailed => InvalidInput::new()
+            .with("general", "Failed to export workspace snapshot.")
             .into(),
         AppError::PhraseMismatch => InvalidInput::new()
             .with("general", "Confirmation phrase does not match.")

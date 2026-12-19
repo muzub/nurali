@@ -10,6 +10,7 @@ pub mod document_docx;
 pub mod document_issuance;
 pub mod documents;
 pub mod google_auth;
+pub mod governance;
 pub mod invitations;
 pub mod job_center;
 pub mod library;

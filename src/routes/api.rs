@@ -6,10 +6,10 @@ use serde_json::json;
 use crate::auth::ApiTokens;
 use crate::http::handlers::api::{
     analytics, api_tokens, assets, audit, auth_security, backups, checkin, clarifications, discussion,
-    document_issuance, documents, google_auth, invitations, job_center, library, master_data, message_templates,
-    microsites, notifications, officers, operations, pages, projects, public_links, public_lookup, public_microsites,
-    public_pages, public_reports, recycle_bin, report_grants, reports, roles, sample_data, submissions, tickets,
-    workspace_settings, workspace_users,
+    document_issuance, documents, google_auth, governance, invitations, job_center, library, master_data,
+    message_templates, microsites, notifications, officers, operations, pages, projects, public_links, public_lookup,
+    public_microsites, public_pages, public_reports, recycle_bin, report_grants, reports, roles, sample_data,
+    submissions, tickets, workspace_settings, workspace_users,
 };
 use crate::services::clarifications as clarification_service;
 
@@ -130,6 +130,11 @@ pub fn routes(route: &mut Router) {
         route.post("/submissions/reassign", officers::reassign);
         route.get("/officers/kpi", officers::kpi);
         route.post("/assets/{asset}/submissions/{submission}/claim", officers::claim);
+        route.get("/governance/snapshots/status", governance::snapshots_status);
+        route.post("/governance/snapshots/trigger", governance::trigger_snapshot);
+        route.get("/governance/snapshots/{id}/download", governance::download_snapshot);
+        route.get("/governance/snapshots/export-sql", governance::export_sql);
+        route.get("/governance/snapshots/export-json", governance::export_json);
         route.get("/assets/{asset}/submissions/export", reports::export_submissions);
         route.get("/assets/{asset}/submissions", submissions::index);
         route.get("/assets/{asset}/submissions/{submission}", submissions::show);

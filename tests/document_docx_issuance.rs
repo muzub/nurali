@@ -906,6 +906,8 @@ async fn api_issue_docx_renders_auto_number_signature_verified_rows_conditions_a
 #[laravel::test]
 async fn api_issue_docx_rate_limit_is_shared_with_print_and_recovers(app: Application) -> laravel::Result<()> {
     seed_demo(&app).await;
+    // Pin the application clock so the 30-request burst cannot straddle a wall-clock minute boundary.
+    app.travel_to(ts("2026-06-20T03:00:00Z"));
     let (asset_id, _slug, submission_id, receipt_number, _receipt) =
         create_published_submission(&app, simple_page("Rate Limit Docx Page"), json!({ "x": "GO" })).await;
     let template = create_document_template_api(
