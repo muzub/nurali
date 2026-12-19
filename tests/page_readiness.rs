@@ -471,3 +471,65 @@ async fn web_readiness_route_uses_session_permissions_and_revision_checks(app: A
 
     Ok(())
 }
+
+#[laravel::test]
+async fn readiness_warns_when_whatsapp_channel_is_enabled_without_gateway(app: Application) -> laravel::Result<()> {
+    seed_demo(&app).await;
+    app.travel_to(ts("2026-06-01T00:00:00Z"));
+    let workspace_id = demo_id(DEMO_WORKSPACE_ID);
+    let created = create_page_api(
+        &app,
+        DEMO_API_TOKEN,
+        json!({
+            "project_id": DEMO_PROJECT_PRODI_ID,
+            "title": "WhatsApp Readiness Page",
+            "slug": "whatsapp-readiness-page",
+            "initial_draft": {
+                "fields": [{ "id": "nama", "type": "short", "label": "Nama" }],
+                "settings": {}
+            }
+        }),
+    )
+    .await;
+    let asset_id = created["asset"]["id"].as_str().expect("asset id").to_owned();
+
+    let baseline = check(&app, &asset_id, json!({ "expectedRevision": 1 })).await;
+    baseline.assert_ok().assert_json_path("status", "ready");
+    let baseline = baseline.json();
+    assert!(!issue_codes(&baseline).contains(&"WHATSAPP_GATEWAY_MISSING".to_owned()));
+    let baseline_fingerprint = baseline["fingerprint"].as_str().expect("fingerprint").to_owned();
+
+    // Enabled WhatsApp channel without a gateway URL is a warning, not a blocker.
+    db::query!(
+        "INSERT INTO workspace_notification_settings (workspace_id, whatsapp_enabled, whatsapp_gateway_url, updated_at)
+         VALUES ({workspace_id}, true, '', now())
+         ON CONFLICT (workspace_id) DO UPDATE SET whatsapp_enabled = true, whatsapp_gateway_url = '', updated_at = now()"
+    )
+    .insert()
+    .await?;
+    let warned = check(&app, &asset_id, json!({ "expectedRevision": 1 })).await;
+    warned
+        .assert_ok()
+        .assert_json_path("status", "ready")
+        .assert_json_path("issues.0.code", "WHATSAPP_GATEWAY_MISSING")
+        .assert_json_path("issues.0.severity", "warning")
+        .assert_json_path("issues.0.fix_target", "settings");
+    let warned = warned.json();
+    assert_ne!(warned["fingerprint"], baseline_fingerprint.as_str());
+
+    // Configuring the gateway clears the warning and restores the baseline fingerprint.
+    db::query!(
+        "UPDATE workspace_notification_settings
+         SET whatsapp_gateway_url = 'https://gateway.example.test/send', updated_at = now()
+         WHERE workspace_id = {workspace_id}"
+    )
+    .update()
+    .await?;
+    let resolved = check(&app, &asset_id, json!({ "expectedRevision": 1 })).await;
+    resolved.assert_ok().assert_json_path("status", "ready");
+    let resolved = resolved.json();
+    assert!(!issue_codes(&resolved).contains(&"WHATSAPP_GATEWAY_MISSING".to_owned()));
+    assert_eq!(resolved["fingerprint"], baseline_fingerprint.as_str());
+
+    Ok(())
+}

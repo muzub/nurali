@@ -520,6 +520,37 @@ pub async fn check_readiness(
         }
     }
 
+    if asset.asset_type == "page" {
+        #[derive(db::FromRow)]
+        struct WhatsAppChannelRow {
+            whatsapp_enabled: bool,
+            whatsapp_gateway_url: String,
+        }
+        let channel: Option<WhatsAppChannelRow> = db::query!(
+            "SELECT whatsapp_enabled, COALESCE(whatsapp_gateway_url, '') AS whatsapp_gateway_url
+             FROM workspace_notification_settings
+             WHERE workspace_id = {workspace_id}"
+        )
+        .select_one_as::<WhatsAppChannelRow>()
+        .await
+        .ok()
+        .flatten();
+        if let Some(channel) = channel
+            && channel.whatsapp_enabled
+            && channel.whatsapp_gateway_url.trim().is_empty()
+        {
+            issues.push(issue(
+                "WHATSAPP_GATEWAY_MISSING",
+                "warning",
+                "Gateway WhatsApp belum dikonfigurasi. Notifikasi WhatsApp tidak akan terkirim.",
+                None,
+                None,
+                None,
+                "settings".to_owned(),
+            ));
+        }
+    }
+
     let fingerprint_source = json!({
         "id": asset.id,
         "workspace_id": workspace_id,
