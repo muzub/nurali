@@ -626,16 +626,27 @@ fn normalize_recipient_phone(raw: Option<&str>) -> Result<String, AppError> {
     Ok(trimmed.to_owned())
 }
 
-fn validate_criteria(raw: Option<&[String]>) -> Result<Vec<String>, AppError> {
-    let Some(criteria) = raw else {
-        return Ok(Vec::new());
-    };
-    if criteria.is_empty() {
-        return Ok(Vec::new());
+async fn resolve_criteria(asset_id: Uuid, raw: Option<&[String]>) -> Result<Vec<String>, AppError> {
+    let settings = crate::services::discussion::load_settings(asset_id).await?;
+    let available: Vec<String> = settings
+        .review_criteria
+        .iter()
+        .map(|criterion| criterion.id.trim().to_owned())
+        .filter(|id| !id.is_empty())
+        .collect();
+    let requested: Vec<String> = raw.unwrap_or(&[]).iter().map(|id| id.trim().to_owned()).collect();
+    if requested.is_empty() {
+        return Ok(available);
     }
-    // This workspace model has no configurable review criteria, so every supplied id is unknown.
-    let _ = criteria;
-    Err(AppError::InvalidReviewCriterion)
+    let mut seen = HashSet::new();
+    let mut resolved = Vec::with_capacity(requested.len());
+    for id in requested {
+        if id.is_empty() || !seen.insert(id.clone()) || !available.contains(&id) {
+            return Err(AppError::InvalidReviewCriterion);
+        }
+        resolved.push(id);
+    }
+    Ok(resolved)
 }
 
 async fn lock_and_validate_submission(
@@ -690,7 +701,6 @@ fn validate_create_fields(input: &CreateClarificationRequest) -> Result<(i64, St
         days if (1..=MAX_TTL_DAYS).contains(&days) => days,
         _ => return Err(AppError::InvalidInformationRequest),
     };
-    let _ = validate_criteria(input.criterion_ids.as_deref())?;
     if let Some(attachments) = input.attachment_ids.as_deref() {
         let mut seen = HashSet::new();
         for attachment in attachments {
@@ -879,6 +889,7 @@ pub async fn create_clarification(
     {
         return Err(AppError::InvalidInformationRequest);
     }
+    let resolved_criteria = resolve_criteria(asset_id, input.criterion_ids.as_deref()).await?;
     let attachment_ids = input.attachment_ids.clone().unwrap_or_default();
     let prepared = prepare_attachments(auth, &attachment_ids).await?;
 
@@ -913,7 +924,8 @@ pub async fn create_clarification(
         .unwrap_or_else(|| "Petugas".to_owned());
     let workspace_id = auth.workspace_id;
     let officer_user_id = auth.id;
-    let criterion_ids_json = serde_json::Value::Array(Vec::new());
+    let criterion_ids_json =
+        serde_json::to_value(&resolved_criteria).unwrap_or_else(|_| serde_json::Value::Array(Vec::new()));
     let reply_file_ids_json = serde_json::Value::Array(Vec::new());
     let expires_at_param = expires_at;
 

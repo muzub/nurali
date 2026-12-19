@@ -855,3 +855,119 @@ async fn web_clarification_pages_and_stage_tag_manager_routes(app: Application) 
 
     Ok(())
 }
+
+#[laravel::test]
+async fn clarification_criteria_resolve_all_or_selected_and_reject_unknown_or_duplicate(
+    app: Application,
+) -> laravel::Result<()> {
+    seed_demo(&app).await;
+    app.travel_to(ts("2026-06-01T00:00:00Z"));
+    let (asset_id, slug) = create_published_page(
+        &app,
+        json!({
+            "project_id": DEMO_PROJECT_PRODI_ID,
+            "title": "Clarification Criteria Page",
+            "slug": "clarification-criteria-page",
+            "initial_draft": {
+                "fields": [{ "id": "f_name", "type": "short", "label": "Nama" }],
+                "settings": {
+                    "review_criteria": [
+                        { "id": "berkas", "label": "Kelengkapan berkas", "field_ids": ["f_name"], "allow_not_applicable": true },
+                        { "id": "nilai", "label": "Validasi nilai", "fieldIds": ["f_name"] }
+                    ]
+                }
+            }
+        }),
+    )
+    .await;
+
+    let detail = app.get(format!("/api/v1/pages/{asset_id}")).token(DEMO_API_TOKEN).await;
+    detail
+        .assert_ok()
+        .assert_json_path("draft.settings.review_criteria.0.id", "berkas")
+        .assert_json_path("draft.settings.review_criteria.0.label", "Kelengkapan berkas")
+        .assert_json_path("draft.settings.review_criteria.1.id", "nilai");
+
+    // Empty/omitted criterion_ids resolve to all configured criteria.
+    let (submission_id, revision) = in_review_submission(&app, &asset_id, &slug, "All Criteria").await?;
+    let created = create_clarification(
+        &app,
+        &asset_id,
+        &submission_id,
+        json!({ "expected_revision": revision, "officer_message": "Lengkapi berkas" }),
+    )
+    .await;
+    created
+        .assert_created()
+        .assert_json_path("clarification.criterion_ids", json!(["berkas", "nilai"]));
+
+    let (submission_id, revision) = in_review_submission(&app, &asset_id, &slug, "Explicit Empty").await?;
+    create_clarification(
+        &app,
+        &asset_id,
+        &submission_id,
+        json!({ "expected_revision": revision, "officer_message": "Lengkapi", "criterion_ids": [] }),
+    )
+    .await
+    .assert_created()
+    .assert_json_path("clarification.criterion_ids", json!(["berkas", "nilai"]));
+
+    // Explicit selection is preserved in request order.
+    let (submission_id, revision) = in_review_submission(&app, &asset_id, &slug, "Selected Criteria").await?;
+    create_clarification(
+        &app,
+        &asset_id,
+        &submission_id,
+        json!({ "expected_revision": revision, "officer_message": "Nilai", "criterion_ids": [" nilai "] }),
+    )
+    .await
+    .assert_created()
+    .assert_json_path("clarification.criterion_ids", json!(["nilai"]));
+
+    // Duplicate and unknown criteria are rejected (TICKETS-CLARIFICATION-004).
+    let (submission_id, revision) = in_review_submission(&app, &asset_id, &slug, "Duplicate Criteria").await?;
+    create_clarification(
+        &app,
+        &asset_id,
+        &submission_id,
+        json!({ "expected_revision": revision, "officer_message": "Clarify", "criterion_ids": ["berkas", "berkas"] }),
+    )
+    .await
+    .assert_unprocessable()
+    .assert_json_path("code", "INVALID_REVIEW_CRITERION");
+    let (submission_id, revision) = in_review_submission(&app, &asset_id, &slug, "Unknown Criteria").await?;
+    create_clarification(
+        &app,
+        &asset_id,
+        &submission_id,
+        json!({ "expected_revision": revision, "officer_message": "Clarify", "criterion_ids": ["tidak-ada"] }),
+    )
+    .await
+    .assert_unprocessable()
+    .assert_json_path("code", "INVALID_REVIEW_CRITERION");
+
+    // Invalid criteria configuration is rejected when saved.
+    let invalid = app
+        .post("/api/v1/pages")
+        .token(DEMO_API_TOKEN)
+        .json(json!({
+            "project_id": DEMO_PROJECT_PRODI_ID,
+            "title": "Invalid Criteria Page",
+            "slug": "invalid-criteria-page",
+            "initial_draft": {
+                "fields": [{ "id": "f_name", "type": "short", "label": "Nama" }],
+                "settings": {
+                    "review_criteria": [
+                        { "id": "same", "label": "A" },
+                        { "id": "same", "label": "B" }
+                    ]
+                }
+            }
+        }))
+        .await;
+    invalid
+        .assert_unprocessable()
+        .assert_json_path("code", "VALIDATION_FAILED");
+
+    Ok(())
+}

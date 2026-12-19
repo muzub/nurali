@@ -2044,6 +2044,7 @@ fn sample_page_settings(
         checkin_pin_hash: None,
         pin_expires: None,
         shared_report: Default::default(),
+        review_criteria: Vec::new(),
         enable_quick_actions: false,
         require_ui_sign_in: false,
         google_allowed_domains: None,

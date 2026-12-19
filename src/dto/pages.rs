@@ -67,6 +67,18 @@ pub struct SharedReportSettingsDto {
     pub allow_export: bool,
 }
 
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ReviewCriterionDto {
+    #[serde(default)]
+    pub id: String,
+    #[serde(default)]
+    pub label: String,
+    #[serde(default, alias = "fieldIds", skip_serializing_if = "Vec::is_empty")]
+    pub field_ids: Vec<String>,
+    #[serde(default, alias = "allowNotApplicable", skip_serializing_if = "Option::is_none")]
+    pub allow_not_applicable: Option<bool>,
+}
+
 #[derive(Debug, Clone, Default, Deserialize, PartialEq, Eq)]
 #[serde(default)]
 pub struct SharedReportSettingsInput {
@@ -154,6 +166,8 @@ pub struct PageSettingsDto {
     pub pin_expires: Option<String>,
     pub shared_report: SharedReportSettingsDto,
     #[serde(default)]
+    pub review_criteria: Vec<ReviewCriterionDto>,
+    #[serde(default)]
     pub enable_quick_actions: bool,
     #[serde(default)]
     pub require_ui_sign_in: bool,
@@ -198,6 +212,7 @@ pub struct PageSettingsInput {
     #[serde(default, deserialize_with = "deserialize_present_nullable_string")]
     pub pin_expires: Option<Option<String>>,
     pub shared_report: Option<SharedReportSettingsInput>,
+    pub review_criteria: Option<Vec<ReviewCriterionDto>>,
     pub enable_quick_actions: Option<bool>,
     pub require_ui_sign_in: Option<bool>,
     #[serde(default, deserialize_with = "deserialize_present_nullable_string")]

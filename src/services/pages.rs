@@ -13,8 +13,8 @@ use crate::auth::{AuthUser, PERM_APPROVE, PERM_CREATE, PERM_EDIT, PERM_PUBLISH, 
 use crate::dto::pages::{
     CreatePageInput, FieldDto, PageAbilitiesDto, PageDetailDto, PageDraftDto, PageListDto, PageOfficerDto,
     PageSettingsDto, PageSettingsInput, PublicPageDto, PublicPageSettingsDto, ReceiptDto, ReviewActionInput,
-    SharedReportSettingsDto, SubmissionAnswerDto, SubmissionDto, SubmissionListDto, SubmissionListQuery, SubmitRequest,
-    SubmitResponseDto, UnlockPageResponse, UpdatePageDraftInput,
+    ReviewCriterionDto, SharedReportSettingsDto, SubmissionAnswerDto, SubmissionDto, SubmissionListDto,
+    SubmissionListQuery, SubmitRequest, SubmitResponseDto, UnlockPageResponse, UpdatePageDraftInput,
 };
 use crate::dto::shortlinks::AssetDto;
 use crate::services::master_data;
@@ -80,6 +80,7 @@ pub struct StoredPageSettings {
     pub checkin_pin_hash: Option<String>,
     pub pin_expires: Option<String>,
     pub shared_report: StoredSharedReportSettings,
+    pub review_criteria: Vec<ReviewCriterionDto>,
     pub enable_quick_actions: bool,
     pub require_ui_sign_in: bool,
     pub google_allowed_domains: Option<String>,
@@ -115,6 +116,7 @@ impl Default for StoredPageSettings {
             checkin_pin_hash: None,
             pin_expires: None,
             shared_report: StoredSharedReportSettings::default(),
+            review_criteria: Vec::new(),
             enable_quick_actions: false,
             require_ui_sign_in: false,
             google_allowed_domains: None,
@@ -544,6 +546,52 @@ fn normalize_officers(raw_officers: Vec<PageOfficerDto>) -> Result<Vec<PageOffic
     Ok(normalized)
 }
 
+fn normalize_review_criteria(raw: Vec<ReviewCriterionDto>) -> Result<Vec<ReviewCriterionDto>, AppError> {
+    if raw.len() > 12 {
+        return Err(field_validation(
+            "review_criteria",
+            "at most 12 review criteria are allowed",
+        ));
+    }
+    let mut seen_ids = HashSet::new();
+    let mut normalized = Vec::with_capacity(raw.len());
+    for mut criterion in raw {
+        criterion.id = criterion.id.trim().to_ascii_lowercase();
+        if criterion.id.is_empty()
+            || criterion.id.len() > 64
+            || !criterion
+                .id
+                .chars()
+                .all(|character| character.is_ascii_alphanumeric() || matches!(character, '_' | '-'))
+        {
+            return Err(field_validation("review_criteria", "review criterion id is invalid"));
+        }
+        if !seen_ids.insert(criterion.id.clone()) {
+            return Err(field_validation(
+                "review_criteria",
+                "review criterion ids must be unique",
+            ));
+        }
+        criterion.label = criterion.label.trim().to_owned();
+        if criterion.label.is_empty() || criterion.label.chars().count() > 200 {
+            return Err(field_validation(
+                "review_criteria",
+                "review criterion label must be 1-200 characters",
+            ));
+        }
+        let mut field_ids = Vec::new();
+        for field_id in criterion.field_ids {
+            let trimmed = field_id.trim().to_owned();
+            if !trimmed.is_empty() && !field_ids.contains(&trimmed) {
+                field_ids.push(trimmed);
+            }
+        }
+        criterion.field_ids = field_ids;
+        normalized.push(criterion);
+    }
+    Ok(normalized)
+}
+
 fn google_allowed_domains_error() -> AppError {
     AppError::Validation {
         field: "google_allowed_domains",
@@ -857,6 +905,9 @@ pub async fn prepare_settings(
         if let Some(officers) = input.officers.as_ref() {
             settings.officers = normalize_officers(officers.clone())?;
         }
+        if let Some(criteria) = input.review_criteria.as_ref() {
+            settings.review_criteria = normalize_review_criteria(criteria.clone())?;
+        }
         if let Some(value) = input.notify_officers {
             settings.notify_officers = value;
         }
@@ -1043,6 +1094,7 @@ fn settings_to_dto(settings: &StoredPageSettings) -> PageSettingsDto {
             .is_some_and(|value| !value.trim().is_empty()),
         pin_expires: settings.pin_expires.clone(),
         shared_report: shared_report_dto(&settings.shared_report),
+        review_criteria: settings.review_criteria.clone(),
         enable_quick_actions: settings.enable_quick_actions,
         require_ui_sign_in: settings.require_ui_sign_in,
         google_allowed_domains: settings.google_allowed_domains.clone(),
