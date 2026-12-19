@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import { FieldShell, TextareaField } from '../../components/ui/Field';
-import { formatDateTime } from '../../lib/format';
+import { formatDateTime, formatFileSize } from '../../lib/format';
 import type {
     PublicDiscussionActionResponse,
     PublicDiscussionAnswer,
@@ -473,6 +473,22 @@ export default function DiscussionLanding({ token }: DiscussionLandingProps) {
                                         <p className="text-sm leading-relaxed break-words whitespace-pre-wrap text-ink">
                                             {message.body}
                                         </p>
+                                        {message.attachments && message.attachments.length > 0 ? (
+                                            <ul className="flex flex-wrap gap-1.5">
+                                                {message.attachments.map((attachment) => (
+                                                    <li key={attachment.id}>
+                                                        <a
+                                                            href={`/api/v1/public/discussion-access/files/${attachment.id}`}
+                                                            className="btn btn-secondary btn-sm"
+                                                            target="_blank"
+                                                            rel="noreferrer"
+                                                        >
+                                                            {attachment.name} ({formatFileSize(attachment.size)})
+                                                        </a>
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        ) : null}
                                     </li>
                                 ))}
                             </ol>

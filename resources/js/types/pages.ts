@@ -239,6 +239,13 @@ export interface DiscussionMention {
     name: string;
 }
 
+export interface DiscussionAttachment {
+    id: string;
+    name: string;
+    size: number;
+    mimeType: string;
+}
+
 export interface DiscussionMessage {
     id: string;
     submissionId: string;
@@ -247,6 +254,7 @@ export interface DiscussionMessage {
     kind?: string | null;
     body: string;
     mentions?: DiscussionMention[] | null;
+    attachments?: DiscussionAttachment[] | null;
     metadata?: Record<string, unknown> | null;
     createdAt: string;
 }

@@ -3,10 +3,16 @@ mod support;
 use app::seeders::{DEMO_ADMIN_ID, DEMO_API_TOKEN, DEMO_EDITOR_ID, DEMO_PROJECT_PRODI_ID, DEMO_WORKSPACE_ID};
 use app::services::discussion::{normalize_whatsapp_phone, parse_limit, sanitize_mentions};
 use laravel::db;
+use laravel::http::client::Attachment;
 use laravel::str::Uuid;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
 use serde_json::{Value, json};
+
+const PNG_BYTES: &[u8] = &[
+    0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, b'I', b'H', b'D', b'R', 0x00, 0x00, 0x00,
+    0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89,
+];
 use support::{
     create_api_token, create_member, create_published_page, create_role, demo_id, principal, seed_demo,
     submit_public_page,
@@ -656,6 +662,198 @@ async fn discussion_mentions_notifications_whatsapp_and_web_routes(app: Applicat
         .as_str()
         .expect("whatsapp flash link");
     assert!(flash_link.starts_with("https://wa.me/628123456789"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn discussion_attachments_upload_attach_download_and_web_routes(app: Application) -> laravel::Result<()> {
+    seed_demo(&app).await;
+    app.travel_to(ts("2026-06-01T00:00:00Z"));
+    let (asset_id, _, submission_id) = discussion_page(&app, json!([])).await;
+    let upload_url = format!("/api/v1/assets/{asset_id}/submissions/{submission_id}/discussion/attachments");
+
+    // Missing file and unsupported media are rejected.
+    app.post(&upload_url)
+        .token(DEMO_API_TOKEN)
+        .form([("other", "value")])
+        .await
+        .assert_bad_request()
+        .assert_json_path("code", "INVALID_FILE");
+    app.post(&upload_url)
+        .token(DEMO_API_TOKEN)
+        .attach(
+            "file",
+            Attachment::from_data(b"<html><script>alert(1)</script></html>".to_vec(), "x.html").mime("text/html"),
+        )
+        .await
+        .assert_unprocessable()
+        .assert_json_path("code", "UNSUPPORTED_MEDIA");
+
+    // Staff API upload stages an unattached file.
+    let uploaded = app
+        .post(&upload_url)
+        .token(DEMO_API_TOKEN)
+        .attach(
+            "file",
+            Attachment::from_data(PNG_BYTES.to_vec(), "bukti.png").mime("image/png"),
+        )
+        .await;
+    uploaded
+        .assert_created()
+        .assert_json_path("name", "bukti.png")
+        .assert_json_path("mimeType", "image/png")
+        .assert_json_path("size", PNG_BYTES.len() as i64);
+    let file_id = uploaded.json()["id"].as_str().expect("file id").to_owned();
+
+    // Action links the attachment and exposes it on the message and thread.
+    let sent = send_action(
+        &app,
+        DEMO_API_TOKEN,
+        &asset_id,
+        &submission_id,
+        json!({
+            "body": "Dengan lampiran",
+            "client_action_id": "att-1",
+            "notify_emails": false,
+            "attachment_ids": [&file_id]
+        }),
+    )
+    .await;
+    sent.assert_ok()
+        .assert_json_path("message.attachments.0.id", file_id.as_str())
+        .assert_json_path("message.attachments.0.name", "bukti.png")
+        .assert_json_path("message.attachments.0.mimeType", "image/png")
+        .assert_json_path("message.attachments.0.size", PNG_BYTES.len() as i64);
+    let thread = app
+        .get(format!(
+            "/api/v1/assets/{asset_id}/submissions/{submission_id}/discussion"
+        ))
+        .token(DEMO_API_TOKEN)
+        .await;
+    thread
+        .assert_ok()
+        .assert_json_path("messages.0.attachments.0.id", file_id.as_str());
+
+    // A linked attachment cannot be attached again, duplicated, or exceed five per message.
+    send_action(
+        &app,
+        DEMO_API_TOKEN,
+        &asset_id,
+        &submission_id,
+        json!({ "body": "Pakai lagi", "client_action_id": "att-2", "notify_emails": false, "attachment_ids": [&file_id] }),
+    )
+    .await
+    .assert_unprocessable()
+    .assert_json_path("code", "INVALID_ATTACHMENTS");
+    let too_many: Vec<String> = (0..6).map(|_| laravel::str::uuid7().to_string()).collect();
+    send_action(
+        &app,
+        DEMO_API_TOKEN,
+        &asset_id,
+        &submission_id,
+        json!({ "body": "Terlalu banyak", "client_action_id": "att-3", "notify_emails": false, "attachment_ids": too_many }),
+    )
+    .await
+    .assert_unprocessable()
+    .assert_json_path("code", "INVALID_ATTACHMENTS");
+    let unknown = laravel::str::uuid7().to_string();
+    send_action(
+        &app,
+        DEMO_API_TOKEN,
+        &asset_id,
+        &submission_id,
+        json!({ "body": "Asing", "client_action_id": "att-4", "notify_emails": false, "attachment_ids": [unknown] }),
+    )
+    .await
+    .assert_unprocessable()
+    .assert_json_path("code", "INVALID_ATTACHMENTS");
+    let second_upload = app
+        .post(&upload_url)
+        .token(DEMO_API_TOKEN)
+        .attach(
+            "file",
+            Attachment::from_data(b"Catatan diskusi".to_vec(), "catatan.txt").mime("text/plain"),
+        )
+        .await;
+    second_upload.assert_created();
+    let second_id = second_upload.json()["id"].as_str().expect("second id").to_owned();
+    send_action(
+        &app,
+        DEMO_API_TOKEN,
+        &asset_id,
+        &submission_id,
+        json!({ "body": "Duplikat", "client_action_id": "att-5", "notify_emails": false, "attachment_ids": [&second_id, &second_id] }),
+    )
+    .await
+    .assert_unprocessable()
+    .assert_json_path("code", "INVALID_ATTACHMENTS");
+
+    // Staff API download streams the stored bytes with safe headers.
+    let download = app
+        .get(format!(
+            "/api/v1/assets/{asset_id}/submissions/{submission_id}/discussion/attachments/{file_id}"
+        ))
+        .token(DEMO_API_TOKEN)
+        .await;
+    download
+        .assert_ok()
+        .assert_header("content-type", "image/png")
+        .assert_header("x-content-type-options", "nosniff")
+        .assert_header("cache-control", "private, no-store");
+    assert!(
+        download
+            .header("content-disposition")
+            .is_some_and(|value| value.contains("attachment") && value.contains("bukti.png")),
+        "attachment disposition expected"
+    );
+    assert_eq!(download.bytes().as_ref(), PNG_BYTES);
+    app.get(format!(
+        "/api/v1/assets/{asset_id}/submissions/{submission_id}/discussion/attachments/{}",
+        laravel::str::uuid7()
+    ))
+    .token(DEMO_API_TOKEN)
+    .await
+    .assert_not_found()
+    .assert_json_path("code", "NOT_FOUND");
+
+    // Web upload, action and download routes share the same service.
+    let admin = principal(DEMO_ADMIN_ID, DEMO_WORKSPACE_ID).await;
+    let web_upload = app
+        .post(format!("/responses/{asset_id}/{submission_id}/discussion/attachments"))
+        .acting_as(&admin)
+        .attach(
+            "file",
+            Attachment::from_data(b"Lampiran web".to_vec(), "web.txt").mime("text/plain"),
+        )
+        .await;
+    web_upload
+        .assert_created()
+        .assert_json_path("name", "web.txt")
+        .assert_json_path("mimeType", "text/plain");
+    let web_file_id = web_upload.json()["id"].as_str().expect("web file id").to_owned();
+    let web_sent = app
+        .post(format!("/responses/{asset_id}/{submission_id}/discussion/actions"))
+        .acting_as(&admin)
+        .json(json!({
+            "body": "Pesan web berlampiran",
+            "client_action_id": "web-att-1",
+            "notify_emails": false,
+            "attachment_ids": [&web_file_id]
+        }))
+        .await;
+    web_sent.assert_redirect_to(format!("/responses?page={asset_id}&submission={submission_id}"));
+    let web_download = app
+        .get(format!(
+            "/responses/{asset_id}/{submission_id}/discussion/attachments/{web_file_id}"
+        ))
+        .acting_as(&admin)
+        .await;
+    web_download
+        .assert_ok()
+        .assert_header("content-type", "text/plain")
+        .assert_header("x-content-type-options", "nosniff");
+    assert_eq!(web_download.bytes().as_ref(), b"Lampiran web");
 
     Ok(())
 }

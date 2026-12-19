@@ -270,7 +270,7 @@ async fn load_user_contact(user_id: Uuid) -> Option<UserContactRow> {
         .flatten()
 }
 
-fn sanitize_original_filename(raw: &str) -> String {
+pub(crate) fn sanitize_original_filename(raw: &str) -> String {
     let cleaned: String = raw
         .chars()
         .map(|character| {
@@ -400,7 +400,7 @@ fn looks_like_text(bytes: &[u8]) -> bool {
         .any(|character| character.is_control() && !matches!(character, '\n' | '\r' | '\t'))
 }
 
-fn detect_public_file(
+pub(crate) fn detect_public_file(
     bytes: &[u8],
     declared_mime: Option<&str>,
     client_name: &str,

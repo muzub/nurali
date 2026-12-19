@@ -2,6 +2,7 @@ mod support;
 
 use app::seeders::{DEMO_API_TOKEN, DEMO_PROJECT_PRODI_ID, DEMO_WORKSPACE_ID};
 use laravel::db;
+use laravel::http::client::Attachment;
 use laravel::str::Uuid;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
@@ -824,6 +825,112 @@ async fn discussion_links_exchange_and_action_rate_limits(app: Application) -> l
     .await
     .assert_too_many_requests()
     .assert_json_path("code", "RATE_LIMITED");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn public_discussion_context_exposes_attachments_and_downloads_with_session(
+    app: Application,
+) -> laravel::Result<()> {
+    seed_demo(&app).await;
+    app.travel_to(ts("2026-06-01T00:00:00Z"));
+    let (asset_id, submission_id, _, _) = setup_discussion_page(
+        &app,
+        json!([external_officer()]),
+        None,
+        json!({ "f_name": "Lampiran Publik" }),
+    )
+    .await;
+    let png: &[u8] = &[
+        0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, b'I', b'H', b'D', b'R', 0x00, 0x00,
+        0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89,
+    ];
+    let upload = app
+        .post(format!(
+            "/api/v1/assets/{asset_id}/submissions/{submission_id}/discussion/attachments"
+        ))
+        .token(DEMO_API_TOKEN)
+        .attach(
+            "file",
+            Attachment::from_data(png.to_vec(), "publik.png").mime("image/png"),
+        )
+        .await;
+    upload.assert_created();
+    let file_id = upload.json()["id"].as_str().expect("file id").to_owned();
+    let sent = app
+        .post(format!(
+            "/api/v1/assets/{asset_id}/submissions/{submission_id}/discussion/actions"
+        ))
+        .token(DEMO_API_TOKEN)
+        .json(json!({
+            "body": "Lampiran untuk petugas eksternal",
+            "client_action_id": "public-att-1",
+            "notify_emails": false,
+            "attachment_ids": [&file_id]
+        }))
+        .await;
+    sent.assert_ok();
+
+    let issued = issue_link(&app, &asset_id, &submission_id, "officer1").await;
+    issued.assert_ok();
+    let raw_token = token_from_link(issued.json()["link"].as_str().expect("link"));
+    let exchanged = exchange(&app, &raw_token, [203, 0, 113, 240]).await;
+    exchanged.assert_ok();
+    let csrf = exchanged.json()["csrf_token"].as_str().expect("csrf").to_owned();
+    let cookie_name = session_cookie_name(&exchanged);
+    let session_cookie = exchanged.cookie(&cookie_name).expect("session cookie");
+
+    // Public context exposes attachment metadata and public action cannot attach staged files.
+    let context = app
+        .get("/api/v1/public/discussion-access/context")
+        .cookie(&cookie_name, &session_cookie)
+        .await;
+    context
+        .assert_ok()
+        .assert_json_path("messages.0.attachments.0.id", file_id.as_str())
+        .assert_json_path("messages.0.attachments.0.name", "publik.png")
+        .assert_json_path("messages.0.attachments.0.mimeType", "image/png")
+        .assert_json_path("messages.0.attachments.0.size", png.len() as i64);
+    public_action(
+        &app,
+        &cookie_name,
+        &session_cookie,
+        Some(&csrf),
+        [203, 0, 113, 240],
+        json!({
+            "body": "Tidak boleh melampirkan",
+            "client_action_id": "public-att-2",
+            "attachment_ids": [&file_id]
+        }),
+    )
+    .await
+    .assert_unprocessable()
+    .assert_json_path("code", "INVALID_ATTACHMENTS");
+
+    // Public download requires the session cookie and streams the attachment.
+    app.get(format!("/api/v1/public/discussion-access/files/{file_id}"))
+        .await
+        .assert_unauthorized()
+        .assert_json_path("code", "LINK_INVALID");
+    let download = app
+        .get(format!("/api/v1/public/discussion-access/files/{file_id}"))
+        .cookie(&cookie_name, &session_cookie)
+        .await;
+    download
+        .assert_ok()
+        .assert_header("content-type", "image/png")
+        .assert_header("x-content-type-options", "nosniff")
+        .assert_header("cache-control", "private, no-store");
+    assert_eq!(download.bytes().as_ref(), png);
+    app.get(format!(
+        "/api/v1/public/discussion-access/files/{}",
+        laravel::str::uuid7()
+    ))
+    .cookie(&cookie_name, &session_cookie)
+    .await
+    .assert_not_found()
+    .assert_json_path("code", "NOT_FOUND");
 
     Ok(())
 }

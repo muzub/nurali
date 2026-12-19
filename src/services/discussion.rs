@@ -1,19 +1,22 @@
 use std::collections::{BTreeMap, HashSet};
+use std::path::{Component, Path, PathBuf};
 
 use laravel::db;
+use laravel::http::UploadedFile;
 use laravel::str::Uuid;
 use laravel::time::Timestamp;
 use serde_json::{Value, json};
 
 use crate::auth::{AuthUser, PERM_APPROVE, PERM_RESPONSES, PERM_SENSITIVE};
 use crate::dto::discussion::{
-    DiscussionActionRequest, DiscussionActionResultDto, DiscussionCapabilitiesDto, DiscussionMentionDto,
-    DiscussionMessageDto, DiscussionThreadDto, MarkReadResponseDto, WhatsAppIntentRequest, WhatsAppIntentResponseDto,
+    DiscussionActionRequest, DiscussionActionResultDto, DiscussionAttachmentDto, DiscussionCapabilitiesDto,
+    DiscussionMentionDto, DiscussionMessageDto, DiscussionThreadDto, MarkReadResponseDto, WhatsAppIntentRequest,
+    WhatsAppIntentResponseDto,
 };
 use crate::dto::message_templates::TemplateDto;
 use crate::dto::notifications::EnqueueEmailInput;
 use crate::services::pages::StoredPageSettings;
-use crate::services::{audit, message_templates, notifications, workspace_settings};
+use crate::services::{audit, clarifications, message_templates, notifications, workspace_settings};
 use crate::support::AppError;
 
 const DEFAULT_LIMIT: i64 = 50;
@@ -24,7 +27,29 @@ const MAX_MENTIONS: usize = 20;
 const MAX_WHATSAPP_MESSAGE_BYTES: usize = 5000;
 const MAX_TARGET_BYTES: usize = 200;
 const MAX_NOTIFY_RECIPIENTS: usize = 50;
+const MAX_ATTACHMENTS_PER_MESSAGE: usize = 5;
+const MAX_ATTACHMENT_BYTES: usize = 10 * 1024 * 1024;
+pub const DISCUSSION_ATTACHMENT_REQUEST_LIMIT_BYTES: usize = MAX_ATTACHMENT_BYTES + 512 * 1024;
+const DISCUSSION_STORAGE_ROOT: &str = "uploads";
+const DISCUSSION_SUBDIR: &str = "discussion";
 const DISCUSSION_TEMPLATE_GROUPS: &[&str] = &["discussion_reply", "officer_whatsapp", "respondent_whatsapp"];
+
+#[derive(db::FromRow, Clone)]
+pub struct DiscussionFileRow {
+    pub id: Uuid,
+    pub original_filename: String,
+    pub file_size: i64,
+    pub mime_type: String,
+    storage_path: String,
+}
+
+#[derive(db::FromRow)]
+struct PendingAttachmentRow {
+    id: Uuid,
+    original_filename: String,
+    file_size: i64,
+    mime_type: String,
+}
 
 #[derive(Debug, Clone)]
 pub(crate) struct AssetScope {
@@ -279,6 +304,153 @@ pub fn normalize_whatsapp_phone(raw: &str) -> Result<String, AppError> {
     Ok(normalized)
 }
 
+fn discussion_storage_file_path(storage_path: &str) -> Option<PathBuf> {
+    let relative = Path::new(storage_path);
+    if storage_path.trim().is_empty() || relative.is_absolute() {
+        return None;
+    }
+    let mut components = relative.components();
+    match components.next() {
+        Some(Component::Normal(first)) if first == DISCUSSION_SUBDIR => {}
+        _ => return None,
+    }
+    let mut has_file = false;
+    for component in components {
+        if !matches!(component, Component::Normal(_)) {
+            return None;
+        }
+        has_file = true;
+    }
+    if !has_file {
+        return None;
+    }
+    Some(Path::new(DISCUSSION_STORAGE_ROOT).join(relative))
+}
+
+fn store_discussion_blob(storage_path: &str, data: &[u8]) -> Result<(), AppError> {
+    let full_path = discussion_storage_file_path(storage_path).ok_or(AppError::ClarificationUploadFailed)?;
+    let Some(directory) = full_path.parent() else {
+        return Err(AppError::ClarificationUploadFailed);
+    };
+    std::fs::create_dir_all(directory).map_err(|_| AppError::ClarificationUploadFailed)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(directory, std::fs::Permissions::from_mode(0o700));
+    }
+    let Some(file_name) = full_path.file_name().and_then(|name| name.to_str()) else {
+        return Err(AppError::ClarificationUploadFailed);
+    };
+    let temp_path = directory.join(format!(".{file_name}.tmp"));
+    if std::fs::write(&temp_path, data).is_err() {
+        let _ = std::fs::remove_file(&temp_path);
+        return Err(AppError::ClarificationUploadFailed);
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&temp_path, std::fs::Permissions::from_mode(0o600));
+    }
+    if std::fs::rename(&temp_path, &full_path).is_err() {
+        let _ = std::fs::remove_file(&temp_path);
+        return Err(AppError::ClarificationUploadFailed);
+    }
+    Ok(())
+}
+
+fn remove_discussion_blob(storage_path: &str) {
+    if let Some(path) = discussion_storage_file_path(storage_path) {
+        let _ = std::fs::remove_file(path);
+    }
+}
+
+pub async fn upload_attachment(
+    auth: &AuthUser,
+    asset_id: Uuid,
+    submission_id: Uuid,
+    uploaded: UploadedFile,
+) -> Result<DiscussionAttachmentDto, AppError> {
+    let scope = load_scope(auth, asset_id, submission_id).await?;
+    if !scope.capabilities.can_send_message {
+        return Err(AppError::Forbidden);
+    }
+    if uploaded.size() > MAX_ATTACHMENT_BYTES as u64 {
+        return Err(AppError::ClarificationFileTooLarge);
+    }
+    let bytes = uploaded
+        .bytes()
+        .await
+        .map_err(|_| AppError::ClarificationUploadFailed)?;
+    if bytes.is_empty() {
+        return Err(AppError::ClarificationInvalidFile);
+    }
+    if bytes.len() > MAX_ATTACHMENT_BYTES {
+        return Err(AppError::ClarificationFileTooLarge);
+    }
+    let (mime_type, extension) =
+        clarifications::detect_public_file(&bytes, uploaded.client_content_type(), uploaded.client_name())?;
+    let original_filename = clarifications::sanitize_original_filename(uploaded.client_name());
+    let file_id = laravel::str::uuid7();
+    let storage_path = format!("{DISCUSSION_SUBDIR}/{submission_id}/{file_id}.{extension}");
+    store_discussion_blob(&storage_path, &bytes)?;
+    let file_size = i64::try_from(bytes.len()).unwrap_or(0);
+    let workspace_id = scope.workspace_id;
+    let inserted = db::query!(
+        "INSERT INTO submission_discussion_files
+         (id, workspace_id, asset_id, submission_id, message_id, uploaded_by_user_id, original_filename,
+          file_size, mime_type, storage_path, created_at)
+         VALUES ({file_id}, {workspace_id}, {asset_id}, {submission_id}, NULL, {auth.id}, {original_filename},
+                 {file_size}, {mime_type}, {storage_path}, now())"
+    )
+    .insert()
+    .await;
+    if inserted.is_err() {
+        remove_discussion_blob(&storage_path);
+        return Err(AppError::ClarificationUploadFailed);
+    }
+    Ok(DiscussionAttachmentDto {
+        id: file_id,
+        name: original_filename,
+        size: file_size,
+        mime_type,
+    })
+}
+
+pub(crate) async fn load_attachment_for_scope(
+    workspace_id: Uuid,
+    asset_id: Uuid,
+    submission_id: Uuid,
+    file_id_raw: &str,
+) -> Result<(DiscussionFileRow, Vec<u8>), AppError> {
+    let file_id = Uuid::parse_str(file_id_raw.trim()).map_err(|_| AppError::DiscussionAttachmentNotFound)?;
+    let row: Option<DiscussionFileRow> = db::query!(
+        "SELECT id, original_filename, file_size, mime_type, storage_path
+         FROM submission_discussion_files
+         WHERE id = {file_id} AND workspace_id = {workspace_id} AND asset_id = {asset_id}
+           AND submission_id = {submission_id} AND message_id IS NOT NULL
+         LIMIT 1"
+    )
+    .select_one_as::<DiscussionFileRow>()
+    .await
+    .map_err(|_| AppError::DiscussionUnavailable)?;
+    let Some(row) = row else {
+        return Err(AppError::DiscussionAttachmentNotFound);
+    };
+    let path = discussion_storage_file_path(&row.storage_path).ok_or(AppError::DiscussionAttachmentNotFound)?;
+    let bytes = std::fs::read(path).map_err(|_| AppError::DiscussionAttachmentNotFound)?;
+    Ok((row, bytes))
+}
+
+pub async fn download_staff_attachment(
+    auth: &AuthUser,
+    asset_id: Uuid,
+    submission_id: Uuid,
+    file_id_raw: &str,
+) -> Result<(DiscussionFileRow, Vec<u8>), AppError> {
+    let scope = load_scope(auth, asset_id, submission_id).await?;
+    load_attachment_for_scope(scope.workspace_id, asset_id, submission_id, file_id_raw).await
+}
+
 fn message_row_to_dto(row: MessageRow) -> Result<DiscussionMessageDto, AppError> {
     let mentions: Vec<DiscussionMentionDto> = serde_json::from_str(&row.mentions).unwrap_or_default();
     let metadata: Value = serde_json::from_str(&row.metadata).unwrap_or(Value::Null);
@@ -299,6 +471,12 @@ fn message_row_to_dto(row: MessageRow) -> Result<DiscussionMessageDto, AppError>
     } else {
         Some(row.kind)
     };
+    let attachments = metadata
+        .as_ref()
+        .and_then(|value| value.get("attachments"))
+        .cloned()
+        .and_then(|value| serde_json::from_value::<Vec<DiscussionAttachmentDto>>(value).ok())
+        .filter(|items| !items.is_empty());
     Ok(DiscussionMessageDto {
         id: row.id,
         submission_id: row.submission_id,
@@ -307,6 +485,7 @@ fn message_row_to_dto(row: MessageRow) -> Result<DiscussionMessageDto, AppError>
         kind,
         body: row.body,
         mentions,
+        attachments,
         metadata,
         created_at: row.created_at,
     })
@@ -600,6 +779,7 @@ pub async fn perform_action(
     }
     let mentions = sanitize_mentions(input.mentions.as_deref().unwrap_or_default());
     let notify_emails = input.notify_emails.unwrap_or(true);
+    let attachment_ids = input.attachment_ids.unwrap_or_default();
     let now_ts = laravel::now().timestamp();
     let author = load_user(auth.id).await;
     let author_name = author
@@ -610,7 +790,6 @@ pub async fn perform_action(
     let role_label = auth.role_id.clone();
     let workspace_id = scope.workspace_id;
     let mentions_json = serde_json::to_value(&mentions).unwrap_or_else(|_| json!([]));
-    let metadata_json = json!({});
 
     let existing: Option<MessageRow> = db::query!(
         "SELECT id, submission_id, author_name, role_label, kind, body, mentions::text AS mentions,
@@ -626,8 +805,65 @@ pub async fn perform_action(
     let message_row = if let Some(row) = existing {
         row
     } else {
+        if attachment_ids.len() > MAX_ATTACHMENTS_PER_MESSAGE {
+            return Err(AppError::DiscussionInvalidAttachments);
+        }
+        let mut seen_attachments = HashSet::new();
+        for attachment_id in &attachment_ids {
+            if !seen_attachments.insert(*attachment_id) {
+                return Err(AppError::DiscussionInvalidAttachments);
+            }
+        }
+        let mut pending_attachments: Vec<PendingAttachmentRow> = Vec::with_capacity(attachment_ids.len());
+        for attachment_id in &attachment_ids {
+            let row: Option<PendingAttachmentRow> = db::query!(
+                "SELECT id, original_filename, file_size, mime_type
+                 FROM submission_discussion_files
+                 WHERE id = {attachment_id} AND workspace_id = {workspace_id} AND asset_id = {asset_id}
+                   AND submission_id = {submission_id} AND uploaded_by_user_id = {auth.id}
+                   AND message_id IS NULL
+                 LIMIT 1"
+            )
+            .select_one_as::<PendingAttachmentRow>()
+            .await
+            .map_err(|_| AppError::DiscussionUnavailable)?;
+            let Some(row) = row else {
+                return Err(AppError::DiscussionInvalidAttachments);
+            };
+            pending_attachments.push(row);
+        }
+        let attachment_dtos: Vec<DiscussionAttachmentDto> = pending_attachments
+            .iter()
+            .map(|row| DiscussionAttachmentDto {
+                id: row.id,
+                name: row.original_filename.clone(),
+                size: row.file_size,
+                mime_type: row.mime_type.clone(),
+            })
+            .collect();
+        let metadata_json = if attachment_dtos.is_empty() {
+            json!({})
+        } else {
+            json!({ "attachments": attachment_dtos })
+        };
+        let metadata_text = metadata_json.to_string();
         let message_id = laravel::str::uuid7();
         let outcome: Result<Result<MessageRow, AppError>, laravel::Error> = db::transaction(async |_| {
+            for file in &pending_attachments {
+                let file_id = file.id;
+                let locked: Option<Uuid> = db::query!(
+                    "SELECT id FROM submission_discussion_files
+                     WHERE id = {file_id} AND workspace_id = {workspace_id} AND asset_id = {asset_id}
+                       AND submission_id = {submission_id} AND uploaded_by_user_id = {auth.id}
+                       AND message_id IS NULL
+                     FOR UPDATE"
+                )
+                .select_one_as::<Uuid>()
+                .await?;
+                if locked.is_none() {
+                    return Ok(Err(AppError::DiscussionInvalidAttachments));
+                }
+            }
             let inserted = db::query!(
                 "INSERT INTO submission_discussion_messages
                  (id, workspace_id, asset_id, submission_id, author_user_id, author_name, role_label, kind,
@@ -640,6 +876,19 @@ pub async fn perform_action(
             .await;
             if inserted.is_err() {
                 return Ok(Err(AppError::DiscussionFailed));
+            }
+            for file in &pending_attachments {
+                let file_id = file.id;
+                let linked: Option<Uuid> = db::query!(
+                    "UPDATE submission_discussion_files SET message_id = {message_id}
+                     WHERE id = {file_id} AND message_id IS NULL
+                     RETURNING id"
+                )
+                .update_returning_as::<Uuid>()
+                .await?;
+                if linked.is_none() {
+                    return Ok(Err(AppError::DiscussionInvalidAttachments));
+                }
             }
             let updated: Option<Uuid> = db::query!(
                 "UPDATE submissions SET updated_at = {now_ts}
@@ -659,7 +908,7 @@ pub async fn perform_action(
                 kind: "message".to_owned(),
                 body: body.clone(),
                 mentions: mentions_json.to_string(),
-                metadata: metadata_json.to_string(),
+                metadata: metadata_text.clone(),
                 created_at: now_ts,
             }))
         })

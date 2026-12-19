@@ -1,19 +1,23 @@
 use laravel::auth::Authenticated;
 use laravel::axum::body::Bytes;
+use laravel::http::Created;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
+use laravel::validation::Valid;
 
 use crate::auth::{PERM_APPROVE, PERM_RESPONSES, Principal};
 use crate::dto::clarifications::StaffClarificationDto;
 use crate::dto::discussion::{
-    AccessListDto, AccessListQuery, DiscussionActionRequest, DiscussionMentionDto, DiscussionThreadDto,
-    IssueDiscussionLinkRequest, WhatsAppIntentRequest,
+    AccessListDto, AccessListQuery, DiscussionActionRequest, DiscussionAttachmentDto, DiscussionMentionDto,
+    DiscussionThreadDto, IssueDiscussionLinkRequest, WhatsAppIntentRequest,
 };
 use crate::dto::pages::{
     ResponseAbilitiesDto, ResponsesPageQuery, ReviewActionRequest, SubmissionDto, SubmissionListDto,
     SubmissionListQuery,
 };
+use crate::http::handlers::api::discussion::DiscussionUploadForm;
 use crate::http::handlers::clarification_support::clarification_file_response;
+use crate::http::handlers::discussion_support::discussion_file_response;
 use crate::http::handlers::master_data_support::decode_json;
 use crate::services::clarifications as clarification_service;
 use crate::services::discussion as discussion_service;
@@ -146,6 +150,32 @@ pub async fn store_clarification(
     Ok(Redirect::to(format!(
         "/responses?page={asset_id}&submission={submission_id}"
     )))
+}
+
+pub async fn discussion_upload(
+    Authenticated(principal): Authenticated<Principal>,
+    Params((asset, submission)): Params<(String, String)>,
+    Valid(form): Valid<DiscussionUploadForm>,
+) -> laravel::Result<Created<DiscussionAttachmentDto>> {
+    let asset_id = parse_uuid(&asset)?;
+    let submission_id = parse_uuid(&submission)?;
+    let Some(file) = form.file else {
+        return Err(crate::support::AppError::ClarificationInvalidFile.into());
+    };
+    let auth = principal.auth_user();
+    let created = discussion_service::upload_attachment(&auth, asset_id, submission_id, file).await?;
+    Ok(Created(created))
+}
+
+pub async fn discussion_attachment(
+    Authenticated(principal): Authenticated<Principal>,
+    Params((asset, submission, file)): Params<(String, String, String)>,
+) -> laravel::Result<Response> {
+    let asset_id = parse_uuid(&asset)?;
+    let submission_id = parse_uuid(&submission)?;
+    let auth = principal.auth_user();
+    let (file, bytes) = discussion_service::download_staff_attachment(&auth, asset_id, submission_id, &file).await?;
+    Ok(discussion_file_response(&file, bytes))
 }
 
 pub async fn discussion_action(

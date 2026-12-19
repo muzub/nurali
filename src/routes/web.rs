@@ -1,5 +1,5 @@
 use laravel::auth::{Authenticate, RedirectIfAuthenticated};
-use laravel::http::middleware::LimitBody;
+use laravel::http::middleware::{LimitBody, LimitUploads};
 use laravel::prelude::*;
 
 use crate::http::handlers::{
@@ -8,6 +8,7 @@ use crate::http::handlers::{
     public_microsites, public_pages, recycle_bin, reports, responses, roles, settings, shared_reports_public,
     visitor_auth,
 };
+use crate::services::discussion as discussion_service;
 
 pub fn routes(route: &mut Router) {
     route.redirect("/", "/projects");
@@ -125,6 +126,18 @@ pub fn routes(route: &mut Router) {
         route.post(
             "/responses/{asset}/{submission}/discussion/actions",
             responses::discussion_action,
+        );
+        route
+            .post(
+                "/responses/{asset}/{submission}/discussion/attachments",
+                responses::discussion_upload,
+            )
+            .middleware(LimitUploads::bytes(
+                discussion_service::DISCUSSION_ATTACHMENT_REQUEST_LIMIT_BYTES,
+            ));
+        route.get(
+            "/responses/{asset}/{submission}/discussion/attachments/{file}",
+            responses::discussion_attachment,
         );
         route.post(
             "/responses/{asset}/{submission}/discussion/read",

@@ -12,6 +12,7 @@ use crate::http::handlers::api::{
     sample_data, submission_actions, submissions, tickets, workspace_settings, workspace_users,
 };
 use crate::services::clarifications as clarification_service;
+use crate::services::discussion as discussion_service;
 
 pub fn routes(route: &mut Router) {
     route.get("/version", async || Json(json!({ "laravel": laravel::VERSION })));
@@ -176,6 +177,18 @@ pub fn routes(route: &mut Router) {
             "/assets/{asset}/submissions/{submission}/discussion/actions",
             discussion::action,
         );
+        route
+            .post(
+                "/assets/{asset}/submissions/{submission}/discussion/attachments",
+                discussion::upload_attachment,
+            )
+            .middleware(LimitUploads::bytes(
+                discussion_service::DISCUSSION_ATTACHMENT_REQUEST_LIMIT_BYTES,
+            ));
+        route.get(
+            "/assets/{asset}/submissions/{submission}/discussion/attachments/{file}",
+            discussion::download_attachment,
+        );
         route.post(
             "/assets/{asset}/submissions/{submission}/discussion/read",
             discussion::mark_read,
@@ -289,6 +302,7 @@ pub fn routes(route: &mut Router) {
     route.get("/public/discussion-access/context", discussion::public_context);
     route.get("/public/discussion-access/access", discussion::public_access);
     route.post("/public/discussion-access/actions", discussion::public_action);
+    route.get("/public/discussion-access/files/{file}", discussion::public_file);
     route.post("/public/discussion-access/logout", discussion::public_logout);
     route.get("/public/actions", submission_actions::preview_missing);
     route.get("/public/actions/{token}", submission_actions::preview);

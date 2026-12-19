@@ -1,20 +1,60 @@
 use laravel::auth::Authenticated;
 use laravel::axum::body::Bytes;
 use laravel::cookie::{Cookie, SameSite};
-use laravel::http::{HeaderMap, Response};
+use laravel::http::{Created, HeaderMap, Response, UploadedFile};
 use laravel::prelude::*;
 use laravel::time::ToSpan;
+use laravel::validation::Valid;
 
 use crate::auth::Principal;
 use crate::dto::discussion::{
-    AccessListDto, AccessListQuery, DiscussionActionRequest, DiscussionActionResultDto, DiscussionThreadDto,
-    DiscussionThreadQuery, IssueDiscussionLinkRequest, IssuedDiscussionLinkDto, MarkReadResponseDto,
-    PublicDiscussionExchangeRequest, WhatsAppIntentRequest, WhatsAppIntentResponseDto,
+    AccessListDto, AccessListQuery, DiscussionActionRequest, DiscussionActionResultDto, DiscussionAttachmentDto,
+    DiscussionThreadDto, DiscussionThreadQuery, IssueDiscussionLinkRequest, IssuedDiscussionLinkDto,
+    MarkReadResponseDto, PublicDiscussionExchangeRequest, WhatsAppIntentRequest, WhatsAppIntentResponseDto,
 };
+use crate::http::handlers::discussion_support::discussion_file_response;
 use crate::services::discussion as discussion_service;
 use crate::services::discussion_access as discussion_access_service;
 use crate::services::discussion_links as discussion_links_service;
 use crate::support::{AppError, ClientIp, parse_uuid};
+
+#[laravel::input]
+#[validate(anyone)]
+pub struct DiscussionUploadForm {
+    pub file: Option<UploadedFile>,
+}
+
+pub async fn upload_attachment(
+    Authenticated(principal): Authenticated<Principal>,
+    Params((asset, submission)): Params<(String, String)>,
+    Valid(form): Valid<DiscussionUploadForm>,
+) -> laravel::Result<Created<DiscussionAttachmentDto>> {
+    let asset_id = parse_uuid(&asset)?;
+    let submission_id = parse_uuid(&submission)?;
+    let Some(file) = form.file else {
+        return Err(AppError::ClarificationInvalidFile.into());
+    };
+    let auth = principal.auth_user();
+    let created = discussion_service::upload_attachment(&auth, asset_id, submission_id, file).await?;
+    Ok(Created(created))
+}
+
+pub async fn download_attachment(
+    Authenticated(principal): Authenticated<Principal>,
+    Params((asset, submission, file)): Params<(String, String, String)>,
+) -> laravel::Result<Response> {
+    let asset_id = parse_uuid(&asset)?;
+    let submission_id = parse_uuid(&submission)?;
+    let auth = principal.auth_user();
+    let (file, bytes) = discussion_service::download_staff_attachment(&auth, asset_id, submission_id, &file).await?;
+    Ok(discussion_file_response(&file, bytes))
+}
+
+pub async fn public_file(headers: HeaderMap, Params(file): Params<String>) -> laravel::Result<Response> {
+    let cookie = session_cookie_from_headers(&headers);
+    let (attachment, bytes) = discussion_links_service::public_download_attachment(cookie.as_deref(), &file).await?;
+    Ok(discussion_file_response(&attachment, bytes))
+}
 
 const MAX_BODY_BYTES: usize = 64 * 1024;
 const NO_STORE: &str = "private, no-store";

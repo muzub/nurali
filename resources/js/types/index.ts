@@ -79,6 +79,7 @@ export type {
     AccessList,
     ClarificationFile,
     ClarificationTemplate,
+    DiscussionAttachment,
     DiscussionCapabilities,
     DiscussionMention,
     DiscussionMessage,

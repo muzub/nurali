@@ -1,12 +1,78 @@
 import { router, usePage } from '@inertiajs/react';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 
-import { formatDateTime } from '../../lib/format';
-import type { DiscussionMention, DiscussionThread, SharedPageProps, Submission } from '../../types';
+import { formatDateTime, formatFileSize } from '../../lib/format';
+import type {
+    DiscussionAttachment,
+    DiscussionMention,
+    DiscussionThread,
+    SharedPageProps,
+    Submission,
+} from '../../types';
 import Badge from '../ui/Badge';
 import Button from '../ui/Button';
 import { FieldShell, TextareaField, TextField } from '../ui/Field';
 import AccessListSheet from './AccessListSheet';
+
+const MAX_ATTACHMENTS = 5;
+const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+
+function readXsrfToken(): string | null {
+    if (typeof document === 'undefined') {
+        return null;
+    }
+    const entry = document.cookie
+        .split(';')
+        .map((part) => part.trim())
+        .find((part) => part.startsWith('XSRF-TOKEN='));
+    if (!entry) {
+        return null;
+    }
+    try {
+        return decodeURIComponent(entry.slice('XSRF-TOKEN='.length));
+    } catch {
+        return entry.slice('XSRF-TOKEN='.length);
+    }
+}
+
+async function uploadDiscussionAttachment(
+    assetId: string,
+    submissionId: string,
+    file: File,
+): Promise<DiscussionAttachment> {
+    const formData = new FormData();
+    formData.append('file', file);
+    const headers: Record<string, string> = {
+        Accept: 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
+    };
+    const xsrf = readXsrfToken();
+    if (xsrf) {
+        headers['X-XSRF-TOKEN'] = xsrf;
+    }
+    const response = await fetch(
+        `/responses/${encodeURIComponent(assetId)}/${encodeURIComponent(submissionId)}/discussion/attachments`,
+        {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers,
+            body: formData,
+        },
+    );
+    if (!response.ok) {
+        let message = 'Lampiran gagal diunggah.';
+        try {
+            const body = (await response.json()) as { message?: unknown };
+            if (typeof body.message === 'string' && body.message.trim() !== '') {
+                message = body.message.trim();
+            }
+        } catch {
+            // Keep the fallback message when the error body is not JSON.
+        }
+        throw new Error(message);
+    }
+    return (await response.json()) as DiscussionAttachment;
+}
 
 interface DiscussionPanelProps {
     assetId: string;
@@ -57,6 +123,9 @@ export default function DiscussionPanel({ assetId, submission, thread, mentionCa
     const [notifyEmails, setNotifyEmails] = useState(true);
     const [sending, setSending] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [attachments, setAttachments] = useState<DiscussionAttachment[]>([]);
+    const [uploading, setUploading] = useState(false);
+    const [attachmentError, setAttachmentError] = useState<string | null>(null);
     const actionIdRef = useRef(newActionId());
 
     const [waPhone, setWaPhone] = useState('');
@@ -124,9 +193,40 @@ export default function DiscussionPanel({ assetId, submission, thread, mentionCa
         }
     }
 
+    async function handleAttachmentChange(event: ChangeEvent<HTMLInputElement>) {
+        const files = Array.from(event.target.files ?? []);
+        event.target.value = '';
+        if (files.length === 0) {
+            return;
+        }
+        if (attachments.length + files.length > MAX_ATTACHMENTS) {
+            setAttachmentError(`Maksimal ${MAX_ATTACHMENTS} lampiran per pesan.`);
+            return;
+        }
+        setUploading(true);
+        setAttachmentError(null);
+        try {
+            for (const file of files) {
+                if (file.size > MAX_ATTACHMENT_BYTES) {
+                    throw new Error('Ukuran setiap lampiran maksimal 10 MB.');
+                }
+                const uploaded = await uploadDiscussionAttachment(assetId, submission.id, file);
+                setAttachments((current) => (current.length >= MAX_ATTACHMENTS ? current : [...current, uploaded]));
+            }
+        } catch (cause) {
+            setAttachmentError(cause instanceof Error ? cause.message : 'Lampiran gagal diunggah.');
+        } finally {
+            setUploading(false);
+        }
+    }
+
+    function removeAttachment(attachmentId: string) {
+        setAttachments((current) => current.filter((item) => item.id !== attachmentId));
+    }
+
     function handleSend(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        if (sending || !thread.capabilities.canSendMessage) {
+        if (sending || uploading || !thread.capabilities.canSendMessage) {
             return;
         }
         const trimmed = body.trim();
@@ -150,6 +250,7 @@ export default function DiscussionPanel({ assetId, submission, thread, mentionCa
                 client_action_id: actionIdRef.current,
                 mentions,
                 notify_emails: notifyEmails,
+                attachment_ids: attachments.map((item) => item.id),
             },
             {
                 preserveScroll: true,
@@ -157,6 +258,8 @@ export default function DiscussionPanel({ assetId, submission, thread, mentionCa
                     setBody('');
                     setTemplateId('');
                     setSelectedMentions([]);
+                    setAttachments([]);
+                    setAttachmentError(null);
                     setError(null);
                     actionIdRef.current = newActionId();
                 },
@@ -291,6 +394,21 @@ export default function DiscussionPanel({ assetId, submission, thread, mentionCa
                                     <p className="text-sm leading-relaxed break-words whitespace-pre-wrap text-ink">
                                         {message.body}
                                     </p>
+                                    {message.attachments && message.attachments.length > 0 ? (
+                                        <ul className="flex flex-wrap gap-1.5">
+                                            {message.attachments.map((attachment) => (
+                                                <li key={attachment.id}>
+                                                    <a
+                                                        href={`/responses/${assetId}/${submission.id}/discussion/attachments/${attachment.id}`}
+                                                        className="btn btn-secondary btn-sm"
+                                                        download={attachment.name}
+                                                    >
+                                                        {attachment.name} ({formatFileSize(attachment.size)})
+                                                    </a>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    ) : null}
                                     {message.mentions && message.mentions.length > 0 ? (
                                         <div className="flex flex-wrap gap-1.5">
                                             {message.mentions.map((mention, index) => (
@@ -480,6 +598,51 @@ export default function DiscussionPanel({ assetId, submission, thread, mentionCa
                             </fieldset>
                         ) : null}
 
+                        <div className="flex flex-col gap-2">
+                            <FieldShell
+                                id={`discussion-attachments-${submission.id}`}
+                                label="Lampiran (opsional)"
+                                hint="Maksimal 5 lampiran per pesan, 10 MB per file (gambar, PDF, atau teks)."
+                                error={attachmentError ?? undefined}
+                            >
+                                <input
+                                    id={`discussion-attachments-${submission.id}`}
+                                    type="file"
+                                    multiple
+                                    accept="image/png,image/jpeg,image/webp,image/gif,application/pdf,text/plain"
+                                    onChange={(event) => void handleAttachmentChange(event)}
+                                    disabled={sending || uploading || attachments.length >= MAX_ATTACHMENTS}
+                                    aria-invalid={attachmentError ? true : undefined}
+                                    className="input-field h-11 py-2 text-xs"
+                                />
+                            </FieldShell>
+                            {uploading ? (
+                                <p role="status" className="text-xs text-muted">
+                                    Mengunggah lampiran…
+                                </p>
+                            ) : null}
+                            {attachments.length > 0 ? (
+                                <ul className="flex flex-wrap gap-1.5">
+                                    {attachments.map((attachment) => (
+                                        <li key={attachment.id} className="flex items-center gap-1.5 chip">
+                                            <span>
+                                                {attachment.name} ({formatFileSize(attachment.size)})
+                                            </span>
+                                            <button
+                                                type="button"
+                                                onClick={() => removeAttachment(attachment.id)}
+                                                disabled={sending}
+                                                aria-label={`Hapus lampiran ${attachment.name}`}
+                                                className="text-xs font-semibold text-muted hover:text-ink disabled:opacity-50"
+                                            >
+                                                Hapus
+                                            </button>
+                                        </li>
+                                    ))}
+                                </ul>
+                            ) : null}
+                        </div>
+
                         <label className="flex cursor-pointer items-start gap-2.5 text-sm leading-relaxed text-ink">
                             <input
                                 type="checkbox"
@@ -492,7 +655,7 @@ export default function DiscussionPanel({ assetId, submission, thread, mentionCa
                         </label>
 
                         <div>
-                            <Button type="submit" disabled={sending}>
+                            <Button type="submit" disabled={sending || uploading}>
                                 {sending ? 'Mengirim…' : 'Kirim pesan'}
                             </Button>
                         </div>

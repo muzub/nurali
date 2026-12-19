@@ -15,6 +15,15 @@ pub struct DiscussionMentionDto {
     pub name: String,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct DiscussionAttachmentDto {
+    pub id: Uuid,
+    pub name: String,
+    pub size: i64,
+    pub mime_type: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct DiscussionMessageDto {
@@ -28,6 +37,8 @@ pub struct DiscussionMessageDto {
     pub body: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mentions: Option<Vec<DiscussionMentionDto>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub attachments: Option<Vec<DiscussionAttachmentDto>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub metadata: Option<Value>,
     pub created_at: Timestamp,
@@ -69,6 +80,8 @@ pub struct DiscussionActionRequest {
     pub client_action_id: Option<String>,
     pub mentions: Option<Vec<DiscussionMentionDto>>,
     pub notify_emails: Option<bool>,
+    #[serde(default)]
+    pub attachment_ids: Option<Vec<Uuid>>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize, PartialEq, Eq)]

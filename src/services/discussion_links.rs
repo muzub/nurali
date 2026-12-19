@@ -9,10 +9,11 @@ use sha2::{Digest, Sha256};
 
 use crate::auth::{AuthUser, PERM_APPROVE, PERM_RESPONSES, PERM_SENSITIVE};
 use crate::dto::discussion::{
-    AccessListDto, DiscussionActionRequest, DiscussionActionResultDto, DiscussionCapabilitiesDto, DiscussionMentionDto,
-    DiscussionMessageDto, IssueDiscussionLinkRequest, IssuedDiscussionLinkDto, PublicDiscussionAnswerDto,
-    PublicDiscussionContextDto, PublicDiscussionExchangeRequest, PublicDiscussionExchangeResponseDto,
-    PublicDiscussionLogoutResponseDto, PublicDiscussionPageDto, PublicDiscussionResponseDto, PublicDiscussionViewerDto,
+    AccessListDto, DiscussionActionRequest, DiscussionActionResultDto, DiscussionAttachmentDto,
+    DiscussionCapabilitiesDto, DiscussionMentionDto, DiscussionMessageDto, IssueDiscussionLinkRequest,
+    IssuedDiscussionLinkDto, PublicDiscussionAnswerDto, PublicDiscussionContextDto, PublicDiscussionExchangeRequest,
+    PublicDiscussionExchangeResponseDto, PublicDiscussionLogoutResponseDto, PublicDiscussionPageDto,
+    PublicDiscussionResponseDto, PublicDiscussionViewerDto,
 };
 use crate::dto::message_templates::TemplateDto;
 use crate::dto::notifications::EnqueueEmailInput;
@@ -871,6 +872,20 @@ pub async fn public_access_list(cookie_value: Option<&str>) -> Result<AccessList
     .await
 }
 
+pub async fn public_download_attachment(
+    cookie_value: Option<&str>,
+    file_id_raw: &str,
+) -> Result<(discussion::DiscussionFileRow, Vec<u8>), AppError> {
+    let session = resolve_session(cookie_value).await?;
+    discussion::load_attachment_for_scope(
+        session.policy.workspace_id,
+        session.token.asset_id,
+        session.token.submission_id,
+        file_id_raw,
+    )
+    .await
+}
+
 pub async fn public_context(cookie_value: Option<&str>) -> Result<PublicDiscussionContextDto, AppError> {
     let session = resolve_session(cookie_value).await?;
     let workspace_id = session.policy.workspace_id;
@@ -951,6 +966,13 @@ pub async fn public_action(
             field: "status".to_owned(),
             message: "Status changes are not supported in discussion actions.".to_owned(),
         });
+    }
+    if input
+        .attachment_ids
+        .as_ref()
+        .is_some_and(|attachment_ids| !attachment_ids.is_empty())
+    {
+        return Err(AppError::DiscussionInvalidAttachments);
     }
     let mentions: Vec<DiscussionMentionDto> =
         discussion::sanitize_mentions(input.mentions.as_deref().unwrap_or_default());
@@ -1108,6 +1130,12 @@ fn message_row_to_dto(row: MessageRow) -> Result<DiscussionMessageDto, AppError>
     } else {
         Some(row.kind)
     };
+    let attachments = metadata
+        .as_ref()
+        .and_then(|value| value.get("attachments"))
+        .cloned()
+        .and_then(|value| serde_json::from_value::<Vec<DiscussionAttachmentDto>>(value).ok())
+        .filter(|items| !items.is_empty());
     Ok(DiscussionMessageDto {
         id: row.id,
         submission_id: row.submission_id,
@@ -1116,6 +1144,7 @@ fn message_row_to_dto(row: MessageRow) -> Result<DiscussionMessageDto, AppError>
         kind,
         body: row.body,
         mentions,
+        attachments,
         metadata,
         created_at: row.created_at,
     })

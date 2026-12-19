@@ -398,6 +398,12 @@ pub enum AppError {
     #[error("Discussion operation failed")]
     #[status(500)]
     DiscussionFailed,
+    #[error("Invalid discussion attachments")]
+    #[status(422)]
+    DiscussionInvalidAttachments,
+    #[error("Discussion attachment not found")]
+    #[status(404)]
+    DiscussionAttachmentNotFound,
     #[error("Invalid discussion link")]
     #[status(401)]
     LinkInvalid,
@@ -737,6 +743,8 @@ impl AppError {
             Self::InvalidCursor => "INVALID_CURSOR",
             Self::DiscussionUnavailable => "DISCUSSION_UNAVAILABLE",
             Self::DiscussionFailed => "DISCUSSION_FAILED",
+            Self::DiscussionInvalidAttachments => "INVALID_ATTACHMENTS",
+            Self::DiscussionAttachmentNotFound => "NOT_FOUND",
             Self::LinkInvalid => "LINK_INVALID",
             Self::CsrfError => "CSRF_ERROR",
             Self::RejectionBasisRequired => "REJECTION_BASIS_REQUIRED",
@@ -895,6 +903,12 @@ pub fn web_validation(error: AppError) -> laravel::Error {
             .into(),
         AppError::DiscussionFailed => InvalidInput::new()
             .with("general", "Discussion operation failed.")
+            .into(),
+        AppError::DiscussionInvalidAttachments => InvalidInput::new()
+            .with("attachment_ids", "Invalid discussion attachments.")
+            .into(),
+        AppError::DiscussionAttachmentNotFound => InvalidInput::new()
+            .with("general", "Discussion attachment not found.")
             .into(),
         AppError::LinkInvalid => InvalidInput::new().with("general", "Invalid discussion link.").into(),
         AppError::CsrfError => InvalidInput::new().with("general", "Invalid CSRF token.").into(),
