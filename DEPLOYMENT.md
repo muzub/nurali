@@ -85,6 +85,7 @@ Perilaku container `app`:
 - Perintah one-off (`./nuralink key:generate --show`, `./nuralink migrate:status`, `./nuralink db:seed --force`, `./nuralink queue:work`) tidak memicu migrasi otomatis; perintah tersebut dieksekusi apa adanya.
 - `stop_grace_period: 30s` di Compose memberi ruang bagi graceful shutdown (`SERVER_SHUTDOWN_TIMEOUT=20`) sebelum SIGKILL.
 - Service `worker` (`image: nuralink:latest`, command `./nuralink queue:work --sleep=3`, healthcheck image dinonaktifkan karena tidak melayani HTTP) memproses antrean database (mis. email reset password lewat `mail::queue` dengan `MAIL_MAILER=resend`/`log` dan `QUEUE_CONNECTION=database`). Ia berbagi volume `nuralink_uploads` dan environment yang sama dengan `app`, serta restart otomatis; jalankan `docker compose --env-file .env.production up -d --build` agar image `nuralink:latest` sudah terbangun sebelum worker start. Untuk mengirim email nyata isi `MAIL_MAILER=resend` dan `RESEND_API_KEY=...` di `.env.production`.
+- Service `scheduler` (`image: nuralink:latest`, command `./nuralink schedule:work`, healthcheck nonaktif) menjalankan tugas berkala dari `src/console/mod.rs` (mis. `tickets:sla-alerts` tiap 5 menit untuk eskalasi SLA). Ia memakai environment dan volume yang sama dengan `app`/`worker` dan dibuat otomatis oleh `docker compose up -d --build`; cek log dengan `docker compose --env-file .env.production logs -f scheduler`.
 - Database tidak punya port publik. `app` di-bind ke `127.0.0.1:8000` (hanya bisa diakses reverse proxy di host yang sama); sesuaikan `ports` di `docker-compose.yml` hanya bila Anda memang mengeksposnya lewat firewall.
 
 Perintah operasional umum:
@@ -93,6 +94,7 @@ Perintah operasional umum:
 docker compose --env-file .env.production ps
 docker compose --env-file .env.production logs -f app
 docker compose --env-file .env.production logs -f worker
+docker compose --env-file .env.production logs -f scheduler
 docker compose --env-file .env.production logs -f db
 docker compose --env-file .env.production exec app ./nuralink migrate:status
 docker compose --env-file .env.production run --rm app ./nuralink route:list
