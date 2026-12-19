@@ -64,7 +64,7 @@ USER app
 EXPOSE 8000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-    CMD curl -fsS http://127.0.0.1:8000/up >/dev/null || exit 1
+    CMD h="${APP_URL#*://}"; h="${h%%/*}"; curl -fsS -H "Host: ${h:-localhost}" http://127.0.0.1:8000/up >/dev/null || exit 1
 
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
 CMD ["./nuralink"]
