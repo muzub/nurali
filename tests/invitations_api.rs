@@ -922,3 +922,90 @@ async fn invitation_create_and_resend_enqueue_activation_emails(app: Application
 
     Ok(())
 }
+
+#[laravel::test]
+async fn invitation_email_uses_custom_workspace_invitation_template(app: Application) -> laravel::Result<()> {
+    seed_demo(&app).await;
+    app.travel_to("2026-06-01T00:00:00Z".parse::<Timestamp>().expect("timestamp"));
+    let workspace_id = demo_id(DEMO_WORKSPACE_ID);
+
+    let current = app
+        .get("/api/v1/workspace/message-templates")
+        .token(DEMO_API_TOKEN)
+        .await;
+    current.assert_ok();
+    let body = current.json();
+    let revision = body["revision"].as_i64().expect("revision");
+    let mut templates = body["templates"].as_array().expect("templates").clone();
+    let invitation = templates
+        .iter_mut()
+        .find(|template| template["group"] == "invitation")
+        .expect("stock invitation template");
+    assert_eq!(invitation["id"], "invitation");
+    invitation["subject"] = json!("Undangan khusus {{workspace_name}}");
+    invitation["body"] = json!(
+        "Halo {{inviter_name}}, gabung {{workspace_name}} sebagai {{role_name}} lewat {{invite_url}} sebelum {{expires_at}}."
+    );
+    let saved = app
+        .put("/api/v1/workspace/message-templates")
+        .token(DEMO_API_TOKEN)
+        .json(json!({ "revision": revision, "templates": templates }))
+        .await;
+    saved.assert_ok().assert_json_path("revision", revision + 1);
+
+    let created = create_invitation_api(
+        &app,
+        DEMO_API_TOKEN,
+        json!({ "email": "template-invitee@example.test", "role_id": "content_editor" }),
+    )
+    .await;
+    let token = created["token"].as_str().expect("token").to_owned();
+    let invitation_id = created["invitation"]["id"].as_str().expect("id").to_owned();
+    let rows = invitation_outbox_rows(workspace_id).await?;
+    let first = rows.last().expect("invitation email");
+    assert_eq!(first.subject, "Undangan khusus PSB FEB UI");
+    assert!(first.body_text.contains("Admin Nuralink"), "body={}", first.body_text);
+    assert!(first.body_text.contains("Content Editor"), "body={}", first.body_text);
+    assert!(first.body_text.contains("PSB FEB UI"), "body={}", first.body_text);
+    assert!(
+        first.body_text.contains(&format!("/activate/{token}")),
+        "body={}",
+        first.body_text
+    );
+    assert!(
+        first.body_text.contains("2026-06-02 00:00:00 UTC"),
+        "body={}",
+        first.body_text
+    );
+    assert!(
+        first.body_text.contains("Jangan bagikan tautan pribadi ini"),
+        "body={}",
+        first.body_text
+    );
+
+    let resent = app
+        .post(format!("/api/v1/workspace/invitations/{invitation_id}/resend"))
+        .token(DEMO_API_TOKEN)
+        .await;
+    resent.assert_created();
+    let new_token = resent.json()["token"].as_str().expect("token").to_owned();
+    let rows = invitation_outbox_rows(workspace_id).await?;
+    let second = rows.last().expect("reminder email");
+    assert!(
+        second.subject.starts_with("Pengingat undangan khusus PSB FEB UI"),
+        "subject={}",
+        second.subject
+    );
+    assert!(
+        second.body_text.contains(&format!("/activate/{new_token}")),
+        "body={}",
+        second.body_text
+    );
+    assert!(
+        !second.body_text.contains(&format!("/activate/{token}")),
+        "body={}",
+        second.body_text
+    );
+
+    Ok(())
+}

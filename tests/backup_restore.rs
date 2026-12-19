@@ -404,7 +404,7 @@ async fn export_returns_downloadable_archive_without_secrets_and_records_audit(
     assert_eq!(counts["submissions"], 1);
     assert_eq!(counts["document_templates"], 1);
     assert_eq!(counts["features"], 1);
-    assert_eq!(counts["message_templates"], 13);
+    assert_eq!(counts["message_templates"], 14);
     assert_eq!(counts.as_object().expect("counts object").len(), 8);
 
     let data = archive["data"].as_object().expect("data object");
@@ -463,7 +463,7 @@ async fn export_returns_downloadable_archive_without_secrets_and_records_audit(
             .as_array()
             .expect("templates")
             .len(),
-        13
+        message_templates::stock_templates().len()
     );
     assert_eq!(data["document_settings"]["default_city"], "Bandung");
     assert_eq!(data["features"][0]["feature_key"], "pages");
@@ -540,7 +540,7 @@ async fn preview_validates_archive_and_computes_counts_from_data(app: Applicatio
         .await
         .assert_ok()
         .assert_json_path("summary.counts.projects", 4)
-        .assert_json_path("summary.counts.message_templates", 13);
+        .assert_json_path("summary.counts.message_templates", 14);
 
     let mut bad_version = archive.clone();
     bad_version["schema_version"] = json!(2);
@@ -1072,7 +1072,7 @@ async fn restore_roundtrip_replaces_content_and_preserves_other_domains(app: App
         .await
         .assert_ok()
         .assert_json_path("revision", 1)
-        .assert_json_count_at("templates", 13);
+        .assert_json_count_at("templates", 14);
     app.get("/api/v1/workspace/document-settings")
         .token(DEMO_API_TOKEN)
         .await

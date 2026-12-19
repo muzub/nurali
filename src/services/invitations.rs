@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use laravel::db;
 use laravel::hash;
 use laravel::str::Uuid;
@@ -9,6 +11,7 @@ use crate::dto::invitations::{
     AcceptInvitationRequest, AcceptInvitationResponse, CreateInvitationRequest, CreateInvitationResponse,
     InvitationAbilitiesDto, InvitationDto, InvitationListDto, PublicInvitationDto,
 };
+use crate::dto::message_templates::TemplateDto;
 use crate::dto::notifications::EnqueueEmailInput;
 use crate::services::workspace_users::{DEFAULT_USER_COLOR, can_assign_role, find_role_permissions};
 use crate::services::{audit, message_templates, notifications};
@@ -103,11 +106,43 @@ async fn enqueue_invitation_email(auth: &AuthUser, invitation: &InvitationDto, t
     };
     let activation_url = notifications::absolute_app_url(&format!("/activate/{}", token.trim()));
     let expires_at = invitation.expires_at.format("%Y-%m-%d %H:%M:%S UTC");
-    let subject_prefix = if resent { "Pengingat undangan" } else { "Undangan" };
-    let subject = notifications::sanitize_subject(&format!("{subject_prefix} bergabung dengan {workspace_name}"));
-    let body_text = format!(
-        "Halo,\n\n{inviter} mengundang Anda bergabung dengan workspace {workspace_name} sebagai {role_name}.\n\nAktifkan akun Anda melalui tautan berikut:\n{activation_url}\n\nUndangan berlaku sampai {expires_at}.\n\nJika Anda tidak merasa diundang, abaikan email ini."
-    );
+    let templates = message_templates::templates_for_workspace(auth.workspace_id).await;
+    let template = templates
+        .into_iter()
+        .find(|template| template.group == "invitation" || template.id == "invitation")
+        .or_else(|| {
+            message_templates::stock_templates()
+                .into_iter()
+                .find(|template| template.group == "invitation")
+        })
+        .unwrap_or(TemplateDto {
+            id: "invitation".to_owned(),
+            group: "invitation".to_owned(),
+            name: "Undangan workspace".to_owned(),
+            subject: "Undangan bergabung dengan {{workspace_name}}".to_owned(),
+            body: "Halo,\n\n{{inviter_name}} mengundang Anda bergabung dengan workspace {{workspace_name}} sebagai {{role_name}}.\n\nAktifkan akun Anda melalui tautan berikut:\n{{invite_url}}\n\nUndangan berlaku sampai {{expires_at}}.\n\nJika Anda tidak merasa diundang, abaikan email ini.".to_owned(),
+        });
+    let mut values = BTreeMap::new();
+    values.insert("workspace_name".to_owned(), workspace_name.to_owned());
+    values.insert("inviter_name".to_owned(), inviter.to_owned());
+    values.insert("role_name".to_owned(), role_name.to_owned());
+    values.insert("invite_url".to_owned(), activation_url.clone());
+    values.insert("expires_at".to_owned(), expires_at.clone());
+    let mut rendered_subject = message_templates::render_subject(&template.subject, &values);
+    if resent {
+        if let Some(rest) = rendered_subject.strip_prefix("Undangan") {
+            rendered_subject = format!("Pengingat undangan{rest}");
+        } else if !rendered_subject.to_ascii_lowercase().starts_with("pengingat") {
+            rendered_subject = format!("Pengingat undangan: {rendered_subject}");
+        }
+    }
+    let subject = notifications::sanitize_subject(&rendered_subject);
+    let mut body_text = message_templates::render_body(&template.id, &template.body, &values);
+    if body_text.trim().is_empty() {
+        body_text = format!(
+            "Halo,\n\n{inviter} mengundang Anda bergabung dengan workspace {workspace_name} sebagai {role_name}.\n\nAktifkan akun Anda melalui tautan berikut:\n{activation_url}\n\nUndangan berlaku sampai {expires_at}.\n\nJika Anda tidak merasa diundang, abaikan email ini."
+        );
+    }
     let input = EnqueueEmailInput {
         recipient,
         subject,

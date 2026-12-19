@@ -165,6 +165,19 @@ const EXPECTED_GROUPS: &[ExpectedGroup] = &[
         ],
         &["receipt_number", "reply_text", "response_url"],
     ),
+    (
+        "invitation",
+        "email",
+        false,
+        &[
+            "workspace_name",
+            "inviter_name",
+            "role_name",
+            "invite_url",
+            "expires_at",
+        ],
+        &["invite_url", "expires_at"],
+    ),
 ];
 
 fn token(name: &str) -> String {
@@ -241,7 +254,7 @@ fn stock_json() -> serde_json::Value {
 #[laravel::test]
 async fn catalog_exposes_documented_groups_variables_and_required(_app: Application) {
     let groups = message_templates::catalog();
-    assert_eq!(groups.len(), 13);
+    assert_eq!(groups.len(), 14);
     assert_eq!(groups.iter().filter(|group| group.selectable).count(), 3);
 
     for (index, (id, channel, selectable, variables, required)) in EXPECTED_GROUPS.iter().enumerate() {
@@ -267,7 +280,7 @@ async fn catalog_exposes_documented_groups_variables_and_required(_app: Applicat
 async fn stock_templates_cover_every_group_and_validate(_app: Application) {
     let catalog = message_templates::catalog();
     let stock = message_templates::stock_templates();
-    assert_eq!(stock.len(), 13);
+    assert_eq!(stock.len(), 14);
     assert_eq!(stock.len(), catalog.len());
 
     for group in &catalog {
@@ -301,7 +314,7 @@ async fn validate_document_accepts_selectable_custom_templates_and_empty_selecta
         .filter(|template| !catalog_group(&template.group).selectable)
         .cloned()
         .collect();
-    assert_eq!(non_selectable_only.len(), 10);
+    assert_eq!(non_selectable_only.len(), 11);
     assert!(message_templates::validate_document(&non_selectable_only).is_ok());
 
     let mut multiple = non_selectable_only;
@@ -322,11 +335,12 @@ async fn validate_document_accepts_selectable_custom_templates_and_empty_selecta
 
 #[laravel::test]
 async fn validate_document_rejects_more_than_100_templates_fixture_002(_app: Application) {
-    let exactly_100 = document_with_extra_selectable(87);
+    let stock_len = message_templates::stock_templates().len();
+    let exactly_100 = document_with_extra_selectable(100 - stock_len);
     assert_eq!(exactly_100.len(), 100);
     assert!(message_templates::validate_document(&exactly_100).is_ok());
 
-    let over_limit = document_with_extra_selectable(88);
+    let over_limit = document_with_extra_selectable(101 - stock_len);
     assert_eq!(over_limit.len(), 101);
     let error = message_templates::validate_document(&over_limit).expect_err("101 templates rejected");
     assert!(matches!(error, AppError::InvalidRequest(_)));
@@ -821,8 +835,8 @@ async fn api_message_templates_require_bearer_token_and_serve_stock_with_no_stor
             .assert_ok()
             .assert_header_contains("cache-control", "no-store")
             .assert_json_path("revision", 0)
-            .assert_json_count_at("groups", 13)
-            .assert_json_count_at("templates", 13);
+            .assert_json_count_at("groups", 14)
+            .assert_json_count_at("templates", 14);
         let body = response.json();
         assert_eq!(body["groups"], expected_groups);
         assert_eq!(body["templates"], expected_templates);
@@ -893,8 +907,8 @@ async fn api_admin_saves_templates_atomically_and_rejects_stale_revision(app: Ap
         .assert_ok()
         .assert_header_contains("cache-control", "no-store")
         .assert_json_path("revision", 1)
-        .assert_json_count_at("groups", 13)
-        .assert_json_count_at("templates", 13);
+        .assert_json_count_at("groups", 14)
+        .assert_json_count_at("templates", 14);
     assert_eq!(
         saved.json()["groups"],
         serde_json::to_value(message_templates::catalog()).expect("catalog serializes")
@@ -986,7 +1000,7 @@ async fn api_save_accepts_and_loads_custom_selectable_template(app: Application)
         .await
         .assert_ok()
         .assert_json_path("revision", 1)
-        .assert_json_count_at("templates", 14)
+        .assert_json_count_at("templates", 15)
         .assert_json_fragment(json!({
             "id": "custom_wa_1",
             "group": "officer_whatsapp",
@@ -1002,7 +1016,7 @@ async fn api_save_accepts_and_loads_custom_selectable_template(app: Application)
     fetched
         .assert_ok()
         .assert_json_path("revision", 1)
-        .assert_json_count_at("templates", 14)
+        .assert_json_count_at("templates", 15)
         .assert_json_fragment(json!({ "id": "custom_wa_1", "name": "Custom WA" }));
 
     let loaded = message_templates::load(&admin)
@@ -1063,7 +1077,8 @@ async fn api_save_rejects_malformed_unknown_oversized_and_invalid_documents(app:
         .assert_bad_request()
         .assert_json_path("code", "INVALID_REQUEST");
 
-    let too_many = document_with_extra_selectable(88);
+    let stock_len = message_templates::stock_templates().len();
+    let too_many = document_with_extra_selectable(101 - stock_len);
     assert_eq!(too_many.len(), 101);
     app.put(path)
         .token(DEMO_API_TOKEN)
@@ -1162,8 +1177,8 @@ async fn api_revisions_are_isolated_per_workspace(app: Application) -> laravel::
     other_get
         .assert_ok()
         .assert_json_path("revision", 0)
-        .assert_json_count_at("groups", 13)
-        .assert_json_count_at("templates", 13)
+        .assert_json_count_at("groups", 14)
+        .assert_json_count_at("templates", 14)
         .assert_json_path("templates.0.name", "Balasan diskusi");
     assert_eq!(other_get.json()["templates"], stock_json());
 

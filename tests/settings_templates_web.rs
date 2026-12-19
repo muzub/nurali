@@ -1,4 +1,4 @@
-mod support;
+﻿mod support;
 
 use app::seeders::{DEMO_ADMIN_ID, DEMO_API_TOKEN, DEMO_EDITOR_ID, DEMO_WORKSPACE_ID};
 use app::services::message_templates;
@@ -55,8 +55,8 @@ async fn web_admin_templates_tab_renders_document_and_settings_tabs_carry_templa
         .equals("tab", "templates")
         .has("message_templates")
         .equals("message_templates.revision", 0)
-        .has_count("message_templates.groups", 13)
-        .has_count("message_templates.templates", 13)
+        .has_count("message_templates.groups", 14)
+        .has_count("message_templates.templates", 14)
         .equals("message_templates.groups.0.id", "discussion_reply")
         .equals("message_templates.groups.0.channel", "discussion")
         .equals("message_templates.groups.0.selectable", true)
@@ -89,8 +89,8 @@ async fn web_admin_templates_tab_renders_document_and_settings_tabs_carry_templa
             .component("Settings/Index")
             .equals("tab", expected_tab)
             .equals("message_templates.revision", 0)
-            .has_count("message_templates.groups", 13)
-            .has_count("message_templates.templates", 13);
+            .has_count("message_templates.groups", 14)
+            .has_count("message_templates.templates", 14);
     }
 
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
@@ -163,8 +163,8 @@ async fn web_users_only_member_can_view_templates_but_cannot_save(app: Applicati
         .component("Settings/Index")
         .equals("tab", "templates")
         .equals("message_templates.revision", 0)
-        .has_count("message_templates.groups", 13)
-        .has_count("message_templates.templates", 13)
+        .has_count("message_templates.groups", 14)
+        .has_count("message_templates.templates", 14)
         .equals("abilities.update_settings", false);
 
     app.put("/settings/message-templates")

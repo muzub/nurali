@@ -189,6 +189,20 @@ const GROUPS: &[GroupDefinition] = &[
         ],
         required: &["receipt_number", "reply_text", "response_url"],
     },
+    GroupDefinition {
+        id: "invitation",
+        label: "Undangan workspace",
+        channel: "email",
+        selectable: false,
+        variables: &[
+            "workspace_name",
+            "inviter_name",
+            "role_name",
+            "invite_url",
+            "expires_at",
+        ],
+        required: &["invite_url", "expires_at"],
+    },
 ];
 
 pub fn catalog() -> Vec<TemplateGroupDto> {
@@ -274,6 +288,10 @@ fn stock_content(group_id: &str) -> (&'static str, &'static str) {
         "clarification_replied" => (
             "Balasan klarifikasi diterima: {{form_title}} (#{{receipt_number}})",
             "Halo,\n\nBalasan klarifikasi dari {{respondent_name}} untuk {{form_title}} (#{{receipt_number}}) telah diterima dengan {{file_count}} berkas.\n\nBalasan:\n{{reply_text}}\n\nLihat di: {{response_url}}",
+        ),
+        "invitation" => (
+            "Undangan bergabung dengan {{workspace_name}}",
+            "Halo,\n\n{{inviter_name}} mengundang Anda bergabung dengan workspace {{workspace_name}} sebagai {{role_name}}.\n\nAktifkan akun Anda melalui tautan berikut:\n{{invite_url}}\n\nUndangan berlaku sampai {{expires_at}}.\n\nJika Anda tidak merasa diundang, abaikan email ini.",
         ),
         _ => ("", ""),
     }
@@ -464,7 +482,9 @@ pub fn render_body(template_id: &str, text: &str, values: &BTreeMap<String, Stri
     let mut rendered = render_template(text, values);
     match template_id {
         "respondent_whatsapp" => rendered.push_str(REPLY_FOOTER),
-        "discussion_link" | "discussion_message" | "draft_resume" => rendered.push_str(PERSONAL_LINK_FOOTER),
+        "discussion_link" | "discussion_message" | "draft_resume" | "invitation" => {
+            rendered.push_str(PERSONAL_LINK_FOOTER);
+        }
         _ => {}
     }
     rendered

@@ -61,7 +61,7 @@ fn render_body_appends_exact_footers_only_for_documented_template_ids() {
         "Hello World\n\nGunakan tautan resmi dari petugas untuk membalas."
     );
 
-    for id in ["discussion_link", "discussion_message", "draft_resume"] {
+    for id in ["discussion_link", "discussion_message", "draft_resume", "invitation"] {
         assert_eq!(
             message_templates::render_body(id, "Hello {{name}}", &body_values),
             "Hello World\n\nJangan bagikan tautan pribadi ini kepada orang lain.",
@@ -73,7 +73,7 @@ fn render_body_appends_exact_footers_only_for_documented_template_ids() {
     for group in message_templates::catalog() {
         if matches!(
             group.id.as_str(),
-            "respondent_whatsapp" | "discussion_link" | "discussion_message" | "draft_resume"
+            "respondent_whatsapp" | "discussion_link" | "discussion_message" | "draft_resume" | "invitation"
         ) {
             continue;
         }
