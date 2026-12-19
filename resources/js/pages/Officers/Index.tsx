@@ -6,13 +6,109 @@ import Button from '../../components/ui/Button';
 import { FieldShell } from '../../components/ui/Field';
 import WorkspaceLayout from '../../layouts/WorkspaceLayout';
 import { formatDateTime } from '../../lib/format';
-import type { OfficerKpi, OfficersIndexProps, ReviewAssignee } from '../../types';
+import type { OfficerKpi, OfficersIndexProps, OfficersKpiReport, ReviewAssignee } from '../../types';
 
 function formatMinutes(value: number | null | undefined): string {
     if (typeof value !== 'number' || Number.isNaN(value)) {
         return '—';
     }
     return `${Math.round(value * 10) / 10} mnt`;
+}
+
+const EMPTY_VALUE = '\u2014';
+
+function weightedResolutionHours(officers: OfficerKpi[]): number | null {
+    let weight = 0;
+    let weightedMinutes = 0;
+    for (const officer of officers) {
+        const reviews = Math.max(0, officer.total_reviews);
+        if (reviews === 0) {
+            continue;
+        }
+        const minutes =
+            typeof officer.avg_resolution_minutes === 'number' && !Number.isNaN(officer.avg_resolution_minutes)
+                ? officer.avg_resolution_minutes
+                : officer.median_first_action_minutes;
+        if (typeof minutes !== 'number' || Number.isNaN(minutes)) {
+            continue;
+        }
+        weight += reviews;
+        weightedMinutes += reviews * minutes;
+    }
+    if (weight <= 0) {
+        return null;
+    }
+    return Math.round((weightedMinutes / weight / 60) * 10) / 10;
+}
+
+function csvCell(value: string | number | boolean | null | undefined): string {
+    if (value === null || value === undefined) {
+        return '';
+    }
+    const text = String(value);
+    return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+}
+
+function exportKpiCsv(report: OfficersKpiReport) {
+    const header = [
+        'nama',
+        'jenis',
+        'peran',
+        'on_duty',
+        'email',
+        'telepon',
+        'ditugaskan',
+        'antrean_aktif',
+        'selesai',
+        'review',
+        'pesan',
+        'klarifikasi_dikirim',
+        'klarifikasi_dibalas',
+        'tautan_dibuat',
+        'tautan_dibuka',
+        'median_aksi_pertama_menit',
+        'rata_rata_respons_menit',
+        'rata_rata_penyelesaian_menit',
+        'pelanggaran_sla',
+        'kepatuhan_sla_persen',
+        'aktif_dalam_rentang',
+        'halaman',
+    ];
+    const rows = report.officers.map((officer) => [
+        officer.display_name,
+        officer.kind,
+        officer.role_label,
+        officer.on_duty,
+        officer.email ?? '',
+        officer.phone ?? '',
+        officer.total_assigned,
+        officer.active_queue,
+        officer.resolved_count,
+        officer.total_reviews,
+        officer.messages_sent,
+        officer.clarifications_sent,
+        officer.clarifications_replied,
+        officer.links_issued,
+        officer.links_opened,
+        officer.median_first_action_minutes,
+        officer.avg_first_response_minutes ?? '',
+        officer.avg_resolution_minutes ?? '',
+        officer.sla_breached_count,
+        officer.sla_compliance_rate,
+        officer.active_within_range,
+        officer.assigned_pages.join('; '),
+    ]);
+    const lines = [header, ...rows].map((row) => row.map((cell) => csvCell(cell)).join(','));
+    const blob = new Blob([`\uFEFF${lines.join('\r\n')}\r\n`], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const today = new Date().toISOString().slice(0, 10);
+    link.href = url;
+    link.download = `kpi-petugas-${report.scope}-${today}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
 }
 
 function complianceTone(rate: number): 'success' | 'warning' | 'danger' {
@@ -127,6 +223,7 @@ export default function OfficersIndex({ report, filters, assignees, can_reassign
     const onlyOnDuty = (filters.only_on_duty ?? filters.on_duty ?? '').trim() === 'true';
     const activeOnly = (filters.active_only ?? filters.only_active ?? '').trim() === 'true';
     const scopeLabel = report.scope === 'page' ? 'Lingkup halaman' : 'Lingkup workspace';
+    const resolutionHours = weightedResolutionHours(report.officers);
 
     function handleFromChange(value: string) {
         setFromOfficerId(value);
@@ -182,7 +279,14 @@ export default function OfficersIndex({ report, filters, assignees, can_reassign
             <WorkspaceLayout
                 title="Petugas"
                 description="KPI beban kerja, respons, penyelesaian, klarifikasi, tautan diskusi, dan kepatuhan SLA petugas dalam lingkup proyek yang dapat Anda akses."
-                actions={<span className="chip">{scopeLabel}</span>}
+                actions={
+                    <div className="flex flex-wrap items-center gap-2">
+                        <button type="button" className="btn btn-secondary btn-sm" onClick={() => exportKpiCsv(report)}>
+                            Ekspor CSV
+                        </button>
+                        <span className="chip">{scopeLabel}</span>
+                    </div>
+                }
             >
                 <div className="flex flex-col gap-5">
                     <form method="get" action="/officers" className="card-surface flex flex-col gap-4 p-5 sm:p-6">
@@ -289,6 +393,11 @@ export default function OfficersIndex({ report, filters, assignees, can_reassign
                             label="Kepatuhan SLA keseluruhan"
                             value={`${report.overall_sla_compliance.toFixed(1)}%`}
                             hint={report.scope === 'page' ? 'Lingkup halaman' : 'Lingkup workspace'}
+                        />
+                        <SummaryCard
+                            label="Jam penyelesaian tertimbang"
+                            value={resolutionHours === null ? EMPTY_VALUE : `${resolutionHours.toFixed(1)} jam`}
+                            hint="Tertimbang jumlah review; fallback median aksi pertama"
                         />
                         <SummaryCard
                             label="Rentang tanggal"
