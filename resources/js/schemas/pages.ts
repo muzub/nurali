@@ -384,29 +384,36 @@ export function pageEditorValuesFromDetail(detail: PageDetail): PageEditorFormVa
         title: detail.asset.title ?? '',
         description: detail.asset.description ?? '',
         slug: detail.asset.slug ?? '',
-        fields: fields.map((field) => ({
-            id: field.id ?? '',
-            type: field.type || 'short',
-            label: field.label ?? '',
-            required: Boolean(field.required),
-            description: field.description ?? '',
-            placeholder: field.placeholder ?? '',
-            options: (field.options ?? []).map((option) => ({
-                id: option.id ?? '',
-                label: option.label ?? '',
-            })),
-            sensitive: Boolean(field.sensitive),
-            default_value: field.default_value ?? '',
-            ...(field.master_id
-                ? {
-                      master_id: field.master_id,
-                      master_version: field.master_version ?? null,
-                      key_column: field.key_column ?? '',
-                      lookup_field: field.lookup_field ?? '',
-                      lookup_column: field.lookup_column ?? '',
-                  }
-                : {}),
-        })),
+        fields: fields.map((field) => {
+            const masterId = (field.master_id ?? '').trim();
+            const lookupField = (field.lookup_field ?? '').trim();
+            const lookupColumn = (field.lookup_column ?? '').trim();
+
+            return {
+                id: field.id ?? '',
+                type: field.type || 'short',
+                label: field.label ?? '',
+                required: Boolean(field.required),
+                description: field.description ?? '',
+                placeholder: field.placeholder ?? '',
+                options: (field.options ?? []).map((option) => ({
+                    id: option.id ?? '',
+                    label: option.label ?? '',
+                })),
+                sensitive: Boolean(field.sensitive),
+                default_value: field.default_value ?? '',
+                ...(masterId !== ''
+                    ? {
+                          master_id: masterId,
+                          master_version: field.master_version ?? null,
+                          key_column: field.key_column ?? '',
+                      }
+                    : {}),
+                ...(lookupField !== '' || lookupColumn !== ''
+                    ? { lookup_field: lookupField, lookup_column: lookupColumn }
+                    : {}),
+            };
+        }),
         settings: {
             locale: settings.locale || 'id',
             collect_responses: settings.collect_responses ?? true,
@@ -577,6 +584,48 @@ export function validatePageEditorForm(
                 errors[`field-${index}-default`] = 'Nilai default rating harus 1–5.';
             }
         }
+
+        const masterId = (field.master_id ?? '').trim();
+
+        if (field.type === 'lookup' || masterId !== '') {
+            if (masterId === '') {
+                errors[`field-${index}-binding`] = 'Pilih dataset master untuk field lookup.';
+            } else if (masterId === '00000000-0000-0000-0000-000000000000') {
+                errors[`field-${index}-binding`] = 'Dataset master tidak valid.';
+            } else {
+                const version = field.master_version;
+                if (typeof version !== 'number' || !Number.isInteger(version) || version <= 0) {
+                    errors[`field-${index}-binding`] = 'Versi dataset harus bilangan bulat positif.';
+                } else if ((field.key_column ?? '').trim() === '') {
+                    errors[`field-${index}-binding`] = 'Kolom kunci lookup wajib dipilih.';
+                }
+            }
+        }
+
+        if (!isContentFieldType(field.type) && field.type !== 'lookup') {
+            const lookupField = (field.lookup_field ?? '').trim();
+            const lookupColumn = (field.lookup_column ?? '').trim();
+
+            if (lookupField !== '' || lookupColumn !== '') {
+                if (lookupField === '') {
+                    errors[`field-${index}-binding`] ??= 'Pilih field lookup sumber untuk autofill.';
+                } else if (lookupField === id) {
+                    errors[`field-${index}-binding`] ??= 'Field autofill tidak boleh merujuk dirinya sendiri.';
+                } else if (
+                    !fields.some(
+                        (other) =>
+                            (other.id ?? '').trim() === lookupField &&
+                            (other.type === 'lookup' || (other.master_id ?? '').trim() !== ''),
+                    )
+                ) {
+                    errors[`field-${index}-binding`] ??= 'Field lookup sumber tidak ditemukan.';
+                }
+
+                if (lookupColumn === '') {
+                    errors[`field-${index}-binding`] ??= 'Pilih kolom dataset untuk autofill.';
+                }
+            }
+        }
     });
 
     const settings = values.settings;
@@ -741,31 +790,38 @@ export function buildDraftPayload(values: PageEditorFormValues, expectedRevision
         title: values.title.trim(),
         description: values.description.trim(),
         slug: values.slug.trim(),
-        fields: values.fields.map((field) => ({
-            id: field.id.trim(),
-            type: field.type,
-            label: (field.label ?? '').trim(),
-            required: Boolean(field.required),
-            description: (field.description ?? '').trim(),
-            placeholder: (field.placeholder ?? '').trim(),
-            options: isOptionFieldType(field.type)
-                ? (field.options ?? []).map((option) => ({
-                      id: option.id.trim(),
-                      label: option.label.trim(),
-                  }))
-                : [],
-            sensitive: Boolean(field.sensitive),
-            default_value: (field.default_value ?? '').trim(),
-            ...(field.master_id
-                ? {
-                      master_id: field.master_id,
-                      master_version: field.master_version ?? null,
-                      key_column: (field.key_column ?? '').trim(),
-                      lookup_field: (field.lookup_field ?? '').trim(),
-                      lookup_column: (field.lookup_column ?? '').trim(),
-                  }
-                : {}),
-        })),
+        fields: values.fields.map((field) => {
+            const masterId = (field.master_id ?? '').trim();
+            const lookupField = (field.lookup_field ?? '').trim();
+            const lookupColumn = (field.lookup_column ?? '').trim();
+
+            return {
+                id: field.id.trim(),
+                type: field.type,
+                label: (field.label ?? '').trim(),
+                required: Boolean(field.required),
+                description: (field.description ?? '').trim(),
+                placeholder: (field.placeholder ?? '').trim(),
+                options: isOptionFieldType(field.type)
+                    ? (field.options ?? []).map((option) => ({
+                          id: option.id.trim(),
+                          label: option.label.trim(),
+                      }))
+                    : [],
+                sensitive: Boolean(field.sensitive),
+                default_value: (field.default_value ?? '').trim(),
+                ...(masterId !== ''
+                    ? {
+                          master_id: masterId,
+                          master_version: field.master_version ?? null,
+                          key_column: (field.key_column ?? '').trim(),
+                      }
+                    : {}),
+                ...(lookupField !== '' || lookupColumn !== ''
+                    ? { lookup_field: lookupField, lookup_column: lookupColumn }
+                    : {}),
+            };
+        }),
         settings: {
             locale: settings.locale,
             collect_responses: settings.collect_responses,

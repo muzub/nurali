@@ -1,4 +1,5 @@
 // Mirrors the page, public page, and response DTOs in `src/dto/` (backend).
+import type { Dataset } from './masterData';
 import type { Project } from './project';
 
 export interface PageAsset {
@@ -111,6 +112,7 @@ export interface PagesIndexProps {
     selected: PageDetail | null;
     projects: Project[];
     abilities: PageAbilities;
+    datasets?: Dataset[];
     [key: string]: unknown;
 }
 

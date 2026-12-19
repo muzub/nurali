@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { MAX_PAGE_FIELDS, PAGE_FIELD_TYPES, createPageField, type PageEditorErrors } from '../../schemas/pages';
-import type { PageField } from '../../types';
+import type { Dataset, PageField } from '../../types';
 import Badge from '../ui/Badge';
 import Button from '../ui/Button';
 import { FieldShell } from '../ui/Field';
@@ -12,10 +12,19 @@ interface PageFieldsBuilderProps {
     fields: PageField[];
     errors: PageEditorErrors;
     disabled: boolean;
+    datasets: Dataset[];
+    projectId: string;
     onChange: (fields: PageField[]) => void;
 }
 
-export default function PageFieldsBuilder({ fields, errors, disabled, onChange }: PageFieldsBuilderProps) {
+export default function PageFieldsBuilder({
+    fields,
+    errors,
+    disabled,
+    datasets,
+    projectId,
+    onChange,
+}: PageFieldsBuilderProps) {
     const [newType, setNewType] = useState('short');
     const atLimit = fields.length >= MAX_PAGE_FIELDS;
 
@@ -126,6 +135,9 @@ export default function PageFieldsBuilder({ fields, errors, disabled, onChange }
                             total={fields.length}
                             errors={errors}
                             disabled={disabled}
+                            datasets={datasets}
+                            allFields={fields}
+                            projectId={projectId}
                             onChange={(next) => handleChangeField(index, next)}
                             onRemove={() => handleRemoveField(index)}
                             onMoveUp={() => handleMoveField(index, -1)}

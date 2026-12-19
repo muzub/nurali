@@ -15,7 +15,7 @@ import {
     type PageEditorErrors,
     type PageEditorFormValues,
 } from '../../schemas/pages';
-import type { PageAbilities, PageDetail } from '../../types';
+import type { Dataset, PageAbilities, PageDetail } from '../../types';
 import Badge from '../ui/Badge';
 import Button, { buttonClasses } from '../ui/Button';
 import { TextareaField, TextField } from '../ui/Field';
@@ -29,9 +29,10 @@ interface PageEditorProps {
     detail: PageDetail;
     abilities: PageAbilities;
     canDelete: boolean;
+    datasets: Dataset[];
 }
 
-export default function PageEditor({ detail, abilities, canDelete }: PageEditorProps) {
+export default function PageEditor({ detail, abilities, canDelete, datasets }: PageEditorProps) {
     const { asset, draft } = detail;
     const form = useForm<PageEditorFormValues>(pageEditorValuesFromDetail(detail));
 
@@ -378,6 +379,8 @@ export default function PageEditor({ detail, abilities, canDelete }: PageEditorP
                     fields={form.data.fields}
                     errors={errors}
                     disabled={!editable || busy}
+                    datasets={datasets}
+                    projectId={asset.project_id ?? ''}
                     onChange={(fields) => form.setData('fields', fields)}
                 />
 

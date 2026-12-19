@@ -9,7 +9,7 @@ import WorkspaceLayout from '../../layouts/WorkspaceLayout';
 import { canDeleteAsset } from '../../lib/access';
 import type { PagesIndexProps, SharedPageProps } from '../../types';
 
-export default function Index({ pages, selected, projects, abilities }: PagesIndexProps) {
+export default function Index({ pages, selected, projects, abilities, datasets = [] }: PagesIndexProps) {
     const inertiaPage = usePage<SharedPageProps>();
     const user = inertiaPage.props.auth?.user ?? null;
     const canDeleteSelected = selected !== null && canDeleteAsset(user, selected.asset.owner_id);
@@ -49,6 +49,7 @@ export default function Index({ pages, selected, projects, abilities }: PagesInd
                                 detail={selected}
                                 abilities={abilities}
                                 canDelete={canDeleteSelected}
+                                datasets={datasets}
                             />
                         ) : abilities.create ? (
                             <PageCreateForm projects={projects} />

@@ -4,7 +4,7 @@ Status per **19 Desember 2026**.
 
 - Commit terakhir terverifikasi: `94a5b6a` — *Add public page master lookup and email OTP verification* (Slice 37; di atas `2223f72` docs, `7bf2e99` master lookup bindings/page-links, `31cdacb` docs produksi, `505b102` healthcheck/Dockerfile, `cb34383` feature gate, `ad41598` UI Tactile Minimal, `833d273` HTTPS, `8703e33` governance recycle bin)
 - CI terakhir (self-hosted 4 runner): **run `50442062561` sukses** — Frontend (typecheck/lint/format/build) + Rust (fmt/clippy/test) 1m37s
-- CI docs terakhir: **run `50434508612` sukses** (docs-only, tidak perlu deploy ulang; deploy hanya saat ada kode/migrasi/frontend/Docker baru)
+- CI docs terakhir: **run `50442496961` sukses** (docs-only, tidak perlu deploy ulang; deploy hanya saat ada kode/migrasi/frontend/Docker baru)
 - Test suite: **582 passed, 0 failed** (67 target test; + `tests/feature_gates.rs` 5 test + `tests/master_data_links.rs` 3 test + `tests/master_data_public_lookup.rs` 5 test); `cargo clippy --all-targets -- -D warnings` bersih, `cargo fmt --check` bersih
 - Frontend: `npm run types:check`, `npm run check` (194 file, 186 diperiksa), `npm run build` bersih
 - Migrasi: **46** (`migrate:fresh --seed` sukses; + `lookup_email_challenges`)
@@ -57,7 +57,7 @@ Status per **19 Desember 2026**.
 - [~] **Slice 4 — Short Links**: katalog/editor, draft optimistic lock, publish/deactivate, redirect `/s`/`/r`, interstitial, password, expiry, max clicks, fallback, UTM, QR SVG/PNG, traffic analytics
   - Belum: antrean async traffic 5000 event/drop counter; body JSON malformed `unlock`/`resolve` memakai error 400 framework
 - [~] **Slice 5 — Master Data**: dataset berversi, import preview delimited, option list + publikasi, operator lookup, UI `/master-data`
-  - Belum: `MEMBER_PROFILE_OPTION_LIST_IN_USE`, sinkronisasi Sheets, builder lookup tools (binding dataset via UI); lookup publik/OTP, `DATASET_IN_USE`, `page-links` selesai (Slice 36–37)
+  - Belum: `MEMBER_PROFILE_OPTION_LIST_IN_USE`, sinkronisasi Sheets, builder smart-paste generator dataset (paste CSV/TSV → buat dataset + field otomatis); lookup publik/OTP, `DATASET_IN_USE`, `page-links`, binding + autofill UI editor selesai (Slice 36–38)
 - [~] **Slice 6 — Pages & Submissions**: form builder 15 tipe field, draft/revisi/publish/deactivate, halaman publik `/p/{slug}`, unlock password, submit idempoten, receipt/ticket/unique key, review `start`/`approve`/`reject`/`reopen`, UI Pages/Public/Responses
   - Belum: branching/conditional logic, lampiran file, notes/timeline, OTP/Turnstile, officer assignment/SLA, anonymize/sample, status kustom, feature gate `pages`, template kit
 - [~] **Slice 7 — Reports & Exports**: export job CSV/XLSX/PDF (inline sinkron), direct export JSON/CSV, download token, UI `/reports`
@@ -138,6 +138,8 @@ Status per **19 Desember 2026**.
 
 - [x] **Slice 37 — Public Page Master Lookup & Email OTP**: tipe field `lookup` (submit sebagai teks) + validasi publish transaksional untuk semua field ber-`master_id` (dataset aktif satu workspace/proyek, versi pinned > 0 tersedia, `key_column` fallback `lookup_column` cocok dengan versi dan ada di kolom; lock `FOR SHARE`; gagal → `422 VALIDATION_FAILED`); endpoint publik `GET/POST /api/v1/public/pages/{slug}/lookup` (proyeksi hanya `field_values` dependen, tanpa `data`; kunci kosong → zero miss; field invalid → `400 INVALID_FIELD`; dataset/versi/kolom tidak tersedia → `503 LOOKUP_UNAVAILABLE`; rate limit 20/halaman/IP); gerbang sensitif/email mapping → `403 LOOKUP_AUTH_REQUIRED` dengan bypass staf `sensitive` + proyek via bearer; OTP email single-use (`/lookup/otp`, `/lookup/verify`) dengan tabel baru `lookup_email_challenges` (migrasi 108), HMAC-SHA256 APP_KEY ≥ 32 byte, TTL 10 menit, outbox `lookup_otp` 6 digit, respons generik untuk email kosong/tidak valid, verify `FOR UPDATE` (unused, attempts < 5, `now < expires_at`, digest kunci+kode) → `used_at` + cookie grant `HttpOnly; SameSite=Strict; Max-Age=600; Path=/` terikat halaman/versi/field/kunci, gagal → `attempts+1` + `403 INVALID_CODE`, rate limit 10/IP/menit & 5/bound key/10 menit (start) serta 30/IP/menit (verify); UI halaman publik menampilkan **Cek data** + panel OTP dan mengisi field dependen; test `tests/master_data_public_lookup.rs` 5 test; total **582 test / 67 target**; deploy dicatat di header.
 
+- [x] **Slice 38 — Page Builder Lookup Binding & Autofill UI**: props `datasets` (dataset master aktif sesuai akses; kosong tanpa gagal untuk non-master) di `Pages/Index`; `PageFieldCard` menampilkan binding dataset master (filter proyek halaman), versi pinned, kolom kunci, dan pemetaan autofill (field lookup sumber + kolom dataset) dengan peringatan dataset hilang; perubahan tipe membersihkan binding; `pageEditorValuesFromDetail`/`buildDraftPayload` mempertahankan `lookup_field`/`lookup_column` field dependen tanpa `master_id`; validasi client `field-N-binding`; test `tests/pages_web.rs` +1; total **583 test / 67 target**; deploy dicatat di header.
+
 ## 3. Ceklis per Domain Blueprint
 
 ### Phase 0 — Identity, Workspace, People
@@ -167,7 +169,7 @@ Status per **19 Desember 2026**.
 - [~] `master-data-import` — preview + parsing; kelanjutan parity penuh belum
 - [~] `master-data-editing`
 - [~] `master-data-options` — option list + publikasi
-- [~] `master-data-lookups` — lookup operator + binding metadata field + page-links/arsip guard + lookup publik + OTP email single-use/grant cookie + validasi publish + UI lookup halaman publik selesai (Slice 36–37); builder lookup tools (bind dataset & autofill dependen via UI editor) belum
+- [~] `master-data-lookups` — lookup operator + binding metadata field + page-links/arsip guard + lookup publik + OTP email single-use/grant cookie + validasi publish + UI lookup halaman publik + binding/autofill UI editor selesai (Slice 36–38); builder smart-paste (paste CSV/TSV → dataset + field dependen otomatis) belum
 - [ ] `integration-sheets`
 - [~] `file-uploads` — upload raw binary lokal; multipart/scan belum
 - [~] `file-library` — library lokal CRUD; share/publik/usage/AV/kuota belum
@@ -270,7 +272,7 @@ Status per **19 Desember 2026**.
 - [x] Feature gate & permission consistency (Slice 35): gate terpusat `workspace_settings::require_feature` untuk pages/links/reports/assets/approval + shared prop `features` + nav tersembunyi; mutasi master data mewajibkan `master` + izin aksi; test `tests/feature_gates.rs` (5 test) + test master data disesuaikan.
 - [~] Invitations: token mentah dikembalikan sekali di respons (belum kirim email); accept tidak auto-login; proyek archived masih diizinkan.
 - [~] Message templates: validasi panjang frontend memakai code point, backend byte; template email otomatis submission/review sudah terkirim, tetapi pengiriman per grup WhatsApp/Telegram/klarifikasi belum ada.
-- [~] Master data: `page-links`, `DATASET_IN_USE`, lookup publik + OTP email + validasi publish sudah ada (Slice 36–37); tersisa `MEMBER_PROFILE_OPTION_LIST_IN_USE`, sinkronisasi Sheets, builder lookup tools, dan urutan option list `lower(name)` lalu `id`.
+- [~] Master data: `page-links`, `DATASET_IN_USE`, lookup publik + OTP email + validasi publish + binding/autofill UI editor sudah ada (Slice 36–38); tersisa `MEMBER_PROFILE_OPTION_LIST_IN_USE`, sinkronisasi Sheets, builder smart-paste dataset, dan urutan option list `lower(name)` lalu `id`.
 - [~] Pages/Submissions: PIN di-hash SHA-256 deterministik (bukan salted); unlock stateless lewat body `unlock_token`; `tracking_token` belum ada; check-in PIN ter-hash dengan expiry RFC3339, timeline check-in memakai audit best-effort.
 - [~] Reports/Exports: export async via `ProcessExportJob` + ZIP nyata (manifest/CSV/JSON/README, tanpa lampiran file), belum ada lease/recovery/cleanup artefak; kolom officer/SLA kosong; feature gate `reports` belum konsisten.
 - [~] Document Studio/DOCX: blok gambar/signature menjadi placeholder teks; preview DOCX tanpa evaluasi kondisi; `allow_docx_preview_when_disabled` mengizinkan preview saat Word mati.

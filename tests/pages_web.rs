@@ -764,3 +764,106 @@ async fn web_responses_status_patch_redirects_flash_and_enforces_permissions(app
 
     Ok(())
 }
+
+#[laravel::test]
+async fn web_pages_index_exposes_active_master_datasets_and_lookup_binding_metadata(
+    app: Application,
+) -> laravel::Result<()> {
+    seed_demo(&app).await;
+    let admin = principal(DEMO_ADMIN_ID, DEMO_WORKSPACE_ID).await;
+
+    let dataset = app
+        .post("/api/v1/datasets")
+        .token(DEMO_API_TOKEN)
+        .json(json!({
+            "project_id": DEMO_PROJECT_PRODI_ID,
+            "title": "Builder Lookup Dataset",
+            "columns": ["NIM", "Name", "Email"],
+            "key_column": "NIM",
+            "rows": [{ "NIM": "A123", "Name": "Alice", "Email": "alice@example.test" }]
+        }))
+        .await;
+    dataset.assert_created();
+    let dataset_id = dataset.json()["dataset"]["id"].as_str().expect("dataset id").to_owned();
+
+    let archived = app
+        .post("/api/v1/datasets")
+        .token(DEMO_API_TOKEN)
+        .json(json!({
+            "project_id": DEMO_PROJECT_PRODI_ID,
+            "title": "Archived Builder Dataset",
+            "columns": ["ID"],
+            "key_column": "ID",
+            "rows": [{ "ID": "X" }]
+        }))
+        .await;
+    archived.assert_created();
+    let archived_id = archived.json()["dataset"]["id"]
+        .as_str()
+        .expect("archived dataset id")
+        .to_owned();
+    app.delete(format!("/api/v1/datasets/{archived_id}"))
+        .token(DEMO_API_TOKEN)
+        .await
+        .assert_no_content();
+
+    let created = create_page_api(
+        &app,
+        json!({
+            "project_id": DEMO_PROJECT_PRODI_ID,
+            "title": "Lookup Builder Page",
+            "slug": "lookup-builder-page",
+            "initial_draft": {
+                "fields": [
+                    {
+                        "id": "f_nim",
+                        "type": "lookup",
+                        "label": "NIM",
+                        "required": true,
+                        "master_id": dataset_id,
+                        "master_version": 1,
+                        "key_column": "NIM"
+                    },
+                    {
+                        "id": "f_nama",
+                        "type": "short",
+                        "label": "Nama",
+                        "lookup_field": "f_nim",
+                        "lookup_column": "Name"
+                    }
+                ]
+            }
+        }),
+    )
+    .await;
+    let page_id = created["asset"]["id"].as_str().expect("page id");
+
+    let detail = app.get(format!("/pages/{page_id}")).acting_as(&admin).await;
+    detail
+        .assert_ok()
+        .assert_inertia()
+        .component("Pages/Index")
+        .has_count("datasets", 1)
+        .equals("datasets.0.id", dataset_id.as_str())
+        .equals("datasets.0.key_column", "NIM")
+        .equals("datasets.0.columns.0", "NIM")
+        .equals("datasets.0.columns.1", "Name")
+        .equals("datasets.0.columns.2", "Email")
+        .equals("selected.draft.fields.0.master_id", dataset_id.as_str())
+        .equals("selected.draft.fields.0.master_version", 1)
+        .equals("selected.draft.fields.0.key_column", "NIM")
+        .equals("selected.draft.fields.1.lookup_field", "f_nim")
+        .equals("selected.draft.fields.1.lookup_column", "Name");
+
+    // Content editors without master permission still load the editor, with an empty dataset list.
+    let editor = principal(DEMO_EDITOR_ID, DEMO_WORKSPACE_ID).await;
+    app.get(format!("/pages/{page_id}"))
+        .acting_as(&editor)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Pages/Index")
+        .has_count("datasets", 0);
+
+    Ok(())
+}
