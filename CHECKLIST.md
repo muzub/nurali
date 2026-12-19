@@ -2,11 +2,11 @@
 
 Status per **20 Desember 2026**.
 
-- Commit terakhir terverifikasi (lokal): `4262b82` - *Add workspace invitation message template group* (Slice 71; di atas `974d5cc` Slice 70, `f288bd4` Slice 69, `07da67c` Slice 68, `c704d4c` docs Slice 67). Semua sudah di-push ke `origin/main`.
-- CI terakhir hijau (self-hosted 4 runner): **run `50548089153` sukses** (`workflow_dispatch` HEAD `a4cbf06` = kode `4262b82` + docs; Changes + Frontend + Rust), setelah egress HTTPS server 155 pulih dengan login ulang SSO hotspot kampus (kredensial `~/ui-hotspot-creds.conf`, CAS `gw-ekonomi.ui.ac.id`). Run push `50533835967`/`50533705708` dibatalkan oleh concurrency saat egress terganggu.
-- Verifikasi lokal: **665 passed, 0 failed** (88 target test), fmt/clippy bersih, `migrate:fresh --seed` **59 migrasi** (migrasi 121 `uploaded_by_token_id`), frontend `types:check`/`check` (215 file, 207 diperiksa)/`build` lulus
-- Deploy server `152.118.116.155` (`/home/feb/nurali`): HEAD `a4cbf06` (deploy 20 Des 2026, backup `/home/feb/nurali-backups/nurali-pre-deploy-20261220-053238.sql.gz`); `nurali-app-1` healthy, `nurali-db-1` healthy, `nurali-worker-1` running, `nurali-scheduler-1` running; **59 migrasi** (migrasi 121 `uploaded_by_token_id` diterapkan + task `discussion:cleanup-attachments` tiap jam); `/up`, `/livez`, `/readyz`, `/api/v1/health`, `/api/v1/version` 200 via HTTPS; `/api/v1/pages` 401; `POST /api/v1/assets/.../anonymize` tanpa token 401; `POST /api/v1/public/discussion-access/attachments` tanpa multipart 400; `/action/not-a-token` 200; `/pages` 302; data sample utuh (60 submission, 10 aset Published, 6 halaman; `email_outbox=0`, `submission_discussion_files=0`)
-- QA terakhir: Slice 68–71 terverifikasi lokal (665 test, 88 target) & live ter-deploy; detail per slice & deviasi ada di `README.md` (Vertical Slice 68–71). QA browser lokal Slice 69 lulus (upload `qa-s69.png` di landing petugas eksternal → chip → kirim → link `qa-s69.png (33 B)` tanpa console error).
+- Commit terakhir terverifikasi: `7a51419` - *Add scheduled trash auto-purge sweep honoring maintenance gates* (Slice 72; di atas `4262b82` Slice 71, `974d5cc` Slice 70, `f288bd4` Slice 69, `07da67c` Slice 68). Semua sudah di-push ke `origin/main`.
+- CI terakhir hijau (self-hosted 4 runner): **run `50550214244` sukses** (push HEAD `7a51419`; Changes + Frontend + Rust).
+- Verifikasi lokal: **666 passed, 0 failed** (89 target test), fmt/clippy bersih, `migrate:fresh --seed` **59 migrasi**, frontend `types:check`/`check` (215 file, 207 diperiksa)/`build` lulus
+- Deploy server `152.118.116.155` (`/home/feb/nurali`): HEAD `7a51419` (deploy 20 Des 2026, backup `/home/feb/nurali-backups/nurali-pre-deploy-20261220-055357.sql.gz`); `nurali-app-1` healthy, `nurali-db-1` healthy, `nurali-worker-1` running, `nurali-scheduler-1` running; **59 migrasi** (task `trash:sweep` tiap 5 menit + `discussion:cleanup-attachments` tiap jam); `/up`, `/livez`, `/readyz`, `/api/v1/health`, `/api/v1/version` 200 via HTTPS; `/api/v1/pages` 401; `/pages` 302; data sample utuh (60 submission, 10 aset Published, 6 halaman; `email_outbox=0`, `submission_discussion_files=0`)
+- QA terakhir: Slice 72 backend-only (`tests/trash_sweep.rs` 1 test: item live aman, aset/dataset due dihapus + audit `automatic`, sweep idempoten, maintenance workspace & server menunda sweep); detail & deviasi: `README.md` (Vertical Slice 72).
 
 ## Legenda
 
@@ -201,6 +201,8 @@ Status per **20 Desember 2026**.
 
 - [x] **Slice 71 - Invitation Message Template Group**: grup template `invitation` (channel email, non-selectable, variabel `workspace_name`, `inviter_name`, `role_name`, `invite_url`, `expires_at`; wajib `invite_url` & `expires_at`) + stock template di `message_templates` (footer tautan pribadi). `invitations::enqueue_invitation_email` merender subject/body dari template workspace (fallback stock/copy default) untuk create dan resend; resend mengganti prefix `Undangan` → `Pengingat undangan` atau memberi prefix pengingat. Katalog menjadi 14 grup/14 stock template; test count terkait diperbarui. 1 test baru di `tests/invitations_api.rs` (template kustom dipakai create + resend). Deviasi: auto-login setelah accept & audit delivery nyata belum ada.
 
+- [x] **Slice 72 - Scheduled Trash Auto-Purge Sweep**: `recycle_bin::sweep_expired_trash` memproses workspace dengan `trash_policies.auto_purge=true` hingga 10 pass (batch 100), menghapus aset & dataset terhapus yang `purge_after <= now` dalam transaksi per item dengan `FOR UPDATE SKIP LOCKED`, mencatat audit `asset_purged` / `recycle_item_purged` (`automatic: true`, aktor sistem) best-effort, dan melewati workspace saat maintenance server atau workspace aktif. Command `trash:sweep` dijadwalkan tiap 5 menit di scheduler. Test baru `tests/trash_sweep.rs` (due vs belum jatuh tempo, item live aman, idempoten, gate maintenance workspace & server). Deviasi: item microsite (tabel `microsites` belum soft-delete) dan cleanup media tabel `microsite_media`/`file_assets` belum ada di port Rust.
+
 ## 3. Ceklis per Domain Blueprint
 
 
@@ -317,7 +319,7 @@ Status per **20 Desember 2026**.
 - [~] `operations-samples` — API stats & purge respons sample ter-flag (`is_sample=true`) + pembersihan traffic sample selesai; sample workspace terpisah (open/return/refresh/delete, read-only middleware, banner) belum
 - [ ] `operations-suite-install`
 - [x] `governance-lifecycle` - impor massal CSV (sampel, pratinjau, commit users/masters, batas 15 MiB/5000 baris), reset pabrik dengan konfirmasi password/frasa, UI `/governance` (Slice 52); recycle-bin HTTP behavior selesai Slice 31; deviasi: cleanup file fisik reset & undangan otomatis akun impor belum
-- [~] `governance-recycle-bin` — trash/recycle bin aset+dataset, soft delete, restore/purge, policy retensi, UI `/recycle-bin`; item microsite, sweep auto-purge & cleanup media belum
+- [~] `governance-recycle-bin` - trash/recycle bin aset+dataset, soft delete, restore/purge, policy retensi, UI `/recycle-bin`; sweep auto-purge terjadwal (`trash:sweep`, gate maintenance, audit otomatis) selesai (Slice 72); belum: item microsite & cleanup media
 - [~] `governance-snapshots` - status, trigger snapshot SQL/JSON terenkripsi, download terverifikasi SHA-256, export SQL/JSON langsung, batas baris/byte, UI governance selesai (Slice 51–52); belum: generator/key AES 32-byte terpisah, retensi/penjadwalan snapshot, cleanup file fisik reset pabrik
 
 ### Phase 10 — Backup & Restore
