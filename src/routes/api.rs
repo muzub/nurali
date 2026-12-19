@@ -6,7 +6,7 @@ use serde_json::json;
 use crate::auth::ApiTokens;
 use crate::http::handlers::api::{
     analytics, api_tokens, assets, audit, auth_security, backups, checkin, clarifications, discussion,
-    document_issuance, documents, google_auth, governance, invitations, job_center, library, master_data,
+    document_issuance, documents, google_auth, governance, html_sandbox, invitations, job_center, library, master_data,
     message_templates, microsites, notifications, officers, operations, pages, projects, public_links, public_lookup,
     public_microsites, public_pages, public_reports, recycle_bin, report_grants, reports, roles, sample_data,
     submission_actions, submissions, tickets, workspace_settings, workspace_users,
@@ -100,6 +100,7 @@ pub fn routes(route: &mut Router) {
         route.put("/document-templates/{id}", documents::update);
         route.delete("/document-templates/{id}", documents::destroy);
 
+        route.post("/assets/validate-html", html_sandbox::validate_html);
         route.get("/assets", assets::index);
         route.post("/assets", assets::store);
         route.get("/assets/{asset}", assets::show);

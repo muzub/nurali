@@ -284,6 +284,18 @@ pub enum AppError {
     #[error("invalid information request payload")]
     #[status(400)]
     InvalidPayload,
+    #[error("HTML is too large")]
+    #[status(400)]
+    HtmlTooLarge,
+    #[error("Too many HTML form fields")]
+    #[status(400)]
+    TooManyHtmlFields,
+    #[error("Reserved HTML field name")]
+    #[status(400)]
+    PrototypePollution,
+    #[error("HTML validation failed")]
+    #[status(400)]
+    HtmlValidationFailed,
     #[error("malformed file ID")]
     #[status(400)]
     InvalidFileId,
@@ -410,7 +422,7 @@ pub enum AppError {
     #[error("Export download token has expired")]
     #[status(410)]
     TokenExpired,
-    #[error("Download token is required")]
+    #[error("The token is invalid or expired.")]
     #[status(400)]
     InvalidToken,
     #[error("Action token is required")]
@@ -633,6 +645,10 @@ impl AppError {
             Self::VersionConflict => "VERSION_CONFLICT",
             Self::InvalidVersion => "INVALID_VERSION",
             Self::InvalidBody => "INVALID_BODY",
+            Self::HtmlTooLarge => "HTML_TOO_LARGE",
+            Self::TooManyHtmlFields => "TOO_MANY_FIELDS",
+            Self::PrototypePollution => "PROTOTYPE_POLLUTION",
+            Self::HtmlValidationFailed => "VALIDATION_FAILED",
             Self::OfficialListExists => "OFFICIAL_LIST_EXISTS",
             Self::OfficialOptionListExists => "OFFICIAL_OPTION_LIST_EXISTS",
             Self::PublicationConflict => "PUBLICATION_CONFLICT",
