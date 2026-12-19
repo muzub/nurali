@@ -932,6 +932,7 @@ async fn api_issue_docx_rate_limit_is_shared_with_print_and_recovers(app: Applic
         "record_issuance": false
     });
 
+    app.freeze_time();
     for _ in 0..15 {
         issue_document_request(&app, DEMO_API_TOKEN, &asset_id, &submission_id, docx_body.clone())
             .await

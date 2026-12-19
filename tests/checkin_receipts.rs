@@ -985,6 +985,8 @@ async fn checkin_rate_limit_allows_thirty_attempts_per_minute_with_retry_after(
     let receipt = submit_named(&app, &slug, "Alice").await;
     let token = receipt["ticket_token"].as_str().expect("token").to_owned();
 
+    // Freeze the test clock so the token bucket cannot refill during the 30-attempt burst.
+    app.freeze_time();
     for _ in 0..30 {
         checkin_ticket(&app, DEMO_API_TOKEN, &asset_id, &token, "0000")
             .await

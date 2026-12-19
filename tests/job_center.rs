@@ -1360,6 +1360,7 @@ async fn api_job_action_rate_limit_returns_429_with_retry_after(app: Application
     fixture.updated_at = ts("2026-01-02T00:00:00Z");
     let job_id = insert_export_job(fixture).await?;
 
+    app.freeze_time();
     for _ in 0..30 {
         app.post(format!("/api/v1/operation-jobs/export/{job_id}/cancel"))
             .token(DEMO_API_TOKEN)
