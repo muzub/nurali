@@ -78,8 +78,9 @@ export default function ResponseDetail({
     const [confirmingRevoke, setConfirmingRevoke] = useState(false);
     const [revoking, setRevoking] = useState(false);
     const [revokeError, setRevokeError] = useState<string | null>(null);
+    const [claiming, setClaiming] = useState(false);
 
-    const busy = pendingAction !== null || revoking;
+    const busy = pendingAction !== null || revoking || claiming;
     const stage = (submission.review_stage || '').trim().toLowerCase();
     const isFinalStage = stage === 'approved' || stage === 'rejected' || stage === 'reviewed';
     const answers = Object.values(submission.answers ?? {});
@@ -161,6 +162,31 @@ export default function ResponseDetail({
         });
     }
 
+    function claimTask() {
+        if (busy) {
+            return;
+        }
+
+        setActionError(null);
+        setConflict(false);
+        setClaiming(true);
+        router.post(
+            `/responses/${encodeURIComponent(assetId)}/${encodeURIComponent(submission.id)}/claim`,
+            {},
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    setActionError(null);
+                    setConflict(false);
+                },
+                onError: (errors) => {
+                    setActionError(firstErrorText(errors, 'Gagal mengklaim tugas. Coba lagi beberapa saat lagi.'));
+                },
+                onFinish: () => setClaiming(false),
+            },
+        );
+    }
+
     function revokeTicket() {
         if (busy) {
             return;
@@ -228,6 +254,11 @@ export default function ResponseDetail({
                         <AssignedOfficerBadge submission={submission} />
                         {submission.is_sample ? <Badge tone="warning">Sampel</Badge> : null}
                         <TicketBadges submission={submission} />
+                        {canReview && !isFinalStage ? (
+                            <Button type="button" variant="secondary" size="sm" onClick={claimTask} disabled={busy}>
+                                {claiming ? 'Mengklaim…' : 'Klaim tugas'}
+                            </Button>
+                        ) : null}
                     </div>
                 </div>
 

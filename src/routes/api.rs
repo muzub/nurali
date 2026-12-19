@@ -129,6 +129,7 @@ pub fn routes(route: &mut Router) {
         route.get("/submissions/eligible-assignees", officers::eligible_assignees);
         route.post("/submissions/reassign", officers::reassign);
         route.get("/officers/kpi", officers::kpi);
+        route.post("/assets/{asset}/submissions/{submission}/claim", officers::claim);
         route.get("/assets/{asset}/submissions/export", reports::export_submissions);
         route.get("/assets/{asset}/submissions", submissions::index);
         route.get("/assets/{asset}/submissions/{submission}", submissions::show);

@@ -76,6 +76,15 @@ pub struct OfficersKpiQuery {
     pub to: Option<String>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ClaimResultDto {
+    pub success: bool,
+    pub submission_id: Uuid,
+    pub assigned_officer_id: String,
+    pub assigned_officer_name: String,
+    pub assigned_officer_email: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct OfficerKpiDto {
     pub id: String,

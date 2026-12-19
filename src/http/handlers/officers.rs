@@ -7,6 +7,7 @@ use crate::auth::{PERM_APPROVE, PERM_RESPONSES, Principal, ROLE_ADMIN, ROLE_SUPE
 use crate::dto::officers::{BulkReassignRequest, OfficersKpiQuery};
 use crate::services::officers as officer_service;
 use crate::support::errors::web_validation;
+use crate::support::parse_uuid;
 
 pub async fn index(
     Authenticated(principal): Authenticated<Principal>,
@@ -52,4 +53,20 @@ pub async fn reassign(Authenticated(principal): Authenticated<Principal>, body: 
         ),
     )?;
     Ok(Redirect::to("/officers"))
+}
+
+pub async fn claim(
+    Authenticated(principal): Authenticated<Principal>,
+    Params((asset, submission)): Params<(String, String)>,
+) -> laravel::Result<Redirect> {
+    let asset_id = parse_uuid(&asset)?;
+    let submission_id = parse_uuid(&submission)?;
+    let auth = principal.auth_user();
+    let result = officer_service::claim_submission(&auth, asset_id, submission_id)
+        .await
+        .map_err(web_validation)?;
+    inertia::flash("toast", format!("Tugas diklaim oleh {}.", result.assigned_officer_name))?;
+    Ok(Redirect::to(format!(
+        "/responses?page={asset_id}&submission={submission_id}"
+    )))
 }

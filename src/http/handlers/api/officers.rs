@@ -5,7 +5,8 @@ use laravel::prelude::*;
 
 use crate::auth::Principal;
 use crate::dto::officers::{
-    BulkReassignRequest, BulkReassignResultDto, EligibleAssigneesDto, EligibleAssigneesQuery, OfficersKpiQuery,
+    BulkReassignRequest, BulkReassignResultDto, ClaimResultDto, EligibleAssigneesDto, EligibleAssigneesQuery,
+    OfficersKpiQuery,
 };
 use crate::services::officers as officer_service;
 use crate::support::{AppError, parse_uuid};
@@ -60,4 +61,16 @@ pub async fn kpi(
     let auth = principal.auth_user();
     let report = officer_service::officers_kpi(&auth, query).await?;
     Ok(Json(report).with_header("cache-control", NO_STORE))
+}
+
+pub async fn claim(
+    Authenticated(principal): Authenticated<Principal>,
+    Params((asset, submission)): Params<(String, String)>,
+) -> laravel::Result<Json<ClaimResultDto>> {
+    let asset_id = parse_uuid(&asset)?;
+    let submission_id = parse_uuid(&submission)?;
+    let auth = principal.auth_user();
+    Ok(Json(
+        officer_service::claim_submission(&auth, asset_id, submission_id).await?,
+    ))
 }

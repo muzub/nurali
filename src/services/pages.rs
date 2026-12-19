@@ -1471,11 +1471,28 @@ pub async fn publish_page(auth: &AuthUser, asset_id: Uuid) -> Result<PageDetailD
     let draft_revision = draft_row.revision;
     let page_project_id = asset.project_id;
 
+    #[derive(db::FromRow)]
+    struct PublishedSettingsRow {
+        settings_snapshot: String,
+    }
+
     let outcome: Result<(), AppError> = db::transaction(async |_| {
         if let Err(error) = master_data::validate_publish_lookup_bindings(workspace_id, page_project_id, &fields).await
         {
             return Ok(Err(error));
         }
+        let previous_settings: Option<StoredPageSettings> = {
+            let previous: Option<PublishedSettingsRow> = db::query!(
+                "SELECT settings_snapshot::text AS settings_snapshot
+                 FROM asset_published_versions
+                 WHERE asset_id = {asset_id} AND status = 'active'
+                 ORDER BY version DESC
+                 LIMIT 1"
+            )
+            .select_one_as::<PublishedSettingsRow>()
+            .await?;
+            previous.and_then(|row| serde_json::from_str::<StoredPageSettings>(&row.settings_snapshot).ok())
+        };
         db::query!(
             "UPDATE asset_published_versions
              SET status = 'superseded'
@@ -1513,6 +1530,18 @@ pub async fn publish_page(auth: &AuthUser, asset_id: Uuid) -> Result<PageDetailD
         )
         .update()
         .await?;
+        if version > 1
+            && let Some(previous_settings) = previous_settings.as_ref()
+        {
+            crate::services::officers::propagate_roster_removal(
+                workspace_id,
+                asset_id,
+                previous_settings,
+                &settings,
+                auth,
+            )
+            .await?;
+        }
         Ok(Ok(()))
     })
     .await?;

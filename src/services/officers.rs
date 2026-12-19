@@ -8,7 +8,7 @@ use serde_json::json;
 use crate::auth::{AuthUser, PERM_APPROVE, PERM_RESPONSES, ROLE_ADMIN, ROLE_SUPER_ADMIN};
 use crate::dto::notifications::EnqueueEmailInput;
 use crate::dto::officers::{
-    BulkReassignRequest, BulkReassignResultDto, EligibleAssigneesDto, OfficerKpiDto, OfficersKpiQuery,
+    BulkReassignRequest, BulkReassignResultDto, ClaimResultDto, EligibleAssigneesDto, OfficerKpiDto, OfficersKpiQuery,
     OfficersKpiReportDto, ReviewAssigneeDto, ReviewNotificationDto,
 };
 use crate::dto::pages::PageOfficerDto;
@@ -2035,4 +2035,479 @@ pub async fn officers_kpi(auth: &AuthUser, query: OfficersKpiQuery) -> Result<Of
         overall_sla_compliance,
         officers: rows,
     })
+}
+
+#[derive(db::FromRow)]
+struct ClaimAssetRow {
+    project_id: Option<Uuid>,
+    asset_type: String,
+    status: String,
+    deleted_at: Option<Timestamp>,
+}
+
+#[derive(db::FromRow)]
+struct CallerContactRow {
+    name: String,
+    email: String,
+}
+
+async fn load_caller_contact(user_id: Uuid) -> Option<CallerContactRow> {
+    db::query!("SELECT name, email FROM users WHERE id = {user_id} AND is_active = true LIMIT 1")
+        .select_one_as::<CallerContactRow>()
+        .await
+        .ok()
+        .flatten()
+}
+
+#[derive(db::FromRow)]
+struct ClaimSubmissionRow {
+    status: String,
+    review_stage: String,
+    assigned_officer_id: Option<String>,
+    anonymized_at: Option<Timestamp>,
+}
+
+pub async fn claim_submission(
+    auth: &AuthUser,
+    asset_id: Uuid,
+    submission_id: Uuid,
+) -> Result<ClaimResultDto, AppError> {
+    let workspace_id = auth.workspace_id;
+    if !workspace_settings::is_feature_enabled(workspace_id, "pages")
+        .await
+        .map_err(|_| AppError::QueryFailed)?
+    {
+        return Err(AppError::Forbidden);
+    }
+    if !auth.has_permission(PERM_RESPONSES) {
+        return Err(AppError::Forbidden);
+    }
+    let asset: Option<ClaimAssetRow> = db::query!(
+        "SELECT project_id, type AS asset_type, status, deleted_at
+         FROM assets
+         WHERE id = {asset_id} AND workspace_id = {workspace_id}"
+    )
+    .select_one_as::<ClaimAssetRow>()
+    .await
+    .map_err(|_| AppError::QueryFailed)?;
+    let Some(asset) = asset else {
+        return Err(AppError::AssetNotFound);
+    };
+    if asset.asset_type != "page" || asset.deleted_at.is_some() || asset.status == "Inactive" {
+        return Err(AppError::Forbidden);
+    }
+    let caller = load_caller_contact(auth.id).await.ok_or(AppError::Forbidden)?;
+    let settings = load_asset_settings(asset_id).await.unwrap_or_default();
+    let caller_email_lower = caller.email.trim().to_ascii_lowercase();
+    let roster_match = settings.officers.iter().find(|officer| {
+        if !officer.active {
+            return false;
+        }
+        if let Some(linked) = officer
+            .user_id
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+        {
+            return linked.eq_ignore_ascii_case(&auth.id.to_string());
+        }
+        !caller_email_lower.is_empty() && officer.email.trim().eq_ignore_ascii_case(&caller_email_lower)
+    });
+    let project_access = asset
+        .project_id
+        .is_none_or(|project_id| auth.can_access_project(project_id));
+    if roster_match.is_none() && !project_access {
+        return Err(AppError::Forbidden);
+    }
+    let (assigned_id, assigned_name, assigned_email) = match roster_match {
+        Some(officer) => {
+            let officer_id = officer.id.trim().to_owned();
+            if officer_id.is_empty() {
+                return Err(AppError::InvalidDelegate);
+            }
+            let name = officer
+                .name
+                .as_deref()
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .map(str::to_owned)
+                .unwrap_or_else(|| caller.name.trim().to_owned());
+            let email = if officer.email.trim().is_empty() {
+                caller.email.trim().to_owned()
+            } else {
+                officer.email.trim().to_owned()
+            };
+            (officer_id, name, email)
+        }
+        None => (
+            auth.id.to_string(),
+            caller.name.trim().to_owned(),
+            caller.email.trim().to_owned(),
+        ),
+    };
+    let submission: Option<ClaimSubmissionRow> = db::query!(
+        "SELECT status, review_stage, assigned_officer_id, anonymized_at
+         FROM submissions
+         WHERE id = {submission_id} AND asset_id = {asset_id} AND workspace_id = {workspace_id}"
+    )
+    .select_one_as::<ClaimSubmissionRow>()
+    .await
+    .map_err(|_| AppError::QueryFailed)?;
+    let Some(submission) = submission else {
+        return Err(AppError::SubmissionNotFound);
+    };
+    if submission.anonymized_at.is_some() {
+        return Err(AppError::SubmissionAnonymized);
+    }
+    let now = laravel::now().timestamp();
+    let actor_key = auth.id.to_string();
+    let actor_name = caller.name.trim().to_owned();
+    let old_status = submission.status.clone();
+    let new_status = submission.status.clone();
+    let previous_officer_id = submission.assigned_officer_id.clone();
+    let metadata_json = json!({
+        "from_officer_id": previous_officer_id,
+        "claimed_officer_id": assigned_id,
+        "claimed_officer_name": assigned_name,
+        "review_stage": submission.review_stage,
+    });
+    let assigned_id_bind = assigned_id.clone();
+    let assigned_name_bind = assigned_name.clone();
+    let assigned_email_bind = assigned_email.clone();
+    let outcome: Result<Result<(), AppError>, laravel::Error> = db::transaction(async |_| {
+        let updated: Option<Uuid> = db::query!(
+            "UPDATE submissions
+             SET assigned_officer_id = {assigned_id_bind}, assigned_officer_name = {assigned_name_bind},
+                 assigned_officer_email = {assigned_email_bind}, assigned_at = {now}, updated_at = {now}
+             WHERE id = {submission_id} AND asset_id = {asset_id} AND workspace_id = {workspace_id}
+             RETURNING id"
+        )
+        .update_returning_as::<Uuid>()
+        .await?;
+        if updated.is_none() {
+            return Ok(Err(AppError::SubmissionNotFound));
+        }
+        let event_id = laravel::str::uuid7();
+        db::query!(
+            "INSERT INTO submission_events
+             (id, workspace_id, asset_id, submission_id, action, actor_key, actor_name, old_status, new_status,
+              metadata, created_at)
+             VALUES ({event_id}, {workspace_id}, {asset_id}, {submission_id}, 'claimed', {actor_key}, {actor_name},
+                     {old_status}, {new_status}, {metadata_json}, {now})"
+        )
+        .insert()
+        .await?;
+        Ok(Ok(()))
+    })
+    .await;
+    outcome.map_err(|error| {
+        tracing::error!(%error, "submission claim transaction failed");
+        AppError::ReassignFailed
+    })??;
+    let _ = audit::record_for(
+        auth,
+        "submission_claimed",
+        "submission",
+        &submission_id.to_string(),
+        json!({
+            "asset_id": asset_id.to_string(),
+            "from_officer_id": previous_officer_id,
+            "claimed_officer_id": assigned_id,
+        }),
+    )
+    .await;
+    Ok(ClaimResultDto {
+        success: true,
+        submission_id,
+        assigned_officer_id: assigned_id,
+        assigned_officer_name: assigned_name,
+        assigned_officer_email: assigned_email,
+    })
+}
+
+#[derive(db::FromRow)]
+struct RosterSubmissionRow {
+    id: Uuid,
+    status: String,
+    assigned_officer_id: Option<String>,
+    assigned_officer_name: Option<String>,
+    assigned_officer_email: Option<String>,
+    receipt_number: String,
+}
+
+#[derive(Clone)]
+struct RosterReplacement {
+    user_id_text: String,
+    name: String,
+    email: String,
+}
+
+async fn active_linked_user_exists(workspace_id: Uuid, user_id: Uuid) -> bool {
+    let row: Option<Uuid> = db::query!(
+        "SELECT u.id
+         FROM users u
+         JOIN memberships m ON m.user_id = u.id AND m.workspace_id = {workspace_id} AND m.is_active = true
+         WHERE u.id = {user_id} AND u.is_active = true
+         LIMIT 1"
+    )
+    .select_one_as::<Uuid>()
+    .await
+    .ok()
+    .flatten();
+    row.is_some()
+}
+
+/// Propagates officer roster removals to open submissions of the page when a new version is published.
+pub async fn propagate_roster_removal(
+    workspace_id: Uuid,
+    asset_id: Uuid,
+    previous: &StoredPageSettings,
+    current: &StoredPageSettings,
+    actor: &AuthUser,
+) -> Result<usize, AppError> {
+    let mut current_keys: HashSet<String> = HashSet::new();
+    for officer in current.officers.iter().filter(|officer| officer.active) {
+        let id = officer.id.trim();
+        if !id.is_empty() {
+            current_keys.insert(id.to_owned());
+            current_keys.insert(id.to_ascii_lowercase());
+        }
+        let user_id = officer.user_id.as_deref().map(str::trim).unwrap_or("");
+        if !user_id.is_empty() {
+            current_keys.insert(user_id.to_owned());
+            current_keys.insert(user_id.to_ascii_lowercase());
+        }
+    }
+    let mut removed_keys: Vec<String> = Vec::new();
+    let mut seen_removed: HashSet<String> = HashSet::new();
+    for officer in previous.officers.iter().filter(|officer| officer.active) {
+        let id = officer.id.trim();
+        if !id.is_empty()
+            && !current_keys.contains(id)
+            && !current_keys.contains(&id.to_ascii_lowercase())
+            && seen_removed.insert(id.to_ascii_lowercase())
+        {
+            removed_keys.push(id.to_owned());
+        }
+        let user_id = officer.user_id.as_deref().map(str::trim).unwrap_or("");
+        if !user_id.is_empty()
+            && !current_keys.contains(user_id)
+            && !current_keys.contains(&user_id.to_ascii_lowercase())
+            && seen_removed.insert(user_id.to_ascii_lowercase())
+        {
+            removed_keys.push(user_id.to_owned());
+        }
+    }
+    if removed_keys.is_empty() {
+        return Ok(0);
+    }
+    let mut replacement: Option<RosterReplacement> = None;
+    for officer in current.officers.iter().filter(|officer| officer.active) {
+        let Some(user_id) = officer
+            .user_id
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .and_then(|value| Uuid::parse_str(value).ok())
+        else {
+            continue;
+        };
+        let email = officer.email.trim().to_owned();
+        if email.is_empty() || !notifications::validate_email(&email) {
+            continue;
+        }
+        if !active_linked_user_exists(workspace_id, user_id).await {
+            continue;
+        }
+        let name = officer
+            .name
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(str::to_owned)
+            .unwrap_or_else(|| email.clone());
+        replacement = Some(RosterReplacement {
+            user_id_text: user_id.to_string(),
+            name,
+            email,
+        });
+        break;
+    }
+    let rows: Vec<RosterSubmissionRow> = db::query!(
+        "SELECT id, status, assigned_officer_id, assigned_officer_name, assigned_officer_email,
+                receipt_number
+         FROM submissions
+         WHERE workspace_id = {workspace_id} AND asset_id = {asset_id}
+           AND anonymized_at IS NULL
+           AND status NOT IN ('approved', 'rejected')
+           AND review_stage NOT IN ('approved', 'rejected', 'reviewed')
+           AND assigned_officer_id IN ({...removed_keys})
+         ORDER BY id ASC
+         FOR UPDATE"
+    )
+    .select_as::<RosterSubmissionRow>()
+    .await?;
+    if rows.is_empty() {
+        return Ok(0);
+    }
+    let now = laravel::now().timestamp();
+    let actor_key = actor.id.to_string();
+    let actor_name = load_actor_name(workspace_id, actor.id).await;
+    let mut changed_receipts: Vec<String> = Vec::new();
+    let mut first_submission: Option<Uuid> = None;
+    for row in rows {
+        let row_id = row.id;
+        if first_submission.is_none() {
+            first_submission = Some(row_id);
+        }
+        let new_revision: i64 = match replacement.as_ref() {
+            Some(target) => {
+                let target_id = target.user_id_text.clone();
+                let target_name = target.name.clone();
+                let target_email = target.email.clone();
+                db::query!(
+                    "UPDATE submissions
+                     SET assigned_officer_id = {target_id}, assigned_officer_name = {target_name},
+                         assigned_officer_email = {target_email}, assigned_at = {now}, updated_at = {now},
+                         review_revision = review_revision + 1
+                     WHERE id = {row_id} AND workspace_id = {workspace_id}
+                     RETURNING review_revision"
+                )
+                .update_returning_as::<i64>()
+                .await?
+                .unwrap_or(1)
+            }
+            None => db::query!(
+                "UPDATE submissions
+                 SET assigned_officer_id = NULL, assigned_officer_name = NULL, assigned_officer_email = NULL,
+                     assigned_at = NULL, updated_at = {now}, review_revision = review_revision + 1
+                 WHERE id = {row_id} AND workspace_id = {workspace_id}
+                 RETURNING review_revision"
+            )
+            .update_returning_as::<i64>()
+            .await?
+            .unwrap_or(1),
+        };
+        let previous_label = row
+            .assigned_officer_name
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .or_else(|| {
+                row.assigned_officer_email
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|value| !value.is_empty())
+            })
+            .or(row.assigned_officer_id.as_deref())
+            .unwrap_or("sebelumnya");
+        let body = match replacement.as_ref() {
+            Some(target) => format!(
+                "Petugas {previous_label} dihapus dari roster halaman. Penugasan dialihkan ke {}.",
+                target.name
+            ),
+            None => format!("Petugas {previous_label} dihapus dari roster halaman. Penugasan dikosongkan."),
+        };
+        let old_status = row.status.clone();
+        let new_status = row.status.clone();
+        let metadata_json = json!({
+            "type": "reassignment",
+            "system": true,
+            "reason": "roster_removed",
+            "from_officer_id": row.assigned_officer_id,
+            "from_officer_name": row.assigned_officer_name,
+            "to_user_id": replacement.as_ref().map(|target| target.user_id_text.clone()),
+            "to_officer_name": replacement.as_ref().map(|target| target.name.clone()),
+            "revision": new_revision,
+            "receipt_number": row.receipt_number,
+        });
+        let event_id = laravel::str::uuid7();
+        let event_action = "reassigned";
+        db::query!(
+            "INSERT INTO submission_events
+             (id, workspace_id, asset_id, submission_id, action, actor_key, actor_name, old_status, new_status,
+              metadata, created_at)
+             VALUES ({event_id}, {workspace_id}, {asset_id}, {row_id}, {event_action}, {actor_key}, {actor_name},
+                     {old_status}, {new_status}, {metadata_json}, {now})"
+        )
+        .insert()
+        .await?;
+        let message_id = laravel::str::uuid7();
+        let author_name = "Sistem";
+        let role_label = "Sistem";
+        let kind = "reassignment";
+        let mentions_json = match replacement.as_ref() {
+            Some(target) => json!([{ "user_id": target.user_id_text, "name": target.name }]),
+            None => json!([]),
+        };
+        db::query!(
+            "INSERT INTO submission_discussion_messages
+             (id, workspace_id, asset_id, submission_id, author_user_id, author_name, role_label, kind, body,
+              mentions, metadata, client_action_id, created_at)
+             VALUES ({message_id}, {workspace_id}, {asset_id}, {row_id}, NULL, {author_name}, {role_label}, {kind},
+                     {body}, {mentions_json}, {metadata_json}, NULL, {now})"
+        )
+        .insert()
+        .await?;
+        let _ = audit::record_event(
+            workspace_id,
+            Some(actor.id),
+            "submission_reassigned",
+            "submission",
+            &row_id.to_string(),
+            json!({
+                "asset_id": asset_id.to_string(),
+                "from_officer_id": row.assigned_officer_id,
+                "to_user_id": replacement.as_ref().map(|target| target.user_id_text.clone()),
+                "reason": "roster_removed",
+                "system": true,
+                "revision": new_revision,
+            }),
+        )
+        .await;
+        changed_receipts.push(row.receipt_number);
+    }
+    if let Some(target) = replacement.as_ref()
+        && notifications::validate_email(&target.email)
+        && !changed_receipts.is_empty()
+    {
+        let receipts: Vec<String> = changed_receipts
+            .iter()
+            .take(10)
+            .map(|receipt| format!("#{}", receipt.trim()))
+            .collect();
+        let overflow = changed_receipts.len().saturating_sub(receipts.len());
+        let summary = if overflow > 0 {
+            format!("{} (+{} lainnya)", receipts.join(", "), overflow)
+        } else {
+            receipts.join(", ")
+        };
+        let link = notifications::absolute_app_url(&format!(
+            "/responses?page={asset_id}&submission={}",
+            first_submission.unwrap_or(asset_id)
+        ));
+        let subject = notifications::sanitize_subject(&format!(
+            "Penugasan roster: {} respons dialihkan kepada {}",
+            changed_receipts.len(),
+            target.name
+        ));
+        let body_text = format!(
+            "Halo {},\n\nRoster petugas halaman berubah dan {} respons dialihkan kepada Anda.\nReceipt: {}\n\nTinjau respons: {}",
+            target.name,
+            changed_receipts.len(),
+            summary,
+            link
+        );
+        let input = EnqueueEmailInput {
+            recipient: target.email.clone(),
+            subject,
+            body_html: message_templates::render_email_html(&body_text),
+            body_text: Some(body_text),
+            purpose: Some(PURPOSE_REASSIGNMENT_SUMMARY.to_owned()),
+        };
+        if let Err(error) = notifications::enqueue_for_workspace(workspace_id, Some(actor.id), input).await {
+            tracing::warn!(%error, "roster propagation summary email could not be enqueued");
+        }
+    }
+    Ok(changed_receipts.len())
 }

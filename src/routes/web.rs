@@ -143,6 +143,7 @@ pub fn routes(route: &mut Router) {
         route.get("/analytics", analytics::index);
         route.get("/officers", officers::index);
         route.post("/officers/reassign", officers::reassign);
+        route.post("/responses/{asset}/{submission}/claim", officers::claim);
 
         route.get("/check-in", checkin::index);
         route.post("/check-in", checkin::store);
