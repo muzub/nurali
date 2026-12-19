@@ -320,6 +320,15 @@ pub enum AppError {
     #[error("Review is unavailable")]
     #[status(503)]
     ReviewUnavailable,
+    #[error("Invalid reassignment selection or target")]
+    #[status(422)]
+    InvalidDelegate,
+    #[error("Unable to load reviewer data")]
+    #[status(503)]
+    QueryFailed,
+    #[error("Bulk reassignment could not be completed")]
+    #[status(503)]
+    ReassignFailed,
     #[error("The request was saved but the public link could not be built.")]
     #[status(503)]
     ClarificationLinkUnavailable,
@@ -640,6 +649,9 @@ impl AppError {
             Self::ClarificationSubmitFailed => "SUBMIT_FAILED",
             Self::ClarificationCreateFailed => "CREATE_FAILED",
             Self::ReviewUnavailable => "REVIEW_UNAVAILABLE",
+            Self::InvalidDelegate => "INVALID_DELEGATE",
+            Self::QueryFailed => "QUERY_FAILED",
+            Self::ReassignFailed => "REASSIGN_FAILED",
             Self::ClarificationLinkUnavailable => "LINK_UNAVAILABLE",
             Self::AttachmentsUnavailable => "ATTACHMENTS_UNAVAILABLE",
             Self::ClarificationServerError => "SERVER_ERROR",
@@ -803,6 +815,15 @@ pub fn web_validation(error: AppError) -> laravel::Error {
             .into(),
         AppError::LinkInvalid => InvalidInput::new().with("general", "Invalid discussion link.").into(),
         AppError::CsrfError => InvalidInput::new().with("general", "Invalid CSRF token.").into(),
+        AppError::InvalidDelegate => InvalidInput::new()
+            .with("general", "Invalid reassignment selection or target.")
+            .into(),
+        AppError::QueryFailed => InvalidInput::new()
+            .with("general", "Unable to load reviewer data.")
+            .into(),
+        AppError::ReassignFailed => InvalidInput::new()
+            .with("general", "Bulk reassignment could not be completed.")
+            .into(),
         AppError::PhraseMismatch => InvalidInput::new()
             .with("general", "Confirmation phrase does not match.")
             .into(),

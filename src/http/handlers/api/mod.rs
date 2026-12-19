@@ -17,6 +17,7 @@ pub mod master_data;
 pub mod message_templates;
 pub mod microsites;
 pub mod notifications;
+pub mod officers;
 pub mod operations;
 pub mod pages;
 pub mod projects;

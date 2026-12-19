@@ -141,6 +141,8 @@ pub struct SubmissionNotificationContext {
     pub submitted_at: Timestamp,
     pub fields: Vec<FieldDto>,
     pub answers: BTreeMap<String, SubmissionAnswerDto>,
+    /// Page-roster broadcast/claim recipients. `None` keeps workspace-level recipient resolution.
+    pub broadcast_recipients: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone)]
@@ -785,12 +787,15 @@ pub async fn notify_submission_created(context: SubmissionNotificationContext) -
     }
 
     if settings.officer_notifications_enabled {
-        let recipients = match resolve_officer_recipients(context.workspace_id, &settings.officer_recipients).await {
-            Ok(recipients) => recipients,
-            Err(error) => {
-                tracing::warn!(%error, "officer notification recipients could not be resolved");
-                Vec::new()
-            }
+        let recipients = match context.broadcast_recipients.clone() {
+            Some(recipients) => recipients,
+            None => match resolve_officer_recipients(context.workspace_id, &settings.officer_recipients).await {
+                Ok(recipients) => recipients,
+                Err(error) => {
+                    tracing::warn!(%error, "officer notification recipients could not be resolved");
+                    Vec::new()
+                }
+            },
         };
         let values = template_values(&[
             ("form_title", form_title.clone()),

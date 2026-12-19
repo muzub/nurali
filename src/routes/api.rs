@@ -7,7 +7,7 @@ use crate::auth::ApiTokens;
 use crate::http::handlers::api::{
     analytics, api_tokens, assets, audit, auth_security, backups, checkin, clarifications, discussion,
     document_issuance, documents, google_auth, invitations, job_center, library, master_data, message_templates,
-    microsites, notifications, operations, pages, projects, public_links, public_lookup, public_microsites,
+    microsites, notifications, officers, operations, pages, projects, public_links, public_lookup, public_microsites,
     public_pages, public_reports, recycle_bin, report_grants, reports, roles, sample_data, submissions, tickets,
     workspace_settings, workspace_users,
 };
@@ -125,6 +125,9 @@ pub fn routes(route: &mut Router) {
         route.post("/microsites/{microsite}/publish", microsites::publish);
         route.post("/microsites/{microsite}/deactivate", microsites::deactivate);
 
+        route.get("/assets/{asset}/eligible-assignees", officers::eligible_assignees_asset);
+        route.get("/submissions/eligible-assignees", officers::eligible_assignees);
+        route.post("/submissions/reassign", officers::reassign);
         route.get("/assets/{asset}/submissions/export", reports::export_submissions);
         route.get("/assets/{asset}/submissions", submissions::index);
         route.get("/assets/{asset}/submissions/{submission}", submissions::show);

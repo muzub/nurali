@@ -2428,6 +2428,7 @@ pub async fn submit_page_with_visitor(
         });
     };
 
+    let broadcast_recipients = crate::services::officers::broadcast_recipients(&settings, laravel::now().timestamp());
     if let Err(error) = notifications::notify_submission_created(notifications::SubmissionNotificationContext {
         workspace_id,
         asset_id,
@@ -2438,6 +2439,7 @@ pub async fn submit_page_with_visitor(
         submitted_at,
         fields,
         answers: answers_stored,
+        broadcast_recipients,
     })
     .await
     {
