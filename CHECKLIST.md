@@ -2,11 +2,11 @@
 
 Status per **20 Desember 2026**.
 
-- Commit terakhir terverifikasi: `dc61bec` - *Auto sign in invited member after web invitation activation* (Slice 75; di atas `0f0ac84` docs Slice 73–74, `38b6671` Slice 74, `f0a16ee` Slice 73). Semua sudah di-push ke `origin/main`.
-- CI terakhir hijau (self-hosted 4 runner): **run `50553999833` sukses** (push HEAD `dc61bec`; Changes + Frontend + Rust).
-- Verifikasi lokal: **668 passed, 0 failed** (89 target test), fmt/clippy bersih, `migrate:fresh --seed` **59 migrasi**, frontend `types:check`/`check` (215 file, 207 diperiksa)/`build` lulus
-- Deploy server `152.118.116.155` (`/home/feb/nurali`): HEAD `dc61bec` (deploy 20 Des 2026, backup `/home/feb/nurali-backups/nurali-pre-deploy-20261220-063241.sql.gz`); `nurali-app-1` healthy, `nurali-db-1` healthy, `nurali-worker-1` running, `nurali-scheduler-1` running; **59 migrasi**; `/up`, `/livez`, `/readyz`, `/api/v1/health`, `/api/v1/version` 200 via HTTPS; `/api/v1/pages` 401; `/pages` tanpa auth 302; `/activate/invalid-token` 200; data sample utuh (60 submission, 10 aset Published, 6 halaman; `email_outbox=0`, `submission_discussion_files=0`)
-- QA terakhir: Slice 75 web accept auto-login (`tests/invitations_web.rs` 9 test; missing name/short password 422 `VALIDATION_ERROR`, accept valid redirect `/projects` + session cookie + toast, membership dibuat, replay ditolak) + browser QA lokal `/activate/{token}` isi nama/password → **Gabung workspace** → redirect `/projects` dengan toast "Undangan diterima. Selamat datang di Nuralink." tanpa console error; detail: `README.md` (Vertical Slice 75).
+- Commit terakhir terverifikasi: `58c9f32` - *Warn about missing WhatsApp gateway in page readiness* (Slice 76; di atas `2618eb6` docs Slice 75, `dc61bec` Slice 75, `0f0ac84` docs Slice 73–74). Semua sudah di-push ke `origin/main`.
+- CI terakhir hijau (self-hosted 4 runner): **run `50555596814` sukses** (push HEAD `58c9f32`; Changes + Frontend + Rust).
+- Verifikasi lokal: **669 passed, 0 failed** (89 target test), fmt/clippy bersih, `migrate:fresh --seed` **59 migrasi**, frontend `types:check`/`check` (215 file, 207 diperiksa)/`build` lulus
+- Deploy server `152.118.116.155` (`/home/feb/nurali`): HEAD `58c9f32` (deploy 20 Des 2026, backup `/home/feb/nurali-backups/nurali-pre-deploy-20261220-064931.sql.gz`); `nurali-app-1` healthy, `nurali-db-1` healthy, `nurali-worker-1` running, `nurali-scheduler-1` running; **59 migrasi**; `/up`, `/livez`, `/readyz`, `/api/v1/health`, `/api/v1/version` 200 via HTTPS; `/api/v1/pages` 401; `/pages` tanpa auth 302; `POST .../readiness` tanpa token 401; data sample utuh (60 submission, 10 aset Published, 6 halaman; `email_outbox=0`, `submission_discussion_files=0`)
+- QA terakhir: Slice 76 backend-only (`tests/page_readiness.rs` 4 test: warning `WHATSAPP_GATEWAY_MISSING` severity `warning` fix_target `settings` saat channel WhatsApp aktif tanpa gateway, status tetap `ready`, fingerprint berubah lalu kembali setelah gateway diisi); detail: `README.md` (Vertical Slice 76).
 
 ## Legenda
 
@@ -209,6 +209,8 @@ Status per **20 Desember 2026**.
 
 - [x] **Slice 75 - Auto Sign-In After Invitation Activation**: route web publik `POST /activate/{token}` (`invitations::accept`) menerima JSON `{name?, password}`, memanggil `accept_invitation` (validasi & aktivasi transaksi yang sama dengan API), memetakan error form (`InvitationAuthRequired` → field `password`, `InvitationNotFound` → `general`, `AcceptFailed` → `general`), lalu memuat `Principal` via `NuralinkUsers.find_in_workspace` dan memanggil `auth.login(&principal)` sehingga anggota baru langsung memiliki sesi; redirect `/projects` dengan toast "Undangan diterima. Selamat datang di Nuralink." (fallback `/login` bila auto-login gagal). `Invitations/Activate.tsx` kini submit via Inertia `router.post` ke route web (bukan fetch API `credentials: omit`), menampilkan error validasi server, lalu redirect otomatis. Test baru di `tests/invitations_web.rs` (9 test) + browser QA lokal. Deviasi: audit delivery email nyata tetap belum ada.
 
+- [x] **Slice 76 - WhatsApp Gateway Readiness Warning**: `page_readiness::check_readiness` untuk aset `page` membaca `workspace_notification_settings`; bila `whatsapp_enabled = true` dan `whatsapp_gateway_url` kosong setelah trim, menambahkan issue `WHATSAPP_GATEWAY_MISSING` severity `warning` (fix_target `settings`, pesan gateway belum dikonfigurasi) sehingga status tetap `ready` tetapi fingerprint berubah; warning hilang dan fingerprint kembali normal setelah URL gateway diisi. Panel kesiapan halaman yang ada sudah menampilkan warning tanpa perubahan UI. 1 test baru `tests/page_readiness.rs` (4 test). Deviasi: readiness microsite/block-specific, dependensi kondisional kompleks, dan publish gate otomatis belum ada.
+
 ## 3. Ceklis per Domain Blueprint
 
 
@@ -252,7 +254,7 @@ Status per **20 Desember 2026**.
 - [~] `page-working-copies` — draft/revisi/publish; working copies lanjutan belum
 - [ ] `page-template-kits`
 - [~] `page-html-sandbox` - API `POST /api/v1/assets/validate-html` + sanitizer/validator (batas 512000 byte, reserved name, maks 100 field, CSP/viewport, netralisasi base/http-equiv/object/embed/iframe, form action `about:blank`, ekstraksi field) + test selesai (Slice 59); belum: komponen UI uploader/frame sandbox bridge pesan `tautan:*` dan integrasi `htmlCollect` ke page builder/publik
-- [~] `page-readiness` - API `POST /api/v1/assets/{asset}/readiness` + laporan blocker/fingerprint/check time + helper catalog number + test fixture 001-008 selesai (Slice 60); route web `POST /pages/{page}/readiness` + panel **Kesiapan halaman** di page editor (status, issue, fokus **Tuju**, periksa lagi, guard draft kotor) selesai (Slice 65); belum: readiness microsite/block-specific, warning WhatsApp gateway, dependensi kondisional kompleks, publish gate yang memanggil readiness ulang otomatis
+- [~] `page-readiness` - API `POST /api/v1/assets/{asset}/readiness` + laporan blocker/fingerprint/check time + helper catalog number + test fixture 001-008 selesai (Slice 60); route web `POST /pages/{page}/readiness` + panel **Kesiapan halaman** di page editor (status, issue, fokus **Tuju**, periksa lagi, guard draft kotor) selesai (Slice 65); warning `WHATSAPP_GATEWAY_MISSING` saat channel WhatsApp aktif tanpa gateway selesai (Slice 76); belum: readiness microsite/block-specific, dependensi kondisional kompleks, publish gate yang memanggil readiness ulang otomatis
 - [~] `page-access` — password publik + unlock + Google visitor session (halaman); OTP/Turnstile belum
 - [~] `page-publication` — publish/deactivate + jadwal; parity penuh belum
 - [ ] `operations-suite-install`
