@@ -2837,6 +2837,25 @@ pub async fn review_submission(
     }
     crate::services::ticket_sla::sync_ticket_sla_state(workspace_id, asset_id, submission_id).await;
 
+    let event_id = laravel::str::uuid7();
+    let actor_key = auth.id.to_string();
+    let actor_name = crate::services::officers::load_actor_name(workspace_id, auth.id).await;
+    let old_status = row.status.clone();
+    let new_status_event = new_status.clone();
+    let event_at = laravel::now().timestamp();
+    if let Err(error) = db::query!(
+        "INSERT INTO submission_events
+         (id, workspace_id, asset_id, submission_id, action, actor_key, actor_name, old_status, new_status,
+          metadata, created_at)
+         VALUES ({event_id}, {workspace_id}, {asset_id}, {submission_id}, 'status_changed', {actor_key},
+                 {actor_name}, {old_status}, {new_status_event}, '{{}}'::jsonb, {event_at})"
+    )
+    .insert()
+    .await
+    {
+        tracing::warn!(%error, "submission status event could not be recorded");
+    }
+
     if matches!(action.as_str(), "approve" | "reject") {
         let reason = if action == "reject" { new_reason.as_str() } else { "" };
         notify_review_decision(workspace_id, asset_id, &asset, &row, &new_status, reason).await;

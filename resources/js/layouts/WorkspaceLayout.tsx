@@ -400,6 +400,7 @@ export default function WorkspaceLayout({ title, description, actions, children 
             label: 'Data & Layanan',
             items: [
                 canViewResponses ? { href: '/responses', label: 'Responses', icon: 'responses' } : null,
+                canViewResponses ? { href: '/officers', label: 'Petugas', icon: 'users' } : null,
                 canViewResponses ? { href: '/analytics', label: 'Analytics', icon: 'analytics' } : null,
                 canViewReports ? { href: '/reports', label: 'Reports', icon: 'reports' } : null,
                 canCheckin ? { href: '/check-in', label: 'Check-in', icon: 'checkin' } : null,

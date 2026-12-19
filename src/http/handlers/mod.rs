@@ -20,6 +20,7 @@ pub mod master_data;
 pub mod master_data_support;
 pub mod message_templates_support;
 pub mod microsites;
+pub mod officers;
 pub mod operations;
 pub mod operations_support;
 pub mod pages;

@@ -63,6 +63,7 @@ export type {
     PublicMaintenanceStatus,
     SystemHealth,
 } from './operations';
+export type { OfficerKpi, OfficersIndexProps, OfficersKpiFilters, OfficersKpiReport, ReviewAssignee } from './officers';
 export type {
     Choice,
     ClarificationFile,

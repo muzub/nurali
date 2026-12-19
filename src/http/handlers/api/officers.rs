@@ -1,13 +1,17 @@
 use laravel::auth::Authenticated;
 use laravel::axum::body::Bytes;
+use laravel::http::Response;
 use laravel::prelude::*;
 
 use crate::auth::Principal;
-use crate::dto::officers::{BulkReassignRequest, BulkReassignResultDto, EligibleAssigneesDto, EligibleAssigneesQuery};
+use crate::dto::officers::{
+    BulkReassignRequest, BulkReassignResultDto, EligibleAssigneesDto, EligibleAssigneesQuery, OfficersKpiQuery,
+};
 use crate::services::officers as officer_service;
 use crate::support::{AppError, parse_uuid};
 
 const MAX_REASSIGN_BODY_BYTES: usize = 64 * 1024;
+const NO_STORE: &str = "private, no-store";
 
 pub async fn eligible_assignees_asset(
     Authenticated(principal): Authenticated<Principal>,
@@ -47,4 +51,13 @@ pub async fn reassign(
     let request: BulkReassignRequest = serde_json::from_slice(body.as_ref()).map_err(|_| AppError::InvalidBody)?;
     let auth = principal.auth_user();
     Ok(Json(officer_service::bulk_reassign(&auth, request).await?))
+}
+
+pub async fn kpi(
+    Authenticated(principal): Authenticated<Principal>,
+    Query(query): Query<OfficersKpiQuery>,
+) -> laravel::Result<Response> {
+    let auth = principal.auth_user();
+    let report = officer_service::officers_kpi(&auth, query).await?;
+    Ok(Json(report).with_header("cache-control", NO_STORE))
 }

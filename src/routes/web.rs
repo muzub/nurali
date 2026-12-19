@@ -4,7 +4,7 @@ use laravel::prelude::*;
 
 use crate::http::handlers::{
     analytics, auth, backups, checkin, document_issuance, documents, google_auth, invitations, library, links,
-    master_data, microsites, operations, pages, people_users, project_archives, projects, public_microsites,
+    master_data, microsites, officers, operations, pages, people_users, project_archives, projects, public_microsites,
     public_pages, recycle_bin, reports, responses, roles, settings, shared_reports_public, visitor_auth,
 };
 
@@ -141,6 +141,8 @@ pub fn routes(route: &mut Router) {
         route.post("/responses/{asset}/{submission}/ticket/revoke", checkin::revoke_ticket);
 
         route.get("/analytics", analytics::index);
+        route.get("/officers", officers::index);
+        route.post("/officers/reassign", officers::reassign);
 
         route.get("/check-in", checkin::index);
         route.post("/check-in", checkin::store);
