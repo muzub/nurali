@@ -1467,3 +1467,143 @@ async fn review_criteria_field_ids_are_validated_against_page_fields(app: Applic
 
     Ok(())
 }
+
+#[laravel::test]
+async fn review_state_exposes_clarification_file_and_reply_evidence(app: Application) -> laravel::Result<()> {
+    seed_demo(&app).await;
+    app.travel_to(ts("2026-06-01T00:00:00Z"));
+    let (asset_id, slug) = create_published_page(
+        &app,
+        json!({
+            "project_id": DEMO_PROJECT_PRODI_ID,
+            "title": "Evidence Review Page",
+            "slug": "evidence-review-page",
+            "initial_draft": {
+                "fields": [{ "id": "f_name", "type": "short", "label": "Nama", "required": true }],
+                "settings": {
+                    "review_criteria": [
+                        { "id": "berkas", "label": "Kelengkapan berkas", "field_ids": ["f_name"] },
+                        { "id": "nilai", "label": "Validasi nilai" }
+                    ]
+                }
+            }
+        }),
+    )
+    .await;
+    let receipt = submit_public_page(&app, &slug, json!({ "f_name": "Evidence Respondent" })).await;
+    let submission_id = receipt["submission_id"].as_str().expect("submission id").to_owned();
+    let submission_uuid = laravel::str::Uuid::parse_str(&submission_id).expect("submission uuid");
+    app.patch(format!("/api/v1/assets/{asset_id}/submissions/{submission_id}/status"))
+        .token(DEMO_API_TOKEN)
+        .json(json!({ "action": "start", "expected_revision": 1 }))
+        .await
+        .assert_ok();
+
+    let revision: i64 = db::query!("SELECT review_revision FROM submissions WHERE id = {submission_uuid}")
+        .select_one_as::<i64>()
+        .await?
+        .unwrap_or(1);
+    let first = create_clarification(
+        &app,
+        &asset_id,
+        &submission_id,
+        json!({
+            "expected_revision": revision,
+            "officer_message": "Kirim bukti pertama",
+            "criterion_ids": ["berkas"]
+        }),
+    )
+    .await;
+    first.assert_created();
+    let (first_token, _, first_id) = clarification_fields(&first.json());
+    let first_initial = &first.json()["review_state"];
+    assert_eq!(first_initial["evidence"][0]["id"], "answer:f_name");
+    assert!(
+        first_initial["required_evidence"]
+            .as_object()
+            .expect("required map")
+            .is_empty()
+    );
+
+    let uploaded = app
+        .post(format!("/api/v1/public/clarifications/{first_token}/upload"))
+        .attach(
+            "file",
+            Attachment::from_data(PNG_BYTES.to_vec(), "proof.png").mime("image/png"),
+        )
+        .await;
+    uploaded.assert_created();
+    let file_id = uploaded.json()["file_id"].as_str().expect("file id").to_owned();
+    app.post(format!("/api/v1/public/clarifications/{first_token}/reply"))
+        .json(json!({ "reply_text": "Bukti pertama", "file_ids": [file_id] }))
+        .await
+        .assert_ok();
+
+    app.travel_to(ts("2026-06-01T00:00:05Z"));
+    let revision: i64 = db::query!("SELECT review_revision FROM submissions WHERE id = {submission_uuid}")
+        .select_one_as::<i64>()
+        .await?
+        .unwrap_or(1);
+    let second = create_clarification(
+        &app,
+        &asset_id,
+        &submission_id,
+        json!({ "expected_revision": revision, "officer_message": "Kirim bukti kedua" }),
+    )
+    .await;
+    second.assert_created();
+    let second_payload = second.json();
+    let (second_token, _, second_clarification_id) = clarification_fields(&second_payload);
+    let review_state = &second_payload["review_state"];
+    assert_eq!(review_state["evidence"][1]["id"], format!("file:{file_id}"));
+    assert_eq!(review_state["evidence"][1]["label"], "proof.png");
+    assert_eq!(review_state["evidence"][1]["criterion_ids"], json!(["berkas"]));
+    assert_eq!(review_state["evidence"][2]["id"], format!("reply:{first_id}"));
+    assert_eq!(review_state["evidence"][2]["label"], "Balasan klarifikasi");
+    assert_eq!(review_state["evidence"][2]["criterion_ids"], json!(["berkas"]));
+    assert_eq!(review_state["required_evidence"]["berkas"], format!("reply:{first_id}"));
+    assert!(review_state["required_evidence"].get("nilai").is_none());
+
+    app.post(format!("/api/v1/public/clarifications/{second_token}/reply"))
+        .json(json!({ "reply_text": "Bukti kedua", "file_ids": [] }))
+        .await
+        .assert_ok();
+
+    app.travel_to(ts("2026-06-01T00:00:10Z"));
+    let revision: i64 = db::query!("SELECT review_revision FROM submissions WHERE id = {submission_uuid}")
+        .select_one_as::<i64>()
+        .await?
+        .unwrap_or(1);
+    let third = create_clarification(
+        &app,
+        &asset_id,
+        &submission_id,
+        json!({
+            "expected_revision": revision,
+            "officer_message": "Konfirmasi akhir",
+            "criterion_ids": ["nilai"]
+        }),
+    )
+    .await;
+    third.assert_created();
+    let third_payload = third.json();
+    let third_state = &third_payload["review_state"];
+    assert_eq!(
+        third_state["evidence"][3]["id"],
+        format!("reply:{second_clarification_id}")
+    );
+    assert_eq!(third_state["evidence"][3]["label"], "Balasan klarifikasi");
+    assert_eq!(third_state["evidence"][3]["criterion_ids"], json!(["berkas", "nilai"]));
+    assert_eq!(
+        third_state["required_evidence"]["berkas"],
+        format!("reply:{second_clarification_id}")
+    );
+    assert_eq!(
+        third_state["required_evidence"]["nilai"],
+        format!("reply:{second_clarification_id}")
+    );
+    assert_eq!(third_state["evidence"][1]["id"], format!("file:{file_id}"));
+    assert_eq!(third_state["evidence"][2]["id"], format!("reply:{first_id}"));
+
+    Ok(())
+}

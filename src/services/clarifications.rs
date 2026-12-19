@@ -780,6 +780,23 @@ fn extension_for_mime_from_extension(raw: &str) -> String {
     }
 }
 
+fn expand_clarification_criteria(raw: &str, all_criteria: &[String]) -> Vec<String> {
+    let parsed: Vec<String> = serde_json::from_str::<Vec<String>>(raw)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|value| value.trim().to_owned())
+        .filter(|value| !value.is_empty())
+        .collect();
+    if parsed.is_empty() {
+        return all_criteria.to_vec();
+    }
+    let mut seen = HashSet::new();
+    parsed
+        .into_iter()
+        .filter(|criterion_id| all_criteria.contains(criterion_id) && seen.insert(criterion_id.clone()))
+        .collect()
+}
+
 async fn build_review_state(
     auth: &AuthUser,
     asset_id: Uuid,
@@ -895,8 +912,96 @@ async fn build_review_state(
             evidence_values.push(serde_json::Value::Object(master_entry));
         }
     }
+    let workspace_id = auth.workspace_id;
+    let all_criterion_ids: Vec<String> = page_settings
+        .review_criteria
+        .iter()
+        .map(|criterion| criterion.id.clone())
+        .collect();
+    #[derive(db::FromRow)]
+    struct ReviewClarificationRow {
+        id: Uuid,
+        criterion_ids: String,
+        status: String,
+        submitted_at: Option<Timestamp>,
+    }
+    let review_clarifications: Vec<ReviewClarificationRow> = db::query!(
+        "SELECT id, criterion_ids::text AS criterion_ids, status, submitted_at
+         FROM submission_clarifications
+         WHERE submission_id = {submission_id} AND asset_id = {asset_id} AND workspace_id = {workspace_id}
+         ORDER BY created_at ASC, id ASC"
+    )
+    .select_as::<ReviewClarificationRow>()
+    .await
+    .unwrap_or_default();
+    let mut criteria_by_clarification: BTreeMap<Uuid, Vec<String>> = BTreeMap::new();
+    let mut reply_evidence = Vec::new();
+    let mut required_evidence: BTreeMap<String, String> = BTreeMap::new();
+    for clarification in &review_clarifications {
+        let criteria = expand_clarification_criteria(&clarification.criterion_ids, &all_criterion_ids);
+        criteria_by_clarification.insert(clarification.id, criteria.clone());
+        if clarification.status != "submitted" && clarification.submitted_at.is_none() {
+            continue;
+        }
+        let reply_id = format!("reply:{}", clarification.id);
+        let mut entry = serde_json::Map::new();
+        if !criteria.is_empty() {
+            entry.insert(
+                "criterion_ids".to_owned(),
+                serde_json::to_value(&criteria).unwrap_or_else(|_| serde_json::json!([])),
+            );
+        }
+        entry.insert("id".to_owned(), serde_json::Value::String(reply_id.clone()));
+        entry.insert(
+            "label".to_owned(),
+            serde_json::Value::String("Balasan klarifikasi".to_owned()),
+        );
+        reply_evidence.push(serde_json::Value::Object(entry));
+        for criterion_id in &criteria {
+            required_evidence.insert(criterion_id.clone(), reply_id.clone());
+        }
+    }
+    #[derive(db::FromRow)]
+    struct ReviewClarificationFileRow {
+        id: Uuid,
+        clarification_id: Uuid,
+        original_filename: String,
+    }
+    let review_files: Vec<ReviewClarificationFileRow> = db::query!(
+        "SELECT id, clarification_id, original_filename
+         FROM clarification_files
+         WHERE submission_id = {submission_id} AND asset_id = {asset_id} AND workspace_id = {workspace_id}
+           AND deleted_at IS NULL
+         ORDER BY created_at ASC, id ASC"
+    )
+    .select_as::<ReviewClarificationFileRow>()
+    .await
+    .unwrap_or_default();
+    for file in review_files {
+        let criteria = criteria_by_clarification
+            .get(&file.clarification_id)
+            .cloned()
+            .unwrap_or_else(|| all_criterion_ids.clone());
+        let trimmed_label = file.original_filename.trim();
+        let label = if trimmed_label.is_empty() {
+            "Lampiran".to_owned()
+        } else {
+            trimmed_label.to_owned()
+        };
+        let mut entry = serde_json::Map::new();
+        if !criteria.is_empty() {
+            entry.insert(
+                "criterion_ids".to_owned(),
+                serde_json::to_value(&criteria).unwrap_or_else(|_| serde_json::json!([])),
+            );
+        }
+        entry.insert("id".to_owned(), serde_json::Value::String(format!("file:{}", file.id)));
+        entry.insert("label".to_owned(), serde_json::Value::String(label));
+        evidence_values.push(serde_json::Value::Object(entry));
+    }
+    evidence_values.extend(reply_evidence);
     Ok(ReviewStateDto {
-        required_evidence: BTreeMap::new(),
+        required_evidence,
         revision: submission.review_revision,
         data_revision: submission.review_revision,
         stage: submission.review_stage,
