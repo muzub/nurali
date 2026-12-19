@@ -1102,7 +1102,7 @@ fn review_status_label(status: &str) -> Option<&'static str> {
     }
 }
 
-fn sanitize_subject(raw: &str) -> String {
+pub(crate) fn sanitize_subject(raw: &str) -> String {
     let single_line: String = raw
         .chars()
         .map(|character| {
@@ -1116,7 +1116,7 @@ fn sanitize_subject(raw: &str) -> String {
     single_line.trim().chars().take(MAX_SUBJECT_CHARS).collect()
 }
 
-fn absolute_app_url(path: &str) -> String {
+pub(crate) fn absolute_app_url(path: &str) -> String {
     let base = laravel::config().app.url.trim().trim_end_matches('/').to_owned();
     if base.starts_with("http://") || base.starts_with("https://") {
         format!("{base}{path}")

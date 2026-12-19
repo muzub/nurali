@@ -50,6 +50,8 @@ pub fn routes(route: &mut Router) {
 
         route.get("/workspace/settings", workspace_settings::show);
         route.patch("/workspace/settings", workspace_settings::update);
+        route.get("/settings/ticket-sla-calendar", tickets::ticket_sla_calendar_show);
+        route.put("/settings/ticket-sla-calendar", tickets::ticket_sla_calendar_update);
         route.get("/workspace/audit", audit::index);
         route.get("/workspace/backups/export", backups::export);
         route

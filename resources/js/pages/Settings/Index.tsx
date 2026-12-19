@@ -11,6 +11,7 @@ import MaintenanceSettingsPanel from '../../components/settings/MaintenanceSetti
 import MessageTemplateSettings from '../../components/settings/MessageTemplateSettings';
 import SampleDataSettings from '../../components/settings/SampleDataSettings';
 import SecuritySettings from '../../components/settings/SecuritySettings';
+import TicketSlaCalendar from '../../components/TicketSlaCalendar';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import EmptyState from '../../components/ui/EmptyState';
@@ -33,6 +34,7 @@ import type {
     MessageTemplatesDocument,
     NotificationSettings,
     SampleDataStatus,
+    ServiceCalendar,
     SettingsIndexProps,
     SharedPageProps,
     SystemHealth,
@@ -59,6 +61,15 @@ const EMPTY_MESSAGE_TEMPLATES: MessageTemplatesDocument = {
 };
 
 const EMPTY_DOCUMENT_SETTINGS: DocumentSettings = defaultDocumentSettings();
+
+const EMPTY_SERVICE_CALENDAR: ServiceCalendar = {
+    enabled: false,
+    timezone: 'Asia/Jakarta',
+    weekdays: [1, 2, 3, 4, 5],
+    opens: '08:00',
+    closes: '17:00',
+    holidays: [],
+};
 
 const EMPTY_SAMPLE_DATA: SampleDataStatus = {
     exists: false,
@@ -211,6 +222,7 @@ export default function Settings({
     sample_data,
     email_settings,
     email_outbox,
+    service_calendar,
     notification_settings,
     system_health,
     maintenance,
@@ -233,6 +245,7 @@ export default function Settings({
     const sampleData = sample_data ?? EMPTY_SAMPLE_DATA;
     const emailSettings = email_settings ?? EMPTY_EMAIL_SETTINGS;
     const emailOutbox: EmailOutboxItem[] = email_outbox ?? [];
+    const serviceCalendar = service_calendar ?? EMPTY_SERVICE_CALENDAR;
     const notificationSettings = notification_settings ?? EMPTY_NOTIFICATION_SETTINGS;
     const systemHealth = system_health ?? EMPTY_SYSTEM_HEALTH;
     const maintenanceState = maintenance ?? EMPTY_MAINTENANCE;
@@ -432,10 +445,13 @@ export default function Settings({
                         id="settings-panel-general"
                         role="tabpanel"
                         aria-labelledby="settings-tab-general"
-                        className="animate-fade-in grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]"
+                        className="animate-fade-in flex flex-col gap-6"
                     >
-                        <GeneralTab settings={settings} roles={roles} canEdit={abilities.update_settings} />
-                        <GoogleIntegrationCard settings={settings} configured={googleOAuthConfigured} />
+                        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+                            <GeneralTab settings={settings} roles={roles} canEdit={abilities.update_settings} />
+                            <GoogleIntegrationCard settings={settings} configured={googleOAuthConfigured} />
+                        </div>
+                        <TicketSlaCalendar calendar={serviceCalendar} canEdit={abilities.update_settings} />
                     </div>
                 ) : activeTab === 'features' ? (
                     <div

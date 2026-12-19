@@ -19,6 +19,7 @@ use crate::dto::pages::{
 use crate::dto::shortlinks::AssetDto;
 use crate::services::master_data;
 use crate::services::notifications;
+use crate::services::ticket_sla;
 use crate::services::tickets;
 use crate::services::visitor_sessions;
 use crate::services::workspace_settings;
@@ -2464,7 +2465,12 @@ pub async fn submit_page(
     submit_page_with_visitor(slug, request, idempotency_key, ctx, None).await
 }
 
-fn submission_row_to_dto(row: SubmissionRow, auth: &AuthUser) -> Result<SubmissionDto, AppError> {
+fn submission_row_to_dto(
+    row: SubmissionRow,
+    auth: &AuthUser,
+    settings: Option<&StoredPageSettings>,
+    now: Timestamp,
+) -> Result<SubmissionDto, AppError> {
     let mut answers: BTreeMap<String, SubmissionAnswerDto> = parse_json_column(&row.answers, "submission answers")?;
     let can_sensitive = auth.has_permission(PERM_SENSITIVE);
     for answer in answers.values_mut() {
@@ -2476,6 +2482,26 @@ fn submission_row_to_dto(row: SubmissionRow, auth: &AuthUser) -> Result<Submissi
         None
     } else {
         Some(row.review_reason)
+    };
+    let sla = settings
+        .filter(|settings| settings.enable_sla_tracking)
+        .map(|settings| {
+            ticket_sla::check_simple_sla(
+                row.created_at,
+                now,
+                settings.sla_hours,
+                settings.escalation_timeout_hours,
+            )
+        });
+    let (sla_status, sla_elapsed_minutes, sla_remaining_minutes, sla_due_at, sla_should_escalate) = match sla {
+        Some(sla) => (
+            Some(sla.status.to_owned()),
+            Some(sla.elapsed_minutes),
+            Some(sla.remaining_minutes),
+            sla.due_at,
+            Some(sla.should_escalate),
+        ),
+        None => (None, None, None, None, None),
     };
     Ok(SubmissionDto {
         id: row.id,
@@ -2496,7 +2522,11 @@ fn submission_row_to_dto(row: SubmissionRow, auth: &AuthUser) -> Result<Submissi
         assigned_officer_id: row.assigned_officer_id,
         assigned_officer_name: row.assigned_officer_name,
         assigned_officer_email: row.assigned_officer_email,
-        sla_status: None,
+        sla_status,
+        sla_elapsed_minutes,
+        sla_remaining_minutes,
+        sla_due_at,
+        sla_should_escalate,
         is_sample: row.is_sample,
         created_at: row.created_at,
         updated_at: row.updated_at,
@@ -2505,6 +2535,16 @@ fn submission_row_to_dto(row: SubmissionRow, auth: &AuthUser) -> Result<Submissi
         ticket_revoked_at: row.ticket_revoked_at,
         anonymized_at: row.anonymized_at,
     })
+}
+
+async fn load_draft_settings(asset_id: Uuid) -> Result<Option<StoredPageSettings>, AppError> {
+    let Some(draft_row) = find_page_draft(asset_id).await? else {
+        return Ok(None);
+    };
+    Ok(Some(parse_json_column::<StoredPageSettings>(
+        &draft_row.settings,
+        "page settings",
+    )?))
 }
 
 async fn load_submission_row(
@@ -2583,9 +2623,35 @@ pub async fn list_submissions(
     };
     let offset = usize::try_from((page - 1).saturating_mul(limit)).unwrap_or(usize::MAX);
     let take = usize::try_from(limit).unwrap_or(20);
+    let settings = load_draft_settings(asset_id).await?;
+    let now = laravel::now().timestamp();
     let mut submissions = Vec::new();
     for row in filtered.into_iter().skip(offset).take(take) {
-        submissions.push(submission_row_to_dto(row, auth)?);
+        let dto = submission_row_to_dto(row, auth, settings.as_ref(), now)?;
+        if let Some(settings) = settings.as_ref()
+            && settings.enable_sla_tracking
+            && dto.sla_should_escalate == Some(true)
+        {
+            let sla = ticket_sla::check_simple_sla(
+                dto.created_at,
+                now,
+                settings.sla_hours,
+                settings.escalation_timeout_hours,
+            );
+            let _ = ticket_sla::maybe_escalate_submission(
+                dto.workspace_id,
+                dto.asset_id,
+                dto.id,
+                &dto.receipt_number,
+                &dto.status,
+                &asset.title,
+                dto.assigned_officer_name.as_deref(),
+                &sla,
+                settings,
+            )
+            .await;
+        }
+        submissions.push(dto);
     }
 
     Ok(SubmissionListDto {
@@ -2607,7 +2673,33 @@ pub async fn get_submission(auth: &AuthUser, asset_id: Uuid, submission_id: Uuid
         .ok_or(AppError::AssetNotFound)?;
     ensure_response_project_access(auth, &asset)?;
     let row = load_submission_row(auth.workspace_id, asset_id, submission_id).await?;
-    submission_row_to_dto(row, auth)
+    let settings = load_draft_settings(asset_id).await?;
+    let now = laravel::now().timestamp();
+    let dto = submission_row_to_dto(row, auth, settings.as_ref(), now)?;
+    if let Some(settings) = settings.as_ref()
+        && settings.enable_sla_tracking
+        && dto.sla_should_escalate == Some(true)
+    {
+        let sla = ticket_sla::check_simple_sla(
+            dto.created_at,
+            now,
+            settings.sla_hours,
+            settings.escalation_timeout_hours,
+        );
+        let _ = ticket_sla::maybe_escalate_submission(
+            dto.workspace_id,
+            dto.asset_id,
+            dto.id,
+            &dto.receipt_number,
+            &dto.status,
+            &asset.title,
+            dto.assigned_officer_name.as_deref(),
+            &sla,
+            settings,
+        )
+        .await;
+    }
+    Ok(dto)
 }
 
 pub async fn review_submission(

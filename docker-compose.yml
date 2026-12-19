@@ -91,6 +91,33 @@ services:
             - /tmp
         stop_grace_period: 60s
 
+    scheduler:
+        # Penjadwal tugas berkala (mis. `tickets:sla-alerts` tiap 5 menit)
+        # memakai image yang sama dengan app/worker.
+        image: nuralink:latest
+        env_file:
+            - .env.production
+        environment:
+            APP_ENV: production
+            DATABASE_URL: postgres://nuralink:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env.production}@db:5432/nuralink
+        depends_on:
+            db:
+                condition: service_healthy
+        command: ['./nuralink', 'schedule:work']
+        # Scheduler tidak melayani HTTP, jadi healthcheck /up dari image tidak berlaku.
+        healthcheck:
+            disable: true
+        volumes:
+            - nuralink_uploads:/app/uploads
+        restart: unless-stopped
+        security_opt:
+            - no-new-privileges:true
+        cap_drop:
+            - ALL
+        tmpfs:
+            - /tmp
+        stop_grace_period: 30s
+
 volumes:
     nuralink_pgdata:
     nuralink_uploads:

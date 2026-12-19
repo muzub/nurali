@@ -160,6 +160,14 @@ export interface Submission {
     answers: Record<string, SubmissionAnswer>;
     client_ip: string;
     user_agent: string;
+    assigned_officer_id?: string;
+    assigned_officer_name?: string;
+    assigned_officer_email?: string;
+    sla_status?: string;
+    sla_elapsed_minutes?: number;
+    sla_remaining_minutes?: number;
+    sla_due_at?: string | null;
+    sla_should_escalate?: boolean;
     is_sample: boolean;
     has_ticket: boolean;
     checked_in_at?: string | null;

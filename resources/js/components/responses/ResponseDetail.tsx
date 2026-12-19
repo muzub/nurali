@@ -8,7 +8,13 @@ import type { ResponseAbilities, Submission } from '../../types';
 import DocumentIssueModal from '../documents/DocumentIssueModal';
 import Badge from '../ui/Badge';
 import Button from '../ui/Button';
-import { ReviewStageBadge, SubmissionStatusBadge, TicketBadges } from './SubmissionBadges';
+import {
+    AssignedOfficerBadge,
+    ReviewStageBadge,
+    SubmissionSlaBadge,
+    SubmissionStatusBadge,
+    TicketBadges,
+} from './SubmissionBadges';
 
 type ReviewAction = 'start' | 'approve' | 'reject' | 'reopen';
 
@@ -192,6 +198,8 @@ export default function ResponseDetail({ submission, abilities, assetId, pageTit
                     <div className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1.5">
                         <SubmissionStatusBadge status={submission.status} />
                         <ReviewStageBadge stage={submission.review_stage} />
+                        <SubmissionSlaBadge submission={submission} />
+                        <AssignedOfficerBadge submission={submission} />
                         {submission.is_sample ? <Badge tone="warning">Sampel</Badge> : null}
                         <TicketBadges submission={submission} />
                     </div>
@@ -218,6 +226,29 @@ export default function ResponseDetail({ submission, abilities, assetId, pageTit
                             </time>
                         </dd>
                     </div>
+                    {(submission.assigned_officer_name ?? '').trim() !== '' ||
+                    (submission.assigned_officer_email ?? '').trim() !== '' ? (
+                        <div>
+                            <dt className="text-xs font-medium text-muted">Petugas</dt>
+                            <dd className="mt-0.5 font-medium break-words text-ink">
+                                {(submission.assigned_officer_name ?? '').trim() ||
+                                    (submission.assigned_officer_email ?? '').trim()}
+                            </dd>
+                        </div>
+                    ) : null}
+                    {typeof submission.sla_remaining_minutes === 'number' && (submission.sla_status ?? '') !== '' ? (
+                        <div>
+                            <dt className="text-xs font-medium text-muted">SLA</dt>
+                            <dd className="mt-0.5 font-medium text-ink">
+                                {submission.sla_status === 'breached'
+                                    ? 'Terlambat'
+                                    : submission.sla_status === 'warning'
+                                      ? 'Peringatan'
+                                      : 'Normal'}{' '}
+                                · {Math.max(0, Math.round(submission.sla_elapsed_minutes ?? 0))} menit terpakai
+                            </dd>
+                        </div>
+                    ) : null}
                 </dl>
             </section>
 

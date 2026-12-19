@@ -60,6 +60,7 @@ pub fn routes(route: &mut Router) {
             .post("/settings/backup/restore", backups::restore)
             .middleware(LimitBody::megabytes(8));
         route.post("/settings/email/test", settings::send_test_email);
+        route.put("/settings/ticket-sla-calendar", settings::update_ticket_sla_calendar);
         route.post("/settings/email/notifications", settings::update_notification_settings);
         route.post("/settings/email/channels/test", settings::test_notification_channel);
         route.post("/settings/maintenance/enter", settings::enter_maintenance);

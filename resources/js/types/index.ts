@@ -126,6 +126,7 @@ export type { PermissionDto, Role, RoleAbilities, RoleListDto, RolesIndexProps }
 export type {
     FeatureFlag,
     SampleDataStatus,
+    ServiceCalendar,
     SettingsAbilities,
     SettingsIndexProps,
     WorkspaceSettings,

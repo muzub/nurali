@@ -2,7 +2,7 @@ import { formatDateTime } from '../../lib/format';
 import type { Submission } from '../../types';
 import Badge from '../ui/Badge';
 
-type Tone = 'neutral' | 'success' | 'info' | 'warning';
+type Tone = 'neutral' | 'success' | 'info' | 'warning' | 'danger';
 
 function statusTone(status: string): Tone {
     const lowered = status.toLowerCase();
@@ -61,6 +61,74 @@ export function ReviewStageBadge({ stage }: { stage: string }) {
     return (
         <span title={stage.trim() || undefined}>
             <Badge tone={stageTone(lowered)}>{label}</Badge>
+        </span>
+    );
+}
+
+const SLA_LABELS: Record<string, string> = {
+    normal: 'SLA normal',
+    warning: 'SLA peringatan',
+    breached: 'SLA terlambat',
+};
+
+function slaTone(status: string): Tone {
+    if (status === 'breached') {
+        return 'danger';
+    }
+
+    if (status === 'warning') {
+        return 'warning';
+    }
+
+    return 'success';
+}
+
+export function SubmissionSlaBadge({
+    submission,
+}: {
+    submission: Pick<Submission, 'sla_status' | 'sla_elapsed_minutes' | 'sla_remaining_minutes' | 'sla_due_at'>;
+}) {
+    const status = (submission.sla_status ?? '').trim().toLowerCase();
+
+    if (status === '') {
+        return null;
+    }
+
+    const parts: string[] = [];
+    if (typeof submission.sla_elapsed_minutes === 'number') {
+        parts.push(`${Math.max(0, Math.round(submission.sla_elapsed_minutes))} menit terpakai`);
+    }
+    if (typeof submission.sla_remaining_minutes === 'number') {
+        parts.push(`${Math.round(submission.sla_remaining_minutes)} menit tersisa`);
+    }
+    const due = typeof submission.sla_due_at === 'string' ? formatDateTime(submission.sla_due_at) : '';
+    if (due !== '') {
+        parts.push(`jatuh tempo ${due}`);
+    }
+
+    return (
+        <span title={parts.join(' · ') || undefined}>
+            <Badge tone={slaTone(status)}>{SLA_LABELS[status] ?? status}</Badge>
+        </span>
+    );
+}
+
+export function AssignedOfficerBadge({
+    submission,
+}: {
+    submission: Pick<Submission, 'assigned_officer_name' | 'assigned_officer_email'>;
+}) {
+    const name = (submission.assigned_officer_name ?? '').trim();
+    const email = (submission.assigned_officer_email ?? '').trim();
+    const label = name || email;
+
+    if (label === '') {
+        return null;
+    }
+
+    return (
+        <span title={email || name || undefined}>
+            <Badge tone="info">Petugas: {label}</Badge>
         </span>
     );
 }

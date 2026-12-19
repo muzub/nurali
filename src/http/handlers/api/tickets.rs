@@ -6,9 +6,11 @@ use laravel::str::Uuid;
 use serde::de::DeserializeOwned;
 
 use crate::auth::Principal;
+use crate::dto::ticket_sla::ServiceCalendarDto;
 use crate::dto::tickets::{
     PublicTrackRecoveryRequest, PublicTrackRequest, StageTagCatalogDto, StageTagDetailDto, StageTagUpdateRequest,
 };
+use crate::services::ticket_sla as ticket_sla_service;
 use crate::services::tickets as ticket_service;
 use crate::support::{AppError, ClientIp, parse_uuid};
 
@@ -94,6 +96,23 @@ pub async fn stage_tag_destroy(
     let request = decode_stage_tag_body(body.as_ref())?;
     Ok(Json(
         ticket_service::delete_stage_tag(&auth, asset_id, tag_id, request).await?,
+    ))
+}
+
+pub async fn ticket_sla_calendar_show(
+    Authenticated(principal): Authenticated<Principal>,
+) -> laravel::Result<Json<ServiceCalendarDto>> {
+    let auth = principal.auth_user();
+    Ok(Json(ticket_sla_service::get_service_calendar(&auth).await?))
+}
+
+pub async fn ticket_sla_calendar_update(
+    Authenticated(principal): Authenticated<Principal>,
+    body: Bytes,
+) -> laravel::Result<Json<ServiceCalendarDto>> {
+    let auth = principal.auth_user();
+    Ok(Json(
+        ticket_sla_service::set_service_calendar(&auth, body.as_ref()).await?,
     ))
 }
 

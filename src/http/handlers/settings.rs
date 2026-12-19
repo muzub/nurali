@@ -10,6 +10,7 @@ use crate::dto::notifications::{
     NotificationSettingsDto, TestNotificationChannelRequest, UpdateNotificationSettingsRequest,
 };
 use crate::dto::sample_data::SampleDataStatusDto;
+use crate::dto::ticket_sla::ServiceCalendarDto;
 use crate::dto::workspace_settings::{
     SetFeatureInput, UpdateFeatureRequest, UpdateWorkspaceSettingsInput, UpdateWorkspaceSettingsRequest,
 };
@@ -19,7 +20,7 @@ use crate::http::handlers::message_templates_support::decode_save_request;
 use crate::http::handlers::{document_support, operations_support, sample_data_support};
 use crate::services::{
     api_tokens as api_token_service, audit, auth_security, documents, message_templates, notifications, operations,
-    roles as role_service, sample_data, workspace_settings,
+    roles as role_service, sample_data, ticket_sla, workspace_settings,
 };
 use crate::support::errors::web_validation;
 use crate::support::{AppError, parse_uuid};
@@ -277,6 +278,20 @@ pub async fn send_test_email(Authenticated(principal): Authenticated<Principal>)
     Ok(Redirect::to("/settings/email"))
 }
 
+pub async fn update_ticket_sla_calendar(
+    Authenticated(principal): Authenticated<Principal>,
+    body: Bytes,
+) -> laravel::Result<Redirect> {
+    let auth = principal.auth_user();
+    ticket_sla::set_service_calendar(&auth, body.as_ref())
+        .await
+        .map_err(web_validation)?;
+
+    inertia::flash("toast", "Kalender SLA disimpan.")?;
+
+    Ok(Redirect::to("/settings"))
+}
+
 pub async fn update_notification_settings(
     Authenticated(principal): Authenticated<Principal>,
     body: Bytes,
@@ -338,6 +353,19 @@ async fn render_settings(principal: Principal, tab: &str) -> laravel::Result<Pag
         SampleDataStatusDto::default()
     };
     let email_settings = notifications::mail_settings().await;
+    let service_calendar = if auth.has_permission(PERM_SETTINGS) {
+        match ticket_sla::get_service_calendar(&auth).await {
+            Ok(calendar) => calendar,
+            Err(error) => {
+                if !matches!(error, AppError::Forbidden) {
+                    tracing::warn!(%error, "ticket SLA calendar could not be loaded for settings");
+                }
+                ServiceCalendarDto::default_for_timezone(&settings.timezone)
+            }
+        }
+    } else {
+        ServiceCalendarDto::default_for_timezone(&settings.timezone)
+    };
     let notification_settings = if auth.has_permission(PERM_SETTINGS) {
         match notifications::get_settings(&auth).await {
             Ok(settings) => settings,
@@ -391,6 +419,7 @@ async fn render_settings(principal: Principal, tab: &str) -> laravel::Result<Pag
             abilities,
             sample_data,
             email_settings,
+            service_calendar,
             notification_settings,
             email_outbox,
             audit_events,

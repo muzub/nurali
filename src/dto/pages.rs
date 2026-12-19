@@ -437,6 +437,14 @@ pub struct SubmissionDto {
     pub assigned_officer_email: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sla_status: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sla_elapsed_minutes: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sla_remaining_minutes: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sla_due_at: Option<Timestamp>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sla_should_escalate: Option<bool>,
     pub is_sample: bool,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,

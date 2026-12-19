@@ -141,7 +141,16 @@ pub enum AppError {
     #[error("The code is invalid or expired")]
     #[status(403)]
     InvalidCode,
-    #[error("stage tag catalog changed")]
+    #[error("Invalid service calendar")]
+    #[status(400)]
+    InvalidCalendarRequest,
+    #[error("Invalid service calendar schedule")]
+    #[status(422)]
+    InvalidCalendar,
+    #[error("Service calendar is unavailable")]
+    #[status(503)]
+    CalendarUnavailable,
+    #[error("Stage tag catalog changed")]
     #[status(409)]
     StageTagConflict,
     #[error("tag name is already in use")]
@@ -499,6 +508,8 @@ impl AppError {
             Self::LookupUnavailable | Self::LookupOtpUnavailable | Self::LookupOtpTemporary => "LOOKUP_UNAVAILABLE",
             Self::LookupAuthRequired => "LOOKUP_AUTH_REQUIRED",
             Self::InvalidCode => "INVALID_CODE",
+            Self::InvalidCalendarRequest | Self::InvalidCalendar => "INVALID_CALENDAR",
+            Self::CalendarUnavailable => "CALENDAR_UNAVAILABLE",
             Self::StageTagConflict => "STAGE_TAG_CONFLICT",
             Self::TagNameInUse => "TAG_NAME_IN_USE",
             Self::TagInUse => "TAG_IN_USE",
@@ -618,6 +629,13 @@ pub fn web_validation(error: AppError) -> laravel::Error {
             .with("general", "Message templates changed elsewhere. Reload before saving.")
             .into(),
         AppError::InvalidBody => InvalidInput::new().with("general", "Failed to parse JSON body").into(),
+        AppError::InvalidCalendarRequest => InvalidInput::new().with("general", "Kalender SLA tidak valid.").into(),
+        AppError::InvalidCalendar => InvalidInput::new()
+            .with("general", "Jadwal kalender SLA tidak valid.")
+            .into(),
+        AppError::CalendarUnavailable => InvalidInput::new()
+            .with("general", "Kalender SLA sementara tidak tersedia.")
+            .into(),
         AppError::UnsupportedFormat => InvalidInput::new().with("format", "unsupported export format").into(),
         AppError::ExportDisabled => InvalidInput::new()
             .with("general", "Export is disabled for this published report")

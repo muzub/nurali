@@ -4,7 +4,13 @@ import { formatDate } from '../../lib/format';
 import type { Submission, SubmissionPagination } from '../../types';
 import Badge from '../ui/Badge';
 import { buttonClasses } from '../ui/Button';
-import { ReviewStageBadge, SubmissionStatusBadge, TicketBadges } from './SubmissionBadges';
+import {
+    AssignedOfficerBadge,
+    ReviewStageBadge,
+    SubmissionSlaBadge,
+    SubmissionStatusBadge,
+    TicketBadges,
+} from './SubmissionBadges';
 
 interface ResponsesListProps {
     selectedPageId: string;
@@ -58,6 +64,8 @@ export default function ResponsesList({
                                 <div className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1.5">
                                     <SubmissionStatusBadge status={submission.status} />
                                     <ReviewStageBadge stage={submission.review_stage} />
+                                    <SubmissionSlaBadge submission={submission} />
+                                    <AssignedOfficerBadge submission={submission} />
                                     {submission.is_sample ? <Badge tone="warning">Sampel</Badge> : null}
                                     <TicketBadges submission={submission} />
                                 </div>

@@ -49,6 +49,15 @@ export interface SampleDataStatus {
     generated_at: string | null;
 }
 
+export interface ServiceCalendar {
+    enabled: boolean;
+    timezone: string;
+    weekdays: number[];
+    opens: string;
+    closes: string;
+    holidays: string[];
+}
+
 export interface SettingsIndexProps {
     settings: WorkspaceSettings;
     features: FeatureFlag[];
@@ -60,6 +69,7 @@ export interface SettingsIndexProps {
     sample_data?: SampleDataStatus;
     email_settings?: EmailSettings;
     email_outbox?: EmailOutboxItem[];
+    service_calendar?: ServiceCalendar;
     notification_settings?: NotificationSettings;
     system_health?: SystemHealth;
     maintenance?: MaintenanceSnapshot;
