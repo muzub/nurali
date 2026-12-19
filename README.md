@@ -4,16 +4,27 @@ Nuralink adalah platform workspace untuk mengelola layanan digital institusi: pr
 
 Implementasi berada di repo ini (folder `nurali`), yang sebelumnya hanya berisi spesifikasi (`BLUEPRINT.md`, `DATA_MODEL.md`, `SYSTEM_CONTRACT.md`, `UI_SPEC.md`, `domains/`, `fixtures/`). Basis kode memakai official Laravel for Rust application skeleton dari `github.com/laravel/rust` dengan crate `laravel-rust 0.4.0`.
 
+## Status Saat Ini (19 Desember 2026)
+
+- **Commit produksi**: `ad41598` — *Redesign UI with Tactile Minimal Royal Navy and Sun Gold recipe* (`main`, sudah di-push ke `https://github.com/muzub/nurali`).
+- **CI terakhir**: run `50433901023` **sukses** — Frontend (typecheck, lint/format, build) 17 detik; Rust (fmt, clippy `-D warnings`, test) 1 menit 18 detik.
+- **Verifikasi lokal**: `cargo test` **569 passed, 0 failed** (64 target test), `cargo fmt --check` & `cargo clippy --all-targets -- -D warnings` bersih, `migrate:fresh --seed` **45 migrasi** sukses, `npm run types:check`, `npm run check` (193 file, 185 diperiksa), `npm run build` lulus.
+- **Deploy live**: `https://nurali.152.118.116.155.nip.io` — `/home/feb/nurali` HEAD `ad41598`; container `nurali-app-1` healthy, `nurali-db-1` healthy, `nurali-worker-1` running; `/up`, `/livez`, `/readyz`, `/api/v1/health`, `/api/v1/version` (`laravel-rust 0.4.0`) semuanya **200** via HTTPS (HTTP `:80` redirect 301). Backup sebelum deploy: `/home/feb/nurali-backups/nurali-pre-deploy-20261219-095103.sql.gz`. Data produksi/sample tidak dihapus atau di-reset.
+- **UI aktif**: resep enam dimensi **Tactile Minimal × Soft Rounded (8/12px) × Royal Navy & Sun Gold × Crisp Smooth × Subtle × Plus Jakarta Sans + Tabular Mono** — lihat bagian *UI / Design System* dan `DESIGN_SYSTEM.md`.
+- **QA browser live**: login Super Admin (`admin@nuralink.test`, kredensial bootstrap server, tanpa reset password) → `/projects`, `/pages`, `/analytics`, `/settings/sample-data`, halaman publik `/p/sample-beasiswa-2026` semuanya tampil normal; toggle tema light/dark bekerja; tidak ada console error dan tidak ada horizontal overflow.
+- **Yang belum dikonfigurasi di server 155**: `MAIL_MAILER=log` (email nyata perlu Resend/`RESEND_API_KEY`), `METRICS_TOKEN` kosong (`/metrics` 401), Google OAuth belum diisi, `APP_URL`/CORS masih mencantumkan domain legacy `nurali.152.118.148.150.nip.io` (gateway luar itu salah route `/api/*`; gunakan domain `...116.155...`), dan sertifikat HTTPS memakai custom CA lokal yang berlaku sampai 19 Desember 2027 (perlu diperbarui manual; root CA sudah diimpor di mesin pengembang).
+
 ## Stack Terdeteksi
 
 | Lapisan | Versi / Konvensi |
 | --- | --- |
 | Backend | `laravel-rust 0.4.0` (Axum/Tokio, edition 2024, MSRV 1.99), Rust toolchain 1.100.1 |
 | Database | PostgreSQL 16 (`database-postgres`, SQLx) |
-| Frontend | Inertia v3 (`@inertiajs/react`), React 19, TypeScript 5.9, Tailwind CSS v4, Vite Plus |
-| Auth web | Session guard Laravel Rust dengan `UserProvider` kustom (`NuralinkUsers` → `Principal`) |
+| Auth web | Session guard Laravel Rust dengan `UserProvider` kustom (`NuralinkUsers` → `Principal`), sesi database, cookie visitor `nuralink_visitor` untuk gerbang Google halaman publik |
 | Auth API | Stateless bearer token (`RequestGuard` `ApiTokens`, SHA-256 hash di tabel `api_tokens`) |
-| Testing | `#[laravel::test]`, HTTP feature tests, `refresh_database()` dengan PostgreSQL |
+| Frontend | Inertia v3 (`@inertiajs/react`), React 19, TypeScript 5.9, Tailwind CSS v4, Vite Plus; font self-hosted **Plus Jakarta Sans** + **JetBrains Mono** (`public/fonts/`) |
+| UI | Tactile Minimal × Soft Rounded × Royal Navy & Sun Gold × Crisp Smooth × Subtle × Plus Jakarta Sans + Tabular Mono (light/dark, `data-style="soft-rounded"`, `data-theme`) |
+| Testing | `#[laravel::test]`, HTTP feature tests, `refresh_database()` dengan PostgreSQL (569 test, 64 target) |
 
 ## Struktur Folder
 
@@ -91,30 +102,28 @@ nurali/
 ├─ database/
 │  ├─ migrations/            # users, workspaces, roles, memberships, projects, api_tokens, ...
 │  └─ seeders/mod.rs         # role bawaan + workspace demo + token demo
-├─ resources/js/
-│  ├─ types/                 # mirror DTO Rust (project, auth, role, workspaceUser, settings, shortlink, masterData, pages, reports, messageTemplates, invitations, documents, documentIssuance, audit, apiTokens, library)
-│  ├─ schemas/               # validasi form (project, role, workspaceUser, settings, shortlink, masterData, pages, publicPage, responses, invitations)
-│  ├─ lib/                   # helper murni (format, access, masterCsv, optionCatalog, reportExport, messageTemplates, documents, documentIssuance, documentPrint, audit, rolePresets)
-│  ├─ components/ui/         # komponen murni (Button, Field, Badge, EmptyState)
-│  ├─ components/projects/   # ProjectCard, ProjectForm
-│  ├─ components/people/     # RoleCard, RoleForm, UserCard, UserForm
-│  ├─ components/links/      # katalog, create form, editor, distribusi/QR, badge, copy
-│  ├─ components/master/     # katalog dataset, editor tabel, impor CSV, option list + publikasi
-│  ├─ components/pages/      # katalog page, form builder field, panel settings, field form publik
-│  ├─ components/responses/  # daftar submission, badge status/stage, detail jawaban + aksi review
-│  ├─ components/reports/    # form buat export, daftar job export, badge, catatan akses
-│  ├─ components/settings/   # editor message templates, panel document settings, audit log panel, API tokens panel
-│  ├─ components/invitations/ # form undangan, kartu undangan, kartu tautan terbaru
-│  ├─ components/documents/  # katalog template, editor template/block/letterhead/condition, modal issue + paper preview
-│  ├─ components/library/    # upload panel (dropzone/progres), kartu aset, helper tipe/error file
-│  ├─ layouts/               # WorkspaceLayout (navigasi Projects/Pages/Documents/Library/Links/Master Data/Responses/Reports/Users/Invitations/Roles/Settings)
-│  └─ pages/                 # Projects/Index, Pages/Index, Pages/Public, Documents/Index, Library/Index, Links/Index, MasterData/Index, Responses/Index, Reports/Index, People/Users, People/Invitations, Invitations/Activate, People/Roles, Settings/Index, Auth/Login, Error
-├─ database/migrations/ + seeders/
+├─ resources/
+│  ├─ css/app.css            # satu-satunya sumber token resep Tactile Minimal + compatibility layer
+│  ├─ views/app.html         # root Inertia: data-style="soft-rounded", preload font, bootstrap tema ber-nonce CSP
+│  └─ js/
+│     ├─ types/              # mirror DTO Rust (auth, projects, roles, workspaceUsers, settings, masterData, pages, responses, reports, sharedReports, checkin, analytics/responseInsights, operations, microsites, trash, notifications, dll.)
+│     ├─ schemas/            # validasi form + parser respons API (termasuk publicPage, publicMicrosite, sharedReport, invitations, publicInvitation)
+│     ├─ lib/                # helper murni (format, access, theme, micrositeTheme, analytics, sharedReport, recycleBin, reportExport, documentPrint, rolePresets, dll.)
+│     ├─ components/ui/      # Button, Badge, Field, EmptyState, ConfirmDialog, BrandMark
+│     ├─ components/auth/    # AuthShell (kerangka kartu auth)
+│     ├─ components/projects|people|links|master|pages|responses|reports|settings|invitations|documents|library/
+│     ├─ components/analytics/   # ActivityChart (SVG baca CSS var + repaint saat tema), OverviewCards, FilterBar, PageSummaryList
+│     ├─ components/operations/  # JobsList, JobFiltersCard, JobActionDialog, JobBadges
+│     ├─ components/microsites/  # katalog, editor profil/tema/block, MicrositePublicView (tema minimal/warm/bold)
+│     ├─ components/trash/       # daftar item, filter, kebijakan retensi, dialog restore/purge
+│     ├─ layouts/WorkspaceLayout.tsx  # sidebar surface-2 17rem + top bar/drawer mobile, nav berbasis permission, tema, toast
+│     └─ pages/              # Projects, Pages(+Public), Microsites(+Public), Documents, Library, Links, MasterData, Responses, Analytics, Reports, SharedReport/Public, CheckIn, Operations, Trash, People/Users|Roles|Invitations, Invitations/Activate, Settings/Index, Auth/Login|ForgotPassword|ResetPassword, Error
+├─ public/fonts/             # aset font self-hosted yang ikut disalin ke image Docker
 ├─ ci/runner/                # self-hosted GitHub Actions runner (Dockerfile, compose.yaml, entrypoint)
-├─ tests/                    # feature test: auth, projects, roles, workspace_users, workspace_settings, hardening
+├─ tests/                    # 64 target feature test (569 test): auth, bootstrap, projects, roles, workspace_users, invitations, settings, shortlinks, master_data, pages, submissions, reports, reports_sharing, message_templates, documents, document_issuance, document_docx, audit, api_tokens, library, google_auth, visitor_sessions, session_persistence, auth_security, sample_data, sample_responses, notifications, notifications_auto, notification_channels, checkin_receipts, response_insights, job_center, governance_recycle_bin, operations, backup_restore, microsites, hardening, dll.
 ├─ Dockerfile, docker-compose.yml, DEPLOYMENT.md, .env.production.example  # artefak deploy produksi
 ├─ BLUEPRINT.md, DATA_MODEL.md, SYSTEM_CONTRACT.md, UI_SPEC.md, domains/, fixtures/  # spesifikasi
-└─ AGENTS.md, .agents/skills/  # konvensi + skill Laravel Rust
+├─ DESIGN_SYSTEM.md, CHECKLIST.md, AGENTS.md, .agents/skills/  # desain UI, status slice, konvensi + skill Laravel Rust
 ```
 
 ## Vertical Slice Referensi: Projects
@@ -429,6 +438,12 @@ Modul **People** melengkapi fondasi Phase 0: pengelolaan peran dan anggota works
 - **Test**: `sample_responses` 2 test (auth/permission `responses` vs `settings`, purge hanya baris sample + traffic sample, real submission/traffic tetap ada, decrement views clamp 0, idempotensi, audit, hapus sample data setelah purge); total 569 test, 45 migrasi.
 - **Belum termasuk**: sample workspace terpisah (open/return/refresh/delete workspace sampel + read-only middleware + banner) dan endpoint UI khusus purge respons sample (API sudah tersedia; UI Settings → Data Sample tetap menghapus seluruh sample data terdaftar).
 
+## Vertical Slice 33–34: UI Redesign (Soft Clay → Tactile Minimal)
+
+- **Slice 33 (historis, `1ac0d48`)**: redesign Soft Neumorphism/Clay × Sun Gold & Royal Navy sempat di-deploy 19 Des 2026. Resep ini sudah **digantikan** oleh Slice 34 dan token/class-nya (`--neu-*`, `--shadow-raised/recessed`, `btn-clay*`, `clay-*`, `Avenir`) sudah dihapus dari kode.
+- **Slice 34 (aktif, `ad41598`)**: mengganti seluruh UI ke resep **Tactile Minimal × Soft Rounded (6/8/12/16px) × Royal Navy & Sun Gold × Crisp Smooth × Subtle × Plus Jakarta Sans + Tabular Mono**. Cakupan: token & compatibility layer di `resources/css/app.css`, font self-hosted + preload, bootstrap tema ber-nonce CSP, primitives UI baru (`Button` `.btn*`, `Badge` `.badge*`, `ConfirmDialog` `.ui-overlay/.ui-dialog` + tombol close, `AuthShell`, `BrandMark`), `WorkspaceLayout` baru (sidebar `--surface-2`, nav aktif solid primary, drawer mobile), `Login`/`ForgotPassword`/`ResetPassword`/`Error`/`Invitations/Activate`, halaman publik (`Pages/Public`, `SharedReport/Public`, `Microsites/Public`, `MicrositePublicView`), chart `ActivityChart` (CSS var + repaint saat tema berubah, gridline dashed, label 11px tabular-nums), modal kustom, tabel sticky header, toast/alert/badge semantic tint 10%, serta pembersihan shadow/hex hard-coded. CSP produksi kini hanya mengizinkan font self-hosted dan inline theme script memakai nonce per-request (diuji di `tests/hardening.rs`).
+- **Status deploy**: live di `https://nurali.152.118.116.155.nip.io` (HEAD `ad41598`, app/db healthy, worker running, backup `nurali-pre-deploy-20261219-095103.sql.gz`); CI `50433901023` sukses; QA browser live light/dark untuk Projects, Pages, Analytics, Settings, dan halaman publik sample tanpa console error.
+
 ## UI / Design System (Tactile Minimal × Royal Navy & Sun Gold)
 
 - **Resep 6 dimensi**: **Tactile Minimal** (kanvas `--bg` kontras tipis, kartu `--surface` dengan border 1px, elevasi terarah lembut, spacing 8px, padding kartu 20–24px, area sekunder `--surface-2`) × **Soft Rounded 8px/12px** (`html[data-style="soft-rounded"]`, `--r-sm:6px`, `--r-md:8px`, `--r-lg:12px`, `--r-xl:16px`; kartu `--r-lg`, kontrol `--r-md`, badge `--r-sm`, dialog `--r-xl`) × **Royal Navy & Sun Gold** (light: `--bg:#F8F9FA`, `--surface:#FFFFFF`, `--surface-2:#F1F5F9`, `--text:#0F172A`, `--text-muted:#64748B`, `--primary:#003366`, `--primary-hover:#00264D`, `--primary-contrast:#FFFFFF`, `--accent:#FFCC00`, `--accent-text:#9A6700`, `--border:#E2E8F0`, `--success:#16A34A`, `--warning:#D97706`, `--danger:#DC2626`; dark: `--bg:#0A1424`, `--surface:#111F36`, `--surface-2:#182947`, `--text:#F1F5F9`, `--text-muted:#94A3B8`, `--primary:#FFCC00`, `--primary-contrast:#0A1424`, `--accent:#38BDF8`, `--border:#223554`) × **Crisp Smooth** (`--dur-fast:150ms`, `--dur:220ms`, `--dur-slow:320ms`, `--ease:cubic-bezier(0.16,1,0.3,1)`, micro-interaksi 150ms, modal/drawer/panel 220ms, `prefers-reduced-motion`) × **Subtle** (`--shadow-1/2/3` token tunggal, tanpa hard-coded box-shadow) × **Plus Jakarta Sans + Tabular Mono** (variable font WOFF2 self-hosted `public/fonts/` + preload/nonce, `--font-sans/display`, `--font-mono:'JetBrains Mono'`, `tabular-nums` di KPI/tabel/timestamp, skala 1.2 `--fs-xs:0.75rem`, `--fs-sm:0.875rem`, `--fs-base:0.9375rem`, `--fs-lg:1.125rem`, `--fs-xl:1.35rem`, `--fs-display:1.75rem`, display tracking `-0.02em` weight 700 line-height 1.2, label sentence-case 12.5px weight 500 margin-bottom 6px).
@@ -444,7 +459,7 @@ Modul **People** melengkapi fondasi Phase 0: pengelolaan peran dan anggota works
 - **CORS**: `/api/*` default mengizinkan semua origin untuk klien non-browser; set `CORS_ALLOWED_ORIGINS` (dipisah koma) untuk membatasi origin browser yang diizinkan.
 - **Bootstrap produksi**: `db:seed production --force` (`database/seeders/production.rs`) hanya membuat role bawaan, satu workspace, dan satu `super_admin` aktif dari env `BOOTSTRAP_ADMIN_EMAIL`/`BOOTSTRAP_ADMIN_PASSWORD` (opsional `BOOTSTRAP_ADMIN_NAME`, `BOOTSTRAP_WORKSPACE_NAME`, `BOOTSTRAP_WORKSPACE_SLUG`); idempoten, tanpa workspace/proyek/user/token demo. Seeder default tetap untuk demo/staging saja. Detail di `DEPLOYMENT.md`.
 - **CI runners**: 4 runner self-hosted di server 152.118.116.155 (`nuralink-feb`, `nuralink-feb-2`, `nuralink-feb-3`, `nuralink-feb-4`); job self-hosted di-skip untuk PR dari fork.
-- **Deploy**: lihat `DEPLOYMENT.md`, `Dockerfile`, `docker-compose.yml`, `.env.production.example`, dan `ci/runner/` untuk self-hosted GitHub Actions runner di server `152.118.116.155`.
+- **Deploy**: lihat `DEPLOYMENT.md`, `Dockerfile`, `docker-compose.yml`, `.env.production.example`, dan `ci/runner/` untuk self-hosted GitHub Actions runner di server `152.118.116.155`. **Deployment aktif saat ini**: `https://nurali.152.118.116.155.nip.io` (NPM proxy host 10 → `nurali-app-1:8000`, TLS custom CA `Nuralink Local Dev CA` berlaku sampai 19 Des 2027, HTTP 301 → HTTPS), deploy dir `/home/feb/nurali`; backup sebelum deploy kode disimpan di `/home/feb/nurali-backups/`. Aturan operasional: deploy hanya bila ada perubahan kode/migrasi/frontend/Docker (docs-only tidak perlu deploy), backup DB dulu, jangan hapus volume/uploads/`.env.production`/`.bootstrap-admin.txt`, dan jangan sentuh container proyek lain di server. Detail prosedur & kredensial ada di `AGENTS.md` (rahasia tidak disimpan di repo).
 
 ## Menjalankan Lokal
 
@@ -495,31 +510,44 @@ curl.exe -X POST http://localhost:8000/api/v1/workspace/roles `
 ## Verifikasi
 
 ```powershell
-cargo test                 # 569 feature test (auth, bootstrap, projects, roles, workspace_users, invitations, workspace_settings, shortlinks, master_data, pages, submissions, reports, reports_sharing, message_templates, documents, document_issuance, document_docx, audit, api_tokens, library, google_auth, visitor_sessions, session_persistence, auth_security, sample_data, sample_responses, notifications, notifications_auto, notification_channels, checkin_receipts, response_insights, job_center, governance_recycle_bin, operations, backup_restore, microsites, hardening)
-cargo clippy --all-targets
+cargo test                 # 569 feature test, 64 target (auth, bootstrap, projects, roles, workspace_users, invitations, workspace_settings, shortlinks, master_data, pages, submissions, reports, reports_sharing, message_templates, documents, document_issuance, document_docx, audit, api_tokens, library, google_auth, visitor_sessions, session_persistence, auth_security, sample_data, sample_responses, notifications, notifications_auto, notification_channels, checkin_receipts, response_insights, job_center, governance_recycle_bin, operations, backup_restore, microsites, hardening, dll.)
+cargo clippy --all-targets -- -D warnings
 cargo fmt --check
+cargo run -- migrate:fresh --seed   # lokal saja; 45 migrasi
 npm run types:check
-npm run check
+npm run check              # 193 file diformat, 185 file lolos lint/type
 npm run build
 ```
 
-## Catatan Slice & Langkah Berikutnya
+Status verifikasi terakhir (19 Des 2026, `ad41598`): seluruh perintah di atas lulus; CI `50433901023` sukses (Frontend 17s, Rust 1m18s); `migrate:fresh --seed` 45 migrasi; QA browser lokal + live light/dark tanpa console error.
 
-- Tabel `api_tokens` adalah scaffolding slice untuk bearer token stateless; saat fase identity/mobile dirancang, tabel ini dapat direkonsiliasi dengan model sesi/token resmi.
-- Konteks workspace pada sesi web saat ini diambil dari keanggotaan aktif pertama pengguna; pemilih workspace, undangan, reset password, rate limit login, dan audit belum termasuk slice ini.
-- Validasi API memakai `422 VALIDATION_ERROR` (konvensi Laravel Rust) untuk semua kegagalan validasi, termasuk kasus password user yang di fixture lama tercatat `400`; status finalnya perlu diputuskan di fase parity. Body JSON malformed pada route API ditangani framework dengan status `400` dan body `{ "message": ... }` tanpa field `code: "INVALID_REQUEST"`.
-- Shortlinks: pencatatan traffic berjalan sinkron di database (belum ada antrean async 5000 event/drop counter), body JSON malformed pada `unlock`/`resolve` memakai bentuk error 400 framework (tanpa `code: "INVALID_JSON"`), dan kegagalan rate limiter dipetakan ke 500. Helper murni (`merge_utm`, `validate_destination`, `categorize_referrer`, QR, dsb.) tersedia publik di `app::services::shortlinks` untuk parity test lanjutan.
-- Master Data: `DATASET_IN_USE` saat arsip dan `MEMBER_PROFILE_OPTION_LIST_IN_USE` belum dicek (bergantung modul pages/member profile), `page-links` masih `{}`, public lookup/OTP belum ada, validasi option list memakai `422 VALIDATION_FAILED`, dan urutan option list memakai `lower(name)` lalu `id`.
-- Pages/Submissions: tanpa branching/conditional logic, lampiran file, notes, OTP/Google sign-in, Turnstile, officer assignment/SLA, aksi anonymize/sample, dan status kustom; review hanya `start`/`approve`/`reject`/`reopen`; check-in operator + verifikasi receipt/tiket + revoke tiket sudah ada (PIN ter-hash, expiry RFC3339, gate fitur `pages`+`checkin`, rate limit 30/menit) dengan audit best-effort tanpa tabel timeline khusus dan tanpa scanner kamera; belum ada template/branching/readiness publish, slug draft dinormalisasi dan validasi ketat saat publish (`422 VALIDATION_FAILED`, bukan `400 INVALID_INPUT`), feature flag `pages` belum mengecek `workspace_features` di semua jalur, unlock stateless via body `unlock_token` (bukan cookie), `tracking_token` tidak ada, PIN di-hash SHA-256 deterministik, detail submission dikembalikan langsung tanpa notes/timeline, dan `client_ip`/`user_agent`/`idempotency_key`/`unique_key_value` masih dikembalikan untuk pengguna berizin sensitif.
-- Reports/Exports: export job async via framework queue (`ProcessExportJob`, idempoten), ZIP nyata berisi manifest + submissions CSV/JSON + README (belum ada lampiran file submission); `export_jobs` belum punya `lease_token`/FK `project_id` dan DTO job tidak memuat field filter/snapshot; tanggal tidak valid diabaikan (bukan reset CSV); feature `reports` belum di-gate; malformed JSON `POST /exports` fallback ke CSV tanpa filter; direct CSV memakai label draft (fallback published), kolom officer/SLA kosong, batas cell budget belum penuh; web download error dirender default framework; dan endpoint response-analytics export/dashboard/shared report belum ada.
-- Message Templates: katalog 13 grup (3 pilihan + 10 otomatis), teks footer peringatan berbahasa Indonesia, alias tab `message-templates` didukung, `GET /settings/templates` memakai otorisasi halaman Settings (editor 403, user `users`-only read-only), dan validasi panjang di frontend memakai code point (backend byte). Template `officer_notification` dan `respondent_receipt` sudah dipakai email otomatis submission; belum ada pengiriman terpisah untuk grup WhatsApp/Telegram, notifikasi petugas saat review, atau audit pengiriman template.
-- Invitations: token undangan mentah dikembalikan sekali di respons create/resend API (dan flash `invite_url` web) karena belum ada delivery email; resend merotasi token/expiry pada baris yang sama; pending expired boleh di-resend; duplikat pending hanya dicek yang belum expired; proyek archived diizinkan; accept tidak auto-login; GET publik tanpa rate limit; web memetakan error validasi undangan ke field `general`.
-- Document Studio (Settings & Templates): tanpa file library/media (referensi gambar hanya format UUID), tanpa HR presets/FEB-UI JPEG, tanpa issuance/print/DOCX/download, tanpa usage tracking/audit; `DELETE` API mewajibkan `expected_revision`; input JSON menerima alias camelCase; web Settings memakai fallback default untuk pengguna tanpa izin baca dokumen.
-- Document Issuance (Print): hanya format `print` (tanpa DOCX/media/PDF server/timeline/audit/public supporting DOCX), rate limit 30/user/menit di service, `LETTER_NUMBER_IN_USE` tanpa field `attempts`, digest metadata disimpan di DB tetapi diredaksi dari DTO/riwayat, replay memakai digest serialisasi struct, `issued_at` memakai jam aplikasi, tanggal default & hitungan tahun mengikuti zona workspace, aturan `hr-single-participant` belum ada, workflow category belum dicek, dan lock registrasi mengandalkan unique index + retry.
-- Audit Trail: hook best-effort (gagal insert audit tidak menggagalkan aksi), `document_issued`/`invitation_accepted` dicatat setelah commit, metadata jsonb selalu valid (fixture malformed metadata tidak dapat disuntik tanpa mengubah skema; jalur parse error tetap → 500 `INTERNAL_ERROR`), metadata beberapa hook kosong `{}`, belum ada retensi/cleanup, dan CSV diekspor di client (`nuralink-audit-log-YYYY-MM-DD.csv`).
-- Document DOCX: render Word minimal tanpa embed gambar/logo nyata (blok image/signature jadi teks/placeholder), footer/letterhead tidak dirender di Word, preview DOCX memakai blok langsung tanpa evaluasi kondisi dan mengisi token 20 underscore (kecuali `workspace_name`), public supporting DOCX belum ada, dan `allow_docx_preview_when_disabled` mengizinkan preview meski ekspor Word mati.
-- Role Presets: 9 starter permission presets + dependency hints di form People/Roles (`lib/rolePresets.ts`, `components/people/RolePresetsPicker.tsx`); client-side, tidak membuat role built-in baru.
-- API Tokens: token mentah `nrl_` + 40 hex hanya tampil sekali; token mewarisi seluruh hak user saat ini (tanpa scope per token), list mencakup semua token workspace, revoke idempotent, `last_used_at` best-effort, dan metadata audit `token_prefix` teredaksi karena mengandung kata `token`.
-- File Library: upload berupa raw binary body + query `?name=` (bukan multipart), allowlist MIME PNG/JPEG/PDF/DOCX/XLSX/CSV/TXT, maks 10 MiB, penyimpanan lokal `uploads/library` (tanpa shares/publik, usage tracking, antivirus, atau kuota); file dihapus best-effort saat soft delete.
-- Google Sign-In: hanya untuk anggota workspace aktif yang sudah ada (tanpa auto-create/link email), memilih workspace dengan fitur `googleSignIn` aktif + kredensial workspace terbaru (fallback env server), allowed domain default `ui.ac.id` (bisa `*` atau daftar dipisah koma; `gmail.com` exempt dari `hd`), `public_status` melaporkan `configured == enabled`, belum ada visitor session Google untuk halaman publik/microsite maupun refresh token; `POST /api/v1/auth/google/start` tetap web-only (`GET /auth/google/redirect`).
-- Belum ada fitur di luar Projects, Roles (+ preset UI), Workspace Users, Invitations, API Tokens, Settings/Features, Short Links, Master Data, Pages/Submissions, Reports/Exports, Message Templates, Document Studio (Settings/Templates/Issuance Print & DOCX), Audit Trail, File Library, Google Sign-In, session controls (change password/revoke sessions/forgot-reset password), Sample Data generator aman, dan perbaikan sesi database. Modul berikutnya sesuai blueprint: Notifications (outbox/queues/channels), Microsites, Backup, Google visitor sessions, Operations (health/maintenance/job center), dan penutupan deviasi parity.
+## Catatan Slice, Deviasi & Backlog Saat Ini
+
+### Modul yang sudah tersedia (terverifikasi)
+
+- **Identity & Workspace**: Projects + arsip, Roles (+ 9 preset), Workspace Users, Invitations (aktivasi publik), Settings/Features, Google Sign-In operator, session controls (change password, revoke sessions, forgot/reset password), API Tokens, Audit Trail, Sample Data generator aman + API purge respons sample.
+- **Konten & Data**: Short Links + QR/distribusi, Master Data (dataset berversi, option list, impor/preview CSV, lookup operator), Pages/Form Builder (15 tipe field, publikasi berversi, unlock password, gate Google visitor session, review submission), Reports (async worker + ZIP/CSV/XLSX/PDF), Reports Sharing (halaman publik + grant + ekspor), Message Templates, Document Studio + Issuance (print & DOCX), File Library lokal.
+- **Layanan & Operasional**: Email Outbox + notifikasi otomatis submission/review, kanal Telegram/WhatsApp, Operations health/maintenance + Job Center, Backup/Restore JSON, Microsites (editor/publish/publik), Check-in & Receipts (verifikasi publik, PIN petugas, revoke tiket), Response Insights/Analytics (chart SVG), Governance Recycle Bin (soft delete/restore/purge/retensi), UI **Tactile Minimal**.
+- Semua modul web memakai service + DTO yang sama dengan `/api/v1` (paritas web/API).
+
+### Deviasi/penyederhanaan yang masih berlaku
+
+- Validasi API memakai `422 VALIDATION_ERROR` / `422 VALIDATION_FAILED` sesuai konvensi masing-masing modul (sebagian fixture lama mencatat `400`); body JSON malformed ditangani framework (`400 {message}` tanpa field `code`).
+- **Shortlinks**: pencatatan traffic masih sinkron di database (belum antrean async); helper murni tersedia publik untuk parity test.
+- **Master Data**: `DATASET_IN_USE` saat arsip, `MEMBER_PROFILE_OPTION_LIST_IN_USE`, isi `page-links`, public lookup/OTP, dan integrasi Sheets belum ada.
+- **Pages/Submissions**: belum ada branching/conditional logic, lampiran file, notes/timeline khusus, OTP/Turnstile, officer assignment/SLA/KPI, template kits, html sandbox, readiness publish, atau status kustom; check-in memakai PIN ter-hash + expiry + rate limit 30/menit; verifikasi receipt/tiket publik sudah ada.
+- **Reports/Exports**: export async + ZIP sudah ada; `export_jobs` belum punya lease/owner penuh; komposisi laporan lanjutan/dashboard privat belum ada. Reports Sharing publik (meta/data/unlock/export + grant staff via API) sudah ada; UI staff grant per-record belum ada.
+- **Message Templates**: 13 grup; template `officer_notification`/`respondent_receipt` dipakai email otomatis submission; notifikasi petugas saat review, pengiriman grup WhatsApp/Telegram terpisah, dan audit pengiriman template belum ada.
+- **Invitations**: token mentah dikembalikan sekali di respons create/resend (delivery email undangan belum diintegrasikan); resend merotasi token/expiry; accept belum auto-login.
+- **Document Studio & Issuance**: sudah termasuk print HTML dan Word (`.docx`) minimal; embed gambar/logo nyata di DOCX, footer/letterhead Word, public supporting DOCX, PDF server, serta timeline/audit khusus belum ada.
+- **File Library**: upload raw binary + `?name=`, allowlist MIME, maks 10 MiB, penyimpanan lokal `uploads/library`; belum ada shares/publik, usage tracking, antivirus, atau kuota.
+- **Google**: Sign-In operator dan visitor session Google untuk halaman publik sudah ada; gate Google untuk microsite, refresh token, dan auto-link akun belum ada.
+- **Microsites**: publik dengan tema tenant `minimal`/`warm`/`bold` (palet konten tetap sesuai domain spec; geometry/shadow/type/motion mengikuti resep UI); layout gallery/media library/block maps/HTML sandbox/domain kustom/analytics microsite belum ada.
+- **Backup/Restore**: JSON workspace (tanpa file binary library/enkripsi archive); belum ada backup seluruh server atau penjadwalan.
+- **Notifikasi/email**: outbox + kanal Telegram/WhatsApp + retry/cancel Job Center sudah ada; di server 155 `MAIL_MAILER=log`, jadi email nyata butuh Resend/`RESEND_API_KEY`; retry manual/terjadwal dan notifikasi petugas saat review belum ada.
+- **UI**: seluruh permukaan memakai token resep Tactile Minimal; compatibility layer memetakan kelas hue/ukuran px lama ke token. Runtime tidak memuat CSS/JS eksternal; font di-host sendiri.
+
+### Backlog utama berikutnya
+
+- Tickets (tracking, clarification, discussion); Officer assignment/SLA/KPI/reassignment; Governance lifecycle & snapshots (factory reset); HR service catalog/install; People profile/member grants + separate sample workspace lifecycle (open/return/refresh/delete + read-only middleware + banner); Response query/dashboards/comparison lanjutan; Reports composition; File shares/usage/scoped serving; microsite layout gallery/media/blocks lanjutan; template kits/html sandbox/readiness; master data parity (public lookup/OTP, Sheets, `DATASET_IN_USE`, `page-links`); feature gate & permission consistency; production email nyata, `METRICS_TOKEN`, Google OAuth, routing `/api/*` gateway legacy `152.118.148.150`, E2E/load/security QA final.
+- Status per slice, ceklis domain, dan kesiapan produksi terbaru selalu di `CHECKLIST.md`; panduan operasional/deploy di `AGENTS.md`; aturan UI di `DESIGN_SYSTEM.md`.
