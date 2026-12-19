@@ -6,12 +6,12 @@ Implementasi berada di repo ini (folder `nurali`), yang sebelumnya hanya berisi 
 
 ## Status Saat Ini (19 Desember 2026)
 
-- **Commit produksi**: `ad41598` — *Redesign UI with Tactile Minimal Royal Navy and Sun Gold recipe* (`main`, sudah di-push ke `https://github.com/muzub/nurali`).
-- **CI terakhir**: run `50433901023` **sukses** — Frontend (typecheck, lint/format, build) 17 detik; Rust (fmt, clippy `-D warnings`, test) 1 menit 18 detik.
-- **Verifikasi lokal**: `cargo test` **569 passed, 0 failed** (64 target test), `cargo fmt --check` & `cargo clippy --all-targets -- -D warnings` bersih, `migrate:fresh --seed` **45 migrasi** sukses, `npm run types:check`, `npm run check` (193 file, 185 diperiksa), `npm run build` lulus.
-- **Deploy live**: `https://nurali.152.118.116.155.nip.io` — `/home/feb/nurali` HEAD `ad41598`; container `nurali-app-1` healthy, `nurali-db-1` healthy, `nurali-worker-1` running; `/up`, `/livez`, `/readyz`, `/api/v1/health`, `/api/v1/version` (`laravel-rust 0.4.0`) semuanya **200** via HTTPS (HTTP `:80` redirect 301). Backup sebelum deploy: `/home/feb/nurali-backups/nurali-pre-deploy-20261219-095103.sql.gz`. Data produksi/sample tidak dihapus atau di-reset.
+- **Commit produksi**: `cb34383` — *Enforce workspace feature gates and align master data permissions* (`main`, sudah di-push ke `https://github.com/muzub/nurali`; di atas `6449ce2` docs dan `ad41598` redesign UI Tactile Minimal).
+- **CI terakhir**: run `50437207639` **sukses** — Frontend (typecheck, lint/format, build) + Rust (fmt, clippy `-D warnings`, test) 1 menit 20 detik.
+- **Verifikasi lokal**: `cargo test` **574 passed, 0 failed** (65 target test), `cargo fmt --check` & `cargo clippy --all-targets -- -D warnings` bersih, `migrate:fresh --seed` **45 migrasi** sukses, `npm run types:check`, `npm run check` (193 file, 185 diperiksa), `npm run build` lulus.
+- **Deploy live**: `https://nurali.152.118.116.155.nip.io` — `/home/feb/nurali` HEAD `cb34383`; container `nurali-app-1` healthy, `nurali-db-1` healthy, `nurali-worker-1` running; `/up`, `/livez`, `/readyz`, `/api/v1/health`, `/api/v1/version` (`laravel-rust 0.4.0`) semuanya **200** via HTTPS (HTTP `:80` redirect 301). Backup sebelum deploy: `/home/feb/nurali-backups/nurali-pre-deploy-20261219-102422.sql.gz`. Data produksi/sample tidak dihapus atau di-reset.
 - **UI aktif**: resep enam dimensi **Tactile Minimal × Soft Rounded (8/12px) × Royal Navy & Sun Gold × Crisp Smooth × Subtle × Plus Jakarta Sans + Tabular Mono** — lihat bagian *UI / Design System* dan `DESIGN_SYSTEM.md`.
-- **QA browser live**: login Super Admin (`admin@nuralink.test`, kredensial bootstrap server, tanpa reset password) → `/projects`, `/pages`, `/analytics`, `/settings/sample-data`, halaman publik `/p/sample-beasiswa-2026` semuanya tampil normal; toggle tema light/dark bekerja; tidak ada console error dan tidak ada horizontal overflow.
+- **QA browser live**: login Super Admin (`admin@nuralink.test`, kredensial bootstrap server, tanpa reset password) → `/projects`, `/master-data`, `/settings/features`, `/pages` 200; shared props `features` memuat 13 flag efektif; tidak ada console error dan tidak ada horizontal overflow.
 - **Yang belum dikonfigurasi di server 155**: `MAIL_MAILER=log` (email nyata perlu Resend/`RESEND_API_KEY`), `METRICS_TOKEN` kosong (`/metrics` 401), Google OAuth belum diisi, `APP_URL`/CORS masih mencantumkan domain legacy `nurali.152.118.148.150.nip.io` (gateway luar itu salah route `/api/*`; gunakan domain `...116.155...`), dan sertifikat HTTPS memakai custom CA lokal yang berlaku sampai 19 Desember 2027 (perlu diperbarui manual; root CA sudah diimpor di mesin pengembang).
 
 ## Stack Terdeteksi
@@ -529,7 +529,7 @@ npm run check              # 193 file diformat, 185 file lolos lint/type
 npm run build
 ```
 
-Status verifikasi terakhir (19 Des 2026, `ad41598`): seluruh perintah di atas lulus; CI `50433901023` sukses (Frontend 17s, Rust 1m18s); `migrate:fresh --seed` 45 migrasi; QA browser lokal + live light/dark tanpa console error.
+Status verifikasi terakhir (19 Des 2026, `cb34383`): seluruh perintah di atas lulus; CI `50437207639` sukses; `migrate:fresh --seed` 45 migrasi; 574 test / 65 target; QA browser live pasca-deploy untuk Projects, Master Data, Settings Features, dan Pages tanpa console error.
 
 ## Catatan Slice, Deviasi & Backlog Saat Ini
 
