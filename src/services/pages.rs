@@ -207,6 +207,7 @@ struct SubmissionRow {
     review_stage: String,
     review_revision: i64,
     review_reason: String,
+    review_owner_id: Option<Uuid>,
     receipt_number: String,
     idempotency_key: Option<String>,
     unique_key_value: Option<String>,
@@ -2553,9 +2554,9 @@ async fn load_submission_row(
     submission_id: Uuid,
 ) -> Result<SubmissionRow, AppError> {
     let row: Option<SubmissionRow> = db::query!(
-        "SELECT id, asset_id, workspace_id, project_id, version, status, review_stage, review_revision, review_reason,
-                receipt_number, idempotency_key, unique_key_value, answers::text AS answers, client_ip, user_agent,
-                is_sample, created_at, updated_at,
+        "SELECT id, asset_id, workspace_id, project_id, version, status, review_stage, review_revision,
+                review_reason, review_owner_id, receipt_number, idempotency_key, unique_key_value,
+                answers::text AS answers, client_ip, user_agent, is_sample, created_at, updated_at,
                 (ticket_token IS NOT NULL AND ticket_token <> '') AS has_ticket,
                 checked_in_at, ticket_revoked_at, anonymized_at,
                 assigned_officer_id, assigned_officer_name, assigned_officer_email
@@ -2599,8 +2600,8 @@ pub async fn list_submissions(
     let workspace_id = auth.workspace_id;
     let rows = db::query!(
         "SELECT id, asset_id, workspace_id, project_id, version, status, review_stage, review_revision, review_reason,
-                receipt_number, idempotency_key, unique_key_value, answers::text AS answers, client_ip, user_agent,
-                is_sample, created_at, updated_at,
+                review_owner_id, receipt_number, idempotency_key, unique_key_value, answers::text AS answers,
+                client_ip, user_agent, is_sample, created_at, updated_at,
                 (ticket_token IS NOT NULL AND ticket_token <> '') AS has_ticket,
                 checked_in_at, ticket_revoked_at, anonymized_at,
                 assigned_officer_id, assigned_officer_name, assigned_officer_email
@@ -2782,11 +2783,16 @@ pub async fn review_submission(
         _ => return Err(AppError::InvalidReview),
     };
 
+    let new_owner_id: Option<Uuid> = match action.as_str() {
+        "start" => Some(auth.id),
+        "reopen" => None,
+        _ => row.review_owner_id,
+    };
     let workspace_id = auth.workspace_id;
     let updated: Option<i64> = db::query!(
         "UPDATE submissions
          SET review_stage = {new_stage}, status = {new_status}, review_revision = {new_revision},
-             review_reason = {new_reason}, updated_at = now()
+             review_reason = {new_reason}, review_owner_id = {new_owner_id}, updated_at = now()
          WHERE id = {submission_id} AND asset_id = {asset_id} AND workspace_id = {workspace_id}
            AND review_revision = {expected_revision}
          RETURNING review_revision"

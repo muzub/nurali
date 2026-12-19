@@ -99,6 +99,9 @@ pub fn routes(route: &mut Router) {
         route.put("/pages/{page}/draft", pages::update_draft);
         route.post("/pages/{page}/publish", pages::publish);
         route.post("/pages/{page}/deactivate", pages::deactivate);
+        route.post("/pages/{page}/stage-tags", pages::create_stage_tag);
+        route.patch("/pages/{page}/stage-tags/{tag}", pages::update_stage_tag);
+        route.delete("/pages/{page}/stage-tags/{tag}", pages::delete_stage_tag);
 
         route.get("/microsites", microsites::index);
         route.post("/microsites", microsites::store);
@@ -109,6 +112,14 @@ pub fn routes(route: &mut Router) {
 
         route.get("/responses", responses::index);
         route.patch("/responses/{submission}/status", responses::update_status);
+        route.post(
+            "/responses/{asset}/{submission}/clarifications",
+            responses::store_clarification,
+        );
+        route.get(
+            "/responses/{asset}/{submission}/clarifications/files/{file}",
+            responses::clarification_file,
+        );
         route.get("/responses/{asset}/{submission}/documents", document_issuance::show);
         route.post("/responses/{asset}/{submission}/documents", document_issuance::issue);
         route.post("/responses/{asset}/{submission}/ticket/revoke", checkin::revoke_ticket);
@@ -166,6 +177,7 @@ pub fn routes(route: &mut Router) {
     route.get("/p/{slug}", public_pages::show);
     route.get("/track/{slug}", public_pages::tracking);
     route.get("/track/{slug}/{token}", public_pages::tracking_with_token);
+    route.get("/clarify/{token}", public_pages::clarify);
     route.get("/m/{slug}", public_microsites::show);
     route.get("/shared-report/{slug}", shared_reports_public::show);
     route.get("/activate/{token}", invitations::activate);

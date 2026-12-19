@@ -1,0 +1,857 @@
+mod support;
+
+use app::seeders::{DEMO_ADMIN_ID, DEMO_API_TOKEN, DEMO_PROJECT_PRODI_ID, DEMO_WORKSPACE_ID};
+use laravel::http::client::Attachment;
+use laravel::testing::prelude::*;
+use laravel::time::Timestamp;
+use serde_json::{Value, json};
+use support::{
+    create_api_token, create_member, create_published_page, create_role, demo_id, principal, seed_demo,
+    submit_public_page,
+};
+
+const PNG_BYTES: &[u8] = &[
+    0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, b'I', b'H', b'D', b'R', 0x00, 0x00, 0x00,
+    0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89,
+];
+
+fn ts(raw: &str) -> Timestamp {
+    raw.parse::<Timestamp>().expect("valid timestamp")
+}
+
+fn inertia_page_json(response: &laravel::testing::TestResponse) -> Value {
+    let text = response.text();
+    let (_, rest) = text
+        .split_once(r#"type="application/json">"#)
+        .expect("inertia page JSON script");
+    let (payload, _) = rest.split_once("</script>").expect("inertia script end");
+    serde_json::from_str(payload).expect("valid inertia page payload")
+}
+
+async fn published_page(app: &Application) -> (String, String) {
+    create_published_page(
+        app,
+        json!({
+            "project_id": DEMO_PROJECT_PRODI_ID,
+            "title": "Clarification Page",
+            "slug": "clarification-page"
+        }),
+    )
+    .await
+}
+
+async fn in_review_submission(
+    app: &Application,
+    asset_id: &str,
+    slug: &str,
+    name: &str,
+) -> laravel::Result<(String, i64)> {
+    let receipt = submit_public_page(app, slug, json!({ "f_name": name })).await;
+    let submission_id = receipt["submission_id"].as_str().expect("submission id").to_owned();
+    let started = app
+        .patch(format!("/api/v1/assets/{asset_id}/submissions/{submission_id}/status"))
+        .token(DEMO_API_TOKEN)
+        .json(json!({ "action": "start", "expected_revision": 1 }))
+        .await;
+    started.assert_ok();
+    let revision = started.json()["review_revision"].as_i64().expect("review revision");
+    Ok((submission_id, revision))
+}
+
+async fn create_clarification(
+    app: &Application,
+    asset_id: &str,
+    submission_id: &str,
+    body: Value,
+) -> laravel::testing::TestResponse {
+    app.post(format!(
+        "/api/v1/assets/{asset_id}/submissions/{submission_id}/clarifications"
+    ))
+    .token(DEMO_API_TOKEN)
+    .json(body)
+    .await
+}
+
+fn clarification_fields(response: &Value) -> (String, String, String) {
+    (
+        response["token"].as_str().expect("token").to_owned(),
+        response["link"].as_str().expect("link").to_owned(),
+        response["clarification"]["id"]
+            .as_str()
+            .expect("clarification id")
+            .to_owned(),
+    )
+}
+
+#[laravel::test]
+async fn staff_clarification_validation_and_permission_rules(app: Application) -> laravel::Result<()> {
+    seed_demo(&app).await;
+    app.travel_to(ts("2026-06-01T00:00:00Z"));
+    let (asset_id, slug) = published_page(&app).await;
+
+    // Default TTL grant duration and status (TICKETS-CLARIFICATION-001).
+    let (submission_id, revision) = in_review_submission(&app, &asset_id, &slug, "Default TTL").await?;
+    let created = create_clarification(
+        &app,
+        &asset_id,
+        &submission_id,
+        json!({
+            "expected_revision": revision,
+            "officer_message": "  Clarify  ",
+            "ttl_days": 0
+        }),
+    )
+    .await;
+    created.assert_created();
+    created
+        .assert_json_path("clarification.status", "pending")
+        .assert_json_path("clarification.officer_message", "Clarify")
+        .assert_json_path("clarification.recipient_name", "Respondent")
+        .assert_json_path("review_state.stage", "waiting_for_sender")
+        .assert_json_path("review_state.blocking_requests", 1);
+    let payload = created.json();
+    let (token, link, _) = clarification_fields(&payload);
+    assert_eq!(token.len(), 64, "clarification token is 32 random bytes hex");
+    assert!(link.ends_with(&format!("/clarify/{token}")));
+    let created_at = payload["clarification"]["created_at"].as_str().expect("created_at");
+    let expires_at = payload["clarification"]["expires_at"].as_str().expect("expires_at");
+    let duration = ts(expires_at).as_second() - ts(created_at).as_second();
+    assert!(
+        (604_798..=604_800).contains(&duration),
+        "default grant duration must be 168 hours, got {duration}s"
+    );
+    payload["review_state"]["owner_id"]
+        .as_str()
+        .expect("owner id")
+        .parse::<laravel::str::Uuid>()
+        .expect("owner uuid");
+
+    // Staff list returns newest first with files array.
+    let created_id = payload["clarification"]["id"]
+        .as_str()
+        .expect("clarification id")
+        .to_owned();
+    app.get(format!(
+        "/api/v1/assets/{asset_id}/submissions/{submission_id}/clarifications"
+    ))
+    .token(DEMO_API_TOKEN)
+    .await
+    .assert_ok()
+    .assert_json_path("clarifications.0.id", created_id)
+    .assert_json_path("clarifications.0.status", "pending");
+
+    // TTL exceeds maximum (TICKETS-CLARIFICATION-002).
+    let (submission_id, revision) = in_review_submission(&app, &asset_id, &slug, "TTL Too Long").await?;
+    create_clarification(
+        &app,
+        &asset_id,
+        &submission_id,
+        json!({ "expected_revision": revision, "officer_message": "Clarify", "ttl_days": 8 }),
+    )
+    .await
+    .assert_unprocessable()
+    .assert_json_path("code", "INVALID_INFORMATION_REQUEST");
+
+    // Phone too short (TICKETS-CLARIFICATION-003).
+    let (submission_id, revision) = in_review_submission(&app, &asset_id, &slug, "Phone Short").await?;
+    create_clarification(
+        &app,
+        &asset_id,
+        &submission_id,
+        json!({
+            "expected_revision": revision,
+            "officer_message": "Clarify",
+            "recipient_phone": "123456"
+        }),
+    )
+    .await
+    .assert_unprocessable()
+    .assert_json_path("code", "INVALID_INFORMATION_REQUEST");
+
+    // Blank message and invalid phone characters are rejected.
+    create_clarification(
+        &app,
+        &asset_id,
+        &submission_id,
+        json!({ "expected_revision": revision, "officer_message": "   " }),
+    )
+    .await
+    .assert_unprocessable()
+    .assert_json_path("code", "INVALID_INFORMATION_REQUEST");
+    create_clarification(
+        &app,
+        &asset_id,
+        &submission_id,
+        json!({
+            "expected_revision": revision,
+            "officer_message": "Clarify",
+            "recipient_phone": "0812-abc"
+        }),
+    )
+    .await
+    .assert_unprocessable()
+    .assert_json_path("code", "INVALID_INFORMATION_REQUEST");
+
+    // Duplicate criteria (TICKETS-CLARIFICATION-004).
+    let (submission_id, revision) = in_review_submission(&app, &asset_id, &slug, "Duplicate Criteria").await?;
+    create_clarification(
+        &app,
+        &asset_id,
+        &submission_id,
+        json!({
+            "expected_revision": revision,
+            "officer_message": "Clarify",
+            "criterion_ids": ["a", "a"]
+        }),
+    )
+    .await
+    .assert_unprocessable()
+    .assert_json_path("code", "INVALID_REVIEW_CRITERION");
+
+    // Stale revision and review-not-started errors.
+    create_clarification(
+        &app,
+        &asset_id,
+        &submission_id,
+        json!({ "expected_revision": revision + 1, "officer_message": "Clarify" }),
+    )
+    .await
+    .assert_conflict()
+    .assert_json_path("code", "REVIEW_CONFLICT");
+    let receipt = submit_public_page(&app, &slug, json!({ "f_name": "Not Started" })).await;
+    let not_started_id = receipt["submission_id"].as_str().expect("submission id");
+    create_clarification(
+        &app,
+        &asset_id,
+        not_started_id,
+        json!({ "expected_revision": 1, "officer_message": "Clarify" }),
+    )
+    .await
+    .assert_unprocessable()
+    .assert_json_path("code", "REVIEW_NOT_STARTED");
+
+    // Peer reviewer denied (TICKETS-CLARIFICATION-005).
+    create_role(
+        demo_id(DEMO_WORKSPACE_ID),
+        "peer_reviewer",
+        "Peer Reviewer",
+        &["responses", "approve"],
+    )
+    .await?;
+    let peer = create_member(
+        demo_id(DEMO_WORKSPACE_ID),
+        "peer.reviewer@example.test",
+        "Peer Reviewer",
+        "peer_reviewer",
+        &[demo_id(DEMO_PROJECT_PRODI_ID)],
+    )
+    .await?;
+    create_api_token(peer.user.id, demo_id(DEMO_WORKSPACE_ID), "peer-token").await?;
+    let (owned_submission, owned_revision) = in_review_submission(&app, &asset_id, &slug, "Owned").await?;
+    app.post(format!(
+        "/api/v1/assets/{asset_id}/submissions/{owned_submission}/clarifications"
+    ))
+    .token("peer-token")
+    .json(json!({ "expected_revision": owned_revision, "officer_message": "Clarify" }))
+    .await
+    .assert_forbidden()
+    .assert_json_path("code", "REVIEW_NOT_OWNER");
+
+    // Final submissions reject clarification requests.
+    app.patch(format!(
+        "/api/v1/assets/{asset_id}/submissions/{owned_submission}/status"
+    ))
+    .token(DEMO_API_TOKEN)
+    .json(json!({ "action": "approve", "expected_revision": owned_revision }))
+    .await
+    .assert_ok();
+    create_clarification(
+        &app,
+        &asset_id,
+        &owned_submission,
+        json!({ "expected_revision": owned_revision + 1, "officer_message": "Clarify" }),
+    )
+    .await
+    .assert_conflict()
+    .assert_json_path("code", "REVIEW_FINAL");
+
+    // Missing authenticated principal (TICKETS-CLARIFICATION-007) and malformed id (008).
+    app.post(format!(
+        "/api/v1/assets/{asset_id}/submissions/{owned_submission}/clarifications"
+    ))
+    .json(json!({ "officer_message": "Clarify" }))
+    .await
+    .assert_unauthorized()
+    .assert_json_path("code", "UNAUTHORIZED");
+    app.post("/api/v1/assets/not-a-uuid/submissions/not-a-uuid/clarifications")
+        .token(DEMO_API_TOKEN)
+        .json(json!({ "officer_message": "Clarify" }))
+        .await
+        .assert_bad_request()
+        .assert_json_path("code", "INVALID_ID");
+
+    // Members without responses permission cannot list.
+    let no_responses = create_member(
+        demo_id(DEMO_WORKSPACE_ID),
+        "no.responses@example.test",
+        "No Responses",
+        "field_staff",
+        &[],
+    )
+    .await?;
+    create_api_token(no_responses.user.id, demo_id(DEMO_WORKSPACE_ID), "field-token").await?;
+    app.get(format!(
+        "/api/v1/assets/{asset_id}/submissions/{owned_submission}/clarifications"
+    ))
+    .token("field-token")
+    .await
+    .assert_forbidden()
+    .assert_json_path("code", "FORBIDDEN");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn public_clarification_view_upload_reply_and_security_flow(app: Application) -> laravel::Result<()> {
+    seed_demo(&app).await;
+    app.travel_to(ts("2026-06-01T00:00:00Z"));
+    let (asset_id, slug) = published_page(&app).await;
+    let (submission_id, revision) = in_review_submission(&app, &asset_id, &slug, "Public Flow").await?;
+    let created = create_clarification(
+        &app,
+        &asset_id,
+        &submission_id,
+        json!({
+            "expected_revision": revision,
+            "officer_message": "Lampirkan bukti dukung.",
+            "recipient_name": "Budi",
+            "recipient_phone": "0812 3456 789"
+        }),
+    )
+    .await;
+    created.assert_created();
+    let (token, _, _) = clarification_fields(&created.json());
+
+    // Detail, first-read badge, and confirmation template.
+    let detail = app.get(format!("/api/v1/public/clarifications/{token}")).await;
+    detail
+        .assert_ok()
+        .assert_header("cache-control", "private, no-store")
+        .assert_json_path("status", "pending")
+        .assert_json_path("is_new", true)
+        .assert_json_path("form_title", "Clarification Page")
+        .assert_json_path("page_slug", "clarification-page")
+        .assert_json_path("recipient_name", "Budi")
+        .assert_json_path("recipient_phone", "0812 3456 789")
+        .assert_json_path("officer_message", "Lampirkan bukti dukung.")
+        .assert_json_path("confirmation_template.group", "respondent_confirmation")
+        .assert_json_path("files", json!([]));
+    assert!(detail.json()["guidance_files"].is_null());
+
+    app.post(format!("/api/v1/public/clarifications/{token}/view"))
+        .await
+        .assert_ok()
+        .assert_json_path("new", true);
+    app.post(format!("/api/v1/public/clarifications/{token}/view"))
+        .await
+        .assert_ok()
+        .assert_json_path("new", false);
+    app.get(format!("/api/v1/public/clarifications/{token}"))
+        .await
+        .assert_ok()
+        .assert_json_path("is_new", false);
+
+    // Upload errors: missing file, unsupported media.
+    app.post(format!("/api/v1/public/clarifications/{token}/upload"))
+        .form([("other", "value")])
+        .await
+        .assert_bad_request()
+        .assert_json_path("code", "INVALID_FILE");
+    app.post(format!("/api/v1/public/clarifications/{token}/upload"))
+        .attach(
+            "file",
+            Attachment::from_data(b"<html><script>alert(1)</script></html>".to_vec(), "payload.html").mime("text/html"),
+        )
+        .await
+        .assert_unprocessable()
+        .assert_json_path("code", "UNSUPPORTED_MEDIA");
+
+    // Upload a PNG attachment and download it back inline.
+    let uploaded = app
+        .post(format!("/api/v1/public/clarifications/{token}/upload"))
+        .attach(
+            "file",
+            Attachment::from_data(PNG_BYTES.to_vec(), "proof.png").mime("image/png"),
+        )
+        .await;
+    uploaded
+        .assert_created()
+        .assert_header("cache-control", "private, no-store")
+        .assert_json_path("original_filename", "proof.png")
+        .assert_json_path("mime_type", "image/png")
+        .assert_json_path("file_size", PNG_BYTES.len() as i64);
+    let file_id = uploaded.json()["file_id"].as_str().expect("file id").to_owned();
+    let preview_url = uploaded.json()["preview_url"].as_str().expect("preview url").to_owned();
+    assert_eq!(
+        preview_url,
+        format!("/api/v1/public/clarifications/{token}/files/{file_id}")
+    );
+    let download = app.get(&preview_url).await;
+    download
+        .assert_ok()
+        .assert_header("content-type", "image/png")
+        .assert_header("x-content-type-options", "nosniff")
+        .assert_header("cache-control", "private, no-store");
+    assert!(
+        download
+            .header("content-disposition")
+            .is_some_and(|value| value.contains("inline") && value.contains("proof.png")),
+        "inline filename header expected"
+    );
+    assert_eq!(download.bytes().as_ref(), PNG_BYTES);
+
+    // Second upload is available for duplicate-file rollback coverage.
+    let second_upload = app
+        .post(format!("/api/v1/public/clarifications/{token}/upload"))
+        .attach(
+            "file",
+            Attachment::from_data(PNG_BYTES.to_vec(), "second.png").mime("image/png"),
+        )
+        .await;
+    second_upload.assert_created();
+    let _second_file_id = second_upload.json()["file_id"].as_str().expect("file id").to_owned();
+
+    // Malformed JSON, empty reply, malformed file id, duplicate file rollback.
+    app.post(format!("/api/v1/public/clarifications/{token}/reply"))
+        .header("content-type", "application/json")
+        .body("{")
+        .await
+        .assert_bad_request()
+        .assert_json_path("code", "INVALID_PAYLOAD");
+    app.post(format!("/api/v1/public/clarifications/{token}/reply"))
+        .json(json!({ "reply_text": "   ", "file_ids": [] }))
+        .await
+        .assert_unprocessable()
+        .assert_json_path("code", "VALIDATION_FAILED");
+    app.post(format!("/api/v1/public/clarifications/{token}/reply"))
+        .json(json!({ "reply_text": "x", "file_ids": ["not-a-uuid"] }))
+        .await
+        .assert_bad_request()
+        .assert_json_path("code", "INVALID_FILE_ID");
+    app.post(format!("/api/v1/public/clarifications/{token}/reply"))
+        .json(json!({ "reply_text": "dupe", "file_ids": [file_id, file_id] }))
+        .await
+        .assert_forbidden()
+        .assert_json_path("code", "FORBIDDEN");
+    app.get(format!("/api/v1/public/clarifications/{token}"))
+        .await
+        .assert_ok()
+        .assert_json_path("status", "pending")
+        .assert_json_path("reply_text", "");
+
+    // Successful reply, single use, and submission back in review.
+    let replied = app
+        .post(format!("/api/v1/public/clarifications/{token}/reply"))
+        .json(json!({
+            "reply_text": "  Ini bukti saya  ",
+            "file_ids": [file_id]
+        }))
+        .await;
+    replied
+        .assert_ok()
+        .assert_json_path("success", true)
+        .assert_json_path("clarification.status", "submitted")
+        .assert_json_path("clarification.reply_text", "Ini bukti saya")
+        .assert_json_path("clarification.files.0.file_id", file_id.as_str())
+        .assert_json_path("clarification.files.0.preview_url", preview_url.as_str());
+    assert!(replied.json()["clarification"]["submitted_at"].is_string());
+
+    app.post(format!("/api/v1/public/clarifications/{token}/reply"))
+        .json(json!({ "reply_text": "again" }))
+        .await
+        .assert_conflict()
+        .assert_json_path("code", "ALREADY_USED");
+    app.post(format!("/api/v1/public/clarifications/{token}/upload"))
+        .attach(
+            "file",
+            Attachment::from_data(PNG_BYTES.to_vec(), "late.png").mime("image/png"),
+        )
+        .await
+        .assert_conflict()
+        .assert_json_path("code", "ALREADY_USED");
+
+    app.get(format!("/api/v1/assets/{asset_id}/submissions/{submission_id}"))
+        .token(DEMO_API_TOKEN)
+        .await
+        .assert_ok()
+        .assert_json_path("review_stage", "in_review");
+    let listed = app
+        .get(format!(
+            "/api/v1/assets/{asset_id}/submissions/{submission_id}/clarifications"
+        ))
+        .token(DEMO_API_TOKEN)
+        .await;
+    listed
+        .assert_ok()
+        .assert_json_path("clarifications.0.status", "submitted")
+        .assert_json_path("clarifications.0.reply_text", "Ini bukti saya");
+    assert!(listed.json()["clarifications"][0]["viewed_at"].is_string());
+    assert_eq!(
+        listed.json()["clarifications"][0]["files"]
+            .as_array()
+            .expect("files")
+            .len(),
+        1
+    );
+    assert_eq!(
+        listed.json()["clarifications"][0]["files"][0]["file_id"],
+        file_id.as_str()
+    );
+    assert_eq!(
+        replied.json()["clarification"]["files"]
+            .as_array()
+            .expect("reply files")
+            .len(),
+        1
+    );
+
+    // New clarification on the same submission; foreign file access is forbidden.
+    let revision = app
+        .get(format!("/api/v1/assets/{asset_id}/submissions/{submission_id}"))
+        .token(DEMO_API_TOKEN)
+        .await
+        .json()["review_revision"]
+        .as_i64()
+        .expect("review revision");
+    let second_clarification = create_clarification(
+        &app,
+        &asset_id,
+        &submission_id,
+        json!({ "expected_revision": revision, "officer_message": "Clarify again" }),
+    )
+    .await;
+    second_clarification.assert_created();
+    let (second_token, _, _) = clarification_fields(&second_clarification.json());
+    app.get(format!("/api/v1/public/clarifications/{second_token}/files/{file_id}"))
+        .await
+        .assert_forbidden()
+        .assert_json_path("code", "FORBIDDEN");
+    app.get(format!(
+        "/api/v1/public/clarifications/{second_token}/files/{}",
+        laravel::str::uuid7()
+    ))
+    .await
+    .assert_not_found()
+    .assert_json_path("code", "NOT_FOUND");
+    app.get(format!("/api/v1/public/clarifications/{second_token}/files/not-a-uuid"))
+        .await
+        .assert_bad_request()
+        .assert_json_path("code", "INVALID_ID");
+    app.get("/api/v1/public/clarifications/not-a-real-token")
+        .await
+        .assert_not_found()
+        .assert_json_path("code", "NOT_FOUND");
+
+    // Reply a fresh clarification, then past the 24h submitted grace period -> 410 EXPIRED.
+    let (expiry_submission, expiry_revision) = in_review_submission(&app, &asset_id, &slug, "Expiry Flow").await?;
+    let expiring = create_clarification(
+        &app,
+        &asset_id,
+        &expiry_submission,
+        json!({ "expected_revision": expiry_revision, "officer_message": "Expiring", "ttl_days": 1 }),
+    )
+    .await;
+    expiring.assert_created();
+    let (expiry_token, _, _) = clarification_fields(&expiring.json());
+    let expiring_upload = app
+        .post(format!("/api/v1/public/clarifications/{expiry_token}/upload"))
+        .attach(
+            "file",
+            Attachment::from_data(PNG_BYTES.to_vec(), "grace.png").mime("image/png"),
+        )
+        .await;
+    expiring_upload.assert_created();
+    let expiring_file = expiring_upload.json()["file_id"].as_str().expect("file").to_owned();
+    app.post(format!("/api/v1/public/clarifications/{expiry_token}/reply"))
+        .json(json!({ "reply_text": "done", "file_ids": [expiring_file] }))
+        .await
+        .assert_ok();
+    app.travel_to(ts("2026-06-02T00:00:00Z"));
+    app.get(format!("/api/v1/public/clarifications/{expiry_token}"))
+        .await
+        .assert_ok();
+    app.travel_to(ts("2026-06-03T00:00:01Z"));
+    app.get(format!("/api/v1/public/clarifications/{expiry_token}"))
+        .await
+        .assert_status(410)
+        .assert_json_path("code", "EXPIRED");
+    app.get(format!(
+        "/api/v1/public/clarifications/{expiry_token}/files/{expiring_file}"
+    ))
+    .await
+    .assert_status(410)
+    .assert_json_path("code", "EXPIRED");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn clarification_upload_limits_guidance_files_and_rate_limits(app: Application) -> laravel::Result<()> {
+    seed_demo(&app).await;
+    app.travel_to(ts("2026-06-01T00:00:00Z"));
+    let (asset_id, slug) = published_page(&app).await;
+    let (submission_id, revision) = in_review_submission(&app, &asset_id, &slug, "Guidance").await?;
+
+    // Guidance attachments come from library assets and are visible on the public page.
+    let guide_upload = app
+        .post("/api/v1/library-assets?name=guide.txt")
+        .token(DEMO_API_TOKEN)
+        .body(b"Panduan klarifikasi".to_vec())
+        .await;
+    guide_upload.assert_created();
+    let guide_id = guide_upload.json()["id"].as_str().expect("library id").to_owned();
+
+    let created = create_clarification(
+        &app,
+        &asset_id,
+        &submission_id,
+        json!({
+            "expected_revision": revision,
+            "officer_message": "Baca panduan.",
+            "attachment_ids": [guide_id]
+        }),
+    )
+    .await;
+    created.assert_created();
+    let (token, _, _) = clarification_fields(&created.json());
+    assert_eq!(
+        created.json()["clarification"]["files"]
+            .as_array()
+            .expect("guidance files")
+            .len(),
+        1
+    );
+    let detail = app.get(format!("/api/v1/public/clarifications/{token}")).await;
+    detail
+        .assert_ok()
+        .assert_json_path("guidance_files.0.original_filename", "guide.txt")
+        .assert_json_path("guidance_files.0.mime_type", "text/plain");
+    let guidance_url = detail.json()["guidance_files"][0]["preview_url"]
+        .as_str()
+        .expect("guidance preview url")
+        .to_owned();
+    let guidance = app.get(&guidance_url).await;
+    guidance
+        .assert_ok()
+        .assert_header("content-type", "text/plain")
+        .assert_header("x-content-type-options", "nosniff");
+    assert_eq!(guidance.text(), "Panduan klarifikasi");
+
+    // Unknown attachment ids are rejected.
+    let (second_submission, second_revision) = in_review_submission(&app, &asset_id, &slug, "Bad Attachment").await?;
+    create_clarification(
+        &app,
+        &asset_id,
+        &second_submission,
+        json!({
+            "expected_revision": second_revision,
+            "officer_message": "Bad",
+            "attachment_ids": [laravel::str::uuid7()]
+        }),
+    )
+    .await
+    .assert_unprocessable()
+    .assert_json_path("code", "INVALID_INFORMATION_REQUEST");
+
+    // File over 10 MiB within the request cap -> 400 FILE_TOO_LARGE (007).
+    let oversize = vec![b'a'; 10 * 1024 * 1024 + 1];
+    app.post(format!("/api/v1/public/clarifications/{token}/upload"))
+        .attach("file", Attachment::from_data(oversize, "big.txt").mime("text/plain"))
+        .await
+        .assert_bad_request()
+        .assert_json_path("code", "FILE_TOO_LARGE");
+
+    // Reply limiter: 15 requests per IP per minute, 16th is 429.
+    app.post(format!("/api/v1/public/clarifications/{token}/reply"))
+        .with_ip([10, 9, 9, 9])
+        .header("content-type", "application/json")
+        .body("{")
+        .await
+        .assert_bad_request();
+    for _ in 1..15 {
+        app.post(format!("/api/v1/public/clarifications/{token}/reply"))
+            .with_ip([10, 9, 9, 9])
+            .header("content-type", "application/json")
+            .body("{")
+            .await
+            .assert_bad_request();
+    }
+    app.post(format!("/api/v1/public/clarifications/{token}/reply"))
+        .with_ip([10, 9, 9, 9])
+        .header("content-type", "application/json")
+        .body("{")
+        .await
+        .assert_too_many_requests()
+        .assert_json_path("code", "RATE_LIMITED");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn web_clarification_pages_and_stage_tag_manager_routes(app: Application) -> laravel::Result<()> {
+    seed_demo(&app).await;
+    app.travel_to(ts("2026-06-01T00:00:00Z"));
+    let admin = principal(DEMO_ADMIN_ID, DEMO_WORKSPACE_ID).await;
+    let (asset_id, slug) = published_page(&app).await;
+
+    // Public respondent page shows the grant or a friendly error state.
+    let (submission_id, revision) = in_review_submission(&app, &asset_id, &slug, "Web Clarify").await?;
+    let created = create_clarification(
+        &app,
+        &asset_id,
+        &submission_id,
+        json!({ "expected_revision": revision, "officer_message": "Pesan via halaman publik" }),
+    )
+    .await;
+    created.assert_created();
+    let (token, _, _) = clarification_fields(&created.json());
+
+    let page = app.get(format!("/clarify/{token}")).await;
+    page.assert_ok();
+    let page_json = inertia_page_json(&page);
+    assert_eq!(page_json["component"], "Clarification/Respondent");
+    assert_eq!(page_json["props"]["token"], token.as_str());
+    assert_eq!(
+        page_json["props"]["initial"]["officer_message"],
+        "Pesan via halaman publik"
+    );
+    assert_eq!(page_json["props"]["initial"]["is_new"], true);
+    assert!(page_json["props"]["error_code"].is_null());
+
+    let invalid_page = app.get("/clarify/token-yang-tidak-ada").await;
+    invalid_page.assert_ok();
+    let invalid_json = inertia_page_json(&invalid_page);
+    assert_eq!(invalid_json["component"], "Clarification/Respondent");
+    assert!(invalid_json["props"]["initial"].is_null());
+    assert_eq!(invalid_json["props"]["error_code"], "NOT_FOUND");
+
+    // Staff web create flashes the link and responses page exposes clarifications.
+    let (web_submission, web_revision) = in_review_submission(&app, &asset_id, &slug, "Web Staff").await?;
+    let web_created = app
+        .post(format!("/responses/{asset_id}/{web_submission}/clarifications"))
+        .acting_as(&admin)
+        .json(json!({
+            "expected_revision": web_revision,
+            "officer_message": "Web clarification",
+            "recipient_name": "Siti",
+            "ttl_days": 3
+        }))
+        .await;
+    web_created.assert_redirect_to(format!("/responses?page={asset_id}&submission={web_submission}"));
+
+    let responses_page = app
+        .get(format!("/responses?page={asset_id}&submission={web_submission}"))
+        .acting_as(&admin)
+        .with_cookies_from(&web_created)
+        .await;
+    responses_page.assert_ok();
+    let responses_json = inertia_page_json(&responses_page);
+    assert_eq!(responses_json["component"], "Responses/Index");
+    assert_eq!(responses_json["props"]["clarification_can_create"], true);
+    assert_eq!(
+        responses_json["props"]["clarifications"][0]["officer_message"],
+        "Web clarification"
+    );
+    assert_eq!(responses_json["props"]["clarifications"][0]["recipient_name"], "Siti");
+    let flash_link = responses_json["flash"]["clarification_link"]
+        .as_str()
+        .expect("flashed clarification link");
+    assert!(flash_link.contains("/clarify/"));
+    let web_token = flash_link.rsplit('/').next().expect("token from link").to_owned();
+
+    // Uploaded public file is downloadable through the authenticated staff web route.
+    let upload = app
+        .post(format!("/api/v1/public/clarifications/{web_token}/upload"))
+        .attach(
+            "file",
+            Attachment::from_data(PNG_BYTES.to_vec(), "staff-view.png").mime("image/png"),
+        )
+        .await;
+    upload.assert_created();
+    let file_id = upload.json()["file_id"].as_str().expect("file id").to_owned();
+    let staff_download = app
+        .get(format!(
+            "/responses/{asset_id}/{web_submission}/clarifications/files/{file_id}"
+        ))
+        .acting_as(&admin)
+        .await;
+    staff_download
+        .assert_ok()
+        .assert_header("content-type", "image/png")
+        .assert_header("x-content-type-options", "nosniff");
+    assert_eq!(staff_download.bytes().as_ref(), PNG_BYTES);
+
+    // Stage tag manager props and web routes (create, update, delete).
+    let initial_page = app.get(format!("/pages/{asset_id}")).acting_as(&admin).await;
+    initial_page.assert_ok();
+    let initial_json = inertia_page_json(&initial_page);
+    assert_eq!(initial_json["component"], "Pages/Index");
+    assert_eq!(initial_json["props"]["stage_tags"]["revision"], 1);
+    assert_eq!(initial_json["props"]["stage_tags"]["tags"], json!([]));
+    assert_eq!(initial_json["props"]["can_manage_stage_tags"], true);
+
+    app.post(format!("/pages/{asset_id}/stage-tags"))
+        .acting_as(&admin)
+        .json(json!({ "expected_revision": 1, "name": "Verifikasi", "color": "blue" }))
+        .await
+        .assert_redirect_to(format!("/pages/{asset_id}"));
+    let after_create = inertia_page_json(&app.get(format!("/pages/{asset_id}")).acting_as(&admin).await);
+    assert_eq!(after_create["props"]["stage_tags"]["revision"], 2);
+    assert_eq!(after_create["props"]["stage_tags"]["tags"][0]["name"], "Verifikasi");
+    assert_eq!(after_create["props"]["stage_tags"]["tags"][0]["color"], "blue");
+    let tag_id = after_create["props"]["stage_tags"]["tags"][0]["id"]
+        .as_str()
+        .expect("tag id")
+        .to_owned();
+
+    app.patch(format!("/pages/{asset_id}/stage-tags/{tag_id}"))
+        .acting_as(&admin)
+        .json(json!({
+            "expected_revision": 2,
+            "name": "Verifikasi Berkas",
+            "color": "emerald",
+            "active": false,
+            "require_note": true,
+            "pause_sla": true
+        }))
+        .await
+        .assert_redirect_to(format!("/pages/{asset_id}"));
+    let after_update = inertia_page_json(&app.get(format!("/pages/{asset_id}")).acting_as(&admin).await);
+    assert_eq!(after_update["props"]["stage_tags"]["revision"], 3);
+    assert_eq!(
+        after_update["props"]["stage_tags"]["tags"][0]["name"],
+        "Verifikasi Berkas"
+    );
+    assert_eq!(after_update["props"]["stage_tags"]["tags"][0]["active"], false);
+    assert_eq!(after_update["props"]["stage_tags"]["tags"][0]["pause_sla"], true);
+
+    // Conflict is reported back to the Inertia form without mutating the catalog.
+    app.patch(format!("/pages/{asset_id}/stage-tags/{tag_id}"))
+        .acting_as(&admin)
+        .json(json!({ "expected_revision": 1, "name": "Stale" }))
+        .await
+        .assert_unprocessable();
+    let after_conflict = inertia_page_json(&app.get(format!("/pages/{asset_id}")).acting_as(&admin).await);
+    assert_eq!(after_conflict["props"]["stage_tags"]["revision"], 3);
+
+    app.delete(format!("/pages/{asset_id}/stage-tags/{tag_id}"))
+        .acting_as(&admin)
+        .json(json!({ "expected_revision": 3 }))
+        .await
+        .assert_redirect_to(format!("/pages/{asset_id}"));
+    let after_delete = inertia_page_json(&app.get(format!("/pages/{asset_id}")).acting_as(&admin).await);
+    assert_eq!(after_delete["props"]["stage_tags"]["revision"], 4);
+    assert_eq!(after_delete["props"]["stage_tags"]["tags"], json!([]));
+
+    Ok(())
+}

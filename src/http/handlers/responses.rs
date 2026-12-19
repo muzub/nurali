@@ -8,8 +8,11 @@ use crate::dto::pages::{
     ResponseAbilitiesDto, ResponsesPageQuery, ReviewActionRequest, SubmissionDto, SubmissionListDto,
     SubmissionListQuery,
 };
+use crate::http::handlers::clarification_support::clarification_file_response;
 use crate::http::handlers::master_data_support::decode_json;
+use crate::services::clarifications as clarification_service;
 use crate::services::pages as page_service;
+use crate::services::tickets as ticket_service;
 use crate::support::errors::web_validation;
 use crate::support::parse_uuid;
 
@@ -75,6 +78,18 @@ pub async fn index(
         review: auth.has_permission(PERM_RESPONSES),
         decide: auth.has_permission(PERM_APPROVE),
     };
+    let mut clarifications = Vec::new();
+    let mut clarification_stage_tags = Vec::new();
+    if let (Some(page_id), Some(selected_submission)) = (selected_page_id, selected.as_ref()) {
+        match clarification_service::list_clarifications(&auth, page_id, selected_submission.id).await {
+            Ok(list) => clarifications = list.clarifications,
+            Err(error) => tracing::warn!(%error, "clarifications could not be loaded for responses page"),
+        }
+        if let Ok(catalog) = ticket_service::list_stage_tags(&auth, page_id).await {
+            clarification_stage_tags = catalog.tags.into_iter().filter(|tag| tag.active).collect();
+        }
+    }
+    let clarification_can_create = auth.has_permission(PERM_RESPONSES) && auth.has_permission(PERM_APPROVE);
 
     Ok(inertia::render(
         "Responses/Index",
@@ -85,8 +100,46 @@ pub async fn index(
             pagination,
             selected,
             abilities,
+            clarifications,
+            clarification_stage_tags,
+            clarification_can_create,
         },
     ))
+}
+
+pub async fn store_clarification(
+    Authenticated(principal): Authenticated<Principal>,
+    Params((asset, submission)): Params<(String, String)>,
+    body: Bytes,
+) -> laravel::Result<Redirect> {
+    let asset_id = parse_uuid(&asset)?;
+    let submission_id = parse_uuid(&submission)?;
+    let auth = principal.auth_user();
+    let request = clarification_service::decode_create_clarification_request(body.as_ref()).map_err(web_validation)?;
+    let created = clarification_service::create_clarification(&auth, asset_id, submission_id, request)
+        .await
+        .map_err(web_validation)?;
+
+    inertia::flash("toast", "Permintaan klarifikasi dibuat.")?;
+    inertia::flash("clarification_link", created.link)?;
+    inertia::flash("clarification_token", created.token)?;
+
+    Ok(Redirect::to(format!(
+        "/responses?page={asset_id}&submission={submission_id}"
+    )))
+}
+
+pub async fn clarification_file(
+    Authenticated(principal): Authenticated<Principal>,
+    Params((asset, submission, file)): Params<(String, String, String)>,
+) -> laravel::Result<Response> {
+    let asset_id = parse_uuid(&asset)?;
+    let submission_id = parse_uuid(&submission)?;
+    let file_id = laravel::str::Uuid::parse_str(file.trim()).map_err(|_| crate::support::AppError::InvalidFileId)?;
+    let auth = principal.auth_user();
+    let (file, bytes) =
+        clarification_service::download_staff_clarification_file(&auth, asset_id, submission_id, file_id).await?;
+    Ok(clarification_file_response(&file, bytes))
 }
 
 pub async fn update_status(

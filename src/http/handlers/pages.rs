@@ -3,14 +3,16 @@ use laravel::axum::body::Bytes;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 
-use crate::auth::{AuthUser, Principal};
+use crate::auth::{AuthUser, PERM_APPROVE, PERM_RESPONSES, PERM_SETTINGS, Principal};
 use crate::dto::master_data::{CreateDatasetInput, CreateDatasetRequest, DatasetDto};
 use crate::dto::pages::{CreatePageRequest, PageDetailDto, UpdatePageDraftRequest};
 use crate::dto::projects::ListProjectsInput;
+use crate::dto::tickets::{StageTagCatalogDto, StageTagUpdateRequest};
 use crate::http::handlers::master_data_support::decode_json;
 use crate::services::master_data;
 use crate::services::pages as page_service;
 use crate::services::projects as project_service;
+use crate::services::tickets as ticket_service;
 use crate::support::AppError;
 use crate::support::errors::web_validation;
 use crate::support::parse_uuid;
@@ -29,6 +31,8 @@ fn render_index(
     projects: Vec<crate::dto::projects::ProjectDto>,
     abilities: crate::dto::pages::PageAbilitiesDto,
     datasets: Vec<DatasetDto>,
+    stage_tags: Option<StageTagCatalogDto>,
+    can_manage_stage_tags: bool,
 ) -> Page {
     inertia::render(
         "Pages/Index",
@@ -38,6 +42,8 @@ fn render_index(
             projects,
             abilities,
             datasets,
+            stage_tags,
+            can_manage_stage_tags,
         },
     )
 }
@@ -49,7 +55,15 @@ pub async fn index(Authenticated(principal): Authenticated<Principal>) -> larave
     let abilities = page_service::abilities(&auth);
     let datasets = lookup_datasets(&auth).await.map_err(web_validation)?;
 
-    Ok(render_index(list.pages, None, projects.projects, abilities, datasets))
+    Ok(render_index(
+        list.pages,
+        None,
+        projects.projects,
+        abilities,
+        datasets,
+        None,
+        false,
+    ))
 }
 
 pub async fn show(
@@ -63,6 +77,11 @@ pub async fn show(
     let projects = project_service::list(&auth, ListProjectsInput { include_archived: true }).await?;
     let abilities = page_service::abilities(&auth);
     let datasets = lookup_datasets(&auth).await.map_err(web_validation)?;
+    let stage_tags = ticket_service::list_stage_tags(&auth, page_id).await.ok();
+    let can_manage_stage_tags = stage_tags.is_some()
+        && auth.has_permission(PERM_SETTINGS)
+        && auth.has_permission(PERM_RESPONSES)
+        && auth.has_permission(PERM_APPROVE);
 
     Ok(render_index(
         list.pages,
@@ -70,7 +89,63 @@ pub async fn show(
         projects.projects,
         abilities,
         datasets,
+        stage_tags,
+        can_manage_stage_tags,
     ))
+}
+
+fn decode_stage_tag_web_body(body: &[u8]) -> Result<StageTagUpdateRequest, AppError> {
+    if body.is_empty() || body.len() > 4096 {
+        return Err(AppError::StageTagBadRequest);
+    }
+    serde_json::from_slice(body).map_err(|_| AppError::StageTagBadRequest)
+}
+
+pub async fn create_stage_tag(
+    Authenticated(principal): Authenticated<Principal>,
+    Params(page): Params<String>,
+    body: Bytes,
+) -> laravel::Result<Redirect> {
+    let page_id = parse_uuid(&page)?;
+    let auth = principal.auth_user();
+    let request = decode_stage_tag_web_body(body.as_ref()).map_err(web_validation)?;
+    ticket_service::create_stage_tag(&auth, page_id, request)
+        .await
+        .map_err(web_validation)?;
+    inertia::flash("toast", "Stage tag ditambahkan.")?;
+    Ok(Redirect::to(format!("/pages/{page_id}")))
+}
+
+pub async fn update_stage_tag(
+    Authenticated(principal): Authenticated<Principal>,
+    Params((page, tag)): Params<(String, String)>,
+    body: Bytes,
+) -> laravel::Result<Redirect> {
+    let page_id = parse_uuid(&page)?;
+    let tag_id = laravel::str::Uuid::parse_str(tag.trim()).map_err(|_| crate::support::AppError::StageTagNotFound)?;
+    let auth = principal.auth_user();
+    let request = decode_stage_tag_web_body(body.as_ref()).map_err(web_validation)?;
+    ticket_service::update_stage_tag(&auth, page_id, tag_id, request)
+        .await
+        .map_err(web_validation)?;
+    inertia::flash("toast", "Stage tag diperbarui.")?;
+    Ok(Redirect::to(format!("/pages/{page_id}")))
+}
+
+pub async fn delete_stage_tag(
+    Authenticated(principal): Authenticated<Principal>,
+    Params((page, tag)): Params<(String, String)>,
+    body: Bytes,
+) -> laravel::Result<Redirect> {
+    let page_id = parse_uuid(&page)?;
+    let tag_id = laravel::str::Uuid::parse_str(tag.trim()).map_err(|_| crate::support::AppError::StageTagNotFound)?;
+    let auth = principal.auth_user();
+    let request = decode_stage_tag_web_body(body.as_ref()).map_err(web_validation)?;
+    ticket_service::delete_stage_tag(&auth, page_id, tag_id, request)
+        .await
+        .map_err(web_validation)?;
+    inertia::flash("toast", "Stage tag dihapus.")?;
+    Ok(Redirect::to(format!("/pages/{page_id}")))
 }
 
 pub async fn create_lookup_dataset(

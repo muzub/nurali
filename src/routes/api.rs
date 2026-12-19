@@ -1,15 +1,17 @@
 use laravel::auth::Authenticate;
-use laravel::http::middleware::LimitBody;
+use laravel::http::middleware::{LimitBody, LimitUploads};
 use laravel::prelude::*;
 use serde_json::json;
 
 use crate::auth::ApiTokens;
 use crate::http::handlers::api::{
-    analytics, api_tokens, assets, audit, auth_security, backups, checkin, document_issuance, documents, google_auth,
-    invitations, job_center, library, master_data, message_templates, microsites, notifications, operations, pages,
-    projects, public_links, public_lookup, public_microsites, public_pages, public_reports, recycle_bin, report_grants,
-    reports, roles, sample_data, submissions, tickets, workspace_settings, workspace_users,
+    analytics, api_tokens, assets, audit, auth_security, backups, checkin, clarifications, document_issuance,
+    documents, google_auth, invitations, job_center, library, master_data, message_templates, microsites,
+    notifications, operations, pages, projects, public_links, public_lookup, public_microsites, public_pages,
+    public_reports, recycle_bin, report_grants, reports, roles, sample_data, submissions, tickets, workspace_settings,
+    workspace_users,
 };
+use crate::services::clarifications as clarification_service;
 
 pub fn routes(route: &mut Router) {
     route.get("/version", async || Json(json!({ "laravel": laravel::VERSION })));
@@ -131,6 +133,18 @@ pub fn routes(route: &mut Router) {
             submissions::update_status,
         );
         route.get(
+            "/assets/{asset}/submissions/{submission}/clarifications",
+            clarifications::list,
+        );
+        route.post(
+            "/assets/{asset}/submissions/{submission}/clarifications",
+            clarifications::store,
+        );
+        route.get(
+            "/assets/{asset}/submissions/{submission}/clarifications/files/{file}",
+            clarifications::download_file,
+        );
+        route.get(
             "/assets/{asset}/submissions/{submission}/documents",
             document_issuance::index,
         );
@@ -227,6 +241,18 @@ pub fn routes(route: &mut Router) {
     route.post("/public/pages/{slug}/lookup/verify", public_lookup::otp_verify);
     route.post("/public/pages/{slug}/track", tickets::public_track);
     route.post("/public/pages/{slug}/track/recover", tickets::public_track_recover);
+    route.get("/public/clarifications/{token}", clarifications::public_detail);
+    route.post("/public/clarifications/{token}/view", clarifications::public_view);
+    route
+        .post("/public/clarifications/{token}/upload", clarifications::public_upload)
+        .middleware(LimitUploads::bytes(
+            clarification_service::CLARIFICATION_UPLOAD_REQUEST_LIMIT_BYTES,
+        ));
+    route.post("/public/clarifications/{token}/reply", clarifications::public_reply);
+    route.get(
+        "/public/clarifications/{token}/files/{file_id}",
+        clarifications::public_file,
+    );
     route.get("/public/pages/{slug}/receipts/{receipt}", checkin::public_receipt);
     route.get("/public/pages/{slug}/tickets/{token}", checkin::public_ticket);
 

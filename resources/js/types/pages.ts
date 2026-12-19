@@ -126,12 +126,91 @@ export interface PageAbilities {
     publish: boolean;
 }
 
+export interface StageTag {
+    id: string;
+    name: string;
+    color: string;
+    position: number;
+    active: boolean;
+    require_note: boolean;
+    pause_sla: boolean;
+    in_use?: number | null;
+}
+
+export interface StageTagCatalog {
+    revision: number;
+    tags: StageTag[];
+}
+
+export interface ClarificationFile {
+    file_id: string;
+    original_filename: string;
+    file_size: number;
+    mime_type: string;
+    preview_url: string;
+}
+
+export interface StaffClarification {
+    criterion_ids?: string[];
+    id: string;
+    submission_id: string;
+    workspace_id: string;
+    asset_id: string;
+    recipient_phone: string;
+    recipient_name: string;
+    officer_user_id?: string | null;
+    officer_name: string;
+    officer_message: string;
+    reply_text: string;
+    reply_file_ids: string[];
+    status: string;
+    expires_at: string;
+    submitted_at?: string | null;
+    created_at: string;
+    viewed_at?: string | null;
+    files?: ClarificationFile[];
+}
+
+export interface PublicReply {
+    id: string;
+    status: string;
+    form_title: string;
+    page_slug: string;
+    receipt_number: string;
+    recipient_name: string;
+    recipient_phone: string;
+    officer_name: string;
+    officer_message: string;
+    created_at: string;
+    expires_at: string;
+    submitted_at?: string | null;
+    reply_text: string;
+    files: ClarificationFile[];
+    officer_phone: string;
+}
+
+export interface ClarificationTemplate {
+    id: string;
+    group: string;
+    name: string;
+    subject: string;
+    body: string;
+}
+
+export interface PublicClarification extends PublicReply {
+    is_new: boolean;
+    guidance_files?: ClarificationFile[] | null;
+    confirmation_template?: ClarificationTemplate | null;
+}
+
 export interface PagesIndexProps {
     pages: PageAsset[];
     selected: PageDetail | null;
     projects: Project[];
     abilities: PageAbilities;
     datasets?: Dataset[];
+    stage_tags?: StageTagCatalog | null;
+    can_manage_stage_tags?: boolean;
     [key: string]: unknown;
 }
 
@@ -195,6 +274,9 @@ export interface ResponsesIndexProps {
     pagination: SubmissionPagination;
     selected: Submission | null;
     abilities: ResponseAbilities;
+    clarifications?: StaffClarification[];
+    clarification_stage_tags?: StageTag[];
+    clarification_can_create?: boolean;
     [key: string]: unknown;
 }
 

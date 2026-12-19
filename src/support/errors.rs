@@ -266,6 +266,69 @@ pub enum AppError {
     #[error("invalid review action")]
     #[status(422)]
     InvalidReview,
+    #[error("submission review is already final")]
+    #[status(409)]
+    ReviewFinal,
+    #[error("another reviewer owns this submission")]
+    #[status(403)]
+    ReviewNotOwner,
+    #[error("review has not started for this submission")]
+    #[status(422)]
+    ReviewNotStarted,
+    #[error("invalid information request")]
+    #[status(422)]
+    InvalidInformationRequest,
+    #[error("unknown or duplicate review criterion")]
+    #[status(422)]
+    InvalidReviewCriterion,
+    #[error("invalid information request payload")]
+    #[status(400)]
+    InvalidPayload,
+    #[error("malformed file ID")]
+    #[status(400)]
+    InvalidFileId,
+    #[error("Clarification not found")]
+    #[status(404)]
+    ClarificationNotFound,
+    #[error("Clarification grant expired")]
+    #[status(410)]
+    ClarificationExpired,
+    #[error("Clarification grant already used")]
+    #[status(409)]
+    ClarificationAlreadyUsed,
+    #[error("missing clarification token")]
+    #[status(400)]
+    ClarificationMissingToken,
+    #[error("missing multipart file")]
+    #[status(400)]
+    ClarificationInvalidFile,
+    #[error("file exceeds the size limit")]
+    #[status(400)]
+    ClarificationFileTooLarge,
+    #[error("unsupported media type")]
+    #[status(422)]
+    ClarificationUnsupportedMedia,
+    #[error("Failed to upload file. Please try again.")]
+    #[status(500)]
+    ClarificationUploadFailed,
+    #[error("Reply persistence failed")]
+    #[status(500)]
+    ClarificationSubmitFailed,
+    #[error("The request was not saved. Reload before retrying.")]
+    #[status(503)]
+    ClarificationCreateFailed,
+    #[error("Review is unavailable")]
+    #[status(503)]
+    ReviewUnavailable,
+    #[error("The request was saved but the public link could not be built.")]
+    #[status(503)]
+    ClarificationLinkUnavailable,
+    #[error("Clarification attachments could not be loaded")]
+    #[status(503)]
+    AttachmentsUnavailable,
+    #[error("Clarification session unavailable")]
+    #[status(500)]
+    ClarificationServerError,
     #[error("rejection reason is required")]
     #[status(422)]
     RejectionBasisRequired,
@@ -544,6 +607,27 @@ impl AppError {
             Self::CheckinFailed => "CHECKIN_FAILED",
             Self::ReviewConflict => "REVIEW_CONFLICT",
             Self::InvalidReview => "INVALID_REVIEW",
+            Self::ReviewFinal => "REVIEW_FINAL",
+            Self::ReviewNotOwner => "REVIEW_NOT_OWNER",
+            Self::ReviewNotStarted => "REVIEW_NOT_STARTED",
+            Self::InvalidInformationRequest => "INVALID_INFORMATION_REQUEST",
+            Self::InvalidReviewCriterion => "INVALID_REVIEW_CRITERION",
+            Self::InvalidPayload => "INVALID_PAYLOAD",
+            Self::InvalidFileId => "INVALID_FILE_ID",
+            Self::ClarificationNotFound => "NOT_FOUND",
+            Self::ClarificationExpired => "EXPIRED",
+            Self::ClarificationAlreadyUsed => "ALREADY_USED",
+            Self::ClarificationMissingToken => "MISSING_TOKEN",
+            Self::ClarificationInvalidFile => "INVALID_FILE",
+            Self::ClarificationFileTooLarge | Self::FileTooLarge => "FILE_TOO_LARGE",
+            Self::ClarificationUnsupportedMedia => "UNSUPPORTED_MEDIA",
+            Self::ClarificationUploadFailed => "UPLOAD_FAILED",
+            Self::ClarificationSubmitFailed => "SUBMIT_FAILED",
+            Self::ClarificationCreateFailed => "CREATE_FAILED",
+            Self::ReviewUnavailable => "REVIEW_UNAVAILABLE",
+            Self::ClarificationLinkUnavailable => "LINK_UNAVAILABLE",
+            Self::AttachmentsUnavailable => "ATTACHMENTS_UNAVAILABLE",
+            Self::ClarificationServerError => "SERVER_ERROR",
             Self::RejectionBasisRequired => "REJECTION_BASIS_REQUIRED",
             Self::ReopenImpactRequired => "REOPEN_IMPACT_REQUIRED",
             Self::UnsupportedFormat => "UNSUPPORTED_FORMAT",
@@ -577,7 +661,6 @@ impl AppError {
             Self::SubmissionRejected => "SUBMISSION_REJECTED",
             Self::ApprovalRequired => "APPROVAL_REQUIRED",
             Self::IssuanceInputsChanged => "ISSUANCE_INPUTS_CHANGED",
-            Self::FileTooLarge => "FILE_TOO_LARGE",
             Self::LibraryAssetNotFound => "NOT_FOUND",
             Self::UnsupportedFileType => "UNSUPPORTED_FILE_TYPE",
             Self::ConfirmationRequired => "CONFIRMATION_REQUIRED",
@@ -657,6 +740,40 @@ pub fn web_validation(error: AppError) -> laravel::Error {
             .into(),
         AppError::InvalidId => InvalidInput::new().with("general", "Invalid identifier.").into(),
         AppError::InvalidInput(message) => InvalidInput::new().with("general", message).into(),
+        AppError::InvalidInformationRequest => InvalidInput::new()
+            .with("general", "Invalid information request.")
+            .into(),
+        AppError::InvalidReviewCriterion => InvalidInput::new()
+            .with("general", "Unknown or duplicate review criterion.")
+            .into(),
+        AppError::InvalidPayload => InvalidInput::new().with("general", "Invalid payload.").into(),
+        AppError::ReviewConflict => InvalidInput::new().with("general", "review conflict").into(),
+        AppError::ReviewFinal => InvalidInput::new()
+            .with("general", "Submission review is already final.")
+            .into(),
+        AppError::ReviewNotOwner => InvalidInput::new()
+            .with("general", "Another reviewer owns this submission.")
+            .into(),
+        AppError::ReviewNotStarted => InvalidInput::new()
+            .with("general", "Review has not started for this submission.")
+            .into(),
+        AppError::StageTagConflict => InvalidInput::new()
+            .with("general", "Stage tag catalog changed. Reload before saving.")
+            .into(),
+        AppError::TagNameInUse => InvalidInput::new()
+            .with("general", "Tag name is already in use.")
+            .into(),
+        AppError::TagInUse => InvalidInput::new().with("general", "Tag is in use.").into(),
+        AppError::StageTagNotFound => InvalidInput::new().with("general", "Stage tag not found.").into(),
+        AppError::StageTagBadRequest | AppError::InvalidStageTag => {
+            InvalidInput::new().with("general", "Invalid stage tag.").into()
+        }
+        AppError::StageTagsUnavailable => InvalidInput::new()
+            .with("general", "Stage tags are temporarily unavailable.")
+            .into(),
+        AppError::ClarificationCreateFailed => InvalidInput::new()
+            .with("general", "The request was not saved. Reload before retrying.")
+            .into(),
         AppError::PhraseMismatch => InvalidInput::new()
             .with("general", "Confirmation phrase does not match.")
             .into(),
@@ -776,6 +893,10 @@ pub fn render_app_error(error: &AppError, request: &Request, status: StatusCode)
         let mut errors = serde_json::Map::new();
         errors.insert(field, serde_json::json!(message));
         body["field_errors"] = serde_json::Value::Object(errors);
+    }
+
+    if matches!(error, AppError::ClarificationLinkUnavailable) {
+        body["saved"] = serde_json::Value::Bool(true);
     }
 
     if let AppError::TicketEventMismatch {

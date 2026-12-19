@@ -15,7 +15,7 @@ import {
     type PageEditorErrors,
     type PageEditorFormValues,
 } from '../../schemas/pages';
-import type { Dataset, PageAbilities, PageDetail } from '../../types';
+import type { Dataset, PageAbilities, PageDetail, StageTagCatalog } from '../../types';
 import Badge from '../ui/Badge';
 import Button, { buttonClasses } from '../ui/Button';
 import { TextareaField, TextField } from '../ui/Field';
@@ -23,6 +23,7 @@ import DeletePageDialog from './DeletePageDialog';
 import PageFieldsBuilder from './PageFieldsBuilder';
 import PageSettingsPanel from './PageSettingsPanel';
 import PageStatusBadge from './PageStatusBadge';
+import StageTagManager from './StageTagManager';
 import { PageErrorBanner, PageSection } from './shared';
 
 interface PageEditorProps {
@@ -30,9 +31,18 @@ interface PageEditorProps {
     abilities: PageAbilities;
     canDelete: boolean;
     datasets: Dataset[];
+    stageTags: StageTagCatalog | null;
+    canManageStageTags: boolean;
 }
 
-export default function PageEditor({ detail, abilities, canDelete, datasets }: PageEditorProps) {
+export default function PageEditor({
+    detail,
+    abilities,
+    canDelete,
+    datasets,
+    stageTags,
+    canManageStageTags,
+}: PageEditorProps) {
     const { asset, draft } = detail;
     const form = useForm<PageEditorFormValues>(pageEditorValuesFromDetail(detail));
     const [builderDatasets, setBuilderDatasets] = useState<Dataset[]>(datasets);
@@ -443,6 +453,10 @@ export default function PageEditor({ detail, abilities, canDelete, datasets }: P
                     ) : null}
                 </section>
             </form>
+
+            {stageTags ? (
+                <StageTagManager assetId={asset.id} catalog={stageTags} canManage={canManageStageTags} />
+            ) : null}
 
             {confirmingDelete ? (
                 <DeletePageDialog key={asset.id} asset={asset} onClose={() => setConfirmingDelete(false)} />

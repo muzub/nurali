@@ -4,10 +4,11 @@ import { useState } from 'react';
 import { formatDate, formatDateTime } from '../../lib/format';
 import { httpExceptionMessage } from '../../schemas/checkin';
 import { formatSubmissionAnswer, resolveReviewErrors } from '../../schemas/responses';
-import type { ResponseAbilities, Submission } from '../../types';
+import type { ResponseAbilities, StaffClarification, StageTag, Submission } from '../../types';
 import DocumentIssueModal from '../documents/DocumentIssueModal';
 import Badge from '../ui/Badge';
 import Button from '../ui/Button';
+import ClarificationPanel from './ClarificationPanel';
 import {
     AssignedOfficerBadge,
     ReviewStageBadge,
@@ -41,9 +42,20 @@ interface ResponseDetailProps {
     abilities: ResponseAbilities;
     assetId: string;
     pageTitle?: string;
+    clarifications: StaffClarification[];
+    clarificationStageTags: StageTag[];
+    clarificationCanCreate: boolean;
 }
 
-export default function ResponseDetail({ submission, abilities, assetId, pageTitle }: ResponseDetailProps) {
+export default function ResponseDetail({
+    submission,
+    abilities,
+    assetId,
+    pageTitle,
+    clarifications,
+    clarificationStageTags,
+    clarificationCanCreate,
+}: ResponseDetailProps) {
     const [reason, setReason] = useState('');
     const [acknowledged, setAcknowledged] = useState(false);
     const [pendingAction, setPendingAction] = useState<ReviewAction | null>(null);
@@ -437,7 +449,17 @@ export default function ResponseDetail({ submission, abilities, assetId, pageTit
                                 </p>
                             ) : null}
 
-                            {stage !== 'received' && stage !== 'in_review' && !isFinalStage ? (
+                            {stage === 'waiting_for_sender' ? (
+                                <p className="text-xs leading-relaxed text-muted">
+                                    Menunggu jawaban klarifikasi dari responden. Keputusan review tersedia setelah
+                                    responden menjawab.
+                                </p>
+                            ) : null}
+
+                            {stage !== 'received' &&
+                            stage !== 'in_review' &&
+                            stage !== 'waiting_for_sender' &&
+                            !isFinalStage ? (
                                 <p className="text-xs leading-relaxed text-muted">
                                     Tahap review saat ini tidak memiliki aksi yang tersedia.
                                 </p>
@@ -446,6 +468,14 @@ export default function ResponseDetail({ submission, abilities, assetId, pageTit
                     ) : null}
                 </div>
             </section>
+
+            <ClarificationPanel
+                assetId={assetId}
+                submission={submission}
+                clarifications={clarifications}
+                stageTags={clarificationStageTags}
+                canCreate={clarificationCanCreate}
+            />
 
             {hasTicketActivity ? (
                 <section aria-label="Tiket dan check-in" className={cardClasses}>

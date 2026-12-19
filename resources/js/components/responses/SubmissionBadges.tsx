@@ -25,6 +25,7 @@ function statusTone(status: string): Tone {
 const STAGE_LABELS: Record<string, string> = {
     received: 'Diterima',
     in_review: 'Dalam review',
+    waiting_for_sender: 'Menunggu jawaban',
     approved: 'Disetujui',
     rejected: 'Ditolak',
     reviewed: 'Ditinjau',
@@ -41,7 +42,7 @@ function stageTone(stage: string): Tone {
         return 'warning';
     }
 
-    if (lowered === 'in_review' || lowered === 'reviewed') {
+    if (lowered === 'in_review' || lowered === 'reviewed' || lowered === 'waiting_for_sender') {
         return 'info';
     }
 
