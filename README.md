@@ -6,12 +6,12 @@ Implementasi berada di repo ini (folder `nurali`), yang sebelumnya hanya berisi 
 
 ## Status Saat Ini (19 Desember 2026)
 
-- **Commit produksi**: `7bf2e99` — *Add master lookup bindings, dataset page links and archive usage guard* (Slice 36, `main`, sudah di-push ke `https://github.com/muzub/nurali`; di atas `31cdacb` docs produksi dan `505b102` healthcheck/Dockerfile).
-- **CI terakhir**: run `50439489652` **sukses** — Frontend (typecheck, lint/format, build) + Rust (fmt, clippy `-D warnings`, test) 1 menit 20 detik.
+- **Commit produksi**: `94a5b6a` — *Add public page master lookup and email OTP verification* (Slice 37, `main`, sudah di-push ke `https://github.com/muzub/nurali`; di atas `2223f72` docs Slice 36, `7bf2e99` master lookup bindings/page-links, `31cdacb` docs produksi, dan `505b102` healthcheck/Dockerfile).
+- **CI terakhir**: run `50442062561` **sukses** — Frontend (typecheck, lint/format, build) + Rust (fmt, clippy `-D warnings`, test) 1 menit 37 detik.
 - **Verifikasi lokal**: `cargo test` **582 passed, 0 failed** (67 target test), `cargo fmt --check` & `cargo clippy --all-targets -- -D warnings` bersih, `migrate:fresh --seed` **46 migrasi** sukses, `npm run types:check`, `npm run check` (194 file, 186 diperiksa), `npm run build` lulus.
-- **Deploy live**: `https://nurali.152.118.116.155.nip.io` — `/home/feb/nurali` HEAD `7bf2e99`; container `nurali-app-1` healthy, `nurali-db-1` healthy, `nurali-worker-1` running; `/up`, `/livez`, `/readyz`, `/api/v1/health`, `/api/v1/version` (`laravel-rust 0.4.0`) semuanya **200** via HTTPS (HTTP `:80` redirect 301). Backup sebelum deploy: `/home/feb/nurali-backups/nurali-pre-deploy-20261219-104817.sql.gz`. Data produksi/sample tidak dihapus atau di-reset.
+- **Deploy live**: `https://nurali.152.118.116.155.nip.io` — `/home/feb/nurali` HEAD `94a5b6a`; container `nurali-app-1` healthy, `nurali-db-1` healthy, `nurali-worker-1` running; `/up`, `/livez`, `/readyz`, `/api/v1/health`, `/api/v1/version` (`laravel-rust 0.4.0`) semuanya **200** via HTTPS (HTTP `:80` redirect 301); migrasi 108 (`lookup_email_challenges`) otomatis diterapkan (46 migrasi); `GET /api/v1/public/pages/does-not-exist/lookup` 404 `PAGE_NOT_FOUND`, `POST .../lookup/otp` 404 `PAGE_NOT_FOUND`, `/api/v1/datasets/page-links` tanpa auth 401, `/metrics` tanpa token 401. Backup sebelum deploy: `/home/feb/nurali-backups/nurali-pre-deploy-20261219-111550.sql.gz`. Data produksi/sample tidak dihapus atau di-reset.
 - **UI aktif**: resep enam dimensi **Tactile Minimal × Soft Rounded (8/12px) × Royal Navy & Sun Gold × Crisp Smooth × Subtle × Plus Jakarta Sans + Tabular Mono** — lihat bagian *UI / Design System* dan `DESIGN_SYSTEM.md`.
-- **QA browser live**: login Super Admin (`admin@nuralink.test`, kredensial bootstrap server, tanpa reset password) → `/projects`, `/master-data`, `/settings/features`, `/pages` 200; shared props `features` memuat 13 flag efektif; pasca-deploy Slice 36 `/master-data` dan `/pages` 200 tanpa console error dan tanpa horizontal overflow.
+- **QA browser live**: login Super Admin (`admin@nuralink.test`, kredensial bootstrap server, tanpa reset password) → `/projects`, `/master-data`, `/settings/features`, `/pages` 200; shared props `features` memuat 13 flag efektif; pasca-deploy Slice 37 `/pages` (`Pages/Index`), `/master-data` (`MasterData/Index`), dan `/p/sample-beasiswa-2026` (`Pages/Public`) 200 tanpa console error dan tanpa horizontal overflow; data sample/produksi tetap utuh.
 - **Konfigurasi produksi yang sudah diterapkan di server 155 (19 Des 2026)**: `APP_URL=https://nurali.152.118.116.155.nip.io`, `CORS_ALLOWED_ORIGINS` mencakup origin HTTPS + HTTP host aktif (plus legacy), `METRICS_TOKEN` diisi acak 43 karakter (disimpan di `/home/feb/nurali/.metrics-token` mode 600; `/metrics` tanpa token `401`, dengan `Authorization: Bearer <token>` `200`), dan healthcheck container kini memakai host dari `APP_URL`/`localhost` (bukan hardcode domain legacy; override server memakai `Host: localhost`). **Yang masih butuh kredensial/user**: `MAIL_MAILER=resend` + `RESEND_API_KEY` (saat ini `log`), Google OAuth client ID/secret, routing `/api/*` gateway legacy `nurali.152.118.148.150.nip.io` (di luar server 155), dan regenerasi manual sertifikat custom CA sebelum 19 Des 2027.
 
 ## Stack Terdeteksi
@@ -546,7 +546,7 @@ npm run check              # 193 file diformat, 185 file lolos lint/type
 npm run build
 ```
 
-Status verifikasi terakhir (19 Des 2026, `7bf2e99`): seluruh perintah di atas lulus; CI `50439489652` sukses; `migrate:fresh --seed` 45 migrasi; 577 test / 66 target; QA browser live pasca-deploy untuk Projects, Master Data, Settings Features, dan Pages tanpa console error.
+Status verifikasi terakhir (19 Des 2026, `94a5b6a`): seluruh perintah di atas lulus; CI `50442062561` sukses; `migrate:fresh --seed` 46 migrasi; 582 test / 67 target; QA browser live pasca-deploy untuk Pages, Master Data, halaman publik sample tanpa console error/overflow, serta probe endpoint lookup/OTP publik dan `/metrics` terverifikasi.
 
 ## Catatan Slice, Deviasi & Backlog Saat Ini
 
