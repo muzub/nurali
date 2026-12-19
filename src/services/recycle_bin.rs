@@ -1371,6 +1371,195 @@ pub async fn governance_purge(
     }
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct TrashSweepOutcome {
+    pub assets: usize,
+    pub datasets: usize,
+}
+
+async fn workspace_in_maintenance(workspace_id: Uuid) -> Result<bool, AppError> {
+    let active: Option<bool> = db::query!(
+        "SELECT EXISTS(
+            SELECT 1 FROM maintenance_states
+            WHERE status = 'active' AND (scope = 'server' OR workspace_id = {workspace_id})
+         ) AS active"
+    )
+    .select_one_as::<bool>()
+    .await
+    .map_err(trash_db_error)?;
+    Ok(active.unwrap_or(false))
+}
+
+async fn sweep_due_asset(workspace_id: Uuid, asset_id: Uuid, now_ts: Timestamp) -> Result<bool, AppError> {
+    let target_id = asset_id.to_string();
+    let outcome: Result<Result<bool, AppError>, laravel::Error> = db::transaction(async |_| {
+        let locked: Option<AssetPurgeRow> = db::query!(
+            "SELECT title, type AS asset_type, slug, project_id FROM assets
+             WHERE id = {asset_id} AND workspace_id = {workspace_id} AND deleted_at IS NOT NULL
+               AND purge_after IS NOT NULL AND purge_after <= {now_ts}
+             FOR UPDATE SKIP LOCKED"
+        )
+        .select_one_as::<AssetPurgeRow>()
+        .await?;
+        let Some(row) = locked else {
+            return Ok(Ok(false));
+        };
+        let deleted = db::query!(
+            "DELETE FROM assets
+             WHERE id = {asset_id} AND workspace_id = {workspace_id} AND deleted_at IS NOT NULL"
+        )
+        .delete()
+        .await?;
+        if deleted == 0 {
+            return Ok(Ok(false));
+        }
+        let origin_module = origin_module_for_asset_type(&row.asset_type);
+        if let Err(error) = audit::record_event(
+            workspace_id,
+            None,
+            "asset_purged",
+            "asset",
+            &target_id,
+            json!({
+                "module": origin_module,
+                "title": &row.title,
+                "type": &row.asset_type,
+                "slug": &row.slug,
+                "project_id": row.project_id,
+                "automatic": true,
+            }),
+        )
+        .await
+        {
+            tracing::warn!(%error, "automatic asset purge audit record failed");
+        }
+        Ok(Ok(true))
+    })
+    .await;
+    match outcome {
+        Ok(Ok(purged)) => Ok(purged),
+        Ok(Err(error)) => Err(error),
+        Err(error) => {
+            tracing::warn!(%error, "automatic asset purge failed");
+            Err(trash_db_error(error))
+        }
+    }
+}
+
+async fn sweep_due_dataset(workspace_id: Uuid, dataset_id: Uuid, now_ts: Timestamp) -> Result<bool, AppError> {
+    let target_id = dataset_id.to_string();
+    let outcome: Result<Result<bool, AppError>, laravel::Error> = db::transaction(async |_| {
+        let locked: Option<DatasetPurgeRow> = db::query!(
+            "SELECT title, project_id FROM datasets
+             WHERE id = {dataset_id} AND workspace_id = {workspace_id} AND deleted_at IS NOT NULL
+               AND purge_after IS NOT NULL AND purge_after <= {now_ts}
+             FOR UPDATE SKIP LOCKED"
+        )
+        .select_one_as::<DatasetPurgeRow>()
+        .await?;
+        let Some(row) = locked else {
+            return Ok(Ok(false));
+        };
+        let deleted = db::query!(
+            "DELETE FROM datasets
+             WHERE id = {dataset_id} AND workspace_id = {workspace_id} AND deleted_at IS NOT NULL"
+        )
+        .delete()
+        .await?;
+        if deleted == 0 {
+            return Ok(Ok(false));
+        }
+        if let Err(error) = audit::record_event(
+            workspace_id,
+            None,
+            "recycle_item_purged",
+            "dataset",
+            &target_id,
+            json!({
+                "module": "masters",
+                "title": &row.title,
+                "project_id": row.project_id,
+                "automatic": true,
+            }),
+        )
+        .await
+        {
+            tracing::warn!(%error, "automatic dataset purge audit record failed");
+        }
+        Ok(Ok(true))
+    })
+    .await;
+    match outcome {
+        Ok(Ok(purged)) => Ok(purged),
+        Ok(Err(error)) => Err(error),
+        Err(error) => {
+            tracing::warn!(%error, "automatic dataset purge failed");
+            Err(trash_db_error(error))
+        }
+    }
+}
+
+/// Permanently removes trashed assets and datasets whose `purge_after` deadline has passed for
+/// workspaces with auto-purge enabled. Active server or workspace maintenance pauses the sweep.
+pub async fn sweep_expired_trash() -> Result<TrashSweepOutcome, AppError> {
+    const MAX_PASSES: usize = 10;
+    let batch: i64 = 100;
+    let now_ts = laravel::now().timestamp();
+    let workspaces: Vec<Uuid> =
+        db::query!("SELECT workspace_id FROM trash_policies WHERE auto_purge = true ORDER BY workspace_id")
+            .select_as::<Uuid>()
+            .await
+            .map_err(trash_db_error)?;
+    let mut outcome = TrashSweepOutcome::default();
+    for workspace_id in workspaces {
+        if workspace_in_maintenance(workspace_id).await? {
+            continue;
+        }
+        for _ in 0..MAX_PASSES {
+            let asset_ids: Vec<Uuid> = db::query!(
+                "SELECT id FROM assets
+                 WHERE workspace_id = {workspace_id} AND deleted_at IS NOT NULL
+                   AND purge_after IS NOT NULL AND purge_after <= {now_ts}
+                 ORDER BY purge_after ASC, id ASC
+                 LIMIT {batch}"
+            )
+            .select_as::<Uuid>()
+            .await
+            .map_err(trash_db_error)?;
+            let dataset_ids: Vec<Uuid> = db::query!(
+                "SELECT id FROM datasets
+                 WHERE workspace_id = {workspace_id} AND deleted_at IS NOT NULL
+                   AND purge_after IS NOT NULL AND purge_after <= {now_ts}
+                 ORDER BY purge_after ASC, id ASC
+                 LIMIT {batch}"
+            )
+            .select_as::<Uuid>()
+            .await
+            .map_err(trash_db_error)?;
+            if asset_ids.is_empty() && dataset_ids.is_empty() {
+                break;
+            }
+            let mut purged_any = false;
+            for asset_id in asset_ids {
+                if sweep_due_asset(workspace_id, asset_id, now_ts).await? {
+                    outcome.assets += 1;
+                    purged_any = true;
+                }
+            }
+            for dataset_id in dataset_ids {
+                if sweep_due_dataset(workspace_id, dataset_id, now_ts).await? {
+                    outcome.datasets += 1;
+                    purged_any = true;
+                }
+            }
+            if !purged_any {
+                break;
+            }
+        }
+    }
+    Ok(outcome)
+}
+
 pub async fn accessible_projects(auth: &AuthUser) -> Result<Vec<RecycleProjectDto>, AppError> {
     let workspace_id = auth.workspace_id;
     let rows = db::query!(

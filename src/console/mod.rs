@@ -9,4 +9,5 @@ fn schedule(schedule: &mut Schedule) {
     schedule.command("inspire").hourly();
     schedule.command("tickets:sla-alerts").every_five_minutes();
     schedule.command("discussion:cleanup-attachments").hourly();
+    schedule.command("trash:sweep").every_five_minutes();
 }

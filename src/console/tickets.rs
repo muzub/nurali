@@ -1,6 +1,7 @@
 use laravel::console::{Console, command};
 
 use crate::services::discussion;
+use crate::services::recycle_bin;
 use crate::services::ticket_sla;
 
 #[command("tickets:sla-alerts")]
@@ -15,6 +16,17 @@ async fn sla_alerts(console: &mut Console) -> laravel::Result<()> {
 async fn cleanup_discussion_attachments(console: &mut Console) -> laravel::Result<()> {
     let count = discussion::cleanup_orphan_attachments().await?;
     console.line(format!("Orphan discussion attachments removed: {count}"));
+
+    Ok(())
+}
+
+#[command("trash:sweep")]
+async fn sweep_expired_trash(console: &mut Console) -> laravel::Result<()> {
+    let outcome = recycle_bin::sweep_expired_trash().await?;
+    console.line(format!(
+        "Trash sweep removed {} assets and {} datasets",
+        outcome.assets, outcome.datasets
+    ));
 
     Ok(())
 }
