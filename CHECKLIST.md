@@ -4,6 +4,7 @@ Status per **17 Desember 2026**.
 
 - Commit terakhir terverifikasi: `1ac0d48` — *Redesign UI with soft clay neumorphism and Sun Gold Royal Navy sidebar* (`ac17dbb` sample responses purge; `8703e33` governance recycle bin; `42f1b68` visitor sessions; `da9c190` shared reports; `fc1256f` job center; `ebcdb8a` response insights; `2a4dbb5` check-in)
 - CI terakhir (self-hosted 4 runner): **run `50429452433` sukses** (Rust 27s, Frontend cepat)
+- CI docs terakhir: **run `50429640238` sukses** (docs-only, tidak perlu deploy ulang; deploy hanya saat ada kode/migrasi/frontend/Docker baru)
 - Test suite: **569 passed, 0 failed** (64 target test); `cargo clippy --all-targets -- -D warnings` bersih, `cargo fmt --check` bersih
 - Frontend: `npm run types:check`, `npm run check` (191 file, 183 diperiksa), `npm run build` bersih
 - Migrasi: **45** (`migrate:fresh --seed` sukses; + `trash_policies` & kolom trash)
