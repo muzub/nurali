@@ -1,4 +1,15 @@
+use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct TicketSlaDto {
+    pub target_hours: i64,
+    pub elapsed_minutes: i64,
+    pub mode: String,
+    pub status: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub due_at: Option<Timestamp>,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ServiceCalendarDto {

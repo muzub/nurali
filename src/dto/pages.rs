@@ -445,6 +445,8 @@ pub struct SubmissionDto {
     pub sla_due_at: Option<Timestamp>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sla_should_escalate: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ticket_sla: Option<crate::dto::ticket_sla::TicketSlaDto>,
     pub is_sample: bool,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,

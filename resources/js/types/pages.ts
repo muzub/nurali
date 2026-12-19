@@ -307,6 +307,14 @@ export interface SubmissionAnswer {
     sensitive?: boolean;
 }
 
+export interface TicketSla {
+    target_hours: number;
+    elapsed_minutes: number;
+    mode: string;
+    status: string;
+    due_at?: string | null;
+}
+
 export interface Submission {
     id: string;
     asset_id: string;
@@ -331,6 +339,7 @@ export interface Submission {
     sla_remaining_minutes?: number;
     sla_due_at?: string | null;
     sla_should_escalate?: boolean;
+    ticket_sla?: TicketSla | null;
     is_sample: boolean;
     has_ticket: boolean;
     checked_in_at?: string | null;

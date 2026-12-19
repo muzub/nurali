@@ -3,11 +3,11 @@ use std::collections::HashSet;
 use laravel::db;
 use laravel::str::Uuid;
 use laravel::time::tz::TimeZone;
-use laravel::time::{Dates, Timestamp, ToSpan};
+use laravel::time::{Dates, Timestamp, ToSpan, civil};
 
 use crate::auth::{AuthUser, PERM_SETTINGS};
 use crate::dto::notifications::EnqueueEmailInput;
-use crate::dto::ticket_sla::ServiceCalendarDto;
+use crate::dto::ticket_sla::{ServiceCalendarDto, TicketSlaDto};
 use crate::services::message_templates;
 use crate::services::notifications;
 use crate::services::pages::StoredPageSettings;
@@ -394,4 +394,510 @@ pub async fn dispatch_due_sla_alerts() -> Result<usize, AppError> {
         }
     }
     Ok(dispatched)
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SlaEventInput {
+    pub at: Timestamp,
+    pub mode: String,
+    pub sla_until: Option<Timestamp>,
+}
+
+pub struct TicketSlaEvaluation<'a> {
+    pub target_hours: i64,
+    pub created_at: Option<Timestamp>,
+    pub updated_at: Timestamp,
+    pub now: Timestamp,
+    pub final_status: bool,
+    pub calendar: &'a ServiceCalendarDto,
+    pub timeline: &'a [SlaEventInput],
+}
+
+pub struct TicketSlaSubject<'a> {
+    pub workspace_id: Uuid,
+    pub asset_id: Uuid,
+    pub submission_id: Uuid,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+    pub status: &'a str,
+    pub review_stage: &'a str,
+}
+
+#[derive(Debug, Clone)]
+struct ValidServiceCalendar {
+    timezone: String,
+    weekdays: HashSet<i64>,
+    holidays: HashSet<String>,
+    opens_minutes: i64,
+    closes_minutes: i64,
+}
+
+#[derive(Debug, Clone)]
+struct ServiceClock {
+    calendar: Option<ValidServiceCalendar>,
+}
+
+fn parse_hhmm_minutes(value: &str) -> Option<i64> {
+    if !valid_hhmm(value) {
+        return None;
+    }
+    let hours = value[..2].parse::<i64>().ok()?;
+    let minutes = value[3..].parse::<i64>().ok()?;
+    Some(hours * 60 + minutes)
+}
+
+impl ValidServiceCalendar {
+    fn is_service_day(&self, date: civil::Date) -> bool {
+        let weekday = i64::from(date.weekday().to_sunday_zero_offset());
+        if !self.weekdays.contains(&weekday) {
+            return false;
+        }
+        if self.holidays.is_empty() {
+            return true;
+        }
+        !self.holidays.contains(&date.format("%Y-%m-%d").to_string())
+    }
+
+    fn local_timestamp(&self, date: civil::Date, minutes: i64) -> Option<Timestamp> {
+        let hour = i8::try_from(minutes / 60).ok()?;
+        let minute = i8::try_from(minutes % 60).ok()?;
+        date.at(hour, minute, 0, 0)
+            .in_tz(&self.timezone)
+            .ok()
+            .map(|zoned| zoned.timestamp())
+    }
+}
+
+impl ServiceClock {
+    fn new(calendar: &ServiceCalendarDto) -> Self {
+        if !calendar.enabled || validate_service_calendar(calendar).is_err() {
+            return Self { calendar: None };
+        }
+        let opens_minutes = parse_hhmm_minutes(calendar.opens.trim());
+        let closes_minutes = parse_hhmm_minutes(calendar.closes.trim());
+        let timezone = calendar.timezone.trim().to_owned();
+        let (Some(opens_minutes), Some(closes_minutes)) = (opens_minutes, closes_minutes) else {
+            return Self { calendar: None };
+        };
+        if TimeZone::get(&timezone).is_err() || opens_minutes >= closes_minutes {
+            return Self { calendar: None };
+        }
+        let weekdays = calendar.weekdays.iter().copied().collect::<HashSet<_>>();
+        let holidays = calendar
+            .holidays
+            .iter()
+            .map(|holiday| holiday.trim().to_owned())
+            .filter(|holiday| !holiday.is_empty())
+            .collect::<HashSet<_>>();
+        Self {
+            calendar: Some(ValidServiceCalendar {
+                timezone,
+                weekdays,
+                holidays,
+                opens_minutes,
+                closes_minutes,
+            }),
+        }
+    }
+
+    fn elapsed_seconds(&self, start: Timestamp, end: Timestamp) -> i64 {
+        let start_second = start.as_second();
+        let end_second = end.as_second();
+        if end_second <= start_second {
+            return 0;
+        }
+        let Some(calendar) = &self.calendar else {
+            return end_second - start_second;
+        };
+        let (Ok(start_local), Ok(end_local)) = (start.in_tz(&calendar.timezone), end.in_tz(&calendar.timezone)) else {
+            return end_second - start_second;
+        };
+        let end_date = end_local.date();
+        let mut date = start_local.date();
+        let mut total = 0i64;
+        for _ in 0..20_000 {
+            if date > end_date {
+                break;
+            }
+            if calendar.is_service_day(date)
+                && let (Some(open), Some(close)) = (
+                    calendar.local_timestamp(date, calendar.opens_minutes),
+                    calendar.local_timestamp(date, calendar.closes_minutes),
+                )
+            {
+                let segment_start = start_second.max(open.as_second());
+                let segment_end = end_second.min(close.as_second());
+                if segment_end > segment_start {
+                    total += segment_end - segment_start;
+                }
+            }
+            let Ok(next) = date.tomorrow() else {
+                break;
+            };
+            date = next;
+        }
+        total
+    }
+
+    fn advance(&self, start: Timestamp, remaining_seconds: i64) -> Option<Timestamp> {
+        if remaining_seconds <= 0 {
+            return Some(start);
+        }
+        let Some(calendar) = &self.calendar else {
+            return Some(start.plus(remaining_seconds.seconds()));
+        };
+        let start_local = start.in_tz(&calendar.timezone).ok()?;
+        let mut date = start_local.date();
+        let mut remaining = remaining_seconds;
+        for _ in 0..4000 {
+            if calendar.is_service_day(date)
+                && let (Some(open), Some(close)) = (
+                    calendar.local_timestamp(date, calendar.opens_minutes),
+                    calendar.local_timestamp(date, calendar.closes_minutes),
+                )
+            {
+                let segment_start = if start > open { start } else { open };
+                let close_second = close.as_second();
+                let segment_start_second = segment_start.as_second();
+                if close_second > segment_start_second {
+                    let available = close_second - segment_start_second;
+                    if remaining <= available {
+                        return Some(segment_start.plus(remaining.seconds()));
+                    }
+                    remaining -= available;
+                }
+            }
+            date = date.tomorrow().ok()?;
+        }
+        None
+    }
+}
+
+fn accumulate_service_time(
+    elapsed: i64,
+    clock: &ServiceClock,
+    mode: &str,
+    until: Option<Timestamp>,
+    start: Timestamp,
+    end: Timestamp,
+) -> i64 {
+    if end <= start {
+        return elapsed;
+    }
+    match mode {
+        "running" => elapsed + clock.elapsed_seconds(start, end),
+        "paused" => match until {
+            Some(pause_until) => {
+                let resume_at = start.max(pause_until);
+                if resume_at < end {
+                    elapsed + clock.elapsed_seconds(resume_at, end)
+                } else {
+                    elapsed
+                }
+            }
+            None => elapsed,
+        },
+        _ => elapsed,
+    }
+}
+
+pub fn is_final_sla_status(status: &str, review_stage: &str) -> bool {
+    matches!(status.trim(), "approved" | "rejected")
+        || matches!(review_stage.trim(), "approved" | "rejected" | "reviewed")
+}
+
+pub fn evaluate_ticket_sla(input: &TicketSlaEvaluation<'_>) -> Option<TicketSlaDto> {
+    if !(1..=720).contains(&input.target_hours) {
+        return None;
+    }
+    let created_at = input.created_at?;
+    let now = input.now;
+    let clock = ServiceClock::new(input.calendar);
+    let mut mode = "running".to_owned();
+    let mut until: Option<Timestamp> = None;
+    let mut cursor = created_at;
+    let mut elapsed_seconds = 0i64;
+
+    for event in input.timeline {
+        let event_mode = event.mode.trim();
+        if !matches!(event_mode, "running" | "paused" | "stopped") {
+            continue;
+        }
+        if event.at < cursor || event.at > now {
+            continue;
+        }
+        elapsed_seconds = accumulate_service_time(elapsed_seconds, &clock, &mode, until, cursor, event.at);
+        cursor = event.at;
+        mode = event_mode.to_owned();
+        until = if mode == "paused" { event.sla_until } else { None };
+    }
+
+    if input.final_status && mode == "running" && cursor <= input.updated_at && input.updated_at < now {
+        elapsed_seconds += clock.elapsed_seconds(cursor, input.updated_at);
+        cursor = input.updated_at;
+        mode = "stopped".to_owned();
+        until = None;
+    }
+
+    match mode.as_str() {
+        "running" => {
+            if cursor < now {
+                elapsed_seconds += clock.elapsed_seconds(cursor, now);
+            }
+        }
+        "paused" => {
+            if let Some(pause_until) = until {
+                let resume_at = cursor.max(pause_until);
+                if resume_at < now {
+                    elapsed_seconds += clock.elapsed_seconds(resume_at, now);
+                    mode = "running".to_owned();
+                }
+            }
+        }
+        _ => {}
+    }
+
+    let elapsed_minutes = elapsed_seconds.max(0) / 60;
+    let budget_minutes = input.target_hours.saturating_mul(60);
+    let status = if elapsed_minutes >= budget_minutes {
+        "breached"
+    } else if elapsed_minutes.saturating_mul(100) >= budget_minutes.saturating_mul(80) {
+        "warning"
+    } else {
+        "normal"
+    };
+    let due_at = if mode == "running" && elapsed_seconds < budget_minutes.saturating_mul(60) {
+        let remaining_seconds = budget_minutes.saturating_mul(60) - elapsed_seconds;
+        clock.advance(now, remaining_seconds)
+    } else {
+        None
+    };
+    Some(TicketSlaDto {
+        target_hours: input.target_hours,
+        elapsed_minutes,
+        mode,
+        status: status.to_owned(),
+        due_at,
+    })
+}
+
+#[derive(db::FromRow)]
+struct WorkspaceCalendarRow {
+    ticket_sla_calendar: Option<String>,
+    timezone: String,
+}
+
+async fn load_workspace_calendar(workspace_id: Uuid) -> ServiceCalendarDto {
+    let row: Option<WorkspaceCalendarRow> = db::query!(
+        "SELECT ticket_sla_calendar::text AS ticket_sla_calendar, timezone
+         FROM workspaces
+         WHERE id = {workspace_id}"
+    )
+    .select_one_as::<WorkspaceCalendarRow>()
+    .await
+    .ok()
+    .flatten();
+    match row {
+        Some(row) => match row.ticket_sla_calendar {
+            Some(raw) if !raw.trim().is_empty() => serde_json::from_str::<ServiceCalendarDto>(&raw)
+                .unwrap_or_else(|_| ServiceCalendarDto::default_for_timezone(&row.timezone)),
+            _ => ServiceCalendarDto::default_for_timezone(&row.timezone),
+        },
+        None => ServiceCalendarDto::default(),
+    }
+}
+
+#[derive(db::FromRow)]
+struct SlaEventRow {
+    created_at: Timestamp,
+    sla_mode: String,
+    sla_until: Option<Timestamp>,
+}
+
+async fn load_timeline(submission_id: Uuid) -> Vec<SlaEventInput> {
+    let rows: Vec<SlaEventRow> = db::query!(
+        "SELECT created_at, sla_mode, sla_until
+         FROM submission_sla_events
+         WHERE submission_id = {submission_id}
+         ORDER BY created_at ASC, id ASC"
+    )
+    .select_as::<SlaEventRow>()
+    .await
+    .unwrap_or_default();
+    rows.into_iter()
+        .map(|row| SlaEventInput {
+            at: row.created_at,
+            mode: row.sla_mode,
+            sla_until: row.sla_until,
+        })
+        .collect()
+}
+
+#[derive(db::FromRow)]
+struct DraftSettingsRow {
+    settings: String,
+}
+
+async fn load_page_settings(asset_id: Uuid) -> Option<StoredPageSettings> {
+    let row = db::query!("SELECT settings::text AS settings FROM asset_drafts WHERE asset_id = {asset_id}")
+        .select_one_as::<DraftSettingsRow>()
+        .await
+        .ok()
+        .flatten()?;
+    serde_json::from_str::<StoredPageSettings>(&row.settings).ok()
+}
+
+pub async fn evaluate_clock_for_subject(
+    subject: &TicketSlaSubject<'_>,
+    settings: Option<&StoredPageSettings>,
+    now: Timestamp,
+) -> Option<TicketSlaDto> {
+    let target_hours = match settings {
+        Some(settings) if settings.enable_sla_tracking => settings.sla_hours,
+        _ => return None,
+    };
+    if !(1..=720).contains(&target_hours) {
+        return None;
+    }
+    let calendar = load_workspace_calendar(subject.workspace_id).await;
+    let timeline = load_timeline(subject.submission_id).await;
+    let evaluation = TicketSlaEvaluation {
+        target_hours,
+        created_at: Some(subject.created_at),
+        updated_at: subject.updated_at,
+        now,
+        final_status: is_final_sla_status(subject.status, subject.review_stage),
+        calendar: &calendar,
+        timeline: &timeline,
+    };
+    evaluate_ticket_sla(&evaluation)
+}
+
+#[derive(db::FromRow)]
+struct SubmissionClockRow {
+    created_at: Timestamp,
+    updated_at: Timestamp,
+    status: String,
+    review_stage: String,
+}
+
+pub async fn evaluate_ticket_sla_for_submission(
+    workspace_id: Uuid,
+    asset_id: Uuid,
+    submission_id: Uuid,
+) -> Option<TicketSlaDto> {
+    let row: Option<SubmissionClockRow> = db::query!(
+        "SELECT created_at, updated_at, status, review_stage
+         FROM submissions
+         WHERE id = {submission_id} AND asset_id = {asset_id} AND workspace_id = {workspace_id}"
+    )
+    .select_one_as::<SubmissionClockRow>()
+    .await
+    .ok()
+    .flatten();
+    let row = row?;
+    let settings = load_page_settings(asset_id).await?;
+    let subject = TicketSlaSubject {
+        workspace_id,
+        asset_id,
+        submission_id,
+        created_at: row.created_at,
+        updated_at: row.updated_at,
+        status: &row.status,
+        review_stage: &row.review_stage,
+    };
+    evaluate_clock_for_subject(&subject, Some(&settings), laravel::now().timestamp()).await
+}
+
+#[derive(db::FromRow)]
+struct SlaStateRow {
+    status: String,
+    review_stage: String,
+    stage_tag_id: Option<Uuid>,
+}
+
+#[derive(db::FromRow)]
+struct LastSlaEventRow {
+    sla_mode: String,
+    sla_until: Option<Timestamp>,
+}
+
+pub async fn record_ticket_sla_state(workspace_id: Uuid, asset_id: Uuid, submission_id: Uuid) -> Result<(), AppError> {
+    let state: Option<SlaStateRow> = db::query!(
+        "SELECT status, review_stage, stage_tag_id
+         FROM submissions
+         WHERE id = {submission_id} AND asset_id = {asset_id} AND workspace_id = {workspace_id}"
+    )
+    .select_one_as::<SlaStateRow>()
+    .await?;
+    let Some(state) = state else {
+        return Ok(());
+    };
+    let now = laravel::now().timestamp();
+    let mut desired_mode = "running";
+    let mut desired_until: Option<Timestamp> = None;
+    if is_final_sla_status(&state.status, &state.review_stage) {
+        desired_mode = "stopped";
+    } else if let Some(tag_id) = state.stage_tag_id {
+        let pause_enabled: Option<bool> = db::query!(
+            "SELECT pause_sla FROM stage_tags
+             WHERE id = {tag_id} AND workspace_id = {workspace_id} AND asset_id = {asset_id}"
+        )
+        .scalar::<bool>()
+        .await?;
+        if pause_enabled.unwrap_or(false) {
+            let latest_expiry: Option<Timestamp> = db::query!(
+                "SELECT expires_at FROM submission_clarifications
+                 WHERE submission_id = {submission_id} AND asset_id = {asset_id} AND workspace_id = {workspace_id}
+                   AND status = 'pending' AND expires_at > {now}
+                 ORDER BY expires_at DESC
+                 LIMIT 1"
+            )
+            .select_one_as::<Timestamp>()
+            .await?;
+            if let Some(expiry) = latest_expiry {
+                desired_mode = "paused";
+                desired_until = Some(expiry);
+            }
+        }
+    }
+    let last: Option<LastSlaEventRow> = db::query!(
+        "SELECT sla_mode, sla_until
+         FROM submission_sla_events
+         WHERE submission_id = {submission_id}
+         ORDER BY created_at DESC, id DESC
+         LIMIT 1"
+    )
+    .select_one_as::<LastSlaEventRow>()
+    .await?;
+    let unchanged = match &last {
+        None => desired_mode == "running",
+        Some(last) => {
+            last.sla_mode == desired_mode
+                && (desired_mode != "paused"
+                    || match (last.sla_until, desired_until) {
+                        (Some(left), Some(right)) => left.as_second() == right.as_second(),
+                        (None, None) => true,
+                        _ => false,
+                    })
+        }
+    };
+    if unchanged {
+        return Ok(());
+    }
+    let event_id = laravel::str::uuid7();
+    db::query!(
+        "INSERT INTO submission_sla_events
+         (id, workspace_id, asset_id, submission_id, sla_mode, sla_until, created_at)
+         VALUES ({event_id}, {workspace_id}, {asset_id}, {submission_id}, {desired_mode}, {desired_until}, {now})"
+    )
+    .insert()
+    .await?;
+    Ok(())
+}
+
+pub async fn sync_ticket_sla_state(workspace_id: Uuid, asset_id: Uuid, submission_id: Uuid) {
+    if let Err(error) = record_ticket_sla_state(workspace_id, asset_id, submission_id).await {
+        tracing::warn!(%error, "ticket SLA state event could not be recorded");
+    }
 }

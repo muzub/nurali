@@ -2528,6 +2528,7 @@ fn submission_row_to_dto(
         sla_remaining_minutes,
         sla_due_at,
         sla_should_escalate,
+        ticket_sla: None,
         is_sample: row.is_sample,
         created_at: row.created_at,
         updated_at: row.updated_at,
@@ -2628,7 +2629,22 @@ pub async fn list_submissions(
     let now = laravel::now().timestamp();
     let mut submissions = Vec::new();
     for row in filtered.into_iter().skip(offset).take(take) {
-        let dto = submission_row_to_dto(row, auth, settings.as_ref(), now)?;
+        let mut dto = submission_row_to_dto(row, auth, settings.as_ref(), now)?;
+        let ticket_clock = ticket_sla::evaluate_clock_for_subject(
+            &ticket_sla::TicketSlaSubject {
+                workspace_id: dto.workspace_id,
+                asset_id: dto.asset_id,
+                submission_id: dto.id,
+                created_at: dto.created_at,
+                updated_at: dto.updated_at,
+                status: &dto.status,
+                review_stage: &dto.review_stage,
+            },
+            settings.as_ref(),
+            now,
+        )
+        .await;
+        dto.ticket_sla = ticket_clock;
         if let Some(settings) = settings.as_ref()
             && settings.enable_sla_tracking
             && dto.sla_should_escalate == Some(true)
@@ -2676,7 +2692,22 @@ pub async fn get_submission(auth: &AuthUser, asset_id: Uuid, submission_id: Uuid
     let row = load_submission_row(auth.workspace_id, asset_id, submission_id).await?;
     let settings = load_draft_settings(asset_id).await?;
     let now = laravel::now().timestamp();
-    let dto = submission_row_to_dto(row, auth, settings.as_ref(), now)?;
+    let mut dto = submission_row_to_dto(row, auth, settings.as_ref(), now)?;
+    let ticket_clock = ticket_sla::evaluate_clock_for_subject(
+        &ticket_sla::TicketSlaSubject {
+            workspace_id: dto.workspace_id,
+            asset_id: dto.asset_id,
+            submission_id: dto.id,
+            created_at: dto.created_at,
+            updated_at: dto.updated_at,
+            status: &dto.status,
+            review_stage: &dto.review_stage,
+        },
+        settings.as_ref(),
+        now,
+    )
+    .await;
+    dto.ticket_sla = ticket_clock;
     if let Some(settings) = settings.as_ref()
         && settings.enable_sla_tracking
         && dto.sla_should_escalate == Some(true)
@@ -2802,6 +2833,7 @@ pub async fn review_submission(
     if updated.is_none() {
         return Err(AppError::ReviewConflict);
     }
+    crate::services::ticket_sla::sync_ticket_sla_state(workspace_id, asset_id, submission_id).await;
 
     if matches!(action.as_str(), "approve" | "reject") {
         let reason = if action == "reject" { new_reason.as_str() } else { "" };

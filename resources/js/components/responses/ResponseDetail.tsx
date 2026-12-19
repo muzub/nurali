@@ -23,6 +23,7 @@ import {
     SubmissionSlaBadge,
     SubmissionStatusBadge,
     TicketBadges,
+    TicketSlaBadge,
 } from './SubmissionBadges';
 
 type ReviewAction = 'start' | 'approve' | 'reject' | 'reopen';
@@ -223,6 +224,7 @@ export default function ResponseDetail({
                         <SubmissionStatusBadge status={submission.status} />
                         <ReviewStageBadge stage={submission.review_stage} />
                         <SubmissionSlaBadge submission={submission} />
+                        <TicketSlaBadge submission={submission} />
                         <AssignedOfficerBadge submission={submission} />
                         {submission.is_sample ? <Badge tone="warning">Sampel</Badge> : null}
                         <TicketBadges submission={submission} />
@@ -270,6 +272,30 @@ export default function ResponseDetail({
                                       ? 'Peringatan'
                                       : 'Normal'}{' '}
                                 · {Math.max(0, Math.round(submission.sla_elapsed_minutes ?? 0))} menit terpakai
+                            </dd>
+                        </div>
+                    ) : null}
+                    {submission.ticket_sla ? (
+                        <div>
+                            <dt className="text-xs font-medium text-muted">SLA tiket</dt>
+                            <dd className="mt-0.5 font-medium break-words text-ink">
+                                {submission.ticket_sla.status === 'breached'
+                                    ? 'Terlambat'
+                                    : submission.ticket_sla.status === 'warning'
+                                      ? 'Peringatan'
+                                      : 'Normal'}{' '}
+                                ·{' '}
+                                {submission.ticket_sla.mode === 'paused'
+                                    ? 'dijeda'
+                                    : submission.ticket_sla.mode === 'stopped'
+                                      ? 'berhenti'
+                                      : 'berjalan'}{' '}
+                                — {Math.max(0, Math.round(submission.ticket_sla.elapsed_minutes))}/
+                                {submission.ticket_sla.target_hours * 60} menit
+                                {typeof submission.ticket_sla.due_at === 'string' &&
+                                submission.ticket_sla.due_at.trim() !== ''
+                                    ? ` · jatuh tempo ${formatDateTime(submission.ticket_sla.due_at) || submission.ticket_sla.due_at}`
+                                    : ''}
                             </dd>
                         </div>
                     ) : null}

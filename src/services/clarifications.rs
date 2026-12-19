@@ -16,7 +16,7 @@ use crate::dto::clarifications::{
 };
 use crate::dto::message_templates::TemplateDto;
 use crate::dto::tickets::StageTagDto;
-use crate::services::{audit, message_templates, workspace_settings};
+use crate::services::{audit, message_templates, ticket_sla, workspace_settings};
 use crate::support::AppError;
 
 const MAX_FILE_BYTES: usize = 10 * 1024 * 1024;
@@ -807,6 +807,7 @@ async fn build_review_state(
         }),
         None => None,
     };
+    let sla = ticket_sla::evaluate_ticket_sla_for_submission(auth.workspace_id, asset_id, submission_id).await;
     Ok(ReviewStateDto {
         required_evidence: BTreeMap::new(),
         revision: submission.review_revision,
@@ -829,6 +830,7 @@ async fn build_review_state(
         can_notify_applicant: false,
         identity_source: "session".to_owned(),
         stage_tag,
+        sla,
     })
 }
 
@@ -996,6 +998,7 @@ pub async fn create_clarification(
         }
     }
 
+    ticket_sla::sync_ticket_sla_state(workspace_id, asset_id, submission_id).await;
     let link = match public_clarification_link(&token) {
         Ok(link) => link,
         Err(error) => return Err(error),
@@ -1420,6 +1423,7 @@ pub async fn reply_public_clarification(
         Err(_) => return Err(AppError::ClarificationSubmitFailed),
     }
 
+    ticket_sla::sync_ticket_sla_state(workspace_id, asset_id, submission_id).await;
     let mut updated_row = row.clone();
     updated_row.status = "submitted".to_owned();
     updated_row.reply_text = reply_text;

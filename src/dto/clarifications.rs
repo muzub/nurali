@@ -104,6 +104,8 @@ pub struct ReviewStateDto {
     pub identity_source: String,
     #[serde(default)]
     pub stage_tag: Option<StageTagDto>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sla: Option<crate::dto::ticket_sla::TicketSlaDto>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]

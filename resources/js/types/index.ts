@@ -99,6 +99,7 @@ export type {
     Submission,
     SubmissionAnswer,
     SubmissionPagination,
+    TicketSla,
 } from './pages';
 export type {
     Microsite,

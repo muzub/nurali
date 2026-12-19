@@ -114,6 +114,37 @@ export function SubmissionSlaBadge({
     );
 }
 
+const TICKET_SLA_MODE_LABELS: Record<string, string> = {
+    running: 'berjalan',
+    paused: 'dijeda',
+    stopped: 'berhenti',
+};
+
+export function TicketSlaBadge({ submission }: { submission: Pick<Submission, 'ticket_sla'> }) {
+    const sla = submission.ticket_sla;
+
+    if (!sla) {
+        return null;
+    }
+
+    const status = (sla.status ?? '').trim().toLowerCase();
+    const mode = (sla.mode ?? '').trim().toLowerCase();
+    const modeSuffix = mode === 'running' ? '' : ` (${TICKET_SLA_MODE_LABELS[mode] ?? mode})`;
+    const parts: string[] = [
+        `${Math.max(0, Math.round(sla.elapsed_minutes))} menit dari target ${sla.target_hours} jam`,
+    ];
+    const due = typeof sla.due_at === 'string' ? formatDateTime(sla.due_at) : '';
+    if (due !== '') {
+        parts.push(`jatuh tempo ${due}`);
+    }
+
+    return (
+        <span title={parts.join(' · ') || undefined}>
+            <Badge tone={slaTone(status)}>{`SLA tiket: ${SLA_LABELS[status] ?? status}${modeSuffix}`}</Badge>
+        </span>
+    );
+}
+
 export function AssignedOfficerBadge({
     submission,
 }: {

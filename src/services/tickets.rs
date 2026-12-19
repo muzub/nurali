@@ -15,7 +15,7 @@ use crate::dto::tickets::{
     PublicTrackRecoveryResponse, RequestTrackingDto, StageTagCatalogDto, StageTagDetailDto, StageTagDto,
     StageTagUpdateRequest, TrackingEventDto, TrackingStageDto,
 };
-use crate::services::{job_center, message_templates, notifications, pages, workspace_settings};
+use crate::services::{job_center, message_templates, notifications, pages, ticket_sla, workspace_settings};
 use crate::support::AppError;
 
 const STAGE_TAG_COLORS: &[&str] = &["amber", "blue", "emerald", "rose", "slate", "violet"];
@@ -445,7 +445,19 @@ pub async fn update_stage_tag(
         }))
     })
     .await;
-    outcome.map_err(|_| AppError::StageTagsUnavailable)?
+    let catalog = outcome.map_err(|_| AppError::StageTagsUnavailable)??;
+    if let Ok(submission_ids) = db::query!(
+        "SELECT id FROM submissions
+         WHERE workspace_id = {workspace_id} AND asset_id = {asset_id} AND stage_tag_id = {tag_id}"
+    )
+    .select_as::<Uuid>()
+    .await
+    {
+        for submission_id in submission_ids {
+            ticket_sla::sync_ticket_sla_state(workspace_id, asset_id, submission_id).await;
+        }
+    }
+    Ok(catalog)
 }
 
 pub async fn delete_stage_tag(
