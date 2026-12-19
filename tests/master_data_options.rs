@@ -267,6 +267,7 @@ async fn api_updates_option_list_with_optimistic_timestamp_and_official_conflict
 
     create_role(workspace_id, "master_only", "Master Only", &["master"]).await?;
     create_role(workspace_id, "edit_only", "Edit Only", &["edit"]).await?;
+    create_role(workspace_id, "master_edit", "Master Edit", &["master", "edit"]).await?;
     let master_only = create_member(
         workspace_id,
         "master.options@nuralink.test",
@@ -285,6 +286,15 @@ async fn api_updates_option_list_with_optimistic_timestamp_and_official_conflict
     )
     .await?;
     create_api_token(edit_prodi.user.id, workspace_id, "edit-options-token").await?;
+    let master_edit = create_member(
+        workspace_id,
+        "master.edit.options@nuralink.test",
+        "Master Edit Options",
+        "master_edit",
+        &[prodi],
+    )
+    .await?;
+    create_api_token(master_edit.user.id, workspace_id, "master-edit-options-token").await?;
     let edit_none = create_member(
         workspace_id,
         "edit.none.options@nuralink.test",
@@ -393,10 +403,16 @@ async fn api_updates_option_list_with_optimistic_timestamp_and_official_conflict
         .json(json!({ "expected_updated_at": t2, "name": "Denied", "options": ["A"] }))
         .await
         .assert_forbidden();
+    app.put(format!("/api/v1/option-lists/{option_list_id}"))
+        .token("edit-options-token")
+        .json(json!({ "expected_updated_at": t2, "name": "Denied", "options": ["A"] }))
+        .await
+        .assert_forbidden()
+        .assert_json_path("code", "FORBIDDEN");
 
     let edited = app
         .put(format!("/api/v1/option-lists/{option_list_id}"))
-        .token("edit-options-token")
+        .token("master-edit-options-token")
         .json(json!({ "expected_updated_at": t2, "name": "By Edit", "options": ["A"] }))
         .await;
     edited
@@ -440,14 +456,15 @@ async fn api_updates_option_list_with_optimistic_timestamp_and_official_conflict
     .await;
     let kemahasiswaan_id = kemahasiswaan["id"].as_str().expect("id").to_owned();
     app.put(format!("/api/v1/option-lists/{kemahasiswaan_id}"))
-        .token("edit-options-token")
+        .token("master-edit-options-token")
         .json(json!({
             "expected_updated_at": kemahasiswaan["updated_at"],
             "name": "Denied",
             "options": ["A"],
         }))
         .await
-        .assert_forbidden();
+        .assert_forbidden()
+        .assert_json_path("code", "FORBIDDEN");
 
     let region = create_option_list(
         &app,
@@ -1150,6 +1167,7 @@ async fn api_option_list_delete_permissions_scope_and_feature_gate(app: Applicat
 
     create_role(workspace_id, "master_only", "Master Only", &["master"]).await?;
     create_role(workspace_id, "delete_only", "Delete Only", &["deleteOwn"]).await?;
+    create_role(workspace_id, "master_delete", "Master Delete", &["master", "deleteOwn"]).await?;
     let master_only = create_member(
         workspace_id,
         "master.delete.options@nuralink.test",
@@ -1168,6 +1186,15 @@ async fn api_option_list_delete_permissions_scope_and_feature_gate(app: Applicat
     )
     .await?;
     create_api_token(delete_prodi.user.id, workspace_id, "delete-options-token").await?;
+    let master_delete = create_member(
+        workspace_id,
+        "master.delete.pair@nuralink.test",
+        "Master Delete Pair",
+        "master_delete",
+        &[prodi],
+    )
+    .await?;
+    create_api_token(master_delete.user.id, workspace_id, "master-delete-pair-token").await?;
 
     let created = create_option_list(
         &app,
@@ -1186,6 +1213,12 @@ async fn api_option_list_delete_permissions_scope_and_feature_gate(app: Applicat
     app.delete(format!("/api/v1/option-lists/{option_list_id}"))
         .token("delete-options-token")
         .await
+        .assert_forbidden()
+        .assert_json_path("code", "FORBIDDEN");
+
+    app.delete(format!("/api/v1/option-lists/{option_list_id}"))
+        .token("master-delete-pair-token")
+        .await
         .assert_no_content();
 
     app.get("/api/v1/option-lists")
@@ -1195,7 +1228,7 @@ async fn api_option_list_delete_permissions_scope_and_feature_gate(app: Applicat
         .assert_json_count_at("option_lists", 0);
 
     app.delete(format!("/api/v1/option-lists/{option_list_id}"))
-        .token("delete-options-token")
+        .token("master-delete-pair-token")
         .await
         .assert_not_found()
         .assert_json_path("code", "NOT_FOUND");
@@ -1212,7 +1245,7 @@ async fn api_option_list_delete_permissions_scope_and_feature_gate(app: Applicat
     .await;
     let kemahasiswaan_id = kemahasiswaan["id"].as_str().expect("id").to_owned();
     app.delete(format!("/api/v1/option-lists/{kemahasiswaan_id}"))
-        .token("delete-options-token")
+        .token("master-delete-pair-token")
         .await
         .assert_forbidden()
         .assert_json_path("code", "FORBIDDEN");

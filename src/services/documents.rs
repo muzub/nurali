@@ -23,6 +23,7 @@ use crate::dto::shortlinks::AssetDto;
 use crate::services::audit;
 use crate::services::document_docx;
 use crate::services::shortlinks as shortlink_service;
+use crate::services::workspace_settings;
 use crate::support::AppError;
 
 const DEFAULT_CITY: &str = "Jakarta";
@@ -109,17 +110,10 @@ pub fn default_settings() -> DocumentSettingsDto {
 }
 
 async fn ensure_feature_enabled(workspace_id: Uuid) -> Result<(), AppError> {
-    let enabled: Option<bool> = db::query!(
-        "SELECT is_enabled FROM workspace_features
-         WHERE workspace_id = {workspace_id} AND feature_key = 'documentStudio'"
-    )
-    .select_one_as::<bool>()
-    .await
-    .unwrap_or(None);
-    if enabled == Some(false) {
-        Err(AppError::FeatureDisabled)
-    } else {
+    if workspace_settings::is_feature_enabled(workspace_id, "documentStudio").await? {
         Ok(())
+    } else {
+        Err(AppError::FeatureDisabled)
     }
 }
 

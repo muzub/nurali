@@ -5,7 +5,7 @@ use serde_json::json;
 use crate::auth::Principal;
 use crate::dto::auth::AuthUserDto;
 use crate::dto::google_auth::PublicGoogleAuthDto;
-use crate::services::google_auth;
+use crate::services::{google_auth, workspace_settings};
 
 const GOOGLE_AUTH_ERROR_CODES: &[&str] = &[
     "invalid_state",
@@ -28,11 +28,18 @@ impl inertia::Middleware for HandleInertiaRequests {
             allowed_domain: "ui.ac.id".to_owned(),
         });
         let google_auth_error = extract_google_auth_error(request);
+        let features = match user.as_ref() {
+            Some(principal) => workspace_settings::feature_flags(principal.workspace_id)
+                .await
+                .unwrap_or_default(),
+            None => Default::default(),
+        };
 
         Ok(props! {
             name => laravel::config().app.name.clone(),
             status => request.session().ok().and_then(|session| session.get::<String>("status")),
             auth => json!({ "user": auth_user }),
+            features,
             google_auth => google_auth_status,
             google_auth_error,
         })

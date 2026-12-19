@@ -22,6 +22,8 @@ export interface SharedPageProps {
     auth: {
         user: AuthUser | null;
     };
+    /** Effective workspace feature flags from `workspace_settings::feature_flags`. */
+    features?: Record<string, boolean>;
     google_auth?: GoogleAuthShared;
     google_auth_error?: string | null;
     [key: string]: unknown;

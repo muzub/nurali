@@ -13,6 +13,7 @@ use crate::dto::microsites::{
     PublicMicrositeDto, PublishedMicrositeDto, UpdateMicrositeDraftInput,
 };
 use crate::services::audit;
+use crate::services::workspace_settings;
 use crate::support::AppError;
 
 const DEFAULT_COLOR: &str = "#0f7a4f";
@@ -79,6 +80,7 @@ struct PublishedMicrositeRow {
 #[derive(db::FromRow)]
 struct PublicMicrositeRow {
     microsite_id: Uuid,
+    workspace_id: Uuid,
     title: String,
     description: String,
     slug: String,
@@ -100,14 +102,9 @@ fn validation(field: &str, message: impl Into<String>) -> AppError {
 }
 
 pub async fn feature_enabled(workspace_id: Uuid) -> bool {
-    let enabled: Option<bool> = db::query!(
-        "SELECT is_enabled FROM workspace_features
-         WHERE workspace_id = {workspace_id} AND feature_key = 'microsites'"
-    )
-    .select_one_as::<bool>()
-    .await
-    .unwrap_or(None);
-    enabled.unwrap_or(true)
+    workspace_settings::is_feature_enabled(workspace_id, "microsites")
+        .await
+        .unwrap_or(true)
 }
 
 async fn ensure_feature_enabled(workspace_id: Uuid) -> Result<(), AppError> {
@@ -1295,7 +1292,7 @@ pub async fn deactivate_microsite(auth: &AuthUser, microsite_id: Uuid) -> Result
 pub async fn public_microsite(slug: &str) -> Result<PublicMicrositeDto, AppError> {
     let slug = slug.trim();
     let row: Option<PublicMicrositeRow> = db::query!(
-        "SELECT v.microsite_id, v.title, v.description, v.slug, v.version, m.color,
+        "SELECT v.microsite_id, m.workspace_id, v.title, v.description, v.slug, v.version, m.color,
                 v.content_snapshot::text AS content_snapshot, v.published_at
          FROM microsite_published_versions v
          JOIN microsites m ON m.id = v.microsite_id
@@ -1306,6 +1303,9 @@ pub async fn public_microsite(slug: &str) -> Result<PublicMicrositeDto, AppError
     .select_one_as::<PublicMicrositeRow>()
     .await?;
     let row = row.ok_or(AppError::MicrositeNotFound)?;
+    if !feature_enabled(row.workspace_id).await {
+        return Err(AppError::MicrositeNotFound);
+    }
     let content = parse_json_column::<Value>(&row.content_snapshot, "microsite content snapshot")?;
     Ok(PublicMicrositeDto {
         microsite_id: row.microsite_id,

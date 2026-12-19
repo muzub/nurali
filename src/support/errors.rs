@@ -281,7 +281,7 @@ pub enum AppError {
     #[error("{0}")]
     #[status(400)]
     InvalidInput(String),
-    #[error("Document Studio is disabled")]
+    #[error("This feature is disabled for this workspace.")]
     #[status(403)]
     FeatureDisabled,
     #[error("document template not found")]
@@ -590,7 +590,7 @@ pub fn web_validation(error: AppError) -> laravel::Error {
             .with("general", "Published microsite not found.")
             .into(),
         AppError::FeatureDisabled => InvalidInput::new()
-            .with("general", "Document Studio is disabled")
+            .with("general", "This feature is disabled for this workspace.")
             .into(),
         AppError::DocumentTemplateNotFound => InvalidInput::new()
             .with("general", "document template not found")

@@ -14,6 +14,7 @@ use crate::dto::shortlinks::{
     TimelinePointDto, TrafficEventDto, TrafficSummaryDto, UnlockResponse, UpdateDraftRequest,
 };
 use crate::services::traffic::insert_traffic_event;
+use crate::services::workspace_settings;
 use crate::support::AppError;
 
 pub use crate::services::qr::{
@@ -159,6 +160,7 @@ struct PublicRecord {
 struct PublishedSlugRow {
     slug: String,
     title: String,
+    workspace_id: Uuid,
 }
 
 #[derive(db::FromRow)]
@@ -762,7 +764,12 @@ pub fn abilities(auth: &AuthUser) -> ShortLinkAbilitiesDto {
     }
 }
 
+async fn require_links_feature(workspace_id: Uuid) -> Result<(), AppError> {
+    workspace_settings::require_feature(workspace_id, "links").await
+}
+
 pub async fn list_assets(auth: &AuthUser, query: AssetQuery) -> Result<AssetListDto, AppError> {
+    require_links_feature(auth.workspace_id).await?;
     if !(auth.has_permission(PERM_CREATE)
         || auth.has_permission(PERM_EDIT)
         || auth.has_permission(PERM_PUBLISH)
@@ -824,6 +831,7 @@ pub async fn list_assets(auth: &AuthUser, query: AssetQuery) -> Result<AssetList
 }
 
 pub async fn get_asset(auth: &AuthUser, asset_id: Uuid) -> Result<AssetDetailDto, AppError> {
+    require_links_feature(auth.workspace_id).await?;
     if !(auth.has_permission(crate::auth::PERM_CREATE)
         || auth.has_permission(crate::auth::PERM_EDIT)
         || auth.has_permission(crate::auth::PERM_PUBLISH)
@@ -857,6 +865,7 @@ fn normalize_create_title(raw: Option<&str>, target: &str) -> Result<String, App
 }
 
 pub async fn create_asset(auth: &AuthUser, request: CreateAssetRequest) -> Result<AssetDetailDto, AppError> {
+    require_links_feature(auth.workspace_id).await?;
     if !auth.has_permission(PERM_CREATE) {
         return Err(AppError::Forbidden);
     }
@@ -942,6 +951,7 @@ pub async fn update_draft(
     asset_id: Uuid,
     request: UpdateDraftRequest,
 ) -> Result<AssetDetailDto, AppError> {
+    require_links_feature(auth.workspace_id).await?;
     if !auth.has_permission(PERM_EDIT) {
         return Err(AppError::Forbidden);
     }
@@ -1027,6 +1037,7 @@ pub async fn update_draft(
 }
 
 pub async fn publish_asset(auth: &AuthUser, asset_id: Uuid) -> Result<AssetDetailDto, AppError> {
+    require_links_feature(auth.workspace_id).await?;
     if !auth.has_permission(PERM_PUBLISH) {
         return Err(AppError::Forbidden);
     }
@@ -1141,6 +1152,7 @@ pub async fn publish_asset(auth: &AuthUser, asset_id: Uuid) -> Result<AssetDetai
 }
 
 pub async fn deactivate_asset(auth: &AuthUser, asset_id: Uuid) -> Result<AssetDetailDto, AppError> {
+    require_links_feature(auth.workspace_id).await?;
     if !auth.has_permission(PERM_PUBLISH) {
         return Err(AppError::Forbidden);
     }
@@ -1181,6 +1193,9 @@ async fn load_public_record(slug: &str) -> Result<Option<PublicRecord>, AppError
     let Some(row) = row else {
         return Ok(None);
     };
+    if !workspace_settings::is_feature_enabled(row.workspace_id, "links").await? {
+        return Ok(None);
+    }
     let settings = parse_stored_link(&row.link_snapshot)?;
     Ok(Some(PublicRecord {
         asset_id: row.asset_id,
@@ -1392,7 +1407,7 @@ pub async fn public_qr_target(slug: &str) -> Result<(String, String), AppError> 
         return Err(AppError::LinkNotFound);
     }
     let row: Option<PublishedSlugRow> = db::query!(
-        "SELECT v.slug, a.title
+        "SELECT v.slug, a.title, a.workspace_id
          FROM asset_published_versions v
          JOIN assets a ON a.id = v.asset_id
          WHERE v.slug = {slug} AND v.status = 'active' AND a.deleted_at IS NULL AND a.type = 'link'
@@ -1403,10 +1418,14 @@ pub async fn public_qr_target(slug: &str) -> Result<(String, String), AppError> 
     .select_one_as::<PublishedSlugRow>()
     .await?;
     let row = row.ok_or(AppError::LinkNotFound)?;
+    if !workspace_settings::is_feature_enabled(row.workspace_id, "links").await? {
+        return Err(AppError::LinkNotFound);
+    }
     Ok((row.slug, row.title))
 }
 
 pub async fn get_analytics(auth: &AuthUser, asset_id: Uuid) -> Result<AssetAnalyticsDto, AppError> {
+    require_links_feature(auth.workspace_id).await?;
     if !auth.has_permission(PERM_RESPONSES) {
         return Err(AppError::Forbidden);
     }

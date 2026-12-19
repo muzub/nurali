@@ -15,6 +15,7 @@ use crate::dto::shortlinks::AssetDto;
 use crate::jobs::ProcessExportJob;
 use crate::services::pages as page_service;
 use crate::services::shortlinks as shortlink_service;
+use crate::services::workspace_settings;
 use crate::support::AppError;
 
 const EXPORT_ADMISSION_LOCK: i64 = 1_910_202_602;
@@ -107,6 +108,10 @@ fn ensure_export_permissions(auth: &AuthUser) -> Result<(), AppError> {
     }
 }
 
+async fn require_reports_feature(workspace_id: Uuid) -> Result<(), AppError> {
+    workspace_settings::require_feature(workspace_id, "reports").await
+}
+
 fn ensure_project_access(auth: &AuthUser, project_id: Option<Uuid>) -> Result<(), AppError> {
     match project_id {
         Some(project_id) if project_id != Uuid::nil() && !auth.can_access_project(project_id) => {
@@ -131,6 +136,7 @@ pub fn abilities(auth: &AuthUser) -> ReportAbilitiesDto {
 }
 
 pub async fn list_report_pages(auth: &AuthUser) -> Result<Vec<AssetDto>, AppError> {
+    require_reports_feature(auth.workspace_id).await?;
     ensure_export_permissions(auth)?;
     let workspace_id = auth.workspace_id;
     let rows: Vec<shortlink_service::AssetRow> = db::query!(
@@ -303,6 +309,7 @@ pub async fn create_export_job(
     asset_id: Uuid,
     request: impl Into<ExportJobInput>,
 ) -> Result<ExportJobResponseDto, AppError> {
+    require_reports_feature(auth.workspace_id).await?;
     ensure_export_permissions(auth)?;
     let input = request.into();
     let asset = load_export_asset(auth.workspace_id, asset_id).await?;
@@ -448,6 +455,7 @@ async fn find_export_job_by_id(job_id: Uuid) -> Result<Option<ExportJobDto>, App
 }
 
 pub async fn list_export_jobs(auth: &AuthUser, asset_id: Uuid) -> Result<ExportJobListDto, AppError> {
+    require_reports_feature(auth.workspace_id).await?;
     ensure_export_permissions(auth)?;
     let asset = load_export_asset(auth.workspace_id, asset_id).await?;
     ensure_project_access(auth, asset.project_id)?;
@@ -472,6 +480,7 @@ pub async fn list_jobs_for_page(auth: &AuthUser, asset_id: Uuid) -> Result<Expor
 }
 
 pub async fn get_export_job(auth: &AuthUser, asset_id: Uuid, job_id: Uuid) -> Result<ExportJobResponseDto, AppError> {
+    require_reports_feature(auth.workspace_id).await?;
     ensure_export_permissions(auth)?;
     let asset = load_export_asset(auth.workspace_id, asset_id).await?;
     ensure_project_access(auth, asset.project_id)?;
@@ -545,6 +554,7 @@ pub async fn download_export(auth: &AuthUser, token_raw: &str) -> Result<ReportD
         return Err(AppError::ExportFileNotFound);
     }
     ensure_export_permissions(auth)?;
+    require_reports_feature(auth.workspace_id).await?;
     if let Some(project_id) = job.project_id.filter(|project_id| *project_id != Uuid::nil())
         && !auth.can_access_project(project_id)
     {
@@ -691,6 +701,7 @@ pub async fn export_submissions_direct(
     asset_id: Uuid,
     format: Option<&str>,
 ) -> Result<ReportDownloadDto, AppError> {
+    require_reports_feature(auth.workspace_id).await?;
     ensure_export_permissions(auth)?;
     let asset = load_export_asset(auth.workspace_id, asset_id).await?;
     ensure_project_access(auth, asset.project_id)?;

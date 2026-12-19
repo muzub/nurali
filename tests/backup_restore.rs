@@ -828,7 +828,13 @@ async fn restore_roundtrip_replaces_content_and_preserves_other_domains(app: App
     assert_eq!(archive["summary"]["counts"]["assets"], 2);
     assert_eq!(archive["summary"]["counts"]["submissions"], 1);
 
-    // Mutate workspace content after the export.
+    // Mutate workspace content after the export. Re-enable pages first so public submissions keep working
+    // while the restored archive still carries the original disabled pages flag.
+    app.patch("/api/v1/workspace/features/pages")
+        .token(DEMO_API_TOKEN)
+        .json(json!({ "enabled": true }))
+        .await
+        .assert_ok();
     let extra_project = app
         .post("/api/v1/projects")
         .token(DEMO_API_TOKEN)
@@ -871,11 +877,6 @@ async fn restore_roundtrip_replaces_content_and_preserves_other_domains(app: App
     db::query!("DELETE FROM option_lists WHERE id = {option_uuid}")
         .delete()
         .await?;
-    app.patch("/api/v1/workspace/features/pages")
-        .token(DEMO_API_TOKEN)
-        .json(json!({ "enabled": true }))
-        .await
-        .assert_ok();
     update_document_settings_api(&app, DEMO_API_TOKEN, json!({ "default_city": "Surabaya" })).await;
     // The workspace keeps its current identity even when it differs from the archive's name.
     app.patch("/api/v1/workspace/settings")
@@ -971,11 +972,11 @@ async fn restore_roundtrip_replaces_content_and_preserves_other_domains(app: App
     .await?
     .unwrap_or(0);
     assert_eq!(publisher_count, 2);
-    app.get("/api/v1/public/pages/backup-form").await.assert_ok();
+    // The archive disabled the pages feature, so the restored page stays hidden publicly until enabled.
     app.get("/api/v1/public/pages/backup-form")
         .await
-        .assert_ok()
-        .assert_json_path("slug", "backup-form");
+        .assert_not_found()
+        .assert_json_path("code", "PAGE_NOT_FOUND");
     app.get("/api/v1/public/links/sementara-tautan")
         .await
         .assert_not_found();
@@ -1077,6 +1078,15 @@ async fn restore_roundtrip_replaces_content_and_preserves_other_domains(app: App
         .await
         .assert_ok()
         .assert_json_path("settings.default_city", "Bandung");
+    app.patch("/api/v1/workspace/features/pages")
+        .token(DEMO_API_TOKEN)
+        .json(json!({ "enabled": true }))
+        .await
+        .assert_ok();
+    app.get("/api/v1/public/pages/backup-form")
+        .await
+        .assert_ok()
+        .assert_json_path("slug", "backup-form");
 
     // Other domains and the other workspace stay untouched.
     let users_after: i64 = db::query!("SELECT count(*) FROM users")
@@ -1153,7 +1163,8 @@ async fn restore_roundtrip_replaces_content_and_preserves_other_domains(app: App
         .scalar::<i64>()
         .await?
         .unwrap_or(0);
-    assert_eq!(audit_after_restore, audit_before_restore + 1);
+    // `backup_restored` plus the `feature_toggled` audit event from re-enabling pages above.
+    assert_eq!(audit_after_restore, audit_before_restore + 2);
     let workspace_key = DEMO_WORKSPACE_ID;
     let restored_metadata: Option<String> = db::query!(
         "SELECT metadata::text AS metadata FROM audit_events

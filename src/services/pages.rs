@@ -19,6 +19,7 @@ use crate::dto::pages::{
 use crate::dto::shortlinks::AssetDto;
 use crate::services::notifications;
 use crate::services::visitor_sessions;
+use crate::services::workspace_settings;
 use crate::support::AppError;
 
 const ALLOWED_FIELD_TYPES: &[&str] = &[
@@ -976,7 +977,12 @@ async fn load_page_detail_internal(workspace_id: Uuid, asset_id: Uuid) -> Result
     })
 }
 
+async fn require_pages_feature(workspace_id: Uuid) -> Result<(), AppError> {
+    workspace_settings::require_feature(workspace_id, "pages").await
+}
+
 pub async fn list_pages(auth: &AuthUser) -> Result<PageListDto, AppError> {
+    require_pages_feature(auth.workspace_id).await?;
     if !(auth.has_permission(PERM_CREATE)
         || auth.has_permission(PERM_EDIT)
         || auth.has_permission(PERM_PUBLISH)
@@ -1008,6 +1014,7 @@ pub async fn list_pages(auth: &AuthUser) -> Result<PageListDto, AppError> {
 }
 
 pub async fn get_page(auth: &AuthUser, asset_id: Uuid) -> Result<PageDetailDto, AppError> {
+    require_pages_feature(auth.workspace_id).await?;
     if !(auth.has_permission(crate::auth::PERM_CREATE)
         || auth.has_permission(crate::auth::PERM_EDIT)
         || auth.has_permission(crate::auth::PERM_PUBLISH)
@@ -1088,6 +1095,7 @@ fn build_draft_slug(title: &str, raw_slug: Option<&str>, asset_id: Uuid) -> Stri
 }
 
 pub async fn create_page(auth: &AuthUser, input: impl Into<CreatePageInput>) -> Result<PageDetailDto, AppError> {
+    require_pages_feature(auth.workspace_id).await?;
     if !auth.has_permission(PERM_CREATE) {
         return Err(AppError::Forbidden);
     }
@@ -1148,6 +1156,7 @@ pub async fn update_draft(
     asset_id: Uuid,
     input: impl Into<UpdatePageDraftInput>,
 ) -> Result<PageDetailDto, AppError> {
+    require_pages_feature(auth.workspace_id).await?;
     if !auth.has_permission(PERM_EDIT) {
         return Err(AppError::Forbidden);
     }
@@ -1239,6 +1248,7 @@ pub async fn update_draft(
 }
 
 pub async fn publish_page(auth: &AuthUser, asset_id: Uuid) -> Result<PageDetailDto, AppError> {
+    require_pages_feature(auth.workspace_id).await?;
     if !auth.has_permission(PERM_PUBLISH) {
         return Err(AppError::Forbidden);
     }
@@ -1329,6 +1339,7 @@ pub async fn publish_page(auth: &AuthUser, asset_id: Uuid) -> Result<PageDetailD
 }
 
 pub async fn deactivate_page(auth: &AuthUser, asset_id: Uuid) -> Result<PageDetailDto, AppError> {
+    require_pages_feature(auth.workspace_id).await?;
     if !auth.has_permission(PERM_PUBLISH) {
         return Err(AppError::Forbidden);
     }
@@ -1392,6 +1403,11 @@ async fn find_public_page_row(slug: &str) -> Result<Option<PublicPageRow>, AppEr
     )
     .select_one_as::<PublicPageRow>()
     .await?;
+    if let Some(row) = row.as_ref()
+        && !workspace_settings::is_feature_enabled(row.workspace_id, "pages").await?
+    {
+        return Ok(None);
+    }
     Ok(row)
 }
 
@@ -2206,6 +2222,7 @@ pub async fn list_submissions(
     asset_id: Uuid,
     query: SubmissionListQuery,
 ) -> Result<SubmissionListDto, AppError> {
+    require_pages_feature(auth.workspace_id).await?;
     ensure_responses_permission(auth)?;
     let asset = load_page_asset_row(auth.workspace_id, asset_id)
         .await?
@@ -2262,6 +2279,7 @@ pub async fn list_submissions(
 }
 
 pub async fn get_submission(auth: &AuthUser, asset_id: Uuid, submission_id: Uuid) -> Result<SubmissionDto, AppError> {
+    require_pages_feature(auth.workspace_id).await?;
     if !auth.has_permission(PERM_RESPONSES) {
         return Err(AppError::Forbidden);
     }
@@ -2279,6 +2297,7 @@ pub async fn review_submission(
     submission_id: Uuid,
     input: impl Into<ReviewActionInput>,
 ) -> Result<SubmissionDto, AppError> {
+    require_pages_feature(auth.workspace_id).await?;
     if !auth.has_permission(PERM_RESPONSES) {
         return Err(AppError::Forbidden);
     }
@@ -2299,7 +2318,10 @@ pub async fn review_submission(
     if !matches!(action.as_str(), "start" | "approve" | "reject" | "reopen") {
         return Err(field_validation("action", "unknown review action"));
     }
-    if matches!(action.as_str(), "approve" | "reject") && !auth.has_permission(PERM_APPROVE) {
+    if matches!(action.as_str(), "approve" | "reject")
+        && (!auth.has_permission(PERM_APPROVE)
+            || !workspace_settings::is_feature_enabled(auth.workspace_id, "approval").await?)
+    {
         return Err(AppError::Forbidden);
     }
     let expected_revision = expected_revision.ok_or(AppError::ReviewConflict)?;

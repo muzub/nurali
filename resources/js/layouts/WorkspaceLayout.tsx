@@ -357,6 +357,8 @@ export default function WorkspaceLayout({ title, description, actions, children 
         saveThemePreference(next);
     };
 
+    const features = page.props.features ?? {};
+    const featureOn = (key: string) => features[key] !== false;
     const canManagePeople = hasPermission(user, 'users');
     const canViewSettings = hasPermission(user, 'settings') || canManagePeople;
     const canViewPages = hasPermission(user, 'create') || hasPermission(user, 'edit');
@@ -366,9 +368,10 @@ export default function WorkspaceLayout({ title, description, actions, children 
     const canViewLinks =
         hasPermission(user, 'create') || hasPermission(user, 'edit') || hasPermission(user, 'responses');
     const canViewMasterData = hasPermission(user, 'master');
-    const canViewResponses = hasPermission(user, 'responses');
-    const canCheckin = hasPermission(user, 'checkin');
-    const canViewReports = hasPermission(user, 'responses') && hasPermission(user, 'export');
+    const canViewResponses = hasPermission(user, 'responses') && featureOn('pages');
+    const canCheckin = hasPermission(user, 'checkin') && featureOn('checkin') && featureOn('pages');
+    const canViewReports =
+        hasPermission(user, 'responses') && hasPermission(user, 'export') && featureOn('reports') && featureOn('pages');
     const canViewOperations =
         hasPermission(user, 'create') || hasPermission(user, 'export') || hasPermission(user, 'settings');
     const canViewRecycleBin =
@@ -379,12 +382,18 @@ export default function WorkspaceLayout({ title, description, actions, children 
             label: 'Workspace',
             items: [
                 { href: '/projects', label: 'Projects', icon: 'projects' },
-                canViewPages ? { href: '/pages', label: 'Pages', icon: 'pages' } : null,
-                canViewMicrosites ? { href: '/microsites', label: 'Microsites', icon: 'microsites' } : null,
-                canViewDocuments ? { href: '/documents', label: 'Documents', icon: 'documents' } : null,
-                { href: '/library', label: 'Library', icon: 'library' },
-                canViewLinks ? { href: '/links', label: 'Links', icon: 'links' } : null,
-                canViewMasterData ? { href: '/master-data', label: 'Master Data', icon: 'master' } : null,
+                canViewPages && featureOn('pages') ? { href: '/pages', label: 'Pages', icon: 'pages' } : null,
+                canViewMicrosites && featureOn('microsites')
+                    ? { href: '/microsites', label: 'Microsites', icon: 'microsites' }
+                    : null,
+                canViewDocuments && featureOn('documentStudio')
+                    ? { href: '/documents', label: 'Documents', icon: 'documents' }
+                    : null,
+                featureOn('assets') ? { href: '/library', label: 'Library', icon: 'library' } : null,
+                canViewLinks && featureOn('links') ? { href: '/links', label: 'Links', icon: 'links' } : null,
+                canViewMasterData && featureOn('master')
+                    ? { href: '/master-data', label: 'Master Data', icon: 'master' }
+                    : null,
             ].filter((item): item is NavItem => item !== null),
         },
         {

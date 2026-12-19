@@ -870,6 +870,7 @@ async fn api_dataset_update_permissions_and_feature_gate(app: Application) -> la
     create_api_token(demo_id(DEMO_EDITOR_ID), workspace_id, "editor-update-token").await?;
     create_role(workspace_id, "edit_only", "Edit Only", &["edit"]).await?;
     create_role(workspace_id, "master_only", "Master Only", &["master"]).await?;
+    create_role(workspace_id, "master_edit", "Master Edit", &["master", "edit"]).await?;
     let edit_prodi = create_member(
         workspace_id,
         "edit.prodi@nuralink.test",
@@ -879,6 +880,15 @@ async fn api_dataset_update_permissions_and_feature_gate(app: Application) -> la
     )
     .await?;
     create_api_token(edit_prodi.user.id, workspace_id, "edit-prodi-token").await?;
+    let master_edit = create_member(
+        workspace_id,
+        "master.edit@nuralink.test",
+        "Master Edit",
+        "master_edit",
+        &[prodi],
+    )
+    .await?;
+    create_api_token(master_edit.user.id, workspace_id, "master-edit-token").await?;
     let edit_none = create_member(workspace_id, "edit.none@nuralink.test", "Edit None", "edit_only", &[]).await?;
     create_api_token(edit_none.user.id, workspace_id, "edit-none-token").await?;
     let master_only = create_member(
@@ -930,6 +940,13 @@ async fn api_dataset_update_permissions_and_feature_gate(app: Application) -> la
 
     app.put(format!("/api/v1/datasets/{dataset_id}"))
         .token("edit-prodi-token")
+        .json(update_body("Denied", 1))
+        .await
+        .assert_forbidden()
+        .assert_json_path("code", "FORBIDDEN");
+
+    app.put(format!("/api/v1/datasets/{dataset_id}"))
+        .token("master-edit-token")
         .json(update_body("Edited", 1))
         .await
         .assert_ok()
@@ -940,9 +957,16 @@ async fn api_dataset_update_permissions_and_feature_gate(app: Application) -> la
         .token("editor-update-token")
         .json(update_body("Editor Edited", 2))
         .await
+        .assert_forbidden()
+        .assert_json_path("code", "FORBIDDEN");
+
+    app.put(format!("/api/v1/datasets/{dataset_id}"))
+        .token(DEMO_API_TOKEN)
+        .json(update_body("Admin Edited", 2))
+        .await
         .assert_ok()
         .assert_json_path("dataset.version", 3)
-        .assert_json_path("dataset.title", "Editor Edited");
+        .assert_json_path("dataset.title", "Admin Edited");
 
     let kemahasiswaan = create_dataset(
         &app,
@@ -957,6 +981,12 @@ async fn api_dataset_update_permissions_and_feature_gate(app: Application) -> la
     )
     .await;
     let kemahasiswaan_id = kemahasiswaan["dataset"]["id"].as_str().expect("id").to_owned();
+    app.put(format!("/api/v1/datasets/{kemahasiswaan_id}"))
+        .token("master-edit-token")
+        .json(update_body("Denied", 1))
+        .await
+        .assert_forbidden()
+        .assert_json_path("code", "FORBIDDEN");
     app.put(format!("/api/v1/datasets/{kemahasiswaan_id}"))
         .token("edit-prodi-token")
         .json(update_body("Denied", 1))
@@ -984,6 +1014,7 @@ async fn api_dataset_archive_hides_list_updates_timestamp_and_enforces_permissio
 
     create_role(workspace_id, "delete_only", "Delete Only", &["deleteOwn"]).await?;
     create_role(workspace_id, "master_only", "Master Only", &["master"]).await?;
+    create_role(workspace_id, "master_delete", "Master Delete", &["master", "deleteOwn"]).await?;
     let delete_prodi = create_member(
         workspace_id,
         "delete.prodi@nuralink.test",
@@ -993,6 +1024,15 @@ async fn api_dataset_archive_hides_list_updates_timestamp_and_enforces_permissio
     )
     .await?;
     create_api_token(delete_prodi.user.id, workspace_id, "delete-prodi-token").await?;
+    let master_delete = create_member(
+        workspace_id,
+        "master.delete@nuralink.test",
+        "Master Delete",
+        "master_delete",
+        &[prodi],
+    )
+    .await?;
+    create_api_token(master_delete.user.id, workspace_id, "master-delete-prodi-token").await?;
     let master_only = create_member(
         workspace_id,
         "master.archive@nuralink.test",
@@ -1025,9 +1065,15 @@ async fn api_dataset_archive_hides_list_updates_timestamp_and_enforces_permissio
         .assert_forbidden()
         .assert_json_path("code", "FORBIDDEN");
 
+    app.delete(format!("/api/v1/datasets/{dataset_id}"))
+        .token("delete-prodi-token")
+        .await
+        .assert_forbidden()
+        .assert_json_path("code", "FORBIDDEN");
+
     let response = app
         .delete(format!("/api/v1/datasets/{dataset_id}"))
-        .token("delete-prodi-token")
+        .token("master-delete-prodi-token")
         .await;
     response.assert_no_content();
 
@@ -1072,10 +1118,14 @@ async fn api_dataset_archive_hides_list_updates_timestamp_and_enforces_permissio
     .await;
     let kemahasiswaan_id = kemahasiswaan["dataset"]["id"].as_str().expect("id").to_owned();
     app.delete(format!("/api/v1/datasets/{kemahasiswaan_id}"))
-        .token("delete-prodi-token")
+        .token("master-delete-prodi-token")
         .await
         .assert_forbidden()
         .assert_json_path("code", "FORBIDDEN");
+    app.delete(format!("/api/v1/datasets/{kemahasiswaan_id}"))
+        .token("delete-prodi-token")
+        .await
+        .assert_forbidden();
     app.delete(format!("/api/v1/datasets/{kemahasiswaan_id}"))
         .token(DEMO_API_TOKEN)
         .await

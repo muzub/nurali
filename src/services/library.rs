@@ -11,6 +11,7 @@ use crate::auth::{
 };
 use crate::dto::library::{LibraryAbilitiesDto, LibraryAssetDto, LibraryAssetListDto};
 use crate::services::audit;
+use crate::services::workspace_settings;
 use crate::support::AppError;
 
 pub const MAX_LIBRARY_BYTES: usize = 10 * 1024 * 1024;
@@ -225,7 +226,12 @@ fn store_library_file(asset_id: Uuid, extension: &str, data: &[u8]) -> Result<St
     Ok(storage_path)
 }
 
+async fn require_assets_feature(workspace_id: Uuid) -> Result<(), AppError> {
+    workspace_settings::require_feature(workspace_id, "assets").await
+}
+
 pub async fn list_assets(auth: &AuthUser) -> Result<LibraryAssetListDto, AppError> {
+    require_assets_feature(auth.workspace_id).await?;
     if !can_view_library(auth) {
         return Err(AppError::Forbidden);
     }
@@ -252,6 +258,7 @@ pub async fn list_assets(auth: &AuthUser) -> Result<LibraryAssetListDto, AppErro
 }
 
 pub async fn upload_asset(auth: &AuthUser, file_name: Option<&str>, data: &[u8]) -> Result<LibraryAssetDto, AppError> {
+    require_assets_feature(auth.workspace_id).await?;
     if !can_upload_library(auth) {
         return Err(AppError::Forbidden);
     }
@@ -322,6 +329,7 @@ pub async fn upload_asset(auth: &AuthUser, file_name: Option<&str>, data: &[u8])
 }
 
 pub async fn get_asset(auth: &AuthUser, asset_id: Uuid) -> Result<LibraryAssetDto, AppError> {
+    require_assets_feature(auth.workspace_id).await?;
     if !can_view_library(auth) {
         return Err(AppError::Forbidden);
     }
@@ -335,6 +343,7 @@ pub async fn get_asset(auth: &AuthUser, asset_id: Uuid) -> Result<LibraryAssetDt
 }
 
 pub async fn download_asset(auth: &AuthUser, asset_id: Uuid) -> Result<(LibraryAssetDto, Vec<u8>), AppError> {
+    require_assets_feature(auth.workspace_id).await?;
     if !can_view_library(auth) {
         return Err(AppError::Forbidden);
     }
@@ -350,6 +359,7 @@ pub async fn download_asset(auth: &AuthUser, asset_id: Uuid) -> Result<(LibraryA
 }
 
 pub async fn delete_asset(auth: &AuthUser, asset_id: Uuid) -> Result<(), AppError> {
+    require_assets_feature(auth.workspace_id).await?;
     let row = fetch_asset_row(auth.workspace_id, asset_id)
         .await?
         .ok_or(AppError::LibraryAssetNotFound)?;

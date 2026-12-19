@@ -12,6 +12,7 @@ use crate::dto::master_data::{
     DatasetVersionDto, LookupQuery, LookupResultDto, MasterDataAbilitiesDto, OptionListDto, OptionListListDto,
     OptionListPublicationDto, PublishOptionListInput, UpdateDatasetInput, UpdateOptionListInput,
 };
+use crate::services::workspace_settings;
 use crate::support::AppError;
 
 mod parser;
@@ -94,24 +95,18 @@ enum PublishOutcome {
 }
 
 pub async fn master_enabled(workspace_id: Uuid) -> Result<bool, AppError> {
-    let enabled: Option<bool> = db::query!(
-        "SELECT is_enabled FROM workspace_features
-         WHERE workspace_id = {workspace_id} AND feature_key = 'master'"
-    )
-    .select_one_as::<bool>()
-    .await?;
-
-    Ok(enabled.unwrap_or(true))
+    workspace_settings::is_feature_enabled(workspace_id, "master").await
 }
 
 pub async fn abilities(auth: &AuthUser) -> Result<MasterDataAbilitiesDto, AppError> {
     let enabled = master_enabled(auth.workspace_id).await?;
+    let master = auth.has_permission(PERM_MASTER);
 
     Ok(MasterDataAbilitiesDto {
-        create: enabled && auth.has_permission(PERM_MASTER),
-        edit: enabled && auth.has_permission(PERM_EDIT),
-        delete: enabled && auth.has_permission(PERM_DELETE_OWN),
-        publish: enabled && auth.has_permission(PERM_SETTINGS) && auth.has_permission(PERM_MASTER),
+        create: enabled && master,
+        edit: enabled && master && auth.has_permission(PERM_EDIT),
+        delete: enabled && master && auth.has_permission(PERM_DELETE_OWN),
+        publish: enabled && auth.has_permission(PERM_SETTINGS) && master,
     })
 }
 
@@ -143,11 +138,7 @@ pub async fn resolve_project_for_create(auth: &AuthUser, requested: Option<Uuid>
 }
 
 async fn require_feature(auth: &AuthUser) -> Result<(), AppError> {
-    if master_enabled(auth.workspace_id).await? {
-        Ok(())
-    } else {
-        Err(AppError::Forbidden)
-    }
+    workspace_settings::require_feature(auth.workspace_id, "master").await
 }
 
 fn require_permission(auth: &AuthUser, permission: &str) -> Result<(), AppError> {
@@ -156,6 +147,12 @@ fn require_permission(auth: &AuthUser, permission: &str) -> Result<(), AppError>
     } else {
         Err(AppError::Forbidden)
     }
+}
+
+/// Master data mutations require the master-data permission plus the specific action grant.
+fn require_master_permission(auth: &AuthUser, permission: &str) -> Result<(), AppError> {
+    require_permission(auth, PERM_MASTER)?;
+    require_permission(auth, permission)
 }
 
 fn parse_json_column<T: DeserializeOwned>(text: &str, label: &str) -> Result<T, AppError> {
@@ -388,7 +385,7 @@ pub async fn update_dataset(
     dataset_id: Uuid,
     input: UpdateDatasetInput,
 ) -> Result<DatasetDetailDto, AppError> {
-    require_permission(auth, PERM_EDIT)?;
+    require_master_permission(auth, PERM_EDIT)?;
     require_feature(auth).await?;
     let workspace_id = auth.workspace_id;
 
@@ -465,7 +462,7 @@ pub async fn update_dataset(
 }
 
 pub async fn archive_dataset(auth: &AuthUser, dataset_id: Uuid) -> Result<(), AppError> {
-    require_permission(auth, PERM_DELETE_OWN)?;
+    require_master_permission(auth, PERM_DELETE_OWN)?;
     require_feature(auth).await?;
     let workspace_id = auth.workspace_id;
 
@@ -698,7 +695,7 @@ pub async fn update_option_list(
     option_list_id: Uuid,
     input: UpdateOptionListInput,
 ) -> Result<OptionListDto, AppError> {
-    require_permission(auth, PERM_EDIT)?;
+    require_master_permission(auth, PERM_EDIT)?;
     require_feature(auth).await?;
     let workspace_id = auth.workspace_id;
 
@@ -911,7 +908,7 @@ pub async fn publish_option_list(
 }
 
 pub async fn delete_option_list(auth: &AuthUser, option_list_id: Uuid) -> Result<(), AppError> {
-    require_permission(auth, PERM_DELETE_OWN)?;
+    require_master_permission(auth, PERM_DELETE_OWN)?;
     require_feature(auth).await?;
     let workspace_id = auth.workspace_id;
 
@@ -932,14 +929,10 @@ pub async fn lookup_key(auth: &AuthUser, dataset_id: Uuid, query: LookupQuery) -
         return Err(AppError::Forbidden);
     }
     let workspace_id = auth.workspace_id;
-    let enabled: Option<bool> = db::query!(
-        "SELECT is_enabled FROM workspace_features
-         WHERE workspace_id = {workspace_id} AND feature_key = 'master'"
-    )
-    .select_one_as::<bool>()
-    .await
-    .map_err(|_| AppError::LookupFailed)?;
-    if !enabled.unwrap_or(true) {
+    let enabled = workspace_settings::is_feature_enabled(workspace_id, "master")
+        .await
+        .map_err(|_| AppError::LookupFailed)?;
+    if !enabled {
         return Err(AppError::Forbidden);
     }
 

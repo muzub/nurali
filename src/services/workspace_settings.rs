@@ -406,12 +406,8 @@ fn validate_google_oauth_redirect_uri(raw: &str) -> Result<(), AppError> {
     Ok(())
 }
 
-pub async fn list_features(auth: &AuthUser) -> Result<FeatureListDto, AppError> {
-    if !can_read_features(auth) {
-        return Err(AppError::Forbidden);
-    }
-
-    let workspace_id = auth.workspace_id;
+/// Returns the effective flag for every catalog entry (database override or catalog default).
+pub async fn feature_flags(workspace_id: Uuid) -> Result<HashMap<String, bool>, AppError> {
     let rows = db::query!(
         "SELECT feature_key, is_enabled
          FROM workspace_features
@@ -421,13 +417,40 @@ pub async fn list_features(auth: &AuthUser) -> Result<FeatureListDto, AppError> 
     .await?;
     let overrides: HashMap<String, bool> = rows.into_iter().map(|row| (row.feature_key, row.is_enabled)).collect();
 
+    Ok(feature_catalog()
+        .iter()
+        .map(|definition| {
+            (
+                definition.key.to_owned(),
+                overrides
+                    .get(definition.key)
+                    .copied()
+                    .unwrap_or(definition.default_enabled),
+            )
+        })
+        .collect())
+}
+
+/// Shared module feature gate: missing rows follow the catalog default, disabled modules return 403.
+/// Modules with a domain-specific error code (documents/check-in) keep their dedicated variants.
+pub async fn require_feature(workspace_id: Uuid, key: &str) -> Result<(), AppError> {
+    if is_feature_enabled(workspace_id, key).await? {
+        Ok(())
+    } else {
+        Err(AppError::Forbidden)
+    }
+}
+
+pub async fn list_features(auth: &AuthUser) -> Result<FeatureListDto, AppError> {
+    if !can_read_features(auth) {
+        return Err(AppError::Forbidden);
+    }
+
+    let flags = feature_flags(auth.workspace_id).await?;
     let features = feature_catalog()
         .iter()
         .map(|definition| {
-            let enabled = overrides
-                .get(definition.key)
-                .copied()
-                .unwrap_or(definition.default_enabled);
+            let enabled = flags.get(definition.key).copied().unwrap_or(definition.default_enabled);
             feature_to_dto(definition, enabled)
         })
         .collect();
