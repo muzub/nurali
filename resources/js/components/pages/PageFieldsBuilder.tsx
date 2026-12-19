@@ -5,6 +5,7 @@ import type { Dataset, PageField } from '../../types';
 import Badge from '../ui/Badge';
 import Button from '../ui/Button';
 import { FieldShell } from '../ui/Field';
+import BuilderLookupTools from './BuilderLookupTools';
 import PageFieldCard from './PageFieldCard';
 import { pageCardClasses, pageSelectClasses } from './shared';
 
@@ -15,6 +16,7 @@ interface PageFieldsBuilderProps {
     datasets: Dataset[];
     projectId: string;
     onChange: (fields: PageField[]) => void;
+    onDatasetCreated: (dataset: Dataset) => void;
 }
 
 export default function PageFieldsBuilder({
@@ -24,6 +26,7 @@ export default function PageFieldsBuilder({
     datasets,
     projectId,
     onChange,
+    onDatasetCreated,
 }: PageFieldsBuilderProps) {
     const [newType, setNewType] = useState('short');
     const atLimit = fields.length >= MAX_PAGE_FIELDS;
@@ -84,35 +87,45 @@ export default function PageFieldsBuilder({
                     <span className="font-mono">edit</span>.
                 </p>
             ) : (
-                <div className="mb-4 flex flex-col gap-2 surface-inset p-3">
-                    <div className="flex flex-wrap items-end gap-2">
-                        <div className="w-full sm:w-60">
-                            <FieldShell id="page-add-field-type" label="Tipe field baru">
-                                <select
-                                    id="page-add-field-type"
-                                    value={newType}
-                                    onChange={(event) => setNewType(event.target.value)}
-                                    className={pageSelectClasses}
-                                    disabled={atLimit}
-                                >
-                                    {PAGE_FIELD_TYPES.map((type) => (
-                                        <option key={type.value} value={type.value}>
-                                            {type.label}
-                                        </option>
-                                    ))}
-                                </select>
-                            </FieldShell>
+                <>
+                    <BuilderLookupTools
+                        projectId={projectId}
+                        disabled={disabled}
+                        fields={fields}
+                        onFieldsAdded={(added) => onChange([...fields, ...added])}
+                        onDatasetCreated={onDatasetCreated}
+                    />
+                    <div className="mb-4 flex flex-col gap-2 surface-inset p-3">
+                        <div className="flex flex-wrap items-end gap-2">
+                            <div className="w-full sm:w-60">
+                                <FieldShell id="page-add-field-type" label="Tipe field baru">
+                                    <select
+                                        id="page-add-field-type"
+                                        value={newType}
+                                        onChange={(event) => setNewType(event.target.value)}
+                                        className={pageSelectClasses}
+                                        disabled={atLimit}
+                                    >
+                                        {PAGE_FIELD_TYPES.map((type) => (
+                                            <option key={type.value} value={type.value}>
+                                                {type.label}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </FieldShell>
+                            </div>
+                            <Button type="button" variant="secondary" onClick={handleAddField} disabled={atLimit}>
+                                Tambah field
+                            </Button>
                         </div>
-                        <Button type="button" variant="secondary" onClick={handleAddField} disabled={atLimit}>
-                            Tambah field
-                        </Button>
+                        {atLimit ? (
+                            <p role="status" className="text-xs text-amber-800">
+                                Batas maksimal {MAX_PAGE_FIELDS} field tercapai. Hapus field lain untuk menambah field
+                                baru.
+                            </p>
+                        ) : null}
                     </div>
-                    {atLimit ? (
-                        <p role="status" className="text-xs text-amber-800">
-                            Batas maksimal {MAX_PAGE_FIELDS} field tercapai. Hapus field lain untuk menambah field baru.
-                        </p>
-                    ) : null}
-                </div>
+                </>
             )}
 
             {errors.fields ? (

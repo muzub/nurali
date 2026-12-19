@@ -867,3 +867,94 @@ async fn web_pages_index_exposes_active_master_datasets_and_lookup_binding_metad
 
     Ok(())
 }
+
+#[laravel::test]
+async fn web_pages_lookup_dataset_endpoint_creates_dataset_for_project_and_enforces_master_access(
+    app: Application,
+) -> laravel::Result<()> {
+    seed_demo(&app).await;
+    let admin = principal(DEMO_ADMIN_ID, DEMO_WORKSPACE_ID).await;
+
+    let created = app
+        .post("/pages/lookup-dataset")
+        .acting_as(&admin)
+        .json(json!({
+            "project_id": DEMO_PROJECT_PRODI_ID,
+            "title": "Smart Paste Mahasiswa",
+            "key_column": "NIM",
+            "columns": ["NIM", "Nama", "Email", "Telepon"],
+            "rows": [
+                { "NIM": "A123", "Nama": "Alice", "Email": "alice@example.test", "Telepon": "08123456789" },
+                { "NIM": "B456", "Nama": "Bob", "Email": "bob@example.test", "Telepon": "08129876543" }
+            ]
+        }))
+        .await;
+    created.assert_ok();
+    let body = created.json();
+    let dataset_id = body["id"].as_str().expect("dataset id").to_owned();
+    assert_eq!(body["title"], "Smart Paste Mahasiswa");
+    assert_eq!(body["project_id"], DEMO_PROJECT_PRODI_ID);
+    assert_eq!(body["key_column"], "NIM");
+    assert_eq!(body["columns"], json!(["NIM", "Nama", "Email", "Telepon"]));
+    assert_eq!(body["version"], 1);
+    assert_eq!(body["row_count"], 2);
+    assert_eq!(body["archived"], false);
+
+    app.get("/pages")
+        .acting_as(&admin)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Pages/Index")
+        .has_count("datasets", 1)
+        .equals("datasets.0.id", dataset_id.as_str())
+        .equals("datasets.0.title", "Smart Paste Mahasiswa");
+
+    // Blank or duplicate keys are rejected by the shared dataset validator.
+    app.post("/pages/lookup-dataset")
+        .acting_as(&admin)
+        .json(json!({
+            "project_id": DEMO_PROJECT_PRODI_ID,
+            "title": "Blank Key",
+            "key_column": "NIM",
+            "columns": ["NIM", "Nama"],
+            "rows": [{ "NIM": " ", "Nama": "Blank" }]
+        }))
+        .await
+        .assert_unprocessable()
+        .assert_json_path("code", "VALIDATION_FAILED")
+        .assert_json_path("field_errors.rows", "key values must not be blank");
+    app.post("/pages/lookup-dataset")
+        .acting_as(&admin)
+        .json(json!({
+            "project_id": DEMO_PROJECT_PRODI_ID,
+            "title": "Duplicate Key",
+            "key_column": "NIM",
+            "columns": ["NIM", "Nama"],
+            "rows": [
+                { "NIM": "A1", "Nama": "Satu" },
+                { "NIM": "A1", "Nama": "Dua" }
+            ]
+        }))
+        .await
+        .assert_unprocessable()
+        .assert_json_path("code", "VALIDATION_FAILED")
+        .assert_json_path("field_errors.rows", "duplicate key: A1");
+
+    // Content editors without the master permission cannot create datasets.
+    let editor = principal(DEMO_EDITOR_ID, DEMO_WORKSPACE_ID).await;
+    app.post("/pages/lookup-dataset")
+        .acting_as(&editor)
+        .json(json!({
+            "project_id": DEMO_PROJECT_PRODI_ID,
+            "title": "Forbidden Editor Dataset",
+            "key_column": "NIM",
+            "columns": ["NIM", "Nama"],
+            "rows": [{ "NIM": "C1", "Nama": "C" }]
+        }))
+        .await
+        .assert_forbidden()
+        .assert_json_path("code", "FORBIDDEN");
+
+    Ok(())
+}

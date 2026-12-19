@@ -4,7 +4,7 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 
 use crate::auth::{AuthUser, Principal};
-use crate::dto::master_data::DatasetDto;
+use crate::dto::master_data::{CreateDatasetInput, CreateDatasetRequest, DatasetDto};
 use crate::dto::pages::{CreatePageRequest, PageDetailDto, UpdatePageDraftRequest};
 use crate::dto::projects::ListProjectsInput;
 use crate::http::handlers::master_data_support::decode_json;
@@ -71,6 +71,17 @@ pub async fn show(
         abilities,
         datasets,
     ))
+}
+
+pub async fn create_lookup_dataset(
+    Authenticated(principal): Authenticated<Principal>,
+    body: Bytes,
+) -> laravel::Result<Response> {
+    let auth = principal.auth_user();
+    let request: CreateDatasetRequest = decode_json(body.as_ref())?;
+    let detail = master_data::create_dataset(&auth, CreateDatasetInput::from(request)).await?;
+
+    Ok(Json(detail.dataset).with_header("cache-control", "private, no-store"))
 }
 
 pub async fn store(Authenticated(principal): Authenticated<Principal>, body: Bytes) -> laravel::Result<Redirect> {

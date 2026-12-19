@@ -35,6 +35,11 @@ interface PageEditorProps {
 export default function PageEditor({ detail, abilities, canDelete, datasets }: PageEditorProps) {
     const { asset, draft } = detail;
     const form = useForm<PageEditorFormValues>(pageEditorValuesFromDetail(detail));
+    const [builderDatasets, setBuilderDatasets] = useState<Dataset[]>(datasets);
+
+    useEffect(() => {
+        setBuilderDatasets(datasets);
+    }, [datasets]);
 
     const [clientErrors, setClientErrors] = useState<PageEditorErrors>({});
     const [publishErrors, setPublishErrors] = useState<PageEditorErrors>({});
@@ -379,9 +384,15 @@ export default function PageEditor({ detail, abilities, canDelete, datasets }: P
                     fields={form.data.fields}
                     errors={errors}
                     disabled={!editable || busy}
-                    datasets={datasets}
+                    datasets={builderDatasets}
                     projectId={asset.project_id ?? ''}
                     onChange={(fields) => form.setData('fields', fields)}
+                    onDatasetCreated={(dataset) =>
+                        setBuilderDatasets((previous) => [
+                            dataset,
+                            ...previous.filter((item) => item.id !== dataset.id),
+                        ])
+                    }
                 />
 
                 <PageSettingsPanel

@@ -90,6 +90,9 @@ pub fn routes(route: &mut Router) {
 
         route.get("/pages", pages::index);
         route.post("/pages", pages::store);
+        route
+            .post("/pages/lookup-dataset", pages::create_lookup_dataset)
+            .middleware(LimitBody::megabytes(8));
         route.get("/pages/{page}", pages::show);
         route.delete("/pages/{page}", recycle_bin::delete_page);
         route.put("/pages/{page}/draft", pages::update_draft);
