@@ -2,6 +2,7 @@ pub mod api_tokens;
 pub mod audit;
 pub mod auth_security;
 pub mod backup;
+pub mod backup_manifest;
 pub mod checkin;
 pub mod clarifications;
 pub mod discussion;
