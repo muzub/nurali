@@ -192,6 +192,9 @@ pub enum AppError {
     #[error("Too many requests.")]
     #[status(429)]
     ClickRateLimited,
+    #[error("Unlock this microsite first.")]
+    #[status(403)]
+    MicrositeLocked,
     #[error("URL query parameter is required")]
     #[status(400)]
     MissingMapUrl,
@@ -729,6 +732,7 @@ impl AppError {
             Self::MissingBlockId => "MISSING_BLOCK_ID",
             Self::InvalidBlockId => "INVALID_BLOCK_ID",
             Self::ClickRateLimited | Self::MapRateLimited => "RATE_LIMIT_EXCEEDED",
+            Self::MicrositeLocked => "MICROSITE_LOCKED",
             Self::MissingMapUrl | Self::InvalidMapUrl => "INVALID_URL",
             Self::UnsupportedMapDomain => "UNSUPPORTED_DOMAIN",
             Self::MapUpstreamError => "UPSTREAM_ERROR",

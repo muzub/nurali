@@ -1,25 +1,67 @@
 use laravel::axum::body::Bytes;
+use laravel::http::HeaderMap;
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
 
+use crate::http::handlers::master_data_support::decode_json;
 use crate::services::microsites as microsite_service;
 use crate::support::{AppError, ClientIp};
+
+fn cookie_header(headers: &HeaderMap) -> Option<String> {
+    let values: Vec<&str> = headers
+        .get_all("cookie")
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .collect();
+    if values.is_empty() {
+        None
+    } else {
+        Some(values.join("; "))
+    }
+}
 
 pub async fn show(Params(slug): Params<String>, request: Request) -> laravel::Result<Response> {
     let slug = slug.trim().to_owned();
     enforce_rate_limit(&format!("microsite-show:{}:{slug}", request.ip()), 120).await?;
-    let dto = microsite_service::public_microsite(&slug).await?;
+    let cookies = cookie_header(request.headers());
+    let dto = microsite_service::public_microsite_for_visitor(&slug, cookies.as_deref()).await?;
     Ok(Json(dto).with_header("cache-control", "no-store"))
 }
 
-pub async fn visitor_count(ClientIp(ip): ClientIp, Params(slug): Params<String>) -> laravel::Result<Response> {
+pub async fn unlock(ClientIp(ip): ClientIp, Params(slug): Params<String>, body: Bytes) -> laravel::Result<Response> {
+    let slug = slug.trim().to_owned();
+    if slug.is_empty() {
+        return Err(AppError::InvalidSlug.into());
+    }
+    enforce_rate_limit(&format!("microsite-unlock:{slug}:{ip}"), 30).await?;
+    let request: UnlockMicrositeRequest = decode_json(body.as_ref())?;
+    let unlocked = microsite_service::unlock_public_microsite(&slug, request.password.as_deref()).await?;
+    let mut response = Json(unlocked.microsite).with_header("cache-control", "no-store");
+    if let Some(cookie) = unlocked.set_cookie {
+        response = response.with_header("set-cookie", cookie);
+    }
+    Ok(response)
+}
+
+pub async fn visitor_count(
+    ClientIp(ip): ClientIp,
+    Params(slug): Params<String>,
+    headers: HeaderMap,
+) -> laravel::Result<Response> {
     let slug = slug.trim().to_owned();
     if slug.is_empty() {
         return Err(crate::support::AppError::InvalidSlug.into());
     }
     enforce_rate_limit(&format!("microsite-views:{slug}:{ip}"), 120).await?;
-    let views = microsite_service::public_microsite_views(&slug).await?;
+    let cookies = cookie_header(&headers);
+    let views = microsite_service::public_microsite_views_for_visitor(&slug, cookies.as_deref()).await?;
     Ok(Json(serde_json::json!({ "views": views })).with_header("cache-control", "no-store"))
+}
+
+#[derive(Debug, Default, serde::Deserialize)]
+struct UnlockMicrositeRequest {
+    #[serde(default)]
+    password: Option<String>,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -29,7 +71,12 @@ struct MicrositeClickRequest {
     block_id: Option<String>,
 }
 
-pub async fn click(ClientIp(ip): ClientIp, Params(slug): Params<String>, body: Bytes) -> laravel::Result<Response> {
+pub async fn click(
+    ClientIp(ip): ClientIp,
+    Params(slug): Params<String>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> laravel::Result<Response> {
     let slug = slug.trim().to_owned();
     if slug.is_empty() {
         return Err(AppError::InvalidSlug.into());
@@ -49,7 +96,8 @@ pub async fn click(ClientIp(ip): ClientIp, Params(slug): Params<String>, body: B
             AppError::RateLimited => AppError::ClickRateLimited,
             other => other,
         })?;
-    microsite_service::record_microsite_click(&slug, &block_id).await?;
+    let cookies = cookie_header(&headers);
+    microsite_service::record_microsite_click(&slug, &block_id, cookies.as_deref()).await?;
     Ok(Json(serde_json::json!({ "success": true, "accepted": true })).with_header("cache-control", "no-store"))
 }
 

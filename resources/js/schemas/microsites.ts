@@ -131,6 +131,8 @@ export type MicrositeEditorFormValues = {
     slug: string;
     color: string;
     content: MicrositeContent;
+    protected: boolean;
+    password: string;
 };
 
 export type MicrositeEditorErrors = Partial<Record<string, string>> & { form?: string };
@@ -545,6 +547,8 @@ export function micrositeEditorValuesFromDetail(detail: MicrositeDetailDto): Mic
         description: microsite.description ?? '',
         slug: microsite.slug ?? '',
         color: accent,
+        protected: detail.protected === true,
+        password: '',
         content: {
             profile: { ...content.profile },
             theme: { accent, style: content.theme.style },
@@ -949,6 +953,8 @@ function buildContentSnapshot(values: MicrositeEditorFormValues) {
 export function buildMicrositeDraftPayload(values: MicrositeEditorFormValues, expectedRevision: number) {
     const content = buildContentSnapshot(values);
 
+    const password = values.password.trim();
+
     return {
         expected_revision: expectedRevision,
         title: values.title.trim(),
@@ -956,6 +962,8 @@ export function buildMicrositeDraftPayload(values: MicrositeEditorFormValues, ex
         slug: values.slug.trim(),
         color: content.theme.accent,
         content,
+        protected: values.protected,
+        ...(password !== '' ? { password } : {}),
     };
 }
 
@@ -967,6 +975,8 @@ export function micrositeEditorSnapshot(values: MicrositeEditorFormValues): stri
         description: values.description.trim(),
         slug: values.slug.trim(),
         color: content.theme.accent,
+        protected: values.protected,
+        passwordEntered: values.password.trim() !== '',
         content,
     });
 }
@@ -1001,6 +1011,10 @@ function localizeMicrositeMessage(raw: string): string {
 
     if (lowered === 'title is required') {
         return 'Judul microsite wajib diisi.';
+    }
+
+    if (lowered === 'password is required') {
+        return 'Kata sandi wajib diisi untuk melindungi microsite.';
     }
 
     if (lowered.includes('title may not be greater than 160')) {

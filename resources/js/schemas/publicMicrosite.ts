@@ -34,5 +34,7 @@ export function parsePublicMicrosite(value: unknown): PublicMicrositeDto | null 
         color,
         content,
         published_at: asString(value.published_at),
+        protected: value.protected === true,
+        locked: value.locked === true,
     };
 }

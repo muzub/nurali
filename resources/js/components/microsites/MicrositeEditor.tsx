@@ -438,6 +438,49 @@ export default function MicrositeEditor({ detail, abilities }: MicrositeEditorPr
                     </div>
                 </MicrositeSection>
 
+                <MicrositeSection
+                    title="Perlindungan akses"
+                    description="Saat aktif, pengunjung harus memasukkan kata sandi sebelum melihat isi microsite. Kata sandi disimpan dalam bentuk hash dan tidak ditampilkan kembali."
+                >
+                    <div className="flex flex-col gap-4">
+                        <label className="flex cursor-pointer items-center gap-2 text-sm text-ink">
+                            <input
+                                type="checkbox"
+                                checked={form.data.protected}
+                                onChange={(event) => {
+                                    const checked = event.target.checked;
+                                    form.setData((previous) => ({
+                                        ...previous,
+                                        protected: checked,
+                                        password: checked ? previous.password : '',
+                                    }));
+                                }}
+                                disabled={!editable || busy}
+                                className="h-4 w-4 accent-primary"
+                            />
+                            Lindungi microsite dengan kata sandi
+                        </label>
+
+                        <TextField
+                            id={`${idPrefix}-password`}
+                            label="Kata sandi"
+                            type="password"
+                            placeholder={detail.password_set ? 'Kosongkan untuk mempertahankan' : 'Masukkan kata sandi'}
+                            value={form.data.password}
+                            onChange={(event) => form.setData('password', event.target.value)}
+                            error={errors.password}
+                            hint={
+                                detail.password_set
+                                    ? 'Kata sandi sudah tersimpan. Isi hanya jika ingin menggantinya; kosongkan untuk mempertahankan.'
+                                    : 'Wajib diisi saat mengaktifkan perlindungan.'
+                            }
+                            disabled={!editable || busy || !form.data.protected}
+                            autoComplete="new-password"
+                            maxLength={200}
+                        />
+                    </div>
+                </MicrositeSection>
+
                 <MicrositeProfileSection
                     profile={form.data.content.profile}
                     errors={errors}

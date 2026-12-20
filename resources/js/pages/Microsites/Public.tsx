@@ -39,7 +39,7 @@ export default function Public({ slug }: PublicMicrositeProps) {
                 const response = await fetch(`/api/v1/public/microsites/${encodeURIComponent(slug)}`, {
                     method: 'GET',
                     headers: { Accept: 'application/json' },
-                    credentials: 'omit',
+                    credentials: 'same-origin',
                     cache: 'no-store',
                 });
                 const body = await readJson(response);

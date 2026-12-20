@@ -50,6 +50,10 @@ pub struct MicrositeDetailDto {
     pub content: Value,
     pub published: Option<PublishedMicrositeDto>,
     pub published_slug: Option<String>,
+    #[serde(default)]
+    pub protected: bool,
+    #[serde(default)]
+    pub password_set: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -62,6 +66,10 @@ pub struct PublicMicrositeDto {
     pub color: String,
     pub content: Value,
     pub published_at: Timestamp,
+    #[serde(default)]
+    pub protected: bool,
+    #[serde(default)]
+    pub locked: bool,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -107,6 +115,8 @@ pub struct UpdateMicrositeDraftRequest {
     pub slug: Option<String>,
     pub color: Option<String>,
     pub content: Option<Value>,
+    pub protected: Option<bool>,
+    pub password: Option<String>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -117,6 +127,8 @@ pub struct UpdateMicrositeDraftInput {
     pub slug: Option<String>,
     pub color: Option<String>,
     pub content: Option<Value>,
+    pub protected: Option<bool>,
+    pub password: Option<String>,
 }
 
 impl From<UpdateMicrositeDraftRequest> for UpdateMicrositeDraftInput {
@@ -128,6 +140,8 @@ impl From<UpdateMicrositeDraftRequest> for UpdateMicrositeDraftInput {
             slug: value.slug,
             color: value.color,
             content: value.content,
+            protected: value.protected,
+            password: value.password,
         }
     }
 }

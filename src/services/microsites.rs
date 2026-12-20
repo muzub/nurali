@@ -1,10 +1,12 @@
 use std::collections::HashSet;
 
 use laravel::db;
+use laravel::hash;
 use laravel::str::Uuid;
 use laravel::time::Timestamp;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
+use sha2::{Digest, Sha256};
 use url::Url;
 
 use crate::auth::{AuthUser, PERM_CREATE, PERM_EDIT, PERM_PUBLISH, PERM_RESPONSES};
@@ -65,6 +67,8 @@ impl From<MicrositeRow> for MicrositeDto {
 struct MicrositeDraftRow {
     content: String,
     revision: i32,
+    protected: bool,
+    password_hash: String,
 }
 
 #[derive(db::FromRow)]
@@ -88,6 +92,19 @@ struct PublicMicrositeRow {
     color: String,
     content_snapshot: String,
     published_at: Timestamp,
+    protected: bool,
+    password_hash: String,
+}
+
+struct PublicMicrositeRecord {
+    dto: PublicMicrositeDto,
+    protected: bool,
+    password_hash: String,
+}
+
+pub struct UnlockedMicrosite {
+    pub microsite: PublicMicrositeDto,
+    pub set_cookie: Option<String>,
 }
 
 fn parse_json_column<T: DeserializeOwned>(text: &str, label: &str) -> Result<T, AppError> {
@@ -193,7 +210,7 @@ async fn find_microsite(workspace_id: Uuid, microsite_id: Uuid) -> Result<Micros
 
 async fn find_draft(microsite_id: Uuid) -> Result<Option<MicrositeDraftRow>, AppError> {
     let row: Option<MicrositeDraftRow> = db::query!(
-        "SELECT content::text AS content, revision
+        "SELECT content::text AS content, revision, protected, password_hash
          FROM microsite_drafts
          WHERE microsite_id = {microsite_id}"
     )
@@ -229,11 +246,15 @@ async fn load_detail_internal(workspace_id: Uuid, microsite_id: Uuid) -> Result<
         None => None,
     };
     let published_slug = published.as_ref().map(|value| value.slug.clone());
+    let password_set = !draft.password_hash.trim().is_empty();
+    let protected = draft.protected;
     Ok(MicrositeDetailDto {
         microsite,
         content,
         published,
         published_slug,
+        protected,
+        password_set,
     })
 }
 
@@ -1283,6 +1304,31 @@ pub async fn update_draft(
         None => existing_content,
     };
 
+    let mut protected = draft_row.protected;
+    let mut password_hash = draft_row.password_hash.clone();
+    if let Some(raw_protected) = input.protected {
+        if raw_protected {
+            protected = true;
+            if let Some(raw_password) = input.password.as_deref() {
+                let trimmed = raw_password.trim();
+                if !trimmed.is_empty() {
+                    password_hash = hash::make(&microsite_password_input(trimmed)).await?.into_string();
+                }
+            }
+            if password_hash.trim().is_empty() {
+                return Err(validation("password", "password is required"));
+            }
+        } else {
+            protected = false;
+            password_hash.clear();
+        }
+    } else if protected && let Some(raw_password) = input.password.as_deref() {
+        let trimmed = raw_password.trim();
+        if !trimmed.is_empty() {
+            password_hash = hash::make(&microsite_password_input(trimmed)).await?.into_string();
+        }
+    }
+
     let new_revision = draft_row.revision + 1;
     let updated_by = auth.id;
     let workspace_id = auth.workspace_id;
@@ -1290,12 +1336,14 @@ pub async fn update_draft(
         "title": title,
         "slug": slug,
         "revision": new_revision,
+        "protected": protected,
     });
 
     let outcome: Result<(), AppError> = db::transaction(async |_| {
         let updated: Option<i32> = db::query!(
             "UPDATE microsite_drafts
-             SET content = {content}, revision = {new_revision}, updated_by = {updated_by}, updated_at = now()
+             SET content = {content}, revision = {new_revision}, updated_by = {updated_by}, protected = {protected},
+                 password_hash = {password_hash}, updated_at = now()
              WHERE microsite_id = {microsite_id} AND revision = {expected_revision}
              RETURNING revision"
         )
@@ -1342,6 +1390,11 @@ pub async fn publish_microsite(auth: &AuthUser, microsite_id: Uuid) -> Result<Mi
     let draft_row = find_draft(microsite_id)
         .await?
         .ok_or_else(|| AppError::Internal("microsite draft missing".to_owned()))?;
+    if draft_row.protected && draft_row.password_hash.trim().is_empty() {
+        return Err(validation("password", "password is required"));
+    }
+    let protected = draft_row.protected;
+    let password_hash = draft_row.password_hash.clone();
     let raw_content = parse_json_column::<Value>(&draft_row.content, "microsite content")?;
     let content = normalize_content(&raw_content, &microsite.title)?;
     let title = validate_title(&microsite.title)?;
@@ -1388,9 +1441,9 @@ pub async fn publish_microsite(auth: &AuthUser, microsite_id: Uuid) -> Result<Mi
         let inserted = db::query!(
             "INSERT INTO microsite_published_versions
              (id, microsite_id, version, title, description, slug, content_snapshot, published_by, published_at,
-              status)
+              status, protected, password_hash)
              VALUES ({version_id}, {microsite_id}, {version}, {title}, {description}, {slug}, {content},
-                     {published_by}, now(), 'active')"
+                     {published_by}, now(), 'active', {protected}, {password_hash})"
         )
         .insert()
         .await;
@@ -1457,7 +1510,11 @@ pub async fn deactivate_microsite(auth: &AuthUser, microsite_id: Uuid) -> Result
     load_detail_internal(workspace_id, microsite_id).await
 }
 
-pub async fn record_microsite_click(slug: &str, block_id_raw: &str) -> Result<(), AppError> {
+pub async fn record_microsite_click(
+    slug: &str,
+    block_id_raw: &str,
+    cookie_header: Option<&str>,
+) -> Result<(), AppError> {
     let slug = slug.trim();
     if slug.is_empty() {
         return Err(AppError::InvalidSlug);
@@ -1466,7 +1523,20 @@ pub async fn record_microsite_click(slug: &str, block_id_raw: &str) -> Result<()
     if block_id.is_empty() {
         return Err(AppError::MissingBlockId);
     }
-    let dto = load_public_microsite(slug).await?;
+    let record = load_public_microsite_record(slug).await?;
+    if record.protected
+        && !cookie_header.is_some_and(|header| {
+            grant_cookie_valid(
+                header,
+                record.dto.microsite_id,
+                record.dto.version,
+                &record.password_hash,
+            )
+        })
+    {
+        return Err(AppError::MicrositeLocked);
+    }
+    let dto = record.dto;
     let content = &dto.content;
     let valid = if let Some(social_id) = block_id.strip_prefix("social:") {
         let social_id = social_id.trim();
@@ -1509,11 +1579,163 @@ pub async fn record_microsite_click(slug: &str, block_id_raw: &str) -> Result<()
     Ok(())
 }
 
-async fn load_public_microsite(slug: &str) -> Result<PublicMicrositeDto, AppError> {
+fn microsite_password_input(password: &str) -> String {
+    format!("nuralink-microsite-v1:{password}")
+}
+
+fn app_key_bytes() -> Vec<u8> {
+    std::env::var("APP_KEY").unwrap_or_default().into_bytes()
+}
+
+fn hmac_sha256(key: &[u8], message: &[u8]) -> [u8; 32] {
+    let mut block = [0u8; 64];
+    if key.len() > 64 {
+        let hashed = Sha256::digest(key);
+        block[..32].copy_from_slice(&hashed);
+    } else {
+        block[..key.len()].copy_from_slice(key);
+    }
+    let mut inner_pad = [0x36u8; 64];
+    let mut outer_pad = [0x5cu8; 64];
+    for index in 0..64 {
+        inner_pad[index] ^= block[index];
+        outer_pad[index] ^= block[index];
+    }
+    let mut inner = Sha256::new();
+    inner.update(inner_pad);
+    inner.update(message);
+    let inner_hash = inner.finalize();
+    let mut outer = Sha256::new();
+    outer.update(outer_pad);
+    outer.update(inner_hash);
+    let output = outer.finalize();
+    let mut result = [0u8; 32];
+    result.copy_from_slice(&output);
+    result
+}
+
+fn constant_time_eq(left: &[u8], right: &[u8]) -> bool {
+    if left.len() != right.len() {
+        return false;
+    }
+    let mut difference = 0u8;
+    for (a, b) in left.iter().zip(right) {
+        difference |= a ^ b;
+    }
+    difference == 0
+}
+
+fn microsite_grant_signature(asset_id: Uuid, version: i32, password_hash: &str, expiry: i64) -> String {
+    let payload = format!("micro-unlock:v1:{asset_id}:{version}:{password_hash}:{expiry}");
+    hex::encode(hmac_sha256(&app_key_bytes(), payload.as_bytes()))
+}
+
+pub fn microsite_grant_cookie_name(asset_id: Uuid) -> String {
+    format!("tautan_micro_{}", asset_id.to_string().replace('-', ""))
+}
+
+fn cookie_value(cookie_header: &str, name: &str) -> Option<String> {
+    for part in cookie_header.split(';') {
+        let Some((key, value)) = part.split_once('=') else {
+            continue;
+        };
+        if key.trim() == name {
+            let value = value.trim().trim_matches('"');
+            if !value.is_empty() {
+                return Some(value.to_owned());
+            }
+        }
+    }
+    None
+}
+
+fn valid_microsite_grant(value: &str, asset_id: Uuid, version: i32, password_hash: &str) -> bool {
+    let Some((expiry_raw, signature)) = value.split_once('.') else {
+        return false;
+    };
+    if signature.is_empty() || signature.contains('.') {
+        return false;
+    }
+    let Ok(expiry) = expiry_raw.parse::<i64>() else {
+        return false;
+    };
+    if expiry <= laravel::now().timestamp().as_second() {
+        return false;
+    }
+    let expected = microsite_grant_signature(asset_id, version, password_hash, expiry);
+    constant_time_eq(signature.as_bytes(), expected.as_bytes())
+}
+
+fn grant_cookie_valid(cookie_header: &str, asset_id: Uuid, version: i32, password_hash: &str) -> bool {
+    let name = microsite_grant_cookie_name(asset_id);
+    cookie_value(cookie_header, &name)
+        .is_some_and(|value| valid_microsite_grant(&value, asset_id, version, password_hash))
+}
+
+fn microsite_unlock_cookie_header(
+    slug: &str,
+    asset_id: Uuid,
+    version: i32,
+    password_hash: &str,
+    expiry: i64,
+) -> String {
+    let signature = microsite_grant_signature(asset_id, version, password_hash, expiry);
+    let secure = if laravel::config().app.url.trim().starts_with("https://") {
+        "; Secure"
+    } else {
+        ""
+    };
+    format!(
+        "{}={expiry}.{signature}; Path=/api/v1/public/microsites/{slug}; HttpOnly; SameSite=Strict; Max-Age=3600{secure}",
+        microsite_grant_cookie_name(asset_id)
+    )
+}
+
+fn locked_microsite_dto(dto: &PublicMicrositeDto) -> PublicMicrositeDto {
+    let theme = dto
+        .content
+        .get("theme")
+        .filter(|value| value.is_object())
+        .cloned()
+        .unwrap_or_else(|| json!({ "accent": DEFAULT_THEME_ACCENT, "style": DEFAULT_THEME_STYLE }));
+    let content = json!({
+        "profile": {
+            "display_name": dto.title,
+            "headline": "",
+            "bio": "",
+            "avatar_url": "",
+            "email": "",
+            "phone": "",
+            "location": "",
+            "show_avatar": false,
+            "show_title": true,
+            "show_bio": false,
+            "show_socials": false,
+            "show_branding": false,
+            "social_items": [],
+        },
+        "theme": theme,
+        "blocks": [],
+    });
+    PublicMicrositeDto {
+        microsite_id: dto.microsite_id,
+        title: dto.title.clone(),
+        description: dto.description.clone(),
+        slug: dto.slug.clone(),
+        version: dto.version,
+        color: dto.color.clone(),
+        content,
+        published_at: dto.published_at,
+        protected: true,
+        locked: true,
+    }
+}
+
+async fn load_public_microsite_record(slug: &str) -> Result<PublicMicrositeRecord, AppError> {
     let slug = slug.trim();
     let row: Option<PublicMicrositeRow> = db::query!(
         "SELECT v.microsite_id, m.workspace_id, v.title, v.description, v.slug, v.version, m.color,
-                v.content_snapshot::text AS content_snapshot, v.published_at
+                v.content_snapshot::text AS content_snapshot, v.published_at, v.protected, v.password_hash
          FROM microsite_published_versions v
          JOIN microsites m ON m.id = v.microsite_id
          WHERE v.slug = {slug} AND v.status = 'active' AND m.deleted_at IS NULL AND m.status = 'Published'
@@ -1527,43 +1749,120 @@ async fn load_public_microsite(slug: &str) -> Result<PublicMicrositeDto, AppErro
         return Err(AppError::MicrositeNotFound);
     }
     let content = parse_json_column::<Value>(&row.content_snapshot, "microsite content snapshot")?;
-    Ok(PublicMicrositeDto {
-        microsite_id: row.microsite_id,
-        title: row.title,
-        description: row.description,
-        slug: row.slug,
-        version: row.version,
-        color: row.color,
-        content,
-        published_at: row.published_at,
+    let protected = row.protected;
+    let password_hash = row.password_hash;
+    Ok(PublicMicrositeRecord {
+        dto: PublicMicrositeDto {
+            microsite_id: row.microsite_id,
+            title: row.title,
+            description: row.description,
+            slug: row.slug,
+            version: row.version,
+            color: row.color,
+            content,
+            published_at: row.published_at,
+            protected,
+            locked: false,
+        },
+        protected,
+        password_hash,
     })
 }
 
-pub async fn public_microsite(slug: &str) -> Result<PublicMicrositeDto, AppError> {
-    let dto = load_public_microsite(slug).await?;
-    let microsite_id = dto.microsite_id;
-    let version = dto.version;
-    if let Err(error) = db::query!(
+async fn record_microsite_view(microsite_id: Uuid, version: i32) -> Result<(), AppError> {
+    db::query!(
         "INSERT INTO microsite_visits (microsite_id, version, views, updated_at)
          VALUES ({microsite_id}, {version}, 1, now())
          ON CONFLICT (microsite_id, version)
          DO UPDATE SET views = microsite_visits.views + 1, updated_at = now()"
     )
     .insert()
-    .await
-    {
-        tracing::warn!(%error, "microsite view could not be counted");
-    }
-    Ok(dto)
+    .await?;
+    Ok(())
 }
 
-pub async fn public_microsite_views(slug: &str) -> Result<i64, AppError> {
-    let dto = load_public_microsite(slug).await?;
-    let microsite_id = dto.microsite_id;
-    let version = dto.version;
+pub async fn public_microsite_for_visitor(
+    slug: &str,
+    cookie_header: Option<&str>,
+) -> Result<PublicMicrositeDto, AppError> {
+    let record = load_public_microsite_record(slug).await?;
+    if record.protected
+        && !cookie_header.is_some_and(|header| {
+            grant_cookie_valid(
+                header,
+                record.dto.microsite_id,
+                record.dto.version,
+                &record.password_hash,
+            )
+        })
+    {
+        return Ok(locked_microsite_dto(&record.dto));
+    }
+    let microsite_id = record.dto.microsite_id;
+    let version = record.dto.version;
+    if let Err(error) = record_microsite_view(microsite_id, version).await {
+        tracing::warn!(%error, "microsite view could not be counted");
+    }
+    Ok(record.dto)
+}
+
+pub async fn public_microsite(slug: &str) -> Result<PublicMicrositeDto, AppError> {
+    public_microsite_for_visitor(slug, None).await
+}
+
+pub async fn unlock_public_microsite(slug: &str, password: Option<&str>) -> Result<UnlockedMicrosite, AppError> {
+    let record = load_public_microsite_record(slug).await?;
+    if !record.protected {
+        return Ok(UnlockedMicrosite {
+            microsite: record.dto,
+            set_cookie: None,
+        });
+    }
+    let Some(password) = password.map(str::trim).filter(|value| !value.is_empty()) else {
+        return Err(AppError::PageInvalidPassword);
+    };
+    if record.password_hash.trim().is_empty()
+        || !hash::check(&microsite_password_input(password), &record.password_hash).await
+    {
+        return Err(AppError::PageInvalidPassword);
+    }
+    let asset_id = record.dto.microsite_id;
+    let version = record.dto.version;
+    let slug_owned = record.dto.slug.clone();
+    let expiry = laravel::now().timestamp().as_second() + 3600;
+    let set_cookie = microsite_unlock_cookie_header(&slug_owned, asset_id, version, &record.password_hash, expiry);
+    if let Err(error) = record_microsite_view(asset_id, version).await {
+        tracing::warn!(%error, "microsite view could not be counted");
+    }
+    Ok(UnlockedMicrosite {
+        microsite: record.dto,
+        set_cookie: Some(set_cookie),
+    })
+}
+
+pub async fn public_microsite_views_for_visitor(slug: &str, cookie_header: Option<&str>) -> Result<i64, AppError> {
+    let record = load_public_microsite_record(slug).await?;
+    if record.protected
+        && !cookie_header.is_some_and(|header| {
+            grant_cookie_valid(
+                header,
+                record.dto.microsite_id,
+                record.dto.version,
+                &record.password_hash,
+            )
+        })
+    {
+        return Err(AppError::MicrositeLocked);
+    }
+    let microsite_id = record.dto.microsite_id;
+    let version = record.dto.version;
     let views: Option<i64> =
         db::query!("SELECT views FROM microsite_visits WHERE microsite_id = {microsite_id} AND version = {version}")
             .select_one_as::<i64>()
             .await?;
     Ok(views.unwrap_or(0))
+}
+
+pub async fn public_microsite_views(slug: &str) -> Result<i64, AppError> {
+    public_microsite_views_for_visitor(slug, None).await
 }

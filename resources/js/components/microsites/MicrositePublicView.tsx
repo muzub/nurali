@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 
 import {
     accentForSurface,
@@ -12,6 +12,9 @@ import {
 } from '../../lib/micrositeTheme';
 import { useThemeRevision } from '../../lib/theme';
 import { isBasicEmail, isHttpUrl } from '../../schemas/microsites';
+import { parseApiError } from '../../schemas/publicPage';
+import { parsePublicMicrosite } from '../../schemas/publicMicrosite';
+import Button from '../ui/Button';
 import { MicroIcon, resolveSocialIcon } from './micro-icons';
 import type {
     MicrositeBlock,
@@ -747,7 +750,7 @@ function trackMicrositeClick(slug: string, blockId: string) {
     void fetch(`/api/v1/public/microsites/${encodeURIComponent(slug)}/clicks`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        credentials: 'omit',
+        credentials: 'same-origin',
         keepalive: true,
         body: JSON.stringify({ blockId }),
     }).catch(() => {});
@@ -766,13 +769,22 @@ function downloadVCard(microsite: PublicMicrositeDto) {
     URL.revokeObjectURL(url);
 }
 
-export default function MicrositePublicView({ microsite }: { microsite: PublicMicrositeDto }) {
+export default function MicrositePublicView({ microsite: initialMicrosite }: { microsite: PublicMicrositeDto }) {
     useThemeRevision();
+    const [unlockedMicrosite, setUnlockedMicrosite] = useState<PublicMicrositeDto | null>(null);
+    const [unlockPassword, setUnlockPassword] = useState('');
+    const [unlockError, setUnlockError] = useState('');
+    const [unlocking, setUnlocking] = useState(false);
     const [views, setViews] = useState<number | null>(null);
     const [viewsUnavailable, setViewsUnavailable] = useState(false);
+    const microsite = unlockedMicrosite ?? initialMicrosite;
+    const isLocked = microsite.locked === true;
     const slug = microsite.slug;
 
     useEffect(() => {
+        if (isLocked) {
+            return;
+        }
         let cancelled = false;
         async function loadViews() {
             if (typeof document !== 'undefined' && document.hidden) {
@@ -782,7 +794,7 @@ export default function MicrositePublicView({ microsite }: { microsite: PublicMi
                 const response = await fetch(`/api/v1/public/microsites/${encodeURIComponent(slug)}/visitor-count`, {
                     method: 'GET',
                     headers: { Accept: 'application/json' },
-                    credentials: 'omit',
+                    credentials: 'same-origin',
                     cache: 'no-store',
                 });
                 const body = (await response.json().catch(() => null)) as { views?: unknown } | null;
@@ -817,13 +829,140 @@ export default function MicrositePublicView({ microsite }: { microsite: PublicMi
             window.clearInterval(timer);
             document.removeEventListener('visibilitychange', onVisibility);
         };
-    }, [slug]);
+    }, [slug, isLocked]);
+
+    async function handleUnlock(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        if (unlocking) {
+            return;
+        }
+        if (unlockPassword.trim() === '') {
+            setUnlockError('Masukkan kata sandi terlebih dahulu.');
+            return;
+        }
+        setUnlocking(true);
+        setUnlockError('');
+        try {
+            const response = await fetch(`/api/v1/public/microsites/${encodeURIComponent(slug)}/unlock`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                credentials: 'same-origin',
+                cache: 'no-store',
+                body: JSON.stringify({ password: unlockPassword }),
+            });
+            const body = (await response.json().catch(() => null)) as unknown;
+            if (!response.ok) {
+                const error = parseApiError(body);
+                setUnlockError(
+                    error.code === 'INVALID_PASSWORD'
+                        ? 'Kata sandi salah. Silakan coba lagi.'
+                        : error.message.trim() || 'Gagal membuka microsite. Coba lagi beberapa saat lagi.',
+                );
+                return;
+            }
+            const parsed = parsePublicMicrosite(body);
+            if (!parsed || parsed.locked) {
+                setUnlockError('Data microsite tidak valid atau tidak tersedia.');
+                return;
+            }
+            setUnlockedMicrosite(parsed);
+            setUnlockPassword('');
+            setUnlockError('');
+        } catch {
+            setUnlockError('Tidak dapat terhubung ke server. Periksa koneksi lalu coba lagi.');
+        } finally {
+            setUnlocking(false);
+        }
+    }
 
     const content = microsite.content;
     const resolvedTheme =
         typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
     const theme = buildViewTheme(microsite, resolvedTheme);
     const { accent, accentInk, accentText, tokens } = theme;
+    if (isLocked) {
+        const lockTitle = microsite.title.trim() || content.profile.display_name.trim() || 'Microsite';
+        const lockDescription = microsite.description.trim();
+
+        return (
+            <div className={`relative min-h-screen overflow-hidden font-sans antialiased ${tokens.page}`}>
+                <div className="relative h-1 w-full" style={{ backgroundColor: accent }} aria-hidden="true" />
+                <main className="relative mx-auto flex w-full max-w-xl items-center px-4 py-12 sm:px-6 sm:py-16">
+                    <section
+                        aria-label="Microsite terkunci"
+                        className={`${tokens.card} flex w-full flex-col gap-4 p-6 sm:p-8`}
+                    >
+                        <span
+                            aria-hidden="true"
+                            className="flex h-12 w-12 items-center justify-center rounded-[var(--r-md)]"
+                            style={{ backgroundColor: `${accent}1f`, color: accentInk }}
+                        >
+                            <svg
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="1.8"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                className="h-6 w-6"
+                            >
+                                <rect x="5" y="10.5" width="14" height="9.5" rx="2.5" />
+                                <path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5M12 14.5v2" />
+                            </svg>
+                        </span>
+                        <div>
+                            <h1
+                                className={`font-display text-[24px] leading-tight font-semibold tracking-[-0.02em] break-words sm:text-[28px] ${tokens.heading}`}
+                            >
+                                {lockTitle}
+                            </h1>
+                            {lockDescription !== '' ? (
+                                <p className={`mt-2 text-[15px] leading-relaxed break-words ${tokens.muted}`}>
+                                    {lockDescription}
+                                </p>
+                            ) : null}
+                        </div>
+                        <p className={`text-sm leading-relaxed ${tokens.muted}`}>
+                            Microsite ini dilindungi kata sandi. Masukkan kata sandi untuk melihat isinya.
+                        </p>
+                        <form onSubmit={handleUnlock} noValidate className="flex flex-col gap-3">
+                            <div className="flex flex-col">
+                                <label htmlFor="microsite-unlock-password" className="field-label">
+                                    Kata sandi
+                                </label>
+                                <input
+                                    id="microsite-unlock-password"
+                                    type="password"
+                                    value={unlockPassword}
+                                    onChange={(event) => {
+                                        setUnlockPassword(event.target.value);
+                                        if (unlockError) {
+                                            setUnlockError('');
+                                        }
+                                    }}
+                                    disabled={unlocking}
+                                    autoComplete="current-password"
+                                    placeholder="Masukkan kata sandi microsite"
+                                    aria-invalid={unlockError ? true : undefined}
+                                    className="input-field h-11"
+                                />
+                                {unlockError ? (
+                                    <p role="alert" className="mt-1.5 text-xs leading-snug text-[var(--danger-ink)]">
+                                        {unlockError}
+                                    </p>
+                                ) : null}
+                            </div>
+                            <div>
+                                <Button type="submit" disabled={unlocking}>
+                                    {unlocking ? 'Membuka…' : 'Buka microsite'}
+                                </Button>
+                            </div>
+                        </form>
+                    </section>
+                </main>
+            </div>
+        );
+    }
     const profile = content.profile;
     const displayName = profile.display_name.trim() || microsite.title.trim() || 'Microsite';
     const headline = profile.headline.trim();

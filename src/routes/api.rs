@@ -342,6 +342,7 @@ pub fn routes(route: &mut Router) {
     route.get("/public/pages/{slug}/tickets/{token}", checkin::public_ticket);
 
     route.get("/public/microsites/{slug}", public_microsites::show);
+    route.post("/public/microsites/{slug}/unlock", public_microsites::unlock);
     route.get(
         "/public/microsites/{slug}/visitor-count",
         public_microsites::visitor_count,

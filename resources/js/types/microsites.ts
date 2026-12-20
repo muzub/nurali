@@ -159,6 +159,8 @@ export interface MicrositeDetailDto {
     content: MicrositeContent;
     published: PublishedMicrosite | null;
     published_slug?: string | null;
+    protected?: boolean;
+    password_set?: boolean;
 }
 
 export interface PublicMicrositeDto {
@@ -170,6 +172,8 @@ export interface PublicMicrositeDto {
     color: string;
     content: MicrositeContent;
     published_at: string;
+    protected?: boolean;
+    locked?: boolean;
 }
 
 // Page props rendered by `Microsites/Index` via `inertia::render`.
