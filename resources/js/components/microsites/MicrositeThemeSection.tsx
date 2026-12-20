@@ -2,16 +2,24 @@ import { DEFAULT_MICROSITE_ACCENT, normalizeHexColor } from '../../lib/microsite
 import { MICROSITE_THEME_STYLES, type MicrositeEditorErrors } from '../../schemas/microsites';
 import type { MicrositeTheme, MicrositeThemeStyle } from '../../types';
 import { FieldShell } from '../ui/Field';
+import MicrositeMediaPicker from './MicrositeMediaPicker';
 import { micrositeSelectClasses, MicrositeSection } from './shared';
 
 interface MicrositeThemeSectionProps {
+    micrositeId: string;
     theme: MicrositeTheme;
     errors: MicrositeEditorErrors;
     disabled: boolean;
     onChange: (patch: Partial<MicrositeTheme>) => void;
 }
 
-export default function MicrositeThemeSection({ theme, errors, disabled, onChange }: MicrositeThemeSectionProps) {
+export default function MicrositeThemeSection({
+    micrositeId,
+    theme,
+    errors,
+    disabled,
+    onChange,
+}: MicrositeThemeSectionProps) {
     const accentError = errors['theme.accent'];
     const styleError = errors['theme.style'];
     const swatchValue = normalizeHexColor(theme.accent) ?? DEFAULT_MICROSITE_ACCENT;
@@ -74,6 +82,19 @@ export default function MicrositeThemeSection({ theme, errors, disabled, onChang
                         ))}
                     </select>
                 </FieldShell>
+            </div>
+            <div className="mt-4">
+                <MicrositeMediaPicker
+                    inputId="microsite-theme-background-media"
+                    micrositeId={micrositeId}
+                    label="Gambar latar (opsional)"
+                    hint="Gambar ini tampil sebagai latar lembut di halaman publik setelah microsite diterbitkan."
+                    mediaId={theme.backgroundMediaId}
+                    preview="background"
+                    disabled={disabled}
+                    error={errors['theme.backgroundMediaId']}
+                    onChange={(backgroundMediaId) => onChange({ backgroundMediaId })}
+                />
             </div>
             {errors.theme ? (
                 <p role="alert" className="mt-3 text-xs leading-relaxed text-rose-700">

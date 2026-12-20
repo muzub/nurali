@@ -4,8 +4,8 @@ use laravel::prelude::*;
 
 use crate::http::handlers::{
     analytics, auth, backups, checkin, document_issuance, documents, google_auth, governance, invitations, library,
-    links, master_data, microsites, officers, operations, pages, people_users, project_archives, projects,
-    public_microsites, public_pages, recycle_bin, reports, responses, roles, settings, shared_reports_public,
+    links, master_data, microsite_media, microsites, officers, operations, pages, people_users, project_archives,
+    projects, public_microsites, public_pages, recycle_bin, reports, responses, roles, settings, shared_reports_public,
     visitor_auth,
 };
 use crate::services::discussion as discussion_service;
@@ -109,6 +109,13 @@ pub fn routes(route: &mut Router) {
         route.get("/microsites", microsites::index);
         route.post("/microsites", microsites::store);
         route.get("/microsites/{microsite}", microsites::show);
+        route
+            .post("/microsites/{microsite}/media", microsite_media::upload)
+            .middleware(LimitUploads::bytes(
+                crate::services::microsite_media::UPLOAD_REQUEST_LIMIT_BYTES,
+            ));
+        route.get("/microsites/{microsite}/media/{media}", microsite_media::show);
+        route.delete("/microsites/{microsite}/media/{media}", microsite_media::destroy);
         route.put("/microsites/{microsite}/draft", microsites::update_draft);
         route.post("/microsites/{microsite}/publish", microsites::publish);
         route.post("/microsites/{microsite}/deactivate", microsites::deactivate);

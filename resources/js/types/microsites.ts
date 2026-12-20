@@ -40,6 +40,7 @@ export interface MicrositeProfile {
     headline: string;
     bio: string;
     avatar_url: string;
+    avatarMediaId: string;
     email: string;
     phone: string;
     location: string;
@@ -56,6 +57,7 @@ export type MicrositeThemeStyle = 'minimal' | 'warm' | 'bold';
 export interface MicrositeTheme {
     accent: string;
     style: MicrositeThemeStyle;
+    backgroundMediaId: string;
 }
 
 export interface MicrositeLinkItem {

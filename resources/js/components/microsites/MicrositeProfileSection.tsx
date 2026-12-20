@@ -3,9 +3,11 @@ import type { MicrositeProfile, MicrositeSocialItem } from '../../types';
 import Button from '../ui/Button';
 import { TextareaField, TextField } from '../ui/Field';
 import { MICRO_ICON_GROUPS, MicroIcon, isMicroIconName, resolveSocialIcon } from './micro-icons';
+import MicrositeMediaPicker from './MicrositeMediaPicker';
 import { MicrositeSection } from './shared';
 
 interface MicrositeProfileSectionProps {
+    micrositeId: string;
     profile: MicrositeProfile;
     errors: MicrositeEditorErrors;
     disabled: boolean;
@@ -33,7 +35,13 @@ function nextSocialId(items: MicrositeSocialItem[]): string {
     return candidate;
 }
 
-export default function MicrositeProfileSection({ profile, errors, disabled, onChange }: MicrositeProfileSectionProps) {
+export default function MicrositeProfileSection({
+    micrositeId,
+    profile,
+    errors,
+    disabled,
+    onChange,
+}: MicrositeProfileSectionProps) {
     return (
         <MicrositeSection title="Profil" description="Informasi utama yang tampil di bagian atas halaman publik.">
             <div className="flex flex-col gap-4">
@@ -90,6 +98,18 @@ export default function MicrositeProfileSection({ profile, errors, disabled, onC
                     spellCheck={false}
                     disabled={disabled}
                     autoComplete="off"
+                />
+
+                <MicrositeMediaPicker
+                    inputId="microsite-profile-avatar-media"
+                    micrositeId={micrositeId}
+                    label="Media avatar"
+                    hint="Unggah gambar untuk dipakai sebagai avatar. Bila diisi, media ini menggantikan URL avatar di halaman publik."
+                    mediaId={profile.avatarMediaId}
+                    preview="avatar"
+                    disabled={disabled}
+                    error={errors['profile.avatarMediaId']}
+                    onChange={(avatarMediaId) => onChange({ avatarMediaId })}
                 />
 
                 <div className="grid gap-4 md:grid-cols-2">

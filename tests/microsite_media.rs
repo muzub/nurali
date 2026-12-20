@@ -2,14 +2,14 @@ mod support;
 
 use std::path::Path;
 
-use app::seeders::{DEMO_API_TOKEN, DEMO_PROJECT_PRODI_ID, DEMO_WORKSPACE_ID};
+use app::seeders::{DEMO_ADMIN_ID, DEMO_API_TOKEN, DEMO_PROJECT_PRODI_ID, DEMO_WORKSPACE_ID};
 use laravel::db;
 use laravel::http::client::Attachment;
 use laravel::str::Uuid;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
 use serde_json::json;
-use support::{create_api_token, create_member, create_published_page, demo_id, seed_demo};
+use support::{create_api_token, create_member, create_published_page, demo_id, principal, seed_demo};
 
 const PNG_BYTES: &[u8] = &[
     0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, b'I', b'H', b'D', b'R', 0x00, 0x00, 0x00,
@@ -261,6 +261,123 @@ async fn microsite_media_upload_fetch_delete_permissions_and_validation(app: App
         .assert_status(413)
         .assert_json_path("code", "QUOTA_EXCEEDED");
 
+    let _ = asset_uuid;
+    Ok(())
+}
+
+#[laravel::test]
+async fn web_microsite_media_routes_use_session_auth_and_permissions(app: Application) -> laravel::Result<()> {
+    seed_demo(&app).await;
+    app.travel_to(ts("2026-06-14T10:00:00Z"));
+    let workspace_id = demo_id(DEMO_WORKSPACE_ID);
+    let project_id = demo_id(DEMO_PROJECT_PRODI_ID);
+    let asset_id = create_microsite_asset(&app, "Media Web", "media-web").await;
+    let asset_uuid = Uuid::parse_str(&asset_id).expect("uuid");
+    let admin = principal(DEMO_ADMIN_ID, DEMO_WORKSPACE_ID).await;
+    let analyst = create_member(
+        workspace_id,
+        "web.media.analyst@example.test",
+        "Media Web Analyst",
+        "data_analyst",
+        &[project_id],
+    )
+    .await?;
+    let upload_url = format!("/microsites/{asset_id}/media");
+
+    // Guests are redirected to login for web media routes.
+    app.post(&upload_url)
+        .form([("kind", "image")])
+        .attach(
+            "file",
+            Attachment::from_data(PNG_BYTES.to_vec(), "web.png").mime("image/png"),
+        )
+        .await
+        .assert_redirect_to("/login");
+    app.get(format!("/microsites/{asset_id}/media/not-a-uuid"))
+        .await
+        .assert_redirect_to("/login");
+
+    // A member without edit permission cannot upload.
+    app.post(&upload_url)
+        .acting_as(&analyst)
+        .form([("kind", "image")])
+        .attach(
+            "file",
+            Attachment::from_data(PNG_BYTES.to_vec(), "web.png").mime("image/png"),
+        )
+        .await
+        .assert_forbidden();
+
+    // Session-authenticated admin uploads through the web route and gets JSON metadata.
+    let uploaded = app
+        .post(&upload_url)
+        .acting_as(&admin)
+        .form([("kind", "image")])
+        .attach(
+            "file",
+            Attachment::from_data(PNG_BYTES.to_vec(), "web.png").mime("image/png"),
+        )
+        .await;
+    uploaded
+        .assert_created()
+        .assert_header("cache-control", "private, no-store")
+        .assert_json_path("media.kind", "image")
+        .assert_json_path("media.original_name", "web.png")
+        .assert_json_path("media.mime_type", "image/png")
+        .assert_json_path("media.asset_id", asset_id.as_str());
+    let media_id = uploaded.json()["media"]["id"].as_str().expect("media id").to_owned();
+    let media_uuid = Uuid::parse_str(&media_id).expect("uuid");
+    let storage_path: Option<String> = db::query!("SELECT storage_path FROM microsite_media WHERE id = {media_uuid}")
+        .scalar::<String>()
+        .await?;
+    assert!(
+        storage_path
+            .as_deref()
+            .is_some_and(|path| Path::new("uploads").join(path).exists())
+    );
+
+    // Authenticated preview/download returns the stored bytes with private caching.
+    let shown = app
+        .get(format!("/microsites/{asset_id}/media/{media_id}"))
+        .acting_as(&admin)
+        .await;
+    shown
+        .assert_ok()
+        .assert_header("content-type", "image/png")
+        .assert_header("cache-control", "private, max-age=300")
+        .assert_header("x-content-type-options", "nosniff");
+    assert_eq!(shown.bytes().as_ref(), PNG_BYTES);
+
+    // Read access also requires edit permission.
+    app.get(format!("/microsites/{asset_id}/media/{media_id}"))
+        .acting_as(&analyst)
+        .await
+        .assert_forbidden();
+
+    // A different microsite asset cannot read this media ID.
+    let other_asset_id = create_microsite_asset(&app, "Media Lain", "media-lain").await;
+    app.get(format!("/microsites/{other_asset_id}/media/{media_id}"))
+        .acting_as(&admin)
+        .header("accept", "application/json")
+        .await
+        .assert_not_found()
+        .assert_json_path("code", "NOT_FOUND");
+
+    // Delete soft-deletes and subsequent preview returns JSON 404.
+    app.delete(format!("/microsites/{asset_id}/media/{media_id}"))
+        .acting_as(&admin)
+        .await
+        .assert_status(204);
+    app.get(format!("/microsites/{asset_id}/media/{media_id}"))
+        .acting_as(&admin)
+        .header("accept", "application/json")
+        .await
+        .assert_not_found()
+        .assert_json_path("code", "NOT_FOUND");
+
+    if let Some(path) = storage_path {
+        let _ = std::fs::remove_file(Path::new("uploads").join(path));
+    }
     let _ = asset_uuid;
     Ok(())
 }

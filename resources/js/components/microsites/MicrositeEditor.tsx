@@ -482,6 +482,7 @@ export default function MicrositeEditor({ detail, abilities }: MicrositeEditorPr
                 </MicrositeSection>
 
                 <MicrositeProfileSection
+                    micrositeId={microsite.id}
                     profile={form.data.content.profile}
                     errors={errors}
                     disabled={!editable || busy}
@@ -489,6 +490,7 @@ export default function MicrositeEditor({ detail, abilities }: MicrositeEditorPr
                 />
 
                 <MicrositeThemeSection
+                    micrositeId={microsite.id}
                     theme={form.data.content.theme}
                     errors={errors}
                     disabled={!editable || busy}

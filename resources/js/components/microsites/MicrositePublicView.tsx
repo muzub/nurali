@@ -153,7 +153,11 @@ function ProfileAvatar({
     }, [url]);
 
     const trimmed = url.trim();
-    const usable = trimmed !== '' && isHttpUrl(trimmed) && !failed;
+    const usable =
+        trimmed !== '' &&
+        (isHttpUrl(trimmed) || trimmed.startsWith('/api/v1/public/microsites/')) &&
+        !trimmed.startsWith('//') &&
+        !failed;
 
     if (usable) {
         return (
@@ -1082,6 +1086,13 @@ export default function MicrositePublicView({ microsite: initialMicrosite }: { m
         );
     }
     const profile = content.profile;
+    const publicMediaBase = `/api/v1/public/microsites/${encodeURIComponent(microsite.slug)}/media/`;
+    const avatarMediaId = (profile.avatarMediaId ?? '').trim();
+    const backgroundMediaId = (content.theme.backgroundMediaId ?? '').trim();
+    const avatarUrl =
+        avatarMediaId !== '' ? `${publicMediaBase}${encodeURIComponent(avatarMediaId)}` : profile.avatar_url;
+    const backgroundMediaUrl =
+        backgroundMediaId !== '' ? `${publicMediaBase}${encodeURIComponent(backgroundMediaId)}` : '';
     const displayName = profile.display_name.trim() || microsite.title.trim() || 'Microsite';
     const headline = profile.headline.trim();
     const description = microsite.description.trim();
@@ -1166,6 +1177,13 @@ export default function MicrositePublicView({ microsite: initialMicrosite }: { m
             }}
         >
             <div className="relative h-1 w-full" style={{ backgroundColor: accent }} aria-hidden="true" />
+            {backgroundMediaUrl !== '' ? (
+                <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 bg-cover bg-center opacity-20"
+                    style={{ backgroundImage: `url("${backgroundMediaUrl}")` }}
+                />
+            ) : null}
             <div
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-x-0 top-0 h-[30rem]"
@@ -1185,7 +1203,7 @@ export default function MicrositePublicView({ microsite: initialMicrosite }: { m
                         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-6">
                             {showAvatar ? (
                                 <ProfileAvatar
-                                    url={profile.avatar_url}
+                                    url={avatarUrl}
                                     name={displayName}
                                     fallback={microsite.title}
                                     accent={accent}

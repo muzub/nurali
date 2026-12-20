@@ -224,6 +224,7 @@ export function emptyMicrositeProfile(): MicrositeProfile {
         headline: '',
         bio: '',
         avatar_url: '',
+        avatarMediaId: '',
         email: '',
         phone: '',
         location: '',
@@ -237,7 +238,7 @@ export function emptyMicrositeProfile(): MicrositeProfile {
 }
 
 export function defaultMicrositeTheme(): MicrositeTheme {
-    return { accent: DEFAULT_MICROSITE_ACCENT, style: 'minimal' };
+    return { accent: DEFAULT_MICROSITE_ACCENT, style: 'minimal', backgroundMediaId: '' };
 }
 
 function randomBlockId(): string {
@@ -371,6 +372,7 @@ export function normalizeMicrositeProfile(raw: unknown): MicrositeProfile {
         headline: asText(map.headline),
         bio: asText(map.bio),
         avatar_url: asText(map.avatar_url),
+        avatarMediaId: asText(map.avatarMediaId) || asText(map.avatar_media_id),
         email: asText(map.email),
         phone: asText(map.phone),
         location: asText(map.location),
@@ -391,6 +393,7 @@ export function normalizeMicrositeTheme(raw: unknown, fallbackAccent = DEFAULT_M
     return {
         accent,
         style: resolveMicrositeThemeStyle(asText(map.style)),
+        backgroundMediaId: asText(map.backgroundMediaId) || asText(map.background_media_id),
     };
 }
 
@@ -560,7 +563,7 @@ export function micrositeEditorValuesFromDetail(detail: MicrositeDetailDto): Mic
         password: '',
         content: {
             profile: { ...content.profile },
-            theme: { accent, style: content.theme.style },
+            theme: { ...content.theme, accent },
             blocks: content.blocks,
         },
     };
@@ -572,6 +575,16 @@ export function createDefaultMicrositeCreateValues(): MicrositeCreateFormValues 
 
 export function hasErrors(errors: Record<string, string | undefined>): boolean {
     return Object.values(errors).some((value) => typeof value === 'string' && value.trim() !== '');
+}
+
+const MEDIA_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function validateMediaIdField(errors: MicrositeEditorErrors, key: string, value: string, label: string): void {
+    const trimmed = (value ?? '').trim();
+
+    if (trimmed !== '' && !MEDIA_ID_PATTERN.test(trimmed)) {
+        errors[key] = `${label} tidak valid.`;
+    }
 }
 
 function validateText(
@@ -815,6 +828,8 @@ export function validateMicrositeEditorForm(
     validateText(errors, 'profile.headline', profile.headline, MICROSITE_LIMITS.headline, 'Headline');
     validateText(errors, 'profile.bio', profile.bio, MICROSITE_LIMITS.bio, 'Bio');
     validateUrlField(errors, 'profile.avatar_url', profile.avatar_url, MICROSITE_LIMITS.avatarUrl, 'URL avatar');
+    validateMediaIdField(errors, 'profile.avatarMediaId', profile.avatarMediaId, 'ID media avatar');
+    validateMediaIdField(errors, 'theme.backgroundMediaId', values.content.theme.backgroundMediaId, 'ID media latar');
     validateEmailField(errors, 'profile.email', profile.email, MICROSITE_LIMITS.email, 'Email');
     validateText(errors, 'profile.phone', profile.phone, MICROSITE_LIMITS.phone, 'Telepon');
     validateText(errors, 'profile.location', profile.location, MICROSITE_LIMITS.location, 'Lokasi');
@@ -935,6 +950,8 @@ function buildContentSnapshot(values: MicrositeEditorFormValues) {
         normalizeHexColor(values.content.theme.accent) ?? normalizeHexColor(values.color) ?? DEFAULT_MICROSITE_ACCENT;
     const profile = values.content.profile;
     const displayName = profile.display_name.trim() || defaultDisplayName(title);
+    const avatarMediaId = (profile.avatarMediaId ?? '').trim();
+    const backgroundMediaId = (values.content.theme.backgroundMediaId ?? '').trim();
 
     return {
         profile: {
@@ -942,6 +959,7 @@ function buildContentSnapshot(values: MicrositeEditorFormValues) {
             headline: profile.headline.trim(),
             bio: profile.bio.trim(),
             avatar_url: profile.avatar_url.trim(),
+            ...(avatarMediaId !== '' ? { avatarMediaId } : {}),
             email: profile.email.trim(),
             phone: profile.phone.trim(),
             location: profile.location.trim(),
@@ -962,6 +980,7 @@ function buildContentSnapshot(values: MicrositeEditorFormValues) {
         theme: {
             accent,
             style: values.content.theme.style,
+            ...(backgroundMediaId !== '' ? { backgroundMediaId } : {}),
         },
         blocks: (Array.isArray(values.content.blocks) ? values.content.blocks : []).map(trimBlock),
     };
@@ -1140,6 +1159,7 @@ const PROFILE_SERVER_FIELDS: ReadonlySet<string> = new Set([
     'headline',
     'bio',
     'avatar_url',
+    'avatarMediaId',
     'email',
     'phone',
     'location',
@@ -1214,6 +1234,8 @@ function applyServerError(errors: MicrositeEditorErrors, rawKey: string, message
             errors['theme.accent'] ??= message;
         } else if (field === 'style') {
             errors['theme.style'] ??= message;
+        } else if (field === 'backgroundMediaId') {
+            errors['theme.backgroundMediaId'] ??= message;
         } else {
             errors.form ??= message;
         }
