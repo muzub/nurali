@@ -1,4 +1,6 @@
+use std::collections::HashSet;
 use std::path::{Component, Path, PathBuf};
+use std::time::{Duration, SystemTime};
 
 use laravel::db;
 use laravel::http::UploadedFile;
@@ -17,6 +19,8 @@ const MAX_MEDIA_PER_ASSET: i64 = 60;
 const MAX_ASSET_MEDIA_BYTES: i64 = 250 * 1024 * 1024;
 const ROOT: &str = "uploads";
 const SUBDIR: &str = "microsite-media";
+const CLEANUP_BATCH: i64 = 100;
+const ORPHAN_AGE_SECONDS: u64 = 24 * 60 * 60;
 
 #[derive(Debug, Clone)]
 pub struct MicrositeMediaFile {
@@ -365,4 +369,109 @@ pub async fn delete_media(auth: &AuthUser, asset_id: Uuid, media_id_raw: &str) -
         return Err(AppError::MicrositeMediaNotFound);
     }
     Ok(())
+}
+
+fn collect_media_files(directory: &Path, out: &mut Vec<PathBuf>) {
+    let Ok(entries) = std::fs::read_dir(directory) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let Ok(file_type) = entry.file_type() else {
+            continue;
+        };
+        let path = entry.path();
+        if file_type.is_dir() {
+            collect_media_files(&path, out);
+        } else if file_type.is_file() {
+            out.push(path);
+        }
+    }
+}
+
+pub async fn cleanup_media_files() -> Result<usize, AppError> {
+    #[derive(db::FromRow)]
+    struct DeletedMediaRow {
+        id: Uuid,
+        storage_path: String,
+    }
+
+    let rows: Vec<DeletedMediaRow> = db::query!(
+        "SELECT id, storage_path FROM microsite_media
+         WHERE deleted_at IS NOT NULL AND storage_path <> ''
+         ORDER BY deleted_at ASC, id ASC
+         LIMIT {CLEANUP_BATCH}"
+    )
+    .select_as::<DeletedMediaRow>()
+    .await?;
+    let mut removed = 0usize;
+    for row in rows {
+        let id = row.id;
+        let storage_path = row.storage_path;
+        let other_reference: Option<Uuid> = db::query!(
+            "SELECT id FROM microsite_media
+             WHERE storage_path = {storage_path} AND id <> {id}
+             LIMIT 1"
+        )
+        .select_one_as::<Uuid>()
+        .await?;
+        if other_reference.is_some() {
+            continue;
+        }
+        let mut removed_file = false;
+        if let Some(path) = storage_file_path(&storage_path) {
+            match std::fs::remove_file(&path) {
+                Ok(()) => removed_file = true,
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                Err(_) => continue,
+            }
+        }
+        let updated = db::query!(
+            "UPDATE microsite_media SET storage_path = ''
+             WHERE id = {id} AND deleted_at IS NOT NULL AND storage_path = {storage_path}"
+        )
+        .update()
+        .await?;
+        if removed_file && updated == 1 {
+            removed += 1;
+        }
+    }
+
+    let referenced: Vec<String> = db::query!("SELECT storage_path FROM microsite_media WHERE storage_path <> ''")
+        .select_as::<String>()
+        .await?;
+    let referenced: HashSet<String> = referenced.into_iter().map(|path| path.replace('\\', "/")).collect();
+    let directory = Path::new(ROOT).join(SUBDIR);
+    let mut files = Vec::new();
+    collect_media_files(&directory, &mut files);
+    if let Some(cutoff) = SystemTime::now().checked_sub(Duration::from_secs(ORPHAN_AGE_SECONDS)) {
+        files.sort();
+        let mut orphan_removed = 0usize;
+        for file in files {
+            if orphan_removed >= CLEANUP_BATCH as usize {
+                break;
+            }
+            let Ok(relative) = file.strip_prefix(Path::new(ROOT)) else {
+                continue;
+            };
+            let relative = relative.to_string_lossy().replace('\\', "/");
+            if referenced.contains(&relative) {
+                continue;
+            }
+            let Ok(metadata) = std::fs::metadata(&file) else {
+                continue;
+            };
+            let Ok(modified) = metadata.modified() else {
+                continue;
+            };
+            if modified >= cutoff {
+                continue;
+            }
+            if std::fs::remove_file(&file).is_ok() {
+                removed += 1;
+                orphan_removed += 1;
+            }
+        }
+    }
+
+    Ok(removed)
 }

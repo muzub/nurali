@@ -1,6 +1,7 @@
 use laravel::console::{Console, command};
 
 use crate::services::discussion;
+use crate::services::microsite_media;
 use crate::services::recycle_bin;
 use crate::services::reports;
 use crate::services::submission_files;
@@ -26,6 +27,14 @@ async fn cleanup_discussion_attachments(console: &mut Console) -> laravel::Resul
 async fn cleanup_report_exports(console: &mut Console) -> laravel::Result<()> {
     let count = reports::cleanup_expired_exports().await?;
     console.line(format!("Expired report artifacts removed: {count}"));
+
+    Ok(())
+}
+
+#[command("microsites:cleanup-media")]
+async fn cleanup_microsite_media(console: &mut Console) -> laravel::Result<()> {
+    let count = microsite_media::cleanup_media_files().await?;
+    console.line(format!("Microsite media files removed: {count}"));
 
     Ok(())
 }

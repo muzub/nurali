@@ -12,4 +12,5 @@ fn schedule(schedule: &mut Schedule) {
     schedule.command("trash:sweep").every_five_minutes();
     schedule.command("files:cleanup-orphans").hourly();
     schedule.command("reports:cleanup-exports").hourly();
+    schedule.command("microsites:cleanup-media").hourly();
 }
