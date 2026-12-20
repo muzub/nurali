@@ -2,11 +2,11 @@
 
 Status per **20 Desember 2026**.
 
-- Commit terakhir terverifikasi: `0dd1fc9` - *Add microsite social icon registry picker and public icon rendering* (Slice 80; di atas `0a81251` docs Slice 79, `272d28d` Slice 79, `a7c8087` docs Slice 78). Semua sudah di-push ke `origin/main`.
-- CI terakhir hijau (self-hosted 4 runner): **run `50561478537` sukses** (push HEAD `0dd1fc9`; Changes + Frontend + Rust).
-- Verifikasi lokal: **672 passed, 0 failed** (89 target test), fmt/clippy bersih, `migrate:fresh --seed` **61 migrasi**, frontend `types:check`/`check` (215 file, 207 diperiksa)/`build` lulus
-- Deploy server `152.118.116.155` (`/home/feb/nurali`): HEAD `0dd1fc9` (deploy 20 Des 2026, backup `/home/feb/nurali-backups/nurali-pre-deploy-20261220-075208.sql.gz`); `nurali-app-1` healthy, `nurali-db-1` healthy, `nurali-worker-1` running, `nurali-scheduler-1` running; **61 migrasi**; `/up`, `/livez`, `/readyz`, `/api/v1/health`, `/api/v1/version` 200 via HTTPS; `/api/v1/pages` 401; `/pages` & `/microsites` tanpa auth 302; data sample utuh (60 submission, 10 aset Published, 6 halaman; `email_outbox=0`, `submission_discussion_files=0`, `microsite_block_clicks=0`, `microsite_visits=0`)
-- QA terakhir: Slice 80 frontend-only (`micro-icons.tsx` 26 ikon/4 grup + picker + render ikon publik) + browser QA lokal: ikon Instagram (`rect`+2 `circle`) dirender pada tautan sosial `/m/qa-kunjungan`, select ikon editor (`social-icon-ig`, 26 opsi, 4 optgroup, default "Otomatis (instagram)"), tanpa console error; detail: `README.md` (Vertical Slice 80).
+- Commit terakhir terverifikasi: `f68060a` - *Add staff submission notes API, web panel and anonymize purge rules* (Slice 81; di atas `4f7aca8` docs Slice 80, `0dd1fc9` Slice 80, `0a81251` docs Slice 79). Semua sudah di-push ke `origin/main`.
+- CI terakhir hijau (self-hosted 4 runner): **run `50563457910` sukses** (push HEAD `f68060a`; Changes + Frontend + Rust).
+- Verifikasi lokal: **675 passed, 0 failed** (90 target test), fmt/clippy bersih, `migrate:fresh --seed` **62 migrasi** (migrasi 124 `submission_notes`), frontend `types:check`/`check` (215 file, 207 diperiksa)/`build` lulus
+- Deploy server `152.118.116.155` (`/home/feb/nurali`): HEAD `f68060a` (deploy 20 Des 2026, backup `/home/feb/nurali-backups/nurali-pre-deploy-20261220-081331.sql.gz`); `nurali-app-1` healthy, `nurali-db-1` healthy, `nurali-worker-1` running, `nurali-scheduler-1` running; **62 migrasi** (migrasi 124 diterapkan); `/up`, `/livez`, `/readyz`, `/api/v1/health`, `/api/v1/version` 200 via HTTPS; `/api/v1/pages` 401; `/pages` & `/microsites` tanpa auth 302; `POST /api/v1/assets/not-a-uuid/submissions/not-a-uuid/notes` tanpa auth 401; data sample utuh (60 submission, 10 aset Published, 6 halaman; `email_outbox=0`, `submission_discussion_files=0`, `microsite_block_clicks=0`, `microsite_visits=0`, `submission_notes=0`)
+- QA terakhir: Slice 81 `tests/submission_notes.rs` 3 test (API auth/permission/scope/validasi + urutan notes + gating approve, web responses render/post/validasi + reader notes null, anonymize purge catatan applicant/authorless/balasan klarifikasi dan retensi catatan staf) + browser QA lokal `/responses?page=...&submission=...`: section **Catatan staf** tampil (empty state → isi catatan → toast "Catatan ditambahkan." → catatan tersimpan setelah reload, tanpa console error); detail: `README.md` (Vertical Slice 81).
 
 ## Legenda
 
@@ -54,7 +54,7 @@ Status per **20 Desember 2026**.
 - [~] **Slice 5 — Master Data**: dataset berversi, import preview delimited, option list + publikasi, operator lookup, UI `/master-data`
   - Belum: `MEMBER_PROFILE_OPTION_LIST_IN_USE`, sinkronisasi Sheets; lookup publik/OTP, `DATASET_IN_USE`, `page-links`, binding + autofill UI editor, smart-paste dataset lookup selesai (Slice 36–39)
 - [~] **Slice 6 — Pages & Submissions**: form builder 15 tipe field, draft/revisi/publish/deactivate, halaman publik `/p/{slug}`, unlock password, submit idempoten, receipt/ticket/unique key, review `start`/`approve`/`reject`/`reopen`, UI Pages/Public/Responses
-  - Belum: branching/conditional logic, lampiran file, notes/timeline, OTP/Turnstile, officer assignment/SLA, anonymize/sample, status kustom, feature gate `pages`, template kit
+  - Belum: branching/conditional logic, lampiran file, timeline, OTP/Turnstile, officer assignment/SLA, status kustom, feature gate `pages`, template kit (catatan staf internal selesai Slice 81)
 - [~] **Slice 7 — Reports & Exports**: export job CSV/XLSX/PDF (inline sinkron), direct export JSON/CSV, download token, UI `/reports`
   - Belum: worker async/lease/recovery/cleanup, ZIP attachments (selalu failed), analytics query/dashboard, filtered response export, shared report, feature gate `reports`
 - [~] **Slice 8 — Message Templates**: 13 grup (3 selectable + 10 otomatis), validasi ketat, revisi atomik, render helper (termasuk Telegram 4096 rune), tab Templates
@@ -219,6 +219,8 @@ Status per **20 Desember 2026**.
 
 - [x] **Slice 80 - Microsite Social Icon Registry & Picker**: komponen `micro-icons.tsx` dengan registry 4 grup (Umum, Komunikasi, Media, Komunitas) berisi 26 ikon SVG inline (`MicroIcon`, fallback `link`), `isMicroIconName`, dan `resolveSocialIcon` (pakai `icon` eksplisit bila valid, else deteksi platform: instagram/whatsapp/youtube/linkedin/facebook/twitter/mail/phone/web, fallback `link`). Editor **Tautan sosial** kini punya select **Ikon** (opsi "Otomatis (…)" + optgroup + preview `MicroIcon`); halaman publik merender ikon hasil `resolveSocialIcon` pada tautan sosial alih-alih ikon globe statis. Browser QA lokal lulus (ikon Instagram `rect`+2 `circle` dirender, select `social-icon-ig` 26 opsi/4 optgroup default "Otomatis (instagram)", tanpa console error). Deviasi: parser YouTube, clamp durasi slider, dan unlock blok belum ada.
 
+- [x] **Slice 81 - Staff Submission Notes**: migrasi 124 `submission_notes` (`id`, `workspace_id`, `asset_id`, `submission_id` FK cascade, `author_id` FK set null, `audience` default `internal`, `note`, `created_at`, index `submission_id + created_at`). API `POST /api/v1/assets/{asset}/submissions/{submission}/notes` (session + `responses` AND `approve` + akses proyek; UUID invalid 400 `INVALID_ID`; aset asing 404 `NOT_FOUND`; submission asing/tidak ada 404 `NOT_FOUND`; note kosong/whitespace 400 `ADD_NOTE_FAILED`; JSON rusak 400 `INVALID_BODY`; sukses 201 `{note:{id,submission_id,author_id,author_name,note,audience,created_at}}` dengan trim). `GET /api/v1/assets/{asset}/submissions/{submission}` menyertakan `notes` (terlama dulu) hanya untuk pemegang `approve`; reader tanpa approve tidak menerima `notes`. Web `POST /responses/{asset}/{submission}/notes` (redirect + toast "Catatan ditambahkan.", validasi 422) dan `GET /responses` memuat `notes` hanya bila `abilities.decide`; panel **Catatan staf** di `ResponseDetail` menampilkan daftar, empty state, dan form tambah. Anonymize menghapus catatan `audience='applicant'`, authorless, dan berawalan `[Balasan Klarifikasi Responden]`, serta mempertahankan catatan staf internal lain. 3 test baru `tests/submission_notes.rs` (total **675 test**, 90 target) + browser QA lokal. Deviasi: envelope API detail `{submission, notes, review_state}` belum diubah (tetap `SubmissionDto` + field `notes` opsional), lampiran catatan dan timeline aktivitas belum ada.
+
 ## 3. Ceklis per Domain Blueprint
 
 
@@ -285,7 +287,7 @@ Status per **20 Desember 2026**.
 - [~] `submission-intake` — submit publik, idempotensi, unique key, rate limit; OTP/Turnstile belum
 - [ ] `submission-attachments`
 - [ ] `submission-attachment-storage`
-- [~] `submission-review` — start/approve/reject/reopen; notes/timeline/signature belum
+- [~] `submission-review` - start/approve/reject/reopen; catatan staf internal (API POST notes, panel web **Catatan staf**, urutan terlama, gating approve) selesai (Slice 81); timeline/signature belum
 - [~] `submission-workflow`
 - [x] `submission-signed-actions` - token HMAC `act_`, preview publik dengan scope approval+quick actions draft & published, mapping aksi, usage `already_used`, public POST selalu 403 `AUTHENTICATED_REVIEW_REQUIRED` tanpa mutasi, landing `/action/{token}` & `/actions/{token}`, migrasi 119 `action_token_uses` selesai (Slice 58); issuer belum dihubungkan ke email notifikasi
 - [x] `checkin-and-receipts` — receipt/ticket publik, check-in operator PIN + rate limit + approval policy, revoke tiket, UI check-in + verifikasi publik (tanpa timeline khusus/scanner kamera)
@@ -301,8 +303,8 @@ Status per **20 Desember 2026**.
 - [~] `officer-reassignment` - eligible assignees (page/workspace), bulk reassign transaksional + rollback proyek, team chat handoff, audit + email ringkasan, broadcast/claim notification roster selesai (Slice 48); claim self-assign + propagasi roster saat publish + tombol klaim UI selesai (Slice 50); belum: dedicated timeline table
 
 ### Phase 7 — Responses & Reports
-- [~] `response-details` — daftar/detail submission + modal
-- [~] `response-privacy` - redaksi sensitive/PIN/unique key/IP; anonymize permanen (jawaban, identitas jaringan, hash tiket/tracking, unique key, klarifikasi, diskusi, aktor `clarification_replied`, event beralasan, cleanup blob) selesai (Slice 68); belum: summary editor (mode automatic/all/selected + cap 200) dan aturan catatan (tabel `submission_notes` belum ada)
+- [~] `response-details` - daftar/detail submission + modal + catatan staf privat (API `POST /api/v1/assets/{asset}/submissions/{submission}/notes` 201 `{note}`, `GET` detail menyertakan `notes` hanya untuk pemegang `approve`, web `POST /responses/{asset}/{submission}/notes`, panel **Catatan staf** di detail respons, urutan terlama) selesai (Slice 81); belum: envelope `{submission, notes, review_state}` pada API detail (saat ini `SubmissionDto` + `notes` opsional) dan lampiran catatan
+- [~] `response-privacy` - redaksi sensitive/PIN/unique key/IP; anonymize permanen (jawaban, identitas jaringan, hash tiket/tracking, unique key, klarifikasi, diskusi, aktor `clarification_replied`, event beralasan, cleanup blob, hapus catatan applicant/authorless/berawalan `[Balasan Klarifikasi Responden]` dan retensi catatan staf internal) selesai (Slice 68 + Slice 81); belum: summary editor (mode automatic/all/selected + cap 200)
 - [~] `response-filters`
 - [x] `response-insights` — overview workspace (total/pending/halaman/time series respons+klik, filter proyek/periode/timezone, UI `/analytics`, API parity)
 - [~] `response-query` — belum ada query engine generik/versi lanjutan
