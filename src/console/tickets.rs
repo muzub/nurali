@@ -2,6 +2,7 @@ use laravel::console::{Console, command};
 
 use crate::services::discussion;
 use crate::services::recycle_bin;
+use crate::services::reports;
 use crate::services::submission_files;
 use crate::services::ticket_sla;
 
@@ -17,6 +18,14 @@ async fn sla_alerts(console: &mut Console) -> laravel::Result<()> {
 async fn cleanup_discussion_attachments(console: &mut Console) -> laravel::Result<()> {
     let count = discussion::cleanup_orphan_attachments().await?;
     console.line(format!("Orphan discussion attachments removed: {count}"));
+
+    Ok(())
+}
+
+#[command("reports:cleanup-exports")]
+async fn cleanup_report_exports(console: &mut Console) -> laravel::Result<()> {
+    let count = reports::cleanup_expired_exports().await?;
+    console.line(format!("Expired report artifacts removed: {count}"));
 
     Ok(())
 }

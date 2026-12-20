@@ -853,6 +853,69 @@ enum ExportOutcome {
     Failed(String),
 }
 
+fn valid_export_artifact_name(name: &str) -> bool {
+    if name.is_empty() || name == "." || name == ".." || name.starts_with('.') {
+        return false;
+    }
+    if name.contains('/') || name.contains('\\') || name.contains("..") {
+        return false;
+    }
+    let Some((_, extension)) = name.rsplit_once('.') else {
+        return false;
+    };
+    matches!(extension.to_ascii_lowercase().as_str(), "csv" | "xlsx" | "pdf" | "zip")
+}
+
+pub async fn cleanup_expired_exports() -> Result<usize, AppError> {
+    #[derive(db::FromRow)]
+    struct PathRow {
+        storage_path: String,
+    }
+    let now = laravel::now().timestamp();
+    let rows: Vec<PathRow> = db::query!(
+        "SELECT DISTINCT storage_path FROM export_jobs
+         WHERE storage_path <> '' AND expires_at < {now} AND status IN ('completed', 'failed')
+         ORDER BY storage_path ASC
+         LIMIT 100"
+    )
+    .select_as::<PathRow>()
+    .await?;
+    let mut removed = 0usize;
+    for row in rows {
+        let name = row.storage_path.trim();
+        if !valid_export_artifact_name(name) {
+            continue;
+        }
+        let storage_path = name.to_owned();
+        let referenced: Option<bool> = db::query!(
+            "SELECT EXISTS(
+                SELECT 1 FROM export_jobs
+                WHERE storage_path = {storage_path}
+                  AND (expires_at >= {now} OR status IN ('queued', 'processing'))
+             ) AS exists"
+        )
+        .scalar::<bool>()
+        .await?;
+        if referenced.unwrap_or(false) {
+            continue;
+        }
+        let path = Path::new(EXPORT_FILE_DIR).join(name);
+        match std::fs::remove_file(&path) {
+            Ok(()) => removed += 1,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(_) => continue,
+        }
+        db::query!(
+            "UPDATE export_jobs SET storage_path = '', updated_at = now()
+             WHERE storage_path = {storage_path} AND expires_at < {now}
+               AND status IN ('completed', 'failed')"
+        )
+        .update()
+        .await?;
+    }
+    Ok(removed)
+}
+
 pub async fn process_export_job(job_id: Uuid) -> Result<(), AppError> {
     let claimed = db::query!(
         "UPDATE export_jobs
