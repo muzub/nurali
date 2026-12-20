@@ -531,6 +531,18 @@ pub struct SubmissionListDto {
     pub total_pages: i64,
 }
 
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ReviewCheckInput {
+    #[serde(default)]
+    pub criterion_id: Option<String>,
+    #[serde(default)]
+    pub result: Option<String>,
+    #[serde(default)]
+    pub evidence: Option<Vec<String>>,
+    #[serde(default)]
+    pub note: Option<String>,
+}
+
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
 pub struct ReviewActionRequest {
@@ -538,6 +550,7 @@ pub struct ReviewActionRequest {
     pub expected_revision: Option<i64>,
     pub reason: Option<String>,
     pub acknowledge_impact: Option<bool>,
+    pub checks: Option<Vec<ReviewCheckInput>>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -546,6 +559,7 @@ pub struct ReviewActionInput {
     pub expected_revision: Option<i64>,
     pub reason: Option<String>,
     pub acknowledge_impact: Option<bool>,
+    pub checks: Option<Vec<ReviewCheckInput>>,
 }
 
 impl From<ReviewActionRequest> for ReviewActionInput {
@@ -555,6 +569,7 @@ impl From<ReviewActionRequest> for ReviewActionInput {
             expected_revision: value.expected_revision,
             reason: value.reason,
             acknowledge_impact: value.acknowledge_impact,
+            checks: value.checks,
         }
     }
 }

@@ -13,8 +13,9 @@ use crate::auth::{AuthUser, PERM_APPROVE, PERM_CREATE, PERM_EDIT, PERM_PUBLISH, 
 use crate::dto::pages::{
     AnonymizeResponseDto, CreatePageInput, FieldDto, PageAbilitiesDto, PageDetailDto, PageDraftDto, PageListDto,
     PageOfficerDto, PageSettingsDto, PageSettingsInput, PublicPageDto, PublicPageSettingsDto, ReceiptDto,
-    ReviewActionInput, ReviewCriterionDto, SharedReportSettingsDto, SubmissionAnswerDto, SubmissionDto,
-    SubmissionListDto, SubmissionListQuery, SubmitRequest, SubmitResponseDto, UnlockPageResponse, UpdatePageDraftInput,
+    ReviewActionInput, ReviewCheckInput, ReviewCriterionDto, SharedReportSettingsDto, SubmissionAnswerDto,
+    SubmissionDto, SubmissionListDto, SubmissionListQuery, SubmitRequest, SubmitResponseDto, UnlockPageResponse,
+    UpdatePageDraftInput,
 };
 use crate::dto::shortlinks::AssetDto;
 use crate::services::master_data;
@@ -3226,11 +3227,25 @@ pub async fn review_submission(
         expected_revision,
         reason,
         acknowledge_impact,
+        checks,
     } = input;
     let action = action.unwrap_or_default().trim().to_ascii_lowercase();
     if !matches!(action.as_str(), "start" | "approve" | "reject" | "reopen") {
         return Err(field_validation("action", "unknown review action"));
     }
+    let criteria = crate::services::discussion::load_settings(asset_id)
+        .await
+        .map(|settings| settings.review_criteria)
+        .unwrap_or_default();
+    let validated_checks = match checks {
+        Some(raw_checks) => {
+            if action == "reopen" {
+                return Err(AppError::InvalidReviewChecks);
+            }
+            Some(validate_review_checks(&raw_checks, &criteria)?)
+        }
+        None => None,
+    };
     if matches!(action.as_str(), "approve" | "reject")
         && (!auth.has_permission(PERM_APPROVE)
             || !workspace_settings::is_feature_enabled(auth.workspace_id, "approval").await?)
@@ -3244,6 +3259,36 @@ pub async fn review_submission(
     let reason = reason.unwrap_or_default().trim().to_owned();
     if reason.len() > 2000 {
         return Err(AppError::InvalidReview);
+    }
+
+    if !criteria.is_empty() && matches!(action.as_str(), "approve" | "reject") {
+        let effective_checks = effective_review_checks(submission_id, validated_checks.as_deref()).await?;
+        let check_for = |criterion_id: &str| effective_checks.iter().find(|check| check.criterion_id == criterion_id);
+        if action == "approve" {
+            for criterion in &criteria {
+                let Some(check) = check_for(&criterion.id) else {
+                    return Err(AppError::ReviewIncomplete);
+                };
+                if check.result == "verified" && check.evidence.is_empty() {
+                    return Err(AppError::ReviewIncomplete);
+                }
+                if check.result == "not_applicable"
+                    && (!criterion.allow_not_applicable.unwrap_or(false) || check.note.trim().is_empty())
+                {
+                    return Err(AppError::ReviewIncomplete);
+                }
+                if matches!(check.result.as_str(), "invalid" | "needs_information" | "unverified") {
+                    return Err(AppError::ReviewIncomplete);
+                }
+            }
+        } else {
+            let has_basis = effective_checks.iter().any(|check| {
+                matches!(check.result.as_str(), "invalid" | "needs_information") && !check.note.trim().is_empty()
+            });
+            if !has_basis {
+                return Err(AppError::RejectionBasisRequired);
+            }
+        }
     }
 
     let stored_reason = row.review_reason.clone();
@@ -3303,6 +3348,37 @@ pub async fn review_submission(
     if updated.is_none() {
         return Err(AppError::ReviewConflict);
     }
+    if action == "reopen" {
+        db::query!(
+            "UPDATE submission_review_checks SET invalidated = true
+             WHERE submission_id = {submission_id} AND invalidated = false"
+        )
+        .update()
+        .await?;
+    }
+    if let Some(validated) = validated_checks.as_deref() {
+        for check in validated {
+            let evidence_json = serde_json::to_string(&check.evidence).unwrap_or_else(|_| "[]".to_owned());
+            let checked_by = auth.id;
+            let evidence_revision = new_revision;
+            let criterion_id = check.criterion_id.as_str();
+            let result = check.result.as_str();
+            let note = check.note.as_str();
+            db::query!(
+                "INSERT INTO submission_review_checks
+                 (submission_id, criterion_id, result, evidence, note, checked_by, checked_at,
+                  evidence_revision, invalidated)
+                 VALUES ({submission_id}, {criterion_id}, {result}, CAST({evidence_json} AS jsonb), {note},
+                         {checked_by}, now(), {evidence_revision}, false)
+                 ON CONFLICT (submission_id, criterion_id) DO UPDATE SET
+                   result = EXCLUDED.result, evidence = EXCLUDED.evidence, note = EXCLUDED.note,
+                   checked_by = EXCLUDED.checked_by, checked_at = now(),
+                   evidence_revision = EXCLUDED.evidence_revision, invalidated = false"
+            )
+            .insert()
+            .await?;
+        }
+    }
     crate::services::ticket_sla::sync_ticket_sla_state(workspace_id, asset_id, submission_id).await;
 
     let event_id = laravel::str::uuid7();
@@ -3330,6 +3406,131 @@ pub async fn review_submission(
     }
 
     get_submission(auth, asset_id, submission_id).await
+}
+
+struct ValidatedReviewCheck {
+    criterion_id: String,
+    result: String,
+    evidence: Vec<String>,
+    note: String,
+}
+
+struct EffectiveReviewCheck {
+    criterion_id: String,
+    result: String,
+    evidence: Vec<String>,
+    note: String,
+}
+
+async fn effective_review_checks(
+    submission_id: Uuid,
+    incoming: Option<&[ValidatedReviewCheck]>,
+) -> Result<Vec<EffectiveReviewCheck>, AppError> {
+    #[derive(db::FromRow)]
+    struct CheckRow {
+        criterion_id: String,
+        result: String,
+        evidence: String,
+        note: String,
+    }
+    let rows: Vec<CheckRow> = db::query!(
+        "SELECT criterion_id, result, evidence::text AS evidence, note
+         FROM submission_review_checks
+         WHERE submission_id = {submission_id} AND invalidated = false"
+    )
+    .select_as::<CheckRow>()
+    .await?;
+    let mut checks: Vec<EffectiveReviewCheck> = rows
+        .into_iter()
+        .map(|row| EffectiveReviewCheck {
+            criterion_id: row.criterion_id,
+            result: row.result,
+            evidence: serde_json::from_str(&row.evidence).unwrap_or_default(),
+            note: row.note,
+        })
+        .collect();
+    if let Some(incoming) = incoming {
+        for check in incoming {
+            let next = EffectiveReviewCheck {
+                criterion_id: check.criterion_id.clone(),
+                result: check.result.clone(),
+                evidence: check.evidence.clone(),
+                note: check.note.clone(),
+            };
+            if let Some(existing) = checks.iter_mut().find(|item| item.criterion_id == next.criterion_id) {
+                *existing = next;
+            } else {
+                checks.push(next);
+            }
+        }
+    }
+    Ok(checks)
+}
+
+fn validate_review_checks(
+    checks: &[ReviewCheckInput],
+    criteria: &[ReviewCriterionDto],
+) -> Result<Vec<ValidatedReviewCheck>, AppError> {
+    if criteria.is_empty() || checks.is_empty() || checks.len() > criteria.len() {
+        return Err(AppError::InvalidReviewChecks);
+    }
+    let mut seen = HashSet::new();
+    let mut validated = Vec::with_capacity(checks.len());
+    for check in checks {
+        let criterion_id = check.criterion_id.as_deref().unwrap_or_default().trim().to_owned();
+        if criterion_id.is_empty() || !seen.insert(criterion_id.clone()) {
+            return Err(AppError::InvalidReviewChecks);
+        }
+        let Some(criterion) = criteria.iter().find(|criterion| criterion.id == criterion_id) else {
+            return Err(AppError::InvalidReviewChecks);
+        };
+        let result = check.result.as_deref().unwrap_or_default().trim().to_ascii_lowercase();
+        if !matches!(
+            result.as_str(),
+            "verified" | "unverified" | "not_applicable" | "invalid" | "needs_information"
+        ) {
+            return Err(AppError::InvalidReviewChecks);
+        }
+        let mut evidence: Vec<String> = check
+            .evidence
+            .clone()
+            .unwrap_or_default()
+            .into_iter()
+            .map(|value| value.trim().to_owned())
+            .filter(|value| !value.is_empty())
+            .collect();
+        if evidence.len() > 32 || evidence.iter().any(|value| value.len() > 200) {
+            return Err(AppError::InvalidReviewChecks);
+        }
+        let note = check.note.as_deref().unwrap_or_default().trim().to_owned();
+        if note.len() > 2000 {
+            return Err(AppError::InvalidReviewChecks);
+        }
+        if result == "unverified" {
+            evidence.clear();
+        }
+        if result == "verified" && evidence.is_empty() {
+            return Err(AppError::ReviewEvidenceRequired);
+        }
+        if result == "not_applicable" {
+            if !criterion.allow_not_applicable.unwrap_or(false) {
+                return Err(AppError::ReviewNotApplicableForbidden);
+            }
+            if note.is_empty() {
+                return Err(AppError::ReviewCheckNoteRequired);
+            }
+        }
+        if matches!(result.as_str(), "invalid" | "needs_information") && note.is_empty() {
+            return Err(AppError::ReviewCheckNoteRequired);
+        }
+        validated.push(ValidatedReviewCheck {
+            criterion_id,
+            result,
+            evidence,
+            note,
+        });
+    }
+    Ok(validated)
 }
 
 async fn notify_review_decision(

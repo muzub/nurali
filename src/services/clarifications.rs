@@ -1000,6 +1000,57 @@ async fn build_review_state(
         evidence_values.push(serde_json::Value::Object(entry));
     }
     evidence_values.extend(reply_evidence);
+    #[derive(db::FromRow)]
+    struct ReviewCheckRow {
+        criterion_id: String,
+        result: String,
+        evidence: String,
+        note: String,
+        checked_by: Option<Uuid>,
+        checked_at: Timestamp,
+        evidence_revision: i64,
+        invalidated: bool,
+    }
+    let stored_checks: Vec<ReviewCheckRow> = db::query!(
+        "SELECT criterion_id, result, evidence::text AS evidence, note, checked_by, checked_at,
+                evidence_revision, invalidated
+         FROM submission_review_checks
+         WHERE submission_id = {submission_id}
+         ORDER BY checked_at ASC, criterion_id ASC"
+    )
+    .select_as::<ReviewCheckRow>()
+    .await
+    .unwrap_or_default();
+    let checks: Vec<serde_json::Value> = stored_checks
+        .into_iter()
+        .map(|row| {
+            let evidence: Vec<String> = serde_json::from_str(&row.evidence).unwrap_or_default();
+            let mut entry = serde_json::Map::new();
+            entry.insert("criterion_id".to_owned(), serde_json::Value::String(row.criterion_id));
+            entry.insert("result".to_owned(), serde_json::Value::String(row.result));
+            entry.insert(
+                "evidence".to_owned(),
+                serde_json::to_value(evidence).unwrap_or_default(),
+            );
+            entry.insert("note".to_owned(), serde_json::Value::String(row.note));
+            if let Some(checked_by) = row.checked_by {
+                entry.insert(
+                    "checked_by".to_owned(),
+                    serde_json::Value::String(checked_by.to_string()),
+                );
+            }
+            entry.insert(
+                "checked_at".to_owned(),
+                serde_json::to_value(row.checked_at).unwrap_or(serde_json::Value::Null),
+            );
+            entry.insert(
+                "evidence_revision".to_owned(),
+                serde_json::Value::from(row.evidence_revision),
+            );
+            entry.insert("invalidated".to_owned(), serde_json::Value::Bool(row.invalidated));
+            serde_json::Value::Object(entry)
+        })
+        .collect();
     Ok(ReviewStateDto {
         required_evidence,
         revision: submission.review_revision,
@@ -1009,7 +1060,7 @@ async fn build_review_state(
         owner_id: owner_id.to_string(),
         owner_name,
         owner_email,
-        checks: Vec::new(),
+        checks,
         criteria: criteria_values,
         evidence: evidence_values,
         blocking_requests,

@@ -213,6 +213,21 @@ pub enum AppError {
     #[error("Too many map resolution requests. Please wait a moment.")]
     #[status(429)]
     MapRateLimited,
+    #[error("Review checks are invalid.")]
+    #[status(422)]
+    InvalidReviewChecks,
+    #[error("Review evidence is required.")]
+    #[status(422)]
+    ReviewEvidenceRequired,
+    #[error("Review check note is required.")]
+    #[status(422)]
+    ReviewCheckNoteRequired,
+    #[error("Not applicable is not allowed for this review criterion.")]
+    #[status(422)]
+    ReviewNotApplicableForbidden,
+    #[error("Review is incomplete.")]
+    #[status(422)]
+    ReviewIncomplete,
     #[error("{message}")]
     #[status(400)]
     BootstrapValidation { field: &'static str, message: String },
@@ -737,6 +752,11 @@ impl AppError {
             Self::UnsupportedMapDomain => "UNSUPPORTED_DOMAIN",
             Self::MapUpstreamError => "UPSTREAM_ERROR",
             Self::MapRequestFailed => "REQUEST_FAILED",
+            Self::InvalidReviewChecks => "INVALID_REVIEW_CHECKS",
+            Self::ReviewEvidenceRequired => "REVIEW_EVIDENCE_REQUIRED",
+            Self::ReviewCheckNoteRequired => "REVIEW_CHECK_NOTE_REQUIRED",
+            Self::ReviewNotApplicableForbidden => "REVIEW_NOT_APPLICABLE_FORBIDDEN",
+            Self::ReviewIncomplete => "REVIEW_INCOMPLETE",
             Self::BootstrapValidation { .. } => "VALIDATION_ERROR",
             Self::AlreadyInitialized => "ALREADY_INITIALIZED",
             Self::BootstrapFailed => "BOOTSTRAP_FAILED",
