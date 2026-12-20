@@ -195,6 +195,15 @@ pub enum AppError {
     #[error("Unlock this microsite first.")]
     #[status(403)]
     MicrositeLocked,
+    #[error("Incorrect passcode.")]
+    #[status(401)]
+    InvalidPasscode,
+    #[error("Protected block not found.")]
+    #[status(404)]
+    BlockNotFound,
+    #[error("Unlock is unavailable.")]
+    #[status(503)]
+    UnlockUnavailable,
     #[error("URL query parameter is required")]
     #[status(400)]
     MissingMapUrl,
@@ -748,6 +757,9 @@ impl AppError {
             Self::InvalidBlockId => "INVALID_BLOCK_ID",
             Self::ClickRateLimited | Self::MapRateLimited => "RATE_LIMIT_EXCEEDED",
             Self::MicrositeLocked => "MICROSITE_LOCKED",
+            Self::InvalidPasscode => "INVALID_PASSCODE",
+            Self::BlockNotFound => "NOT_FOUND",
+            Self::UnlockUnavailable => "UNAVAILABLE",
             Self::MissingMapUrl | Self::InvalidMapUrl => "INVALID_URL",
             Self::UnsupportedMapDomain => "UNSUPPORTED_DOMAIN",
             Self::MapUpstreamError => "UPSTREAM_ERROR",

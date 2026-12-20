@@ -89,6 +89,10 @@ export interface MicrositeTextBlock {
     type: 'text';
     title: string;
     body: string;
+    protected?: boolean;
+    protectedKeySet?: boolean;
+    passcode?: string;
+    locked?: boolean;
 }
 
 export interface MicrositeLinksBlock {

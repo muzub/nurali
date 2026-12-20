@@ -144,6 +144,39 @@ function TextFields({ block, index, errors, disabled, onChange }: BlockFieldsPro
                 required
                 disabled={disabled}
             />
+
+            <div className="flex flex-col gap-3">
+                <label className="flex cursor-pointer items-center gap-2 text-sm text-ink">
+                    <input
+                        type="checkbox"
+                        checked={block.protected === true}
+                        onChange={(event) => {
+                            const checked = event.target.checked;
+                            onChange({ ...block, protected: checked, passcode: checked ? (block.passcode ?? '') : '' });
+                        }}
+                        disabled={disabled}
+                        className="h-4 w-4 accent-primary"
+                    />
+                    Lindungi blok dengan passcode
+                </label>
+                <TextField
+                    id={`${idPrefix}-passcode`}
+                    label="Passcode"
+                    type="password"
+                    placeholder={block.protectedKeySet ? 'Kosongkan untuk mempertahankan' : 'Masukkan passcode blok'}
+                    hint={
+                        block.protectedKeySet
+                            ? 'Passcode tersimpan. Isi hanya jika ingin menggantinya.'
+                            : 'Wajib diisi saat mengaktifkan perlindungan blok.'
+                    }
+                    value={block.passcode ?? ''}
+                    onChange={(event) => onChange({ ...block, passcode: event.target.value })}
+                    error={errors[`${prefix}-passcode`]}
+                    maxLength={200}
+                    autoComplete="new-password"
+                    disabled={disabled || block.protected !== true}
+                />
+            </div>
         </div>
     );
 }

@@ -1524,6 +1524,11 @@ async fn api_publish_versions_slug_snapshots_deactivation_and_public_api(app: Ap
 
 #[laravel::test]
 async fn public_microsite_is_rate_limited_per_ip_and_slug(app: Application) {
+    app.travel_to(
+        "2026-06-01T00:00:00Z"
+            .parse::<laravel::time::Timestamp>()
+            .expect("timestamp"),
+    );
     for _ in 0..120 {
         app.get("/api/v1/public/microsites/rate-limited-microsite")
             .with_ip([203, 0, 113, 91])

@@ -107,6 +107,11 @@ pub struct UnlockedMicrosite {
     pub set_cookie: Option<String>,
 }
 
+pub struct UnlockedMicrositeBlock {
+    pub content: String,
+    pub set_cookie: Option<String>,
+}
+
 fn parse_json_column<T: DeserializeOwned>(text: &str, label: &str) -> Result<T, AppError> {
     serde_json::from_str(text).map_err(|error| AppError::Internal(format!("invalid {label}: {error}")))
 }
@@ -224,7 +229,8 @@ async fn load_detail_internal(workspace_id: Uuid, microsite_id: Uuid) -> Result<
     let draft = find_draft(microsite_id)
         .await?
         .ok_or_else(|| AppError::Internal("microsite draft missing".to_owned()))?;
-    let content = parse_json_column::<Value>(&draft.content, "microsite content")?;
+    let mut content = parse_json_column::<Value>(&draft.content, "microsite content")?;
+    sanitize_editor_content(&mut content);
     let published_row: Option<PublishedMicrositeRow> = db::query!(
         "SELECT version, title, description, slug, content_snapshot::text AS content_snapshot, published_at
          FROM microsite_published_versions
@@ -235,14 +241,19 @@ async fn load_detail_internal(workspace_id: Uuid, microsite_id: Uuid) -> Result<
     .select_one_as::<PublishedMicrositeRow>()
     .await?;
     let published = match published_row {
-        Some(row) => Some(PublishedMicrositeDto {
-            version: row.version,
-            title: row.title,
-            description: row.description,
-            slug: row.slug,
-            content: parse_json_column::<Value>(&row.content_snapshot, "microsite content snapshot")?,
-            published_at: row.published_at,
-        }),
+        Some(row) => {
+            let mut published_content =
+                parse_json_column::<Value>(&row.content_snapshot, "microsite content snapshot")?;
+            sanitize_editor_content(&mut published_content);
+            Some(PublishedMicrositeDto {
+                version: row.version,
+                title: row.title,
+                description: row.description,
+                slug: row.slug,
+                content: published_content,
+                published_at: row.published_at,
+            })
+        }
         None => None,
     };
     let published_slug = published.as_ref().map(|value| value.slug.clone());
@@ -924,18 +935,64 @@ fn normalize_hero_block(map: &Map<String, Value>, index: usize, id: &str) -> Res
 fn normalize_text_block(map: &Map<String, Value>, index: usize, id: &str) -> Result<Value, AppError> {
     reject_unknown(
         map,
-        &["id", "type", "title", "body"],
+        &[
+            "id",
+            "type",
+            "title",
+            "body",
+            "protected",
+            "protectedKeySet",
+            "protectedKeyHash",
+            "passcode",
+        ],
         "content.blocks",
         &format!("blocks[{index}]"),
     )?;
     let title = block_text(map, index, "title", 160, false, false)?;
     let body = block_text(map, index, "body", 5000, true, true)?;
-    Ok(json!({
+    let protected = match map.get("protected") {
+        None | Some(Value::Null) => false,
+        Some(Value::Bool(value)) => *value,
+        Some(_) => {
+            return Err(validation(
+                "content.blocks",
+                format!("blocks[{index}].protected must be a boolean"),
+            ));
+        }
+    };
+    let passcode = normalize_string(
+        map,
+        "passcode",
+        "content.blocks",
+        &format!("blocks[{index}].passcode"),
+        200,
+        false,
+        false,
+    )?;
+    let hash = normalize_string(
+        map,
+        "protectedKeyHash",
+        "content.blocks",
+        &format!("blocks[{index}].protectedKeyHash"),
+        200,
+        false,
+        false,
+    )?;
+    let mut block = json!({
         "id": id,
         "type": "text",
         "title": title,
         "body": body,
-    }))
+        "protected": protected,
+    });
+    if protected && !hash.is_empty() {
+        block["protectedKeySet"] = Value::Bool(true);
+        block["protectedKeyHash"] = Value::String(hash);
+    }
+    if !passcode.is_empty() {
+        block["passcode"] = Value::String(passcode);
+    }
+    Ok(block)
 }
 
 fn normalize_links_block(map: &Map<String, Value>, index: usize, id: &str) -> Result<Value, AppError> {
@@ -1212,7 +1269,8 @@ pub async fn create_microsite(
     let description = validate_description(input.description.as_deref().unwrap_or_default())?;
     let color = validate_color(input.color.as_deref().unwrap_or(DEFAULT_COLOR))?;
     let slug = build_draft_slug(&title, input.slug.as_deref(), microsite_id);
-    let content = normalize_content(input.content.as_ref().unwrap_or(&Value::Null), &title)?;
+    let mut content = normalize_content(input.content.as_ref().unwrap_or(&Value::Null), &title)?;
+    finalize_block_protection(&mut content, None).await?;
     let stored_project_id = if project_id == Uuid::nil() {
         None
     } else {
@@ -1299,10 +1357,14 @@ pub async fn update_draft(
     }
 
     let existing_content = parse_json_column::<Value>(&draft_row.content, "microsite content")?;
-    let content = match input.content {
+    let has_content = input.content.is_some();
+    let mut content = match input.content {
         Some(raw) => normalize_content(&raw, &title)?,
-        None => existing_content,
+        None => existing_content.clone(),
     };
+    if has_content {
+        finalize_block_protection(&mut content, Some(&existing_content)).await?;
+    }
 
     let mut protected = draft_row.protected;
     let mut password_hash = draft_row.password_hash.clone();
@@ -1524,16 +1586,7 @@ pub async fn record_microsite_click(
         return Err(AppError::MissingBlockId);
     }
     let record = load_public_microsite_record(slug).await?;
-    if record.protected
-        && !cookie_header.is_some_and(|header| {
-            grant_cookie_valid(
-                header,
-                record.dto.microsite_id,
-                record.dto.version,
-                &record.password_hash,
-            )
-        })
-    {
+    if !site_grant_valid(&record, cookie_header) {
         return Err(AppError::MicrositeLocked);
     }
     let dto = record.dto;
@@ -1581,6 +1634,101 @@ pub async fn record_microsite_click(
 
 fn microsite_password_input(password: &str) -> String {
     format!("nuralink-microsite-v1:{password}")
+}
+
+fn block_passcode_input(passcode: &str) -> String {
+    format!("nuralink-microsite-block-v1:{passcode}")
+}
+
+async fn finalize_block_protection(content: &mut Value, previous: Option<&Value>) -> Result<(), AppError> {
+    let Some(blocks) = content.get_mut("blocks").and_then(Value::as_array_mut) else {
+        return Ok(());
+    };
+    for (index, block) in blocks.iter_mut().enumerate() {
+        let Some(map) = block.as_object_mut() else {
+            continue;
+        };
+        if map.get("type").and_then(Value::as_str) != Some("text") {
+            map.remove("passcode");
+            continue;
+        }
+        let passcode = map.remove("passcode").and_then(|value| {
+            value
+                .as_str()
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .map(str::to_owned)
+        });
+        let protected = map.get("protected").and_then(Value::as_bool).unwrap_or(false);
+        if !protected {
+            map.insert("protected".to_owned(), Value::Bool(false));
+            map.remove("protectedKeySet");
+            map.remove("protectedKeyHash");
+            continue;
+        }
+        let id = map.get("id").and_then(Value::as_str).unwrap_or_default().to_owned();
+        let mut hash = map
+            .get("protectedKeyHash")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .trim()
+            .to_owned();
+        if let Some(passcode) = passcode {
+            hash = hash::make(&block_passcode_input(&passcode)).await?.into_string();
+        }
+        if hash.is_empty() {
+            hash = previous
+                .and_then(|value| value.get("blocks"))
+                .and_then(Value::as_array)
+                .and_then(|items| {
+                    items
+                        .iter()
+                        .find(|item| item.get("id").and_then(Value::as_str) == Some(id.as_str()))
+                })
+                .filter(|item| item.get("protected").and_then(Value::as_bool).unwrap_or(false))
+                .and_then(|item| item.get("protectedKeyHash").and_then(Value::as_str))
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .map(str::to_owned)
+                .unwrap_or_default();
+        }
+        if hash.is_empty() {
+            return Err(validation(
+                "content.blocks",
+                format!("blocks[{index}].passcode is required"),
+            ));
+        }
+        map.insert("protected".to_owned(), Value::Bool(true));
+        map.insert("protectedKeySet".to_owned(), Value::Bool(true));
+        map.insert("protectedKeyHash".to_owned(), Value::String(hash));
+    }
+    Ok(())
+}
+
+fn sanitize_editor_content(content: &mut Value) {
+    let Some(blocks) = content.get_mut("blocks").and_then(Value::as_array_mut) else {
+        return;
+    };
+    for block in blocks {
+        let Some(map) = block.as_object_mut() else {
+            continue;
+        };
+        if map.get("type").and_then(Value::as_str) != Some("text") {
+            continue;
+        }
+        map.remove("passcode");
+        let hash = map
+            .remove("protectedKeyHash")
+            .and_then(|value| value.as_str().map(str::to_owned))
+            .unwrap_or_default();
+        let protected = map.get("protected").and_then(Value::as_bool).unwrap_or(false) && !hash.is_empty();
+        map.insert("protected".to_owned(), Value::Bool(protected));
+        if protected {
+            map.insert("protectedKeySet".to_owned(), Value::Bool(true));
+        } else {
+            map.remove("protectedKeySet");
+        }
+    }
 }
 
 fn app_key_bytes() -> Vec<u8> {
@@ -1632,6 +1780,170 @@ fn microsite_grant_signature(asset_id: Uuid, version: i32, password_hash: &str, 
 
 pub fn microsite_grant_cookie_name(asset_id: Uuid) -> String {
     format!("tautan_micro_{}", asset_id.to_string().replace('-', ""))
+}
+
+pub fn microsite_block_cookie_name(asset_id: Uuid, block_id: &str) -> String {
+    let digest = Sha256::digest(format!("{asset_id}:{block_id}").as_bytes());
+    format!("tautan_mblk_{}", hex::encode(&digest[..8]))
+}
+
+fn block_grant_signature(asset_id: Uuid, version: i32, block_id: &str, hash: &str, expiry: i64) -> String {
+    let payload = format!("micro-block-unlock:v1:{asset_id}:{version}:{block_id}:{hash}:{expiry}");
+    hex::encode(hmac_sha256(&app_key_bytes(), payload.as_bytes()))
+}
+
+fn valid_block_grant(value: &str, asset_id: Uuid, version: i32, block_id: &str, hash: &str) -> bool {
+    let Some((expiry_raw, signature)) = value.split_once('.') else {
+        return false;
+    };
+    if signature.is_empty() || signature.contains('.') {
+        return false;
+    }
+    let Ok(expiry) = expiry_raw.parse::<i64>() else {
+        return false;
+    };
+    if expiry <= laravel::now().timestamp().as_second() {
+        return false;
+    }
+    let expected = block_grant_signature(asset_id, version, block_id, hash, expiry);
+    constant_time_eq(signature.as_bytes(), expected.as_bytes())
+}
+
+fn block_grant_cookie_valid(cookie_header: &str, asset_id: Uuid, version: i32, block_id: &str, hash: &str) -> bool {
+    let name = microsite_block_cookie_name(asset_id, block_id);
+    cookie_value(cookie_header, &name).is_some_and(|value| valid_block_grant(&value, asset_id, version, block_id, hash))
+}
+
+fn microsite_block_unlock_cookie_header(
+    slug: &str,
+    asset_id: Uuid,
+    version: i32,
+    block_id: &str,
+    hash: &str,
+    expiry: i64,
+) -> String {
+    let signature = block_grant_signature(asset_id, version, block_id, hash, expiry);
+    let secure = if laravel::config().app.url.trim().starts_with("https://") {
+        "; Secure"
+    } else {
+        ""
+    };
+    format!(
+        "{}={expiry}.{signature}; Path=/api/v1/public/microsites/{slug}; HttpOnly; SameSite=Strict; Max-Age=3600{secure}",
+        microsite_block_cookie_name(asset_id, block_id)
+    )
+}
+
+fn sanitize_public_content(dto: &mut PublicMicrositeDto, cookie_header: Option<&str>) {
+    let asset_id = dto.microsite_id;
+    let version = dto.version;
+    let Some(blocks) = dto.content.get_mut("blocks").and_then(Value::as_array_mut) else {
+        return;
+    };
+    for block in blocks {
+        let Some(map) = block.as_object_mut() else {
+            continue;
+        };
+        if map.get("type").and_then(Value::as_str) != Some("text") {
+            continue;
+        }
+        map.remove("passcode");
+        let hash = map
+            .remove("protectedKeyHash")
+            .and_then(|value| value.as_str().map(str::to_owned))
+            .unwrap_or_default();
+        let protected = map.get("protected").and_then(Value::as_bool).unwrap_or(false) && !hash.is_empty();
+        map.insert("protected".to_owned(), Value::Bool(protected));
+        if !protected {
+            map.remove("protectedKeySet");
+            map.insert("locked".to_owned(), Value::Bool(false));
+            continue;
+        }
+        map.insert("protectedKeySet".to_owned(), Value::Bool(true));
+        let block_id = map.get("id").and_then(Value::as_str).unwrap_or_default().to_owned();
+        let granted =
+            cookie_header.is_some_and(|header| block_grant_cookie_valid(header, asset_id, version, &block_id, &hash));
+        map.insert("locked".to_owned(), Value::Bool(!granted));
+        if !granted && map.get("type").and_then(Value::as_str) == Some("text") {
+            map.insert("title".to_owned(), Value::String(String::new()));
+            map.insert("body".to_owned(), Value::String(String::new()));
+        }
+    }
+}
+
+fn site_grant_valid(record: &PublicMicrositeRecord, cookie_header: Option<&str>) -> bool {
+    !record.protected
+        || cookie_header.is_some_and(|header| {
+            grant_cookie_valid(
+                header,
+                record.dto.microsite_id,
+                record.dto.version,
+                &record.password_hash,
+            )
+        })
+}
+
+pub async fn unlock_microsite_block(
+    slug: &str,
+    block_id_raw: &str,
+    passcode: Option<&str>,
+    cookie_header: Option<&str>,
+) -> Result<UnlockedMicrositeBlock, AppError> {
+    let record = load_public_microsite_record(slug).await?;
+    if !site_grant_valid(&record, cookie_header) {
+        return Err(AppError::MicrositeLocked);
+    }
+    let block_id = block_id_raw.trim();
+    let blocks = record
+        .dto
+        .content
+        .get("blocks")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    let block = blocks.iter().find(|block| {
+        block.get("id").and_then(Value::as_str).map(str::trim) == Some(block_id)
+            && block.get("active").and_then(Value::as_bool).unwrap_or(true)
+            && block.get("type").and_then(Value::as_str) == Some("text")
+            && block.get("protected").and_then(Value::as_bool).unwrap_or(false)
+            && block
+                .get("protectedKeyHash")
+                .and_then(Value::as_str)
+                .is_some_and(|value| !value.trim().is_empty())
+    });
+    let Some(block) = block else {
+        return Err(AppError::BlockNotFound);
+    };
+    let stored_hash = block
+        .get("protectedKeyHash")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .trim()
+        .to_owned();
+    let Some(passcode) = passcode.map(str::trim).filter(|value| !value.is_empty()) else {
+        return Err(AppError::InvalidPasscode);
+    };
+    if !hash::check(&block_passcode_input(passcode), &stored_hash).await {
+        return Err(AppError::InvalidPasscode);
+    }
+    let content = block
+        .get("body")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .or_else(|| block.get("title").and_then(Value::as_str).map(str::trim))
+        .unwrap_or_default()
+        .to_owned();
+    let asset_id = record.dto.microsite_id;
+    let version = record.dto.version;
+    let slug_owned = record.dto.slug.clone();
+    let expiry = laravel::now().timestamp().as_second() + 3600;
+    let set_cookie =
+        microsite_block_unlock_cookie_header(&slug_owned, asset_id, version, block_id, &stored_hash, expiry);
+    Ok(UnlockedMicrositeBlock {
+        content,
+        set_cookie: Some(set_cookie),
+    })
 }
 
 fn cookie_value(cookie_header: &str, name: &str) -> Option<String> {
@@ -1786,35 +2098,34 @@ pub async fn public_microsite_for_visitor(
     cookie_header: Option<&str>,
 ) -> Result<PublicMicrositeDto, AppError> {
     let record = load_public_microsite_record(slug).await?;
-    if record.protected
-        && !cookie_header.is_some_and(|header| {
-            grant_cookie_valid(
-                header,
-                record.dto.microsite_id,
-                record.dto.version,
-                &record.password_hash,
-            )
-        })
-    {
+    if !site_grant_valid(&record, cookie_header) {
         return Ok(locked_microsite_dto(&record.dto));
     }
-    let microsite_id = record.dto.microsite_id;
-    let version = record.dto.version;
+    let mut dto = record.dto;
+    sanitize_public_content(&mut dto, cookie_header);
+    let microsite_id = dto.microsite_id;
+    let version = dto.version;
     if let Err(error) = record_microsite_view(microsite_id, version).await {
         tracing::warn!(%error, "microsite view could not be counted");
     }
-    Ok(record.dto)
+    Ok(dto)
 }
 
 pub async fn public_microsite(slug: &str) -> Result<PublicMicrositeDto, AppError> {
     public_microsite_for_visitor(slug, None).await
 }
 
-pub async fn unlock_public_microsite(slug: &str, password: Option<&str>) -> Result<UnlockedMicrosite, AppError> {
+pub async fn unlock_public_microsite(
+    slug: &str,
+    password: Option<&str>,
+    cookie_header: Option<&str>,
+) -> Result<UnlockedMicrosite, AppError> {
     let record = load_public_microsite_record(slug).await?;
     if !record.protected {
+        let mut dto = record.dto;
+        sanitize_public_content(&mut dto, cookie_header);
         return Ok(UnlockedMicrosite {
-            microsite: record.dto,
+            microsite: dto,
             set_cookie: None,
         });
     }
@@ -1834,24 +2145,17 @@ pub async fn unlock_public_microsite(slug: &str, password: Option<&str>) -> Resu
     if let Err(error) = record_microsite_view(asset_id, version).await {
         tracing::warn!(%error, "microsite view could not be counted");
     }
+    let mut dto = record.dto;
+    sanitize_public_content(&mut dto, cookie_header);
     Ok(UnlockedMicrosite {
-        microsite: record.dto,
+        microsite: dto,
         set_cookie: Some(set_cookie),
     })
 }
 
 pub async fn public_microsite_views_for_visitor(slug: &str, cookie_header: Option<&str>) -> Result<i64, AppError> {
     let record = load_public_microsite_record(slug).await?;
-    if record.protected
-        && !cookie_header.is_some_and(|header| {
-            grant_cookie_valid(
-                header,
-                record.dto.microsite_id,
-                record.dto.version,
-                &record.password_hash,
-            )
-        })
-    {
+    if !site_grant_valid(&record, cookie_header) {
         return Err(AppError::MicrositeLocked);
     }
     let microsite_id = record.dto.microsite_id;

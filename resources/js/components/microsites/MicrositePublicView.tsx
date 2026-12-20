@@ -317,23 +317,141 @@ function HeroBlockView({ block, theme }: { block: MicrositeHeroBlock; theme: Vie
     );
 }
 
-function TextBlockView({ block, theme }: { block: MicrositeTextBlock; theme: ViewTheme }) {
-    const { tokens } = theme;
+function TextBlockView({ block, theme, slug }: { block: MicrositeTextBlock; theme: ViewTheme; slug: string }) {
+    const { tokens, accent, accentInk } = theme;
+    const [passcode, setPasscode] = useState('');
+    const [unlockError, setUnlockError] = useState('');
+    const [unlocking, setUnlocking] = useState(false);
+    const [unlockedContent, setUnlockedContent] = useState<string | null>(null);
     const title = block.title.trim();
     const body = block.body.trim();
+    const locked = block.protected === true && block.locked === true && unlockedContent === null;
 
-    if (title === '' && body === '') {
+    async function handleUnlock(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        if (unlocking) {
+            return;
+        }
+        if (passcode.trim() === '') {
+            setUnlockError('Masukkan passcode terlebih dahulu.');
+            return;
+        }
+        setUnlocking(true);
+        setUnlockError('');
+        try {
+            const response = await fetch(
+                `/api/v1/public/microsites/${encodeURIComponent(slug)}/blocks/${encodeURIComponent(block.id)}/unlock`,
+                {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                    credentials: 'same-origin',
+                    cache: 'no-store',
+                    body: JSON.stringify({ passcode }),
+                },
+            );
+            const payload = (await response.json().catch(() => null)) as { content?: unknown } | null;
+            if (!response.ok || !payload || typeof payload.content !== 'string') {
+                const err = parseApiError(payload);
+                setUnlockError(
+                    err.code === 'INVALID_PASSCODE'
+                        ? 'Passcode salah. Silakan coba lagi.'
+                        : err.message.trim() || 'Gagal membuka blok. Coba lagi beberapa saat lagi.',
+                );
+                return;
+            }
+            setUnlockedContent(payload.content);
+            setPasscode('');
+            setUnlockError('');
+        } catch {
+            setUnlockError('Tidak dapat terhubung ke server. Periksa koneksi lalu coba lagi.');
+        } finally {
+            setUnlocking(false);
+        }
+    }
+
+    if (locked) {
+        return (
+            <section className={`${tokens.card} p-6 sm:p-8`} aria-label="Blok terkunci">
+                <div className="flex items-start gap-3">
+                    <span
+                        aria-hidden="true"
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--r-md)]"
+                        style={{ backgroundColor: `${accent}1f`, color: accentInk }}
+                    >
+                        <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.8"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            className="h-5 w-5"
+                        >
+                            <rect x="5" y="10.5" width="14" height="9.5" rx="2.5" />
+                            <path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5M12 14.5v2" />
+                        </svg>
+                    </span>
+                    <div className="min-w-0">
+                        <h2 className={`font-display text-[18px] leading-snug font-semibold ${tokens.heading}`}>
+                            Konten terkunci
+                        </h2>
+                        <p className={`mt-1 text-sm leading-relaxed ${tokens.muted}`}>
+                            Masukkan passcode untuk membuka blok ini.
+                        </p>
+                    </div>
+                </div>
+                <form onSubmit={handleUnlock} noValidate className="mt-4 flex flex-col gap-3">
+                    <div className="flex flex-col gap-1.5">
+                        <label htmlFor={`block-passcode-${block.id}`} className="field-label">
+                            Passcode
+                        </label>
+                        <div className="flex flex-col gap-2 sm:flex-row">
+                            <input
+                                id={`block-passcode-${block.id}`}
+                                type="password"
+                                value={passcode}
+                                onChange={(event) => {
+                                    setPasscode(event.target.value);
+                                    if (unlockError) {
+                                        setUnlockError('');
+                                    }
+                                }}
+                                disabled={unlocking}
+                                autoComplete="off"
+                                placeholder="Masukkan passcode blok"
+                                aria-invalid={unlockError ? true : undefined}
+                                className="input-field h-11 flex-1"
+                            />
+                            <Button type="submit" disabled={unlocking}>
+                                {unlocking ? 'Membuka…' : 'Buka blok'}
+                            </Button>
+                        </div>
+                        {unlockError ? (
+                            <p role="alert" className="text-xs leading-snug text-[var(--danger-ink)]">
+                                {unlockError}
+                            </p>
+                        ) : null}
+                    </div>
+                </form>
+            </section>
+        );
+    }
+
+    const visibleTitle = unlockedContent === null ? title : '';
+    const visibleBody = unlockedContent ?? body;
+
+    if (visibleTitle === '' && visibleBody === '') {
         return null;
     }
 
     return (
         <section className={`${tokens.card} p-6 sm:p-8`}>
-            <BlockHeading title={title} tokens={tokens} />
-            {body !== '' ? (
+            <BlockHeading title={visibleTitle} tokens={tokens} />
+            {visibleBody !== '' ? (
                 <p
-                    className={`text-[15px] leading-[1.7] break-words whitespace-pre-line sm:text-[16px] ${title !== '' ? 'mt-3' : ''} ${tokens.body}`}
+                    className={`text-[15px] leading-[1.7] break-words whitespace-pre-line sm:text-[16px] ${visibleTitle !== '' ? 'mt-3' : ''} ${tokens.body}`}
                 >
-                    {body}
+                    {visibleBody}
                 </p>
             ) : null}
         </section>
@@ -672,12 +790,12 @@ function FaqBlockView({ block, theme }: { block: MicrositeFaqBlock; theme: ViewT
     );
 }
 
-function BlockRenderer({ block, theme }: { block: MicrositeBlock; theme: ViewTheme }) {
+function BlockRenderer({ block, theme, slug }: { block: MicrositeBlock; theme: ViewTheme; slug: string }) {
     switch (block.type) {
         case 'hero':
             return <HeroBlockView block={block} theme={theme} />;
         case 'text':
-            return <TextBlockView block={block} theme={theme} />;
+            return <TextBlockView block={block} theme={theme} slug={slug} />;
         case 'links':
             return <LinksBlockView block={block} theme={theme} />;
         case 'contact':
@@ -1161,7 +1279,7 @@ export default function MicrositePublicView({ microsite: initialMicrosite }: { m
 
                 {content.blocks.map((block, index) => (
                     <div key={`${block.id}-${index}`} data-block-id={block.id}>
-                        <BlockRenderer block={block} theme={theme} />
+                        <BlockRenderer block={block} theme={theme} slug={slug} />
                     </div>
                 ))}
 

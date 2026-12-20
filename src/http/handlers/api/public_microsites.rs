@@ -28,15 +28,56 @@ pub async fn show(Params(slug): Params<String>, request: Request) -> laravel::Re
     Ok(Json(dto).with_header("cache-control", "no-store"))
 }
 
-pub async fn unlock(ClientIp(ip): ClientIp, Params(slug): Params<String>, body: Bytes) -> laravel::Result<Response> {
+pub async fn unlock(
+    ClientIp(ip): ClientIp,
+    Params(slug): Params<String>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> laravel::Result<Response> {
     let slug = slug.trim().to_owned();
     if slug.is_empty() {
         return Err(AppError::InvalidSlug.into());
     }
     enforce_rate_limit(&format!("microsite-unlock:{slug}:{ip}"), 30).await?;
     let request: UnlockMicrositeRequest = decode_json(body.as_ref())?;
-    let unlocked = microsite_service::unlock_public_microsite(&slug, request.password.as_deref()).await?;
+    let cookies = cookie_header(&headers);
+    let unlocked =
+        microsite_service::unlock_public_microsite(&slug, request.password.as_deref(), cookies.as_deref()).await?;
     let mut response = Json(unlocked.microsite).with_header("cache-control", "no-store");
+    if let Some(cookie) = unlocked.set_cookie {
+        response = response.with_header("set-cookie", cookie);
+    }
+    Ok(response)
+}
+
+#[derive(Debug, Default, serde::Deserialize)]
+struct UnlockBlockRequest {
+    #[serde(default)]
+    passcode: Option<String>,
+}
+
+pub async fn unlock_block(
+    ClientIp(ip): ClientIp,
+    Params((slug, block_id)): Params<(String, String)>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> laravel::Result<Response> {
+    let slug = slug.trim().to_owned();
+    if slug.is_empty() {
+        return Err(AppError::InvalidSlug.into());
+    }
+    match rate_limit::attempt(&format!("microsite-block-unlock:{slug}:{ip}"), Limit::per_minute(10)).await {
+        Ok(Ok(_)) => {}
+        Ok(Err(_)) => return Err(AppError::RateLimited.into()),
+        Err(_) => return Err(AppError::UnlockUnavailable.into()),
+    }
+    let request: UnlockBlockRequest = decode_json(body.as_ref())?;
+    let cookies = cookie_header(&headers);
+    let unlocked =
+        microsite_service::unlock_microsite_block(&slug, &block_id, request.passcode.as_deref(), cookies.as_deref())
+            .await?;
+    let mut response =
+        Json(serde_json::json!({ "content": unlocked.content })).with_header("cache-control", "no-store");
     if let Some(cookie) = unlocked.set_cookie {
         response = response.with_header("set-cookie", cookie);
     }

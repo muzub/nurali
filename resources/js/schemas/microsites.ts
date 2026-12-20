@@ -472,7 +472,16 @@ export function normalizeMicrositeBlock(
     }
 
     if (type === 'text') {
-        return { id, type: 'text', title: asText(map.title), body: asText(map.body) };
+        return {
+            id,
+            type: 'text',
+            title: asText(map.title),
+            body: asText(map.body),
+            protected: map.protected === true,
+            protectedKeySet: map.protectedKeySet === true,
+            passcode: asText(map.passcode),
+            locked: map.locked === true,
+        };
     }
 
     if (type === 'links') {
@@ -862,7 +871,15 @@ function trimBlock(block: MicrositeBlock): MicrositeBlock {
     }
 
     if (block.type === 'text') {
-        return { id, type: 'text', title: block.title.trim(), body: block.body.trim() };
+        const passcode = (block.passcode ?? '').trim();
+        return {
+            id,
+            type: 'text',
+            title: block.title.trim(),
+            body: block.body.trim(),
+            protected: block.protected === true,
+            ...(passcode !== '' ? { passcode } : {}),
+        };
     }
 
     if (block.type === 'links') {

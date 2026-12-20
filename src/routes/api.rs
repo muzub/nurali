@@ -343,6 +343,10 @@ pub fn routes(route: &mut Router) {
 
     route.get("/public/microsites/{slug}", public_microsites::show);
     route.post("/public/microsites/{slug}/unlock", public_microsites::unlock);
+    route.post(
+        "/public/microsites/{slug}/blocks/{block_id}/unlock",
+        public_microsites::unlock_block,
+    );
     route.get(
         "/public/microsites/{slug}/visitor-count",
         public_microsites::visitor_count,
