@@ -12,6 +12,7 @@ import {
 } from '../../lib/micrositeTheme';
 import { useThemeRevision } from '../../lib/theme';
 import { isBasicEmail, isHttpUrl } from '../../schemas/microsites';
+import { MicroIcon, resolveSocialIcon } from './micro-icons';
 import type {
     MicrositeBlock,
     MicrositeContactBlock,
@@ -1007,7 +1008,7 @@ export default function MicrositePublicView({ microsite }: { microsite: PublicMi
                                         className={`inline-flex max-w-full items-center gap-1.5 rounded-[var(--r-sm)] px-3 py-1.5 text-xs leading-snug font-medium transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 ${tokens.chip}`}
                                     >
                                         <span aria-hidden="true" className="shrink-0" style={{ color: accentInk }}>
-                                            {icons.globe}
+                                            <MicroIcon name={resolveSocialIcon(item)} />
                                         </span>
                                         <span className="min-w-0 break-words">
                                             {item.label.trim() || item.platform}

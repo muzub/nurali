@@ -2,6 +2,7 @@ import { MAX_MICROSITE_SOCIAL_ITEMS, MICROSITE_LIMITS, type MicrositeEditorError
 import type { MicrositeProfile, MicrositeSocialItem } from '../../types';
 import Button from '../ui/Button';
 import { TextareaField, TextField } from '../ui/Field';
+import { MICRO_ICON_GROUPS, MicroIcon, isMicroIconName, resolveSocialIcon } from './micro-icons';
 import { MicrositeSection } from './shared';
 
 interface MicrositeProfileSectionProps {
@@ -222,6 +223,41 @@ export default function MicrositeProfileSection({ profile, errors, disabled, onC
                                                 maxLength={80}
                                                 disabled={disabled}
                                             />
+                                        </div>
+                                        <div className="flex flex-col gap-1.5">
+                                            <label htmlFor={`social-icon-${item.id}`} className="field-label">
+                                                Ikon
+                                            </label>
+                                            <div className="flex items-center gap-2">
+                                                <span
+                                                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--r-md)] bg-[var(--surface-2)] text-ink"
+                                                    aria-hidden="true"
+                                                >
+                                                    <MicroIcon name={resolveSocialIcon(item)} />
+                                                </span>
+                                                <select
+                                                    id={`social-icon-${item.id}`}
+                                                    value={
+                                                        isMicroIconName(item.icon) ? item.icon.trim().toLowerCase() : ''
+                                                    }
+                                                    onChange={(event) => update({ icon: event.target.value })}
+                                                    disabled={disabled}
+                                                    className="select-field h-10"
+                                                >
+                                                    <option value="">
+                                                        Otomatis ({resolveSocialIcon({ ...item, icon: '' })})
+                                                    </option>
+                                                    {MICRO_ICON_GROUPS.map((group) => (
+                                                        <optgroup key={group.label} label={group.label}>
+                                                            {group.icons.map((name) => (
+                                                                <option key={name} value={name}>
+                                                                    {name}
+                                                                </option>
+                                                            ))}
+                                                        </optgroup>
+                                                    ))}
+                                                </select>
+                                            </div>
                                         </div>
                                         <TextField
                                             id={`social-url-${item.id}`}
