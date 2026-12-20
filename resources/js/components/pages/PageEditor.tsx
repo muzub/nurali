@@ -29,6 +29,7 @@ import Badge from '../ui/Badge';
 import Button, { buttonClasses } from '../ui/Button';
 import { TextareaField, TextField } from '../ui/Field';
 import DeletePageDialog from './DeletePageDialog';
+import HtmlSandboxUploader from './HtmlSandboxUploader';
 import PageFieldsBuilder from './PageFieldsBuilder';
 import PageReadinessPanel from './PageReadinessPanel';
 import PageSettingsPanel from './PageSettingsPanel';
@@ -70,7 +71,9 @@ export default function PageEditor({
             return;
         }
         syncedDraftRevision.current = draft.revision;
-        form.setData(pageEditorValuesFromDetail(detail));
+        const nextValues = pageEditorValuesFromDetail(detail);
+        form.setDefaults(nextValues);
+        form.setData(nextValues);
         form.clearErrors();
         setClientErrors({});
         setPublishErrors({});
@@ -107,6 +110,7 @@ export default function PageEditor({
     const canPublish = abilities.publish;
     const busy = form.processing || busyAction !== null;
     const passwordSet = draft.settings.password_set;
+    const htmlCollectActive = Boolean(draft.settings.html_collect && draft.settings.html_source);
     const checkinPinSet = Boolean(draft.settings.checkin_pin_set);
     const sharedReportPasswordSet = Boolean(draft.settings.shared_report?.password_set);
     const sharedReportSlug = form.data.slug.trim() || asset.slug.trim();
@@ -497,6 +501,14 @@ export default function PageEditor({
                     templates={pageTemplates}
                 />
 
+                <HtmlSandboxUploader
+                    assetId={asset.id}
+                    draftRevision={draft.revision}
+                    settings={draft.settings}
+                    disabled={!editable || busy}
+                    dirty={form.isDirty}
+                />
+
                 <PageFieldsBuilder
                     fields={form.data.fields}
                     errors={errors}
@@ -521,6 +533,7 @@ export default function PageEditor({
                     checkinPinSet={checkinPinSet}
                     sharedReportPasswordSet={sharedReportPasswordSet}
                     sharedReportUrl={sharedReportUrl}
+                    collectResponsesLocked={htmlCollectActive}
                     onChange={(patch) =>
                         form.setData((previous) => ({
                             ...previous,

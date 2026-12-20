@@ -7,10 +7,10 @@ use crate::auth::ApiTokens;
 use crate::http::handlers::api::{
     analytics, api_tokens, assets, audit, auth_bootstrap, auth_security, backups, checkin, clarifications, discussion,
     document_issuance, documents, google_auth, governance, html_sandbox, invitations, job_center, library, master_data,
-    member_grants, message_templates, microsite_media, microsites, notifications, officers, operations, page_templates,
-    pages, projects, public_links, public_lookup, public_map, public_microsites, public_pages, public_reports,
-    readiness, recycle_bin, report_grants, reports, response_dashboard, response_presentation, roles, sample_data,
-    submission_actions, submission_files, submissions, tickets, workspace_settings, workspace_users,
+    member_grants, message_templates, microsite_media, microsites, notifications, officers, operations, page_html,
+    page_templates, pages, projects, public_links, public_lookup, public_map, public_microsites, public_pages,
+    public_reports, readiness, recycle_bin, report_grants, reports, response_dashboard, response_presentation, roles,
+    sample_data, submission_actions, submission_files, submissions, tickets, workspace_settings, workspace_users,
 };
 use crate::services::clarifications as clarification_service;
 use crate::services::discussion as discussion_service;
@@ -141,6 +141,11 @@ pub fn routes(route: &mut Router) {
 
         route.get("/page-templates", page_templates::index);
         route.post("/pages/{page}/template", page_templates::apply);
+        route
+            .post("/pages/{page}/html", page_html::store)
+            .middleware(LimitBody::megabytes(2));
+        route.post("/pages/{page}/html/activate", page_html::activate);
+        route.delete("/pages/{page}/html", page_html::destroy);
         route.get("/pages", pages::index);
         route.post("/pages", pages::store);
         route.get("/pages/{page}", pages::show);
@@ -325,6 +330,7 @@ pub fn routes(route: &mut Router) {
     route.get("/public/files/signed/{token}", submission_files::signed_download);
 
     route.get("/public/pages/{slug}", public_pages::show);
+    route.get("/public/pages/{slug}/html", public_pages::html);
     route.post("/public/pages/{slug}/unlock", public_pages::unlock);
     route.post("/public/pages/{slug}/submit", public_pages::submit);
     route

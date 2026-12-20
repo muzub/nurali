@@ -1,5 +1,6 @@
 import type {
     Choice,
+    HtmlFieldInfo,
     PageDetail,
     PageField,
     PageOfficer,
@@ -299,6 +300,7 @@ export type PageSettingsFormValues = {
     escalation_timeout_hours: number;
     shared_report: SharedReportSettingsFormValues;
     review_criteria: ReviewCriterionFormValues[];
+    html_fields?: HtmlFieldInfo[];
 };
 
 export type PageEditorFormValues = {
@@ -510,6 +512,15 @@ export function pageEditorValuesFromDetail(detail: PageDetail): PageEditorFormVa
                     : 0,
             shared_report: sharedReportValuesFromSettings(settings.shared_report),
             review_criteria: reviewCriteriaValuesFromSettings(settings.review_criteria),
+            html_fields: Array.isArray(settings.html_fields)
+                ? settings.html_fields.map((field) => ({
+                      id: field.id,
+                      name: field.name,
+                      type: field.type,
+                      required: Boolean(field.required),
+                      sensitive: Boolean(field.sensitive),
+                  }))
+                : [],
         },
     };
 }
@@ -888,7 +899,12 @@ export function buildDraftPayload(values: PageEditorFormValues, expectedRevision
     const checkinPin = (settings.checkin_pin ?? '').trim();
     const sharedReport = settings.shared_report;
     const sharedReportPassword = (sharedReport?.password ?? '').trim();
-    const selectableVisibleFields = new Set(sharedReportVisibleFieldIds(values.fields));
+    const selectableVisibleFields = new Set([
+        ...sharedReportVisibleFieldIds(values.fields),
+        ...(settings.html_fields ?? [])
+            .filter((field) => !field.sensitive && field.id.trim() !== '')
+            .map((field) => field.id.trim()),
+    ]);
     const sharedVisibleFields = Array.from(
         new Set(
             (sharedReport?.visible_fields ?? [])

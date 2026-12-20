@@ -2056,6 +2056,10 @@ fn sample_page_settings(
         sla_hours: 24,
         escalate_to_email: None,
         escalation_timeout_hours: 0,
+        html_collect: false,
+        html_file_name: None,
+        html_source: None,
+        html_fields: Vec::new(),
     }
 }
 

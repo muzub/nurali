@@ -1,4 +1,4 @@
-import type { Choice, PageField, PublicPage, PublicPageSettings } from '../types/pages';
+import type { Choice, HtmlFieldInfo, PageField, PublicPage, PublicPageHtml, PublicPageSettings } from '../types/pages';
 
 export type PublicAnswerValue = string | string[] | boolean;
 export type PublicAnswers = Record<string, PublicAnswerValue>;
@@ -204,6 +204,46 @@ export function visitorSignInErrorMessage(code: string | null | undefined): stri
     return VISITOR_SIGN_IN_ERROR_MESSAGES[normalized] ?? VISITOR_SIGN_IN_ERROR_FALLBACK;
 }
 
+function parseHtmlField(value: unknown): HtmlFieldInfo | null {
+    if (!isRecord(value)) {
+        return null;
+    }
+    const id = asString(value.id);
+    const name = asString(value.name);
+
+    if (id === '' || name === '') {
+        return null;
+    }
+
+    return {
+        id,
+        name,
+        type: asString(value.type, 'text'),
+        required: asBoolean(value.required, false),
+        sensitive: asBoolean(value.sensitive, false),
+    };
+}
+
+function parsePublicHtml(value: unknown): PublicPageHtml | null {
+    if (!isRecord(value)) {
+        return null;
+    }
+    const source = asString(value.source);
+    if (source.trim() === '') {
+        return null;
+    }
+    const fields = Array.isArray(value.fields)
+        ? value.fields.map(parseHtmlField).filter((field): field is HtmlFieldInfo => field !== null)
+        : [];
+
+    return {
+        file_name: asString(value.file_name, 'index.html') || 'index.html',
+        source,
+        fields,
+        collect: asBoolean(value.collect, false),
+    };
+}
+
 export function parsePublicPage(value: unknown): PublicPage | null {
     if (!isRecord(value)) {
         return null;
@@ -236,6 +276,7 @@ export function parsePublicPage(value: unknown): PublicPage | null {
         color: asString(value.color, '#10b981'),
         locked: asBoolean(value.locked, false),
         fields,
+        html: parsePublicHtml(value.html),
         settings: parsePublicSettings(value.settings),
         require_ui_sign_in: asBoolean(value.require_ui_sign_in, false),
         visitor_signed_in: asBoolean(value.visitor_signed_in, false),

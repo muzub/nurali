@@ -117,10 +117,11 @@ async fn load_published_report(slug: &str) -> Result<Option<PublishedReportConte
     let Some(row) = row else {
         return Ok(None);
     };
-    let fields = serde_json::from_str::<Vec<FieldDto>>(&row.fields_snapshot)
+    let mut fields = serde_json::from_str::<Vec<FieldDto>>(&row.fields_snapshot)
         .map_err(|error| AppError::Internal(format!("invalid report fields snapshot: {error}")))?;
     let settings = serde_json::from_str::<StoredPageSettings>(&row.settings_snapshot)
         .map_err(|error| AppError::Internal(format!("invalid report settings snapshot: {error}")))?;
+    append_html_report_fields(&mut fields, &settings);
     Ok(Some(PublishedReportContext {
         asset_id: row.asset_id,
         workspace_id: row.workspace_id,
@@ -243,6 +244,22 @@ fn submission_status_allowed(status: &str, approval_enabled: bool) -> bool {
     }
 }
 
+fn append_html_report_fields(fields: &mut Vec<FieldDto>, settings: &StoredPageSettings) {
+    if settings
+        .html_source
+        .as_deref()
+        .is_none_or(|source| source.trim().is_empty())
+    {
+        return;
+    }
+    let existing: HashSet<String> = fields.iter().map(|field| field.id.clone()).collect();
+    for field in pages::html_fields_as_page_fields(&settings.html_fields) {
+        if !existing.contains(&field.id) {
+            fields.push(field);
+        }
+    }
+}
+
 async fn load_historical_redacted_ids(
     asset_id: Uuid,
     version: i32,
@@ -251,18 +268,26 @@ async fn load_historical_redacted_ids(
     if let Some(cached) = cache.get(&version) {
         return Ok(cached.clone());
     }
-    let snapshot: Option<String> = db::query!(
-        "SELECT fields_snapshot::text AS fields_snapshot
+    #[derive(db::FromRow)]
+    struct SnapshotRow {
+        fields_snapshot: String,
+        settings_snapshot: String,
+    }
+    let snapshot: Option<SnapshotRow> = db::query!(
+        "SELECT fields_snapshot::text AS fields_snapshot, settings_snapshot::text AS settings_snapshot
          FROM asset_published_versions
          WHERE asset_id = {asset_id} AND version = {version}
          LIMIT 1"
     )
-    .scalar::<String>()
+    .select_one_as::<SnapshotRow>()
     .await?;
     let ids = match snapshot {
-        Some(text) => {
-            let fields = serde_json::from_str::<Vec<FieldDto>>(&text)
+        Some(row) => {
+            let mut fields = serde_json::from_str::<Vec<FieldDto>>(&row.fields_snapshot)
                 .map_err(|error| AppError::Internal(format!("invalid report version fields snapshot: {error}")))?;
+            if let Ok(settings) = serde_json::from_str::<StoredPageSettings>(&row.settings_snapshot) {
+                append_html_report_fields(&mut fields, &settings);
+            }
             sensitive_or_pin_ids(&fields)
         }
         None => HashSet::new(),

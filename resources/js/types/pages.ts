@@ -128,6 +128,21 @@ export interface ReviewState {
     identity_source: string;
 }
 
+export interface HtmlFieldInfo {
+    id: string;
+    name: string;
+    type: string;
+    required: boolean;
+    sensitive: boolean;
+}
+
+export interface PublicPageHtml {
+    file_name: string;
+    source: string;
+    fields: HtmlFieldInfo[];
+    collect: boolean;
+}
+
 export interface PageSettings {
     locale: string;
     collect_responses: boolean;
@@ -158,6 +173,10 @@ export interface PageSettings {
     escalation_timeout_hours?: number;
     shared_report: SharedReportSettings;
     review_criteria?: ReviewCriterion[];
+    html_collect?: boolean;
+    html_file_name?: string | null;
+    html_source?: string | null;
+    html_fields?: HtmlFieldInfo[];
 }
 
 export interface PageDraft {
@@ -557,6 +576,7 @@ export interface PublicPage {
     color: string;
     locked: boolean;
     fields?: PageField[] | null;
+    html?: PublicPageHtml | null;
     settings: PublicPageSettings;
     require_ui_sign_in?: boolean;
     visitor_signed_in?: boolean;

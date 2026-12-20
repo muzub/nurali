@@ -1148,6 +1148,16 @@ pub fn web_validation(error: AppError) -> laravel::Error {
             .with("general", "Confirmation phrase does not match.")
             .into(),
         AppError::RevisionConflict => InvalidInput::new().with("general", "revision conflict").into(),
+        AppError::HtmlTooLarge => InvalidInput::new()
+            .with("file_name", "Berkas HTML maksimal 500 KB.")
+            .into(),
+        AppError::TooManyHtmlFields => InvalidInput::new()
+            .with("html", "HTML maksimal memiliki 100 field unik.")
+            .into(),
+        AppError::PrototypePollution => InvalidInput::new()
+            .with("html", "Nama field HTML tidak diizinkan.")
+            .into(),
+        AppError::HtmlValidationFailed => InvalidInput::new().with("html", "HTML tidak boleh kosong.").into(),
         AppError::MicrositeNotFound => InvalidInput::new()
             .with("general", "Published microsite not found.")
             .into(),

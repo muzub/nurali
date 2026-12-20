@@ -189,6 +189,14 @@ pub struct PageSettingsDto {
     pub escalate_to_email: Option<String>,
     #[serde(default)]
     pub escalation_timeout_hours: i64,
+    #[serde(default)]
+    pub html_collect: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub html_file_name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub html_source: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub html_fields: Vec<crate::dto::html_sandbox::HtmlFieldInfoDto>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize, PartialEq, Eq)]
@@ -357,6 +365,14 @@ pub struct PublicPageSettingsDto {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct PublicPageHtmlDto {
+    pub file_name: String,
+    pub source: String,
+    pub fields: Vec<crate::dto::html_sandbox::HtmlFieldInfoDto>,
+    pub collect: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct PublicPageDto {
     pub asset_id: Uuid,
     #[serde(rename = "type")]
@@ -369,6 +385,8 @@ pub struct PublicPageDto {
     pub locked: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fields: Option<Vec<FieldDto>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub html: Option<PublicPageHtmlDto>,
     pub settings: PublicPageSettingsDto,
     #[serde(default)]
     pub require_ui_sign_in: bool,

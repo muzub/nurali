@@ -96,10 +96,19 @@ pub fn routes(route: &mut Router) {
         route
             .post("/pages/lookup-dataset", pages::create_lookup_dataset)
             .middleware(LimitBody::megabytes(8));
+        route
+            .post("/pages/html/validate", pages::validate_html)
+            .middleware(LimitBody::megabytes(2));
         route.get("/pages/{page}", pages::show);
         route.delete("/pages/{page}", recycle_bin::delete_page);
         route.put("/pages/{page}/draft", pages::update_draft);
         route.post("/pages/{page}/template", pages::apply_template);
+        route.get("/pages/{page}/html/preview", pages::html_preview);
+        route
+            .post("/pages/{page}/html", pages::store_html)
+            .middleware(LimitBody::megabytes(2));
+        route.post("/pages/{page}/html/activate", pages::activate_html);
+        route.delete("/pages/{page}/html", pages::delete_html);
         route.post("/pages/{page}/publish", pages::publish);
         route.post("/pages/{page}/deactivate", pages::deactivate);
         route.post("/pages/{page}/readiness", pages::readiness);

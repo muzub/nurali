@@ -26,6 +26,7 @@ interface PageSettingsPanelProps {
     checkinPinSet: boolean;
     sharedReportPasswordSet: boolean;
     sharedReportUrl?: string | null;
+    collectResponsesLocked?: boolean;
     onChange: (patch: Partial<PageSettingsFormValues>) => void;
 }
 
@@ -38,6 +39,7 @@ export default function PageSettingsPanel({
     checkinPinSet,
     sharedReportPasswordSet,
     sharedReportUrl = null,
+    collectResponsesLocked = false,
     onChange,
 }: PageSettingsPanelProps) {
     const checkinPinId = 'page-setting-checkin-pin';
@@ -48,7 +50,21 @@ export default function PageSettingsPanel({
     const missingUniqueField = settings.unique_field_id !== '' && !candidateIds.includes(settings.unique_field_id);
     const uniqueDisabled = disabled || !settings.unique_key || uniqueCandidates.length === 0;
     const sharedReport = settings.shared_report;
-    const selectableSharedFields = fields.filter(isSharedReportSelectableField);
+    const htmlSharedFields: PageField[] = (settings.html_fields ?? [])
+        .filter((field) => field.id.trim() !== '' && !field.sensitive)
+        .map((field) => ({
+            id: field.id.trim(),
+            type: 'html',
+            label: `${field.name} (HTML)`,
+            required: field.required,
+            description: '',
+            placeholder: '',
+            options: [],
+            sensitive: false,
+            default_value: '',
+        }));
+    const htmlSharedFieldIds = new Set(htmlSharedFields.map((field) => field.id));
+    const selectableSharedFields = [...fields.filter(isSharedReportSelectableField), ...htmlSharedFields];
     const reviewCriteria = settings.review_criteria ?? [];
     const reviewFieldCandidates = fields.filter((field) => field.id.trim() !== '' && !isContentFieldType(field.type));
 
@@ -131,10 +147,14 @@ export default function PageSettingsPanel({
                     <ToggleField
                         id="page-setting-collect-responses"
                         label="Kumpulkan respons"
-                        description="Terima jawaban peserta untuk halaman ini."
-                        checked={settings.collect_responses}
+                        description={
+                            collectResponsesLocked
+                                ? 'Selalu aktif selama pengumpulan HTML sandbox aktif.'
+                                : 'Terima jawaban peserta untuk halaman ini.'
+                        }
+                        checked={collectResponsesLocked ? true : settings.collect_responses}
                         onChange={(checked) => onChange({ collect_responses: checked })}
-                        disabled={disabled}
+                        disabled={disabled || collectResponsesLocked}
                     />
                     <ToggleField
                         id="page-setting-receipt"
@@ -780,8 +800,10 @@ export default function PageSettingsPanel({
                                                     {field.label.trim() || fieldId}
                                                 </span>
                                                 <span className="mt-0.5 block text-[11px] text-muted">
-                                                    {fieldTypeLabel(field.type)} ·{' '}
-                                                    <code className="font-mono">{fieldId}</code>
+                                                    {htmlSharedFieldIds.has(fieldId)
+                                                        ? 'HTML sandbox'
+                                                        : fieldTypeLabel(field.type)}{' '}
+                                                    · <code className="font-mono">{fieldId}</code>
                                                 </span>
                                             </span>
                                         </label>

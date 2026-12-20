@@ -1,11 +1,231 @@
 use std::collections::HashSet;
 
+use serde::Serialize;
+use serde_json::{Value, json};
+
+use crate::auth::{AuthUser, PERM_CREATE, PERM_EDIT};
 use crate::dto::html_sandbox::{HtmlFieldInfoDto, HtmlValidationResultDto, ValidateHtmlInput};
+use crate::services::workspace_settings;
 use crate::support::AppError;
 
 const MAX_HTML_BYTES: usize = 512_000;
 const MAX_FORM_FIELDS: usize = 100;
 const REQUIRED_CSP: &str = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-src 'none'; object-src 'none'";
+pub const SANDBOX_HTML_CSP: &str = "sandbox allow-scripts allow-forms; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-src 'none'; object-src 'none'; frame-ancestors 'self'";
+pub const MAX_UPLOAD_HTML_BYTES: usize = 500_000;
+
+const BRIDGE_SCRIPT_TEMPLATE: &str = r#"<script data-tautan-bridge="1">(function(){
+  var TOKEN = __TOKEN__;
+  var FIELDS = __FIELDS__;
+  var byName = {};
+  for (var i = 0; i < FIELDS.length; i++) { byName[FIELDS[i].name] = FIELDS[i].id; }
+  var SKIP_TYPES = { submit: 1, button: 1, reset: 1, image: 1 };
+  var pending = false;
+  function post(message) {
+    message.token = TOKEN;
+    try { window.parent.postMessage(message, '*'); } catch (error) {}
+  }
+  function randomId() {
+    try {
+      if (window.crypto && typeof window.crypto.randomUUID === 'function') { return window.crypto.randomUUID(); }
+      if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
+        var bytes = new Uint8Array(16);
+        window.crypto.getRandomValues(bytes);
+        return Array.prototype.map.call(bytes, function (byte) { return ('0' + byte.toString(16)).slice(-2); }).join('');
+      }
+    } catch (error) {}
+    return 'html-' + Date.now() + '-' + Math.random().toString(16).slice(2);
+  }
+  function controls() {
+    return document.querySelectorAll('input, select, textarea');
+  }
+  function fieldIdFor(el, position) {
+    if (el.tagName === 'INPUT' && SKIP_TYPES[(el.type || 'text').toLowerCase()]) { return null; }
+    var name = (el.getAttribute('name') || '').trim();
+    if (!name) { name = (el.getAttribute('id') || '').trim(); }
+    if (!name) { name = 'field_' + (position + 1); }
+    return byName.hasOwnProperty(name) ? byName[name] : null;
+  }
+  function collectValues() {
+    var result = {};
+    var checkboxes = {};
+    var list = controls();
+    var position = 0;
+    for (var index = 0; index < list.length; index++) {
+      var el = list[index];
+      if (el.tagName === 'INPUT' && SKIP_TYPES[(el.type || 'text').toLowerCase()]) { continue; }
+      var pos = position;
+      position += 1;
+      if (el.disabled) { continue; }
+      var fieldId = fieldIdFor(el, pos);
+      if (!fieldId) { continue; }
+      var tag = el.tagName;
+      var type = (el.type || '').toLowerCase();
+      if (tag === 'INPUT' && type === 'file') {
+        var names = Array.prototype.map.call(el.files || [], function (file) { return file.name; });
+        if (names.length === 1) { result[fieldId] = names[0]; }
+        else if (names.length > 1) { result[fieldId] = names; }
+        continue;
+      }
+      if (tag === 'INPUT' && type === 'checkbox') {
+        if (!checkboxes[fieldId]) { checkboxes[fieldId] = []; }
+        if (el.checked) { checkboxes[fieldId].push(el.value); }
+        continue;
+      }
+      if (tag === 'INPUT' && type === 'radio') {
+        if (el.checked) { result[fieldId] = el.value; }
+        continue;
+      }
+      if (tag === 'SELECT' && el.multiple) {
+        result[fieldId] = Array.prototype.filter.call(el.options, function (option) { return option.selected; }).map(function (option) { return option.value; });
+        continue;
+      }
+      if (tag === 'SELECT' || tag === 'TEXTAREA' || (tag === 'INPUT' && type !== 'file')) {
+        result[fieldId] = el.value;
+      }
+    }
+    Object.keys(checkboxes).forEach(function (fieldId) {
+      if (checkboxes[fieldId].length > 0) { result[fieldId] = checkboxes[fieldId]; }
+    });
+    return result;
+  }
+  function applyValues(values) {
+    if (!values || typeof values !== 'object') { return; }
+    var list = controls();
+    var position = 0;
+    for (var index = 0; index < list.length; index++) {
+      var el = list[index];
+      if (el.tagName === 'INPUT' && SKIP_TYPES[(el.type || 'text').toLowerCase()]) { continue; }
+      var pos = position;
+      position += 1;
+      var fieldId = fieldIdFor(el, pos);
+      if (!fieldId || !Object.prototype.hasOwnProperty.call(values, fieldId)) { continue; }
+      var value = values[fieldId];
+      var tag = el.tagName;
+      var type = (el.type || '').toLowerCase();
+      if (tag === 'INPUT' && type === 'file') { continue; }
+      if (tag === 'INPUT' && type === 'checkbox') {
+        el.checked = Array.isArray(value) ? value.indexOf(el.value) >= 0 : String(value) === el.value;
+        continue;
+      }
+      if (tag === 'INPUT' && type === 'radio') {
+        el.checked = String(value) === el.value;
+        continue;
+      }
+      if (tag === 'SELECT' && el.multiple) {
+        var selected = Array.isArray(value) ? value : [value];
+        for (var optionIndex = 0; optionIndex < el.options.length; optionIndex++) {
+          el.options[optionIndex].selected = selected.indexOf(el.options[optionIndex].value) >= 0;
+        }
+        continue;
+      }
+      if (tag === 'SELECT' || tag === 'TEXTAREA' || tag === 'INPUT') {
+        el.value = Array.isArray(value) ? (value.length > 0 ? String(value[0]) : '') : (value == null ? '' : String(value));
+      }
+    }
+  }
+  var lastHeight = -1;
+  function reportHeight() {
+    var height = Math.max(
+      document.documentElement ? document.documentElement.scrollHeight : 0,
+      document.body ? document.body.scrollHeight : 0
+    );
+    if (height > 0 && height !== lastHeight) {
+      lastHeight = height;
+      post({ type: 'tautan:height', height: height });
+    }
+  }
+  var draftTimer = null;
+  function scheduleDraft() {
+    if (draftTimer) { clearTimeout(draftTimer); }
+    draftTimer = setTimeout(function () {
+      draftTimer = null;
+      post({ type: 'tautan:draft', values: collectValues() });
+    }, 250);
+  }
+  window.addEventListener('message', function (event) {
+    var data = event.data;
+    if (!data || typeof data !== 'object' || data.token !== TOKEN) { return; }
+    if (data.type === 'tautan:restore') {
+      applyValues(data.values || {});
+      return;
+    }
+    if (data.type === 'tautan:result') {
+      pending = false;
+      try {
+        window.dispatchEvent(new CustomEvent('tautan:result', {
+          detail: { success: data.success === true, message: typeof data.message === 'string' ? data.message : '' }
+        }));
+      } catch (error) {}
+    }
+  });
+  document.addEventListener('input', function () { scheduleDraft(); reportHeight(); }, true);
+  document.addEventListener('change', function () { scheduleDraft(); reportHeight(); }, true);
+  document.addEventListener('submit', function (event) {
+    event.preventDefault();
+    if (pending) { return; }
+    pending = true;
+    post({ type: 'tautan:submit', values: collectValues(), requestId: randomId() });
+  }, true);
+  function announceReady() {
+    post({ type: 'tautan:ready' });
+    reportHeight();
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', announceReady);
+  } else {
+    announceReady();
+  }
+  window.addEventListener('load', reportHeight);
+  window.addEventListener('resize', reportHeight);
+  if (typeof ResizeObserver === 'function' && document.body) {
+    try { new ResizeObserver(reportHeight).observe(document.body); } catch (error) {}
+  }
+})();</script>"#;
+
+fn json_for_script<T: Serialize>(value: &T) -> String {
+    serde_json::to_string(value)
+        .unwrap_or_else(|_| "null".to_owned())
+        .replace("</", "<\\/")
+        .replace('\u{2028}', "\\u2028")
+        .replace('\u{2029}', "\\u2029")
+}
+
+pub fn bridge_token_is_valid(token: &str) -> bool {
+    !token.is_empty()
+        && token.len() <= 100
+        && token
+            .chars()
+            .all(|character| character.is_ascii_alphanumeric() || matches!(character, '-' | '_'))
+}
+
+pub fn html_document(source: &str, fields: &[HtmlFieldInfoDto], bridge_token: Option<&str>) -> String {
+    let Some(token) = bridge_token.filter(|value| bridge_token_is_valid(value)) else {
+        return source.to_owned();
+    };
+    let compact_fields: Vec<Value> = fields
+        .iter()
+        .map(|field| {
+            json!({
+                "id": field.id,
+                "name": field.name,
+            })
+        })
+        .collect();
+    let script = BRIDGE_SCRIPT_TEMPLATE
+        .replace("__TOKEN__", &json_for_script(&token))
+        .replace("__FIELDS__", &json_for_script(&compact_fields));
+    let lower = source.to_ascii_lowercase();
+    if let Some(position) = lower.rfind("</body>") {
+        let mut document = String::with_capacity(source.len() + script.len());
+        document.push_str(&source[..position]);
+        document.push_str(&script);
+        document.push_str(&source[position..]);
+        document
+    } else {
+        format!("{source}{script}")
+    }
+}
 
 #[derive(Debug, Clone)]
 struct HtmlAttr {
@@ -265,6 +485,17 @@ fn inject_metas_into_head(html: String, metas: &str, synthesize_head: bool) -> S
         return result;
     }
     html
+}
+
+pub async fn validate_html_for_page_editor(
+    auth: &AuthUser,
+    input: &ValidateHtmlInput,
+) -> Result<HtmlValidationResultDto, AppError> {
+    workspace_settings::require_feature(auth.workspace_id, "pages").await?;
+    if !(auth.has_permission(PERM_CREATE) || auth.has_permission(PERM_EDIT)) {
+        return Err(AppError::Forbidden);
+    }
+    validate_html(input)
 }
 
 pub fn validate_html(input: &ValidateHtmlInput) -> Result<HtmlValidationResultDto, AppError> {

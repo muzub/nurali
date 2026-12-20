@@ -10,13 +10,14 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
 use crate::auth::{AuthUser, PERM_APPROVE, PERM_CREATE, PERM_EDIT, PERM_PUBLISH, PERM_RESPONSES, PERM_SENSITIVE};
+use crate::dto::html_sandbox::{HtmlFieldInfoDto, ValidateHtmlInput};
 use crate::dto::officers::ReviewNotificationDto;
 use crate::dto::pages::{
     AnonymizeResponseDto, CreatePageInput, FieldDto, PageAbilitiesDto, PageDetailDto, PageDraftDto, PageListDto,
-    PageOfficerDto, PageSettingsDto, PageSettingsInput, PublicPageDto, PublicPageSettingsDto, ReceiptDto,
-    ReviewActionInput, ReviewCheckInput, ReviewCriterionDto, SharedReportSettingsDto, SharedReportSettingsInput,
-    SubmissionAnswerDto, SubmissionDto, SubmissionListDto, SubmissionListQuery, SubmitRequest, SubmitResponseDto,
-    UnlockPageResponse, UpdatePageDraftInput,
+    PageOfficerDto, PageSettingsDto, PageSettingsInput, PublicPageDto, PublicPageHtmlDto, PublicPageSettingsDto,
+    ReceiptDto, ReviewActionInput, ReviewCheckInput, ReviewCriterionDto, SharedReportSettingsDto,
+    SharedReportSettingsInput, SubmissionAnswerDto, SubmissionDto, SubmissionListDto, SubmissionListQuery,
+    SubmitRequest, SubmitResponseDto, UnlockPageResponse, UpdatePageDraftInput,
 };
 use crate::dto::shortlinks::AssetDto;
 use crate::services::master_data;
@@ -95,6 +96,14 @@ pub struct StoredPageSettings {
     pub sla_hours: i64,
     pub escalate_to_email: Option<String>,
     pub escalation_timeout_hours: i64,
+    #[serde(default)]
+    pub html_collect: bool,
+    #[serde(default)]
+    pub html_file_name: Option<String>,
+    #[serde(default)]
+    pub html_source: Option<String>,
+    #[serde(default)]
+    pub html_fields: Vec<HtmlFieldInfoDto>,
 }
 
 pub type StoredSettings = StoredPageSettings;
@@ -131,6 +140,10 @@ impl Default for StoredPageSettings {
             sla_hours: 24,
             escalate_to_email: None,
             escalation_timeout_hours: 0,
+            html_collect: false,
+            html_file_name: None,
+            html_source: None,
+            html_fields: Vec::new(),
         }
     }
 }
@@ -463,6 +476,24 @@ fn normalize_basic_settings(settings: &mut StoredPageSettings) {
         .take()
         .map(|value| value.trim().to_ascii_lowercase())
         .filter(|value| !value.is_empty());
+    settings.html_file_name = settings
+        .html_file_name
+        .take()
+        .map(|value| value.trim().to_owned())
+        .filter(|value| !value.is_empty());
+    settings.html_source = settings
+        .html_source
+        .take()
+        .map(|value| value.trim().to_owned())
+        .filter(|value| !value.is_empty());
+    if settings.html_source.is_none() {
+        settings.html_collect = false;
+        settings.html_file_name = None;
+        settings.html_fields.clear();
+    }
+    if settings.html_collect {
+        settings.collect_responses = true;
+    }
     normalize_shared_report_settings(&mut settings.shared_report);
 }
 
@@ -1008,7 +1039,11 @@ fn validate_shared_report_fields(settings: &StoredPageSettings, fields: &[FieldD
     if visible.is_empty() {
         return Ok(());
     }
-    let existing: HashSet<&str> = fields.iter().map(|field| field.id.as_str()).collect();
+    let existing: HashSet<&str> = fields
+        .iter()
+        .map(|field| field.id.as_str())
+        .chain(settings.html_fields.iter().map(|field| field.id.as_str()))
+        .collect();
     let mut seen = HashSet::new();
     for id in visible {
         if !existing.contains(id.as_str()) || !seen.insert(id.as_str()) {
@@ -1050,7 +1085,8 @@ fn validate_unique_field(settings: &StoredPageSettings, fields: &[FieldDto]) -> 
     };
     let valid = fields
         .iter()
-        .any(|field| field.id == unique_id && is_input_field(&field.field_type));
+        .any(|field| field.id == unique_id && is_input_field(&field.field_type))
+        || settings.html_fields.iter().any(|field| field.id == unique_id);
     if valid {
         Ok(())
     } else {
@@ -1132,7 +1168,27 @@ fn settings_to_dto(settings: &StoredPageSettings) -> PageSettingsDto {
         sla_hours: settings.sla_hours,
         escalate_to_email: settings.escalate_to_email.clone(),
         escalation_timeout_hours: settings.escalation_timeout_hours,
+        html_collect: settings.html_collect,
+        html_file_name: settings.html_file_name.clone(),
+        html_source: settings.html_source.clone(),
+        html_fields: settings.html_fields.clone(),
     }
+}
+
+fn public_html_dto(settings: &StoredPageSettings) -> Option<PublicPageHtmlDto> {
+    let source = settings.html_source.as_deref()?.trim();
+    if source.is_empty() {
+        return None;
+    }
+    Some(PublicPageHtmlDto {
+        file_name: settings
+            .html_file_name
+            .clone()
+            .unwrap_or_else(|| "index.html".to_owned()),
+        source: source.to_owned(),
+        fields: settings.html_fields.clone(),
+        collect: settings.html_collect,
+    })
 }
 
 fn public_settings_dto(settings: &StoredPageSettings) -> PublicPageSettingsDto {
@@ -1607,6 +1663,325 @@ pub async fn apply_page_template(
     load_page_detail_internal(workspace_id, asset_id).await
 }
 
+pub fn html_fields_as_page_fields(fields: &[HtmlFieldInfoDto]) -> Vec<FieldDto> {
+    fields
+        .iter()
+        .map(|field| {
+            let field_type = match field.field_type.as_str() {
+                "textarea" => "paragraph",
+                "email" => "email",
+                "tel" | "phone" => "phone",
+                "number" => "number",
+                "date" => "date",
+                _ => "short",
+            };
+            FieldDto {
+                id: field.id.clone(),
+                field_type: field_type.to_owned(),
+                label: field.name.clone(),
+                required: field.required,
+                sensitive: field.sensitive,
+                ..FieldDto::default()
+            }
+        })
+        .collect()
+}
+
+pub fn parse_expected_revision(raw: Option<&str>) -> Result<i64, AppError> {
+    raw.map(str::trim)
+        .filter(|value| !value.is_empty())
+        .and_then(|value| value.parse::<i64>().ok())
+        .filter(|value| *value > 0)
+        .ok_or(AppError::RevisionConflict)
+}
+
+fn validate_html_file_name(raw: Option<&str>) -> Result<String, AppError> {
+    let name = raw.unwrap_or_default().trim();
+    if name.is_empty() || name.chars().count() > 255 || name.contains('/') || name.contains('\\') {
+        return Err(field_validation("file_name", "file_name must be a plain file name"));
+    }
+    let lower = name.to_ascii_lowercase();
+    if !(lower.ends_with(".htm") || lower.ends_with(".html")) {
+        return Err(field_validation(
+            "file_name",
+            "file_name must use a .htm or .html extension",
+        ));
+    }
+    Ok(name.to_owned())
+}
+
+async fn persist_page_settings(
+    asset_id: Uuid,
+    workspace_id: Uuid,
+    expected_revision: i32,
+    fields_json: Value,
+    settings_json: Value,
+    updated_by: Uuid,
+) -> Result<(), AppError> {
+    let new_revision = expected_revision + 1;
+    let outcome: Result<(), AppError> = db::transaction(async |_| {
+        let updated: Option<i32> = db::query!(
+            "UPDATE asset_drafts
+             SET fields = {fields_json}, settings = {settings_json}, revision = {new_revision}, updated_by = {updated_by},
+                 updated_at = now()
+             WHERE asset_id = {asset_id} AND revision = {expected_revision}
+             RETURNING revision"
+        )
+        .update_returning_as::<i32>()
+        .await?;
+        if updated.is_none() {
+            return Ok(Err(AppError::RevisionConflict));
+        }
+        db::query!(
+            "UPDATE assets
+             SET revision = {new_revision}, updated_at = now()
+             WHERE id = {asset_id} AND workspace_id = {workspace_id} AND deleted_at IS NULL"
+        )
+        .update()
+        .await?;
+        Ok(Ok(()))
+    })
+    .await?;
+    outcome
+}
+
+fn prune_html_visible_fields(settings: &mut StoredPageSettings) {
+    let html_ids: HashSet<String> = settings.html_fields.iter().map(|field| field.id.clone()).collect();
+    if !html_ids.is_empty() {
+        settings
+            .shared_report
+            .visible_fields
+            .retain(|field_id| !html_ids.contains(field_id));
+    }
+}
+
+pub async fn save_page_html(
+    auth: &AuthUser,
+    asset_id: Uuid,
+    expected_revision: Option<i64>,
+    file_name: Option<&str>,
+    html: Option<&str>,
+) -> Result<PageDetailDto, AppError> {
+    require_pages_feature(auth.workspace_id).await?;
+    if !auth.has_permission(PERM_EDIT) {
+        return Err(AppError::Forbidden);
+    }
+    let file_name = validate_html_file_name(file_name)?;
+    let html = html.unwrap_or_default();
+    if html.len() > crate::services::html_sandbox::MAX_UPLOAD_HTML_BYTES {
+        return Err(AppError::HtmlTooLarge);
+    }
+    let validation = crate::services::html_sandbox::validate_html(&ValidateHtmlInput {
+        html: Some(html.to_owned()),
+        session_token: None,
+    })?;
+    let asset = find_page_asset(auth.workspace_id, asset_id).await?;
+    ensure_page_write_access(auth, &asset)?;
+    ensure_content_editor_owner(auth, &asset)?;
+
+    let draft_row = find_page_draft(asset_id)
+        .await?
+        .ok_or_else(|| AppError::Internal("page draft missing".to_owned()))?;
+    let expected_revision = expected_revision.ok_or(AppError::RevisionConflict)?;
+    if expected_revision != i64::from(draft_row.revision) {
+        return Err(AppError::RevisionConflict);
+    }
+    let mut settings = parse_json_column::<StoredPageSettings>(&draft_row.settings, "page settings")?;
+    prune_html_visible_fields(&mut settings);
+    settings.html_file_name = Some(file_name);
+    settings.html_source = Some(validation.clean_html);
+    settings.html_fields = validation.fields;
+    settings.html_collect = false;
+    normalize_basic_settings(&mut settings);
+    let fields = parse_json_column::<Vec<FieldDto>>(&draft_row.fields, "page fields")?;
+    validate_shared_report_fields(&settings, &fields)?;
+
+    let fields_json = to_json_value(&fields)?;
+    let settings_json = to_json_value(&settings)?;
+    persist_page_settings(
+        asset_id,
+        auth.workspace_id,
+        draft_row.revision,
+        fields_json,
+        settings_json,
+        auth.id,
+    )
+    .await?;
+    load_page_detail_internal(auth.workspace_id, asset_id).await
+}
+
+pub async fn set_page_html_active(
+    auth: &AuthUser,
+    asset_id: Uuid,
+    expected_revision: Option<i64>,
+    active: bool,
+) -> Result<PageDetailDto, AppError> {
+    require_pages_feature(auth.workspace_id).await?;
+    if !auth.has_permission(PERM_EDIT) {
+        return Err(AppError::Forbidden);
+    }
+    let asset = find_page_asset(auth.workspace_id, asset_id).await?;
+    ensure_page_write_access(auth, &asset)?;
+    ensure_content_editor_owner(auth, &asset)?;
+
+    let draft_row = find_page_draft(asset_id)
+        .await?
+        .ok_or_else(|| AppError::Internal("page draft missing".to_owned()))?;
+    let expected_revision = expected_revision.ok_or(AppError::RevisionConflict)?;
+    if expected_revision != i64::from(draft_row.revision) {
+        return Err(AppError::RevisionConflict);
+    }
+    let mut settings = parse_json_column::<StoredPageSettings>(&draft_row.settings, "page settings")?;
+    let fields = parse_json_column::<Vec<FieldDto>>(&draft_row.fields, "page fields")?;
+    if active {
+        if settings
+            .html_source
+            .as_deref()
+            .is_none_or(|source| source.trim().is_empty())
+        {
+            return Err(field_validation("html", "HTML source is required before activation"));
+        }
+        settings.html_collect = true;
+        settings.collect_responses = true;
+        for field in &settings.html_fields {
+            if field.sensitive {
+                continue;
+            }
+            if !settings.shared_report.visible_fields.iter().any(|id| id == &field.id) {
+                settings.shared_report.visible_fields.push(field.id.clone());
+            }
+        }
+    } else {
+        settings.html_collect = false;
+    }
+    normalize_basic_settings(&mut settings);
+    validate_unique_field(&settings, &fields)?;
+    validate_shared_report_fields(&settings, &fields)?;
+    validate_review_criteria_fields(&settings, &fields)?;
+
+    let fields_json = to_json_value(&fields)?;
+    let settings_json = to_json_value(&settings)?;
+    persist_page_settings(
+        asset_id,
+        auth.workspace_id,
+        draft_row.revision,
+        fields_json,
+        settings_json,
+        auth.id,
+    )
+    .await?;
+    load_page_detail_internal(auth.workspace_id, asset_id).await
+}
+
+pub async fn remove_page_html(
+    auth: &AuthUser,
+    asset_id: Uuid,
+    expected_revision: Option<i64>,
+) -> Result<PageDetailDto, AppError> {
+    require_pages_feature(auth.workspace_id).await?;
+    if !auth.has_permission(PERM_EDIT) {
+        return Err(AppError::Forbidden);
+    }
+    let asset = find_page_asset(auth.workspace_id, asset_id).await?;
+    ensure_page_write_access(auth, &asset)?;
+    ensure_content_editor_owner(auth, &asset)?;
+
+    let draft_row = find_page_draft(asset_id)
+        .await?
+        .ok_or_else(|| AppError::Internal("page draft missing".to_owned()))?;
+    let expected_revision = expected_revision.ok_or(AppError::RevisionConflict)?;
+    if expected_revision != i64::from(draft_row.revision) {
+        return Err(AppError::RevisionConflict);
+    }
+    let mut settings = parse_json_column::<StoredPageSettings>(&draft_row.settings, "page settings")?;
+    let fields = parse_json_column::<Vec<FieldDto>>(&draft_row.fields, "page fields")?;
+    prune_html_visible_fields(&mut settings);
+    settings.html_collect = false;
+    settings.html_file_name = None;
+    settings.html_source = None;
+    settings.html_fields.clear();
+    normalize_basic_settings(&mut settings);
+    validate_unique_field(&settings, &fields)?;
+    validate_shared_report_fields(&settings, &fields)?;
+    validate_review_criteria_fields(&settings, &fields)?;
+
+    let fields_json = to_json_value(&fields)?;
+    let settings_json = to_json_value(&settings)?;
+    persist_page_settings(
+        asset_id,
+        auth.workspace_id,
+        draft_row.revision,
+        fields_json,
+        settings_json,
+        auth.id,
+    )
+    .await?;
+    load_page_detail_internal(auth.workspace_id, asset_id).await
+}
+
+pub struct HtmlDocumentSource {
+    pub source: String,
+    pub fields: Vec<HtmlFieldInfoDto>,
+}
+
+pub async fn draft_html_document(auth: &AuthUser, asset_id: Uuid) -> Result<HtmlDocumentSource, AppError> {
+    require_pages_feature(auth.workspace_id).await?;
+    if !(auth.has_permission(PERM_CREATE)
+        || auth.has_permission(PERM_EDIT)
+        || auth.has_permission(PERM_PUBLISH)
+        || auth.has_permission(PERM_RESPONSES))
+    {
+        return Err(AppError::Forbidden);
+    }
+    let asset = find_page_asset(auth.workspace_id, asset_id).await?;
+    ensure_page_view_access(auth, &asset)?;
+    let draft_row = find_page_draft(asset_id)
+        .await?
+        .ok_or_else(|| AppError::Internal("page draft missing".to_owned()))?;
+    let settings = parse_json_column::<StoredPageSettings>(&draft_row.settings, "page settings")?;
+    let source = settings
+        .html_source
+        .filter(|value| !value.trim().is_empty())
+        .ok_or(AppError::PageNotFound)?;
+    Ok(HtmlDocumentSource {
+        source,
+        fields: settings.html_fields,
+    })
+}
+
+pub async fn public_page_html_document(
+    slug: &str,
+    unlock_token: Option<&str>,
+    visitor_token: Option<&str>,
+) -> Result<HtmlDocumentSource, AppError> {
+    let row = find_public_page_row(slug).await?.ok_or(AppError::PageNotFound)?;
+    let settings = parse_json_column::<StoredPageSettings>(&row.settings_snapshot, "page settings snapshot")?;
+    check_schedule(&settings)?;
+    if settings.require_ui_sign_in
+        && visitor_sessions::resolve_visitor_allowed(&settings, row.workspace_id, visitor_token)
+            .await?
+            .is_none()
+    {
+        return Err(AppError::VisitorSignInRequired);
+    }
+    if settings.protected {
+        let valid = unlock_token
+            .map(str::trim)
+            .is_some_and(|token| verify_unlock_token(token, row.asset_id, row.version));
+        if !valid {
+            return Err(AppError::PageLocked);
+        }
+    }
+    let source = settings
+        .html_source
+        .filter(|value| !value.trim().is_empty())
+        .ok_or(AppError::PageNotFound)?;
+    Ok(HtmlDocumentSource {
+        source,
+        fields: settings.html_fields,
+    })
+}
+
 pub async fn publish_page(auth: &AuthUser, asset_id: Uuid) -> Result<PageDetailDto, AppError> {
     require_pages_feature(auth.workspace_id).await?;
     if !auth.has_permission(PERM_PUBLISH) {
@@ -1859,6 +2234,7 @@ pub async fn load_public_page(
 
     let locked = settings.protected;
     let public_fields = if locked { None } else { Some(fields.clone()) };
+    let public_html = if locked { None } else { public_html_dto(&settings) };
     let public_settings = public_settings_dto(&settings);
     let dto = PublicPageDto {
         asset_id: row.asset_id,
@@ -1870,6 +2246,7 @@ pub async fn load_public_page(
         color: row.color,
         locked,
         fields: public_fields,
+        html: public_html,
         settings: public_settings,
         require_ui_sign_in: settings.require_ui_sign_in,
         visitor_signed_in: false,
@@ -1901,11 +2278,17 @@ pub async fn public_page_for_visitor(slug: &str, visitor_token: Option<&str>) ->
                 page.visitor_signed_in = true;
                 page.visitor_email = Some(visitor.email);
                 page.fields = if settings.protected { None } else { Some(fields) };
+                page.html = if settings.protected {
+                    None
+                } else {
+                    public_html_dto(&settings)
+                };
             }
             None => {
                 page.visitor_signed_in = false;
                 page.visitor_email = None;
                 page.fields = None;
+                page.html = None;
             }
         }
     } else {
@@ -1988,6 +2371,7 @@ pub async fn unlock_page_with_visitor(
     if !settings.protected {
         page.locked = false;
         page.fields = Some(fields);
+        page.html = public_html_dto(&settings);
         return Ok(UnlockPageResponse {
             page,
             unlock_token: String::new(),
@@ -2009,6 +2393,7 @@ pub async fn unlock_page_with_visitor(
     let unlock_token = format!("v1.{asset_id}.{version}.{expiry}.{signature}");
     page.locked = false;
     page.fields = Some(fields);
+    page.html = public_html_dto(&settings);
     Ok(UnlockPageResponse { page, unlock_token })
 }
 
@@ -2289,6 +2674,75 @@ fn validate_submission_answers(
     Ok(stored)
 }
 
+fn html_answer_validation(field_id: &str, message: impl Into<String>) -> AppError {
+    AppError::ValidationFailed {
+        field: field_id.to_owned(),
+        message: message.into(),
+    }
+}
+
+fn validate_html_submission_answers(
+    html_fields: &[HtmlFieldInfoDto],
+    raw_answers: &BTreeMap<String, Value>,
+) -> Result<BTreeMap<String, SubmissionAnswerDto>, AppError> {
+    let mut stored = BTreeMap::new();
+    for field in html_fields {
+        let raw = raw_answers.get(&field.id);
+        let missing = match raw {
+            None | Some(Value::Null) => true,
+            Some(Value::String(text)) => text.trim().is_empty(),
+            Some(Value::Array(items)) => items.is_empty(),
+            _ => false,
+        };
+        if missing {
+            if field.required {
+                return Err(html_answer_validation(&field.id, format!("{} is required", field.name)));
+            }
+            continue;
+        }
+        let Some(raw) = raw else {
+            continue;
+        };
+        let value = match raw {
+            Value::String(text) => {
+                if text.chars().count() > 20_000 {
+                    return Err(html_answer_validation(&field.id, "answer is too long"));
+                }
+                Value::String(text.clone())
+            }
+            Value::Array(items) => {
+                if items.len() > 100 {
+                    return Err(html_answer_validation(&field.id, "too many values"));
+                }
+                let mut values = Vec::with_capacity(items.len());
+                for item in items {
+                    let Some(text) = item.as_str() else {
+                        return Err(html_answer_validation(&field.id, "invalid answer"));
+                    };
+                    if text.chars().count() > 1_000 {
+                        return Err(html_answer_validation(&field.id, "answer is too long"));
+                    }
+                    values.push(Value::String(text.to_owned()));
+                }
+                Value::Array(values)
+            }
+            _ => return Err(html_answer_validation(&field.id, "invalid answer")),
+        };
+        stored.insert(
+            field.id.clone(),
+            SubmissionAnswerDto {
+                field_id: field.id.clone(),
+                field_type: field.field_type.clone(),
+                label: field.name.clone(),
+                value,
+                pin_protected: false,
+                sensitive: field.sensitive,
+            },
+        );
+    }
+    Ok(stored)
+}
+
 fn value_to_text(value: &Value) -> String {
     match value {
         Value::String(text) => text.clone(),
@@ -2524,6 +2978,13 @@ pub async fn submit_page_with_visitor(
     {
         return Err(AppError::VisitorSignInRequired);
     }
+    let html_mode = settings
+        .html_source
+        .as_deref()
+        .is_some_and(|source| !source.trim().is_empty());
+    if html_mode && !settings.html_collect {
+        return Err(AppError::FormClosed);
+    }
     if !settings.collect_responses {
         return Err(AppError::FormClosed);
     }
@@ -2563,7 +3024,11 @@ pub async fn submit_page_with_visitor(
         return Err(AppError::SubmissionConflict);
     }
 
-    let answers_stored = validate_submission_answers(&fields, &request.answers)?;
+    let answers_stored = if html_mode {
+        validate_html_submission_answers(&settings.html_fields, &request.answers)?
+    } else {
+        validate_submission_answers(&fields, &request.answers)?
+    };
     let unique_key_value = unique_key_candidate(&settings, &answers_stored);
     if let Some(candidate) = unique_key_value.as_deref() {
         let duplicate: Option<Uuid> = db::query!(
@@ -2661,6 +3126,11 @@ pub async fn submit_page_with_visitor(
     crate::services::submission_files::claim_files(workspace_id, asset_id, submission_id, &file_ids).await?;
 
     let broadcast_recipients = crate::services::officers::broadcast_recipients(&settings, laravel::now().timestamp());
+    let notification_fields = if html_mode {
+        html_fields_as_page_fields(&settings.html_fields)
+    } else {
+        fields
+    };
     if let Err(error) = notifications::notify_submission_created(notifications::SubmissionNotificationContext {
         workspace_id,
         asset_id,
@@ -2669,7 +3139,7 @@ pub async fn submit_page_with_visitor(
         slug: public_page.slug,
         receipt_number: receipt_number.clone(),
         submitted_at,
-        fields,
+        fields: notification_fields,
         answers: answers_stored,
         broadcast_recipients,
     })

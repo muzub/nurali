@@ -1,11 +1,13 @@
 import { Head } from '@inertiajs/react';
 import { useEffect, useState, type FormEvent } from 'react';
 
+import HtmlSandbox, { type HtmlSandboxSubmitResult } from '../../components/pages/HtmlSandbox';
 import PublicFormField from '../../components/pages/PublicFormField';
 import PublicLookupControl from '../../components/pages/PublicLookupControl';
 import PublicVerifyPanel from '../../components/pages/PublicVerifyPanel';
 import Button, { buttonClasses } from '../../components/ui/Button';
 import { formatDate } from '../../lib/format';
+import { createBridgeToken, type SandboxValues } from '../../lib/htmlSandbox';
 import {
     VISITOR_SESSION_EXPIRED_MESSAGE,
     VISITOR_SIGN_IN_REQUIRED_CODE,
@@ -97,6 +99,7 @@ export default function Public({ slug }: PublicPageProps) {
     const [idempotencyKey, setIdempotencyKey] = useState('');
     const [visitorError, setVisitorError] = useState<string | null>(null);
     const [reloadKey, setReloadKey] = useState(0);
+    const [bridgeToken, setBridgeToken] = useState(() => createBridgeToken());
 
     useEffect(() => {
         if (typeof window === 'undefined') {
@@ -176,6 +179,7 @@ export default function Public({ slug }: PublicPageProps) {
                 }
 
                 setPage(parsed);
+                setBridgeToken(createBridgeToken());
 
                 if (!parsed.locked) {
                     setAnswers(buildInitialAnswers(parsed.fields ?? []));
@@ -231,6 +235,7 @@ export default function Public({ slug }: PublicPageProps) {
 
                 setPage(parsed.page);
                 setUnlockToken(parsed.unlock_token);
+                setBridgeToken(createBridgeToken());
                 setPassword('');
                 setGateError(null);
                 setAnswers(buildInitialAnswers(parsed.page.fields ?? []));
@@ -425,6 +430,120 @@ export default function Public({ slug }: PublicPageProps) {
         }
     }
 
+    async function submitHtmlAnswers(values: SandboxValues, requestId: string): Promise<HtmlSandboxSubmitResult> {
+        if (!page || !page.html) {
+            return { success: false, message: 'Formulir HTML tidak tersedia.' };
+        }
+
+        try {
+            const checkResponse = await fetch(`/api/v1/public/pages/${encodeURIComponent(slug)}`, {
+                method: 'GET',
+                headers: { Accept: 'application/json' },
+                credentials: 'same-origin',
+                cache: 'no-store',
+            });
+            const checkBody = await readJson(checkResponse);
+            if (!checkResponse.ok) {
+                const err = parseApiError(checkBody);
+                return {
+                    success: false,
+                    message: err.message.trim() || 'Formulir HTML tidak dapat diperiksa. Coba lagi.',
+                };
+            }
+            const current = parsePublicPage(checkBody);
+            if (!current || !current.html) {
+                return { success: false, message: 'Formulir HTML sudah tidak tersedia.' };
+            }
+            if (!current.html.collect || !current.settings.collect_responses) {
+                return { success: false, message: 'Pengumpulan jawaban HTML sudah ditutup.' };
+            }
+            if (current.version !== page.version || current.html.source !== page.html.source) {
+                return { success: false, message: 'Halaman HTML telah berubah. Muat ulang halaman untuk melanjutkan.' };
+            }
+        } catch {
+            return { success: false, message: 'Tidak dapat memeriksa status formulir. Coba lagi.' };
+        }
+
+        try {
+            const response = await fetch(`/api/v1/public/pages/${encodeURIComponent(slug)}/submit`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    'Idempotency-Key': requestId,
+                },
+                credentials: 'same-origin',
+                body: JSON.stringify({
+                    expected_version: page.version,
+                    answers: values,
+                    ...(unlockToken ? { unlock_token: unlockToken } : {}),
+                }),
+            });
+            const body = await readJson(response);
+            if (response.ok) {
+                const receipt = parseSubmitResponse(body);
+                if (!receipt) {
+                    return {
+                        success: false,
+                        message: 'Respons server tidak valid. Coba kirim ulang beberapa saat lagi.',
+                    };
+                }
+                return { success: true, message: 'Jawaban berhasil dikirim.', receipt };
+            }
+            const err = parseApiError(body);
+            if (err.code === VISITOR_SIGN_IN_REQUIRED_CODE) {
+                setVisitorError(VISITOR_SESSION_EXPIRED_MESSAGE);
+                setReloadKey((current) => current + 1);
+                return { success: false, message: VISITOR_SESSION_EXPIRED_MESSAGE };
+            }
+            if (response.status === 422 && err.code === 'VALIDATION_FAILED') {
+                return {
+                    success: false,
+                    message:
+                        Object.keys(err.field_errors).length > 0
+                            ? 'Lengkapi jawaban wajib pada formulir HTML.'
+                            : err.message.trim() || 'Periksa kembali jawaban Anda.',
+                };
+            }
+            if (response.status === 409) {
+                if (err.code === 'SUBMISSION_CONFLICT') {
+                    return {
+                        success: false,
+                        message: 'Formulir telah diperbarui. Muat ulang halaman untuk mengisi versi terbaru.',
+                    };
+                }
+                return { success: false, message: err.message.trim() || 'Terjadi konflik saat mengirim jawaban.' };
+            }
+            if (response.status === 403) {
+                if (err.code === 'FORM_CLOSED') {
+                    return { success: false, message: 'Formulir sudah ditutup dan tidak menerima jawaban baru.' };
+                }
+                if (err.code === 'SCHEDULE_CLOSED') {
+                    return { success: false, message: 'Formulir sedang berada di luar jadwal pengisian.' };
+                }
+                if (err.code === 'PAGE_LOCKED') {
+                    return {
+                        success: false,
+                        message: 'Halaman ini memerlukan password. Muat ulang halaman lalu buka kembali.',
+                    };
+                }
+                return { success: false, message: err.message.trim() || 'Anda tidak diizinkan mengirim formulir ini.' };
+            }
+            if (response.status === 429) {
+                return { success: false, message: 'Terlalu banyak percobaan. Tunggu beberapa saat lalu coba lagi.' };
+            }
+            return {
+                success: false,
+                message: err.message.trim() || 'Gagal mengirim jawaban. Coba lagi beberapa saat lagi.',
+            };
+        } catch {
+            return {
+                success: false,
+                message: 'Tidak dapat terhubung ke server. Periksa koneksi lalu coba kirim ulang.',
+            };
+        }
+    }
+
     function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
 
@@ -455,6 +574,7 @@ export default function Public({ slug }: PublicPageProps) {
         setFormError(null);
         setReloadRequired(false);
         setIdempotencyKey(createIdempotencyKey());
+        setBridgeToken(createBridgeToken());
     }
 
     function reloadPage() {
@@ -466,6 +586,14 @@ export default function Public({ slug }: PublicPageProps) {
     const title = page?.title.trim() || 'Formulir';
     const accent = page && /^#[0-9a-fA-F]{6}$/.test(page.color) ? page.color : '#003366';
     const fields = page?.fields ?? [];
+    const html = page?.html ?? null;
+    const htmlCollectActive = Boolean(html && html.collect && page?.settings.collect_responses);
+    const htmlFrameUrl = html
+        ? `/api/v1/public/pages/${encodeURIComponent(slug)}/html?bridge_token=${encodeURIComponent(bridgeToken)}&v=${page?.version ?? 1}${
+              unlockToken ? `&unlock_token=${encodeURIComponent(unlockToken)}` : ''
+          }`
+        : '';
+    const htmlStorageKey = html ? `nuralink:html-draft:${slug}:${page?.version ?? 1}:${html.file_name}` : null;
     const locked = Boolean(page && page.locked && !unlockToken);
     const visitorGate = Boolean(page && page.require_ui_sign_in && !page.visitor_signed_in);
     const visitorEmail =
@@ -754,6 +882,40 @@ export default function Public({ slug }: PublicPageProps) {
                                     <Button type="button" variant="secondary" onClick={handleReset}>
                                         Isi lagi
                                     </Button>
+                                </section>
+                            ) : html ? (
+                                <section className="flex flex-col gap-4 card-surface p-5 sm:p-6">
+                                    <div className="flex flex-wrap items-start justify-between gap-2">
+                                        <div className="min-w-0">
+                                            <h2 className="font-display text-lg leading-snug font-semibold tracking-[-0.01em] text-ink">
+                                                {htmlCollectActive ? 'Formulir HTML' : 'Pratinjau halaman HTML'}
+                                            </h2>
+                                            <p className="mt-1 text-xs leading-relaxed text-muted">
+                                                {htmlCollectActive
+                                                    ? 'Isi formulir di bawah ini lalu kirim. Jawaban tersimpan sebagai respons halaman.'
+                                                    : 'Pengumpulan jawaban untuk halaman HTML ini belum diaktifkan.'}
+                                            </p>
+                                        </div>
+                                        <span className="font-mono text-xs break-all text-muted">{html.file_name}</span>
+                                    </div>
+                                    <HtmlSandbox
+                                        key={`${bridgeToken}-${page?.version ?? 0}`}
+                                        frameUrl={htmlFrameUrl}
+                                        token={bridgeToken}
+                                        fields={html.fields}
+                                        preview={!htmlCollectActive}
+                                        autosave={htmlCollectActive}
+                                        storageKey={htmlCollectActive ? htmlStorageKey : null}
+                                        onSubmit={htmlCollectActive ? submitHtmlAnswers : undefined}
+                                        onSuccess={(result) => {
+                                            if (result.receipt) {
+                                                setSubmitted(result.receipt);
+                                                setFieldErrors({});
+                                                setFormError(null);
+                                                setReloadRequired(false);
+                                            }
+                                        }}
+                                    />
                                 </section>
                             ) : (
                                 <form

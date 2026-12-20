@@ -4,6 +4,9 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 
 use crate::auth::{AuthUser, PERM_APPROVE, PERM_RESPONSES, PERM_SETTINGS, Principal};
+use crate::dto::html_sandbox::{
+    ActivatePageHtmlRequest, DeletePageHtmlQuery, PublicHtmlQuery, SavePageHtmlRequest, ValidateHtmlInput,
+};
 use crate::dto::master_data::{CreateDatasetInput, CreateDatasetRequest, DatasetDto};
 use crate::dto::page_readiness::PageReadinessRequest;
 use crate::dto::page_templates::{ApplyPageTemplateRequest, PageTemplateDto};
@@ -11,6 +14,7 @@ use crate::dto::pages::{CreatePageRequest, PageDetailDto, UpdatePageDraftRequest
 use crate::dto::projects::ListProjectsInput;
 use crate::dto::tickets::{StageTagCatalogDto, StageTagUpdateRequest};
 use crate::http::handlers::master_data_support::decode_json;
+use crate::services::html_sandbox;
 use crate::services::master_data;
 use crate::services::page_readiness as readiness_service;
 use crate::services::page_templates as template_service;
@@ -234,6 +238,96 @@ pub async fn apply_template(
 
     inertia::flash("toast", "Template halaman diterapkan.")?;
 
+    Ok(Redirect::to(format!("/pages/{page_id}")))
+}
+
+pub async fn validate_html(
+    Authenticated(principal): Authenticated<Principal>,
+    body: Bytes,
+) -> laravel::Result<Response> {
+    let auth = principal.auth_user();
+    let input: ValidateHtmlInput = serde_json::from_slice(body.as_ref()).map_err(|_| AppError::InvalidPayload)?;
+    let result = html_sandbox::validate_html_for_page_editor(&auth, &input).await?;
+    Ok(Json(result).with_header("cache-control", "private, no-store"))
+}
+
+pub async fn html_preview(
+    Authenticated(principal): Authenticated<Principal>,
+    Params(page): Params<String>,
+    Query(query): Query<PublicHtmlQuery>,
+) -> laravel::Result<Response> {
+    let page_id = parse_uuid(&page)?;
+    let auth = principal.auth_user();
+    let document = page_service::draft_html_document(&auth, page_id).await?;
+    let body = html_sandbox::html_document(&document.source, &document.fields, query.bridge_token.as_deref());
+    Ok(Response::new(body).with_headers([
+        ("content-type", "text/html; charset=utf-8"),
+        ("cache-control", "private, no-store"),
+        ("content-security-policy", html_sandbox::SANDBOX_HTML_CSP),
+        (
+            "permissions-policy",
+            "geolocation=(), microphone=(), camera=(), payment=()",
+        ),
+    ]))
+}
+
+pub async fn store_html(
+    Authenticated(principal): Authenticated<Principal>,
+    Params(page): Params<String>,
+    body: Bytes,
+) -> laravel::Result<Redirect> {
+    let page_id = parse_uuid(&page)?;
+    let auth = principal.auth_user();
+    let request: SavePageHtmlRequest = decode_json(body.as_ref()).map_err(web_validation)?;
+    page_service::save_page_html(
+        &auth,
+        page_id,
+        request.expected_revision,
+        request.file_name.as_deref(),
+        request.html.as_deref(),
+    )
+    .await
+    .map_err(web_validation)?;
+    inertia::flash("toast", "HTML disimpan sebagai pratinjau.")?;
+    Ok(Redirect::to(format!("/pages/{page_id}")))
+}
+
+pub async fn activate_html(
+    Authenticated(principal): Authenticated<Principal>,
+    Params(page): Params<String>,
+    body: Bytes,
+) -> laravel::Result<Redirect> {
+    let page_id = parse_uuid(&page)?;
+    let auth = principal.auth_user();
+    let request: ActivatePageHtmlRequest = decode_json(body.as_ref()).map_err(web_validation)?;
+    let active = request.active.unwrap_or(true);
+    page_service::set_page_html_active(&auth, page_id, request.expected_revision, active)
+        .await
+        .map_err(web_validation)?;
+    inertia::flash(
+        "toast",
+        if active {
+            "Pengumpulan HTML diaktifkan."
+        } else {
+            "HTML dikembalikan ke pratinjau."
+        },
+    )?;
+    Ok(Redirect::to(format!("/pages/{page_id}")))
+}
+
+pub async fn delete_html(
+    Authenticated(principal): Authenticated<Principal>,
+    Params(page): Params<String>,
+    Query(query): Query<DeletePageHtmlQuery>,
+) -> laravel::Result<Redirect> {
+    let page_id = parse_uuid(&page)?;
+    let auth = principal.auth_user();
+    let expected_revision =
+        page_service::parse_expected_revision(query.expected_revision.as_deref()).map_err(web_validation)?;
+    page_service::remove_page_html(&auth, page_id, Some(expected_revision))
+        .await
+        .map_err(web_validation)?;
+    inertia::flash("toast", "HTML dihapus.")?;
     Ok(Redirect::to(format!("/pages/{page_id}")))
 }
 
