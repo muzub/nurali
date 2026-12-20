@@ -2,11 +2,11 @@
 
 Status per **20 Desember 2026**.
 
-- Commit terakhir terverifikasi: `420cf95` - *Add public Google Maps link resolver endpoint with safe redirect validation* (Slice 82; di atas `acd6237` docs Slice 81, `f68060a` Slice 81, `4f7aca8` docs Slice 80). Semua sudah di-push ke `origin/main`.
-- CI terakhir hijau (self-hosted 4 runner): **run `50565495989` sukses** (push HEAD `420cf95`; Changes + Frontend + Rust).
-- Verifikasi lokal: **680 passed, 0 failed** (91 target test), fmt/clippy bersih, `migrate:fresh --seed` **62 migrasi**, frontend `types:check`/`check` (215 file, 207 diperiksa)/`build` lulus
-- Deploy server `152.118.116.155` (`/home/feb/nurali`): HEAD `420cf95` (deploy 20 Des 2026, backup `/home/feb/nurali-backups/nurali-pre-deploy-20261220-083528.sql.gz`); `nurali-app-1` healthy, `nurali-db-1` healthy, `nurali-worker-1` running, `nurali-scheduler-1` running; **62 migrasi**; `/up`, `/livez`, `/readyz`, `/api/v1/health`, `/api/v1/version` 200 via HTTPS; `/api/v1/pages` 401; `/pages` & `/microsites` tanpa auth 302; smoke `GET /api/v1/public/resolve-map` tanpa `url` 400 `INVALID_URL` ("URL query parameter is required"), host asing 400 `UNSUPPORTED_DOMAIN`, port nonstandar 400 `INVALID_URL`; data sample utuh (60 submission, 10 aset Published, 6 halaman; `email_outbox=0`, `submission_discussion_files=0`, `microsite_block_clicks=0`, `microsite_visits=0`, `submission_notes=0`)
-- QA terakhir: Slice 82 `tests/map_resolver.rs` 5 test (validasi URL sebelum fetch & tanpa upstream, redirect Google Maps + parsing `/place/`, koordinat/`q`/`/search/`/encoding rusak + legacy non-2xx, tolak redirect non-Google/http/credentials/port + batas 6 request + koneksi gagal, rate limit 15/menit sebelum validasi per IP); smoke lokal `INVALID_URL`/`UNSUPPORTED_DOMAIN`; detail: `README.md` (Vertical Slice 82).
+- Commit terakhir terverifikasi: `6c4de7e` - *Add public bootstrap status and first-admin setup API endpoints* (Slice 83; di atas `091124c` docs Slice 82, `420cf95` Slice 82, `acd6237` docs Slice 81). Semua sudah di-push ke `origin/main`.
+- CI terakhir hijau (self-hosted 4 runner): **run `50567540178` sukses** (push HEAD `6c4de7e`; Changes + Frontend + Rust).
+- Verifikasi lokal: **683 passed, 0 failed** (92 target test), fmt/clippy bersih, `migrate:fresh --seed` **62 migrasi**, frontend `types:check`/`check` (215 file, 207 diperiksa)/`build` lulus
+- Deploy server `152.118.116.155` (`/home/feb/nurali`): HEAD `6c4de7e` (deploy 20 Des 2026, backup `/home/feb/nurali-backups/nurali-pre-deploy-20261220-085829.sql.gz`); `nurali-app-1` healthy, `nurali-db-1` healthy, `nurali-worker-1` running, `nurali-scheduler-1` running; **62 migrasi**; `/up`, `/livez`, `/readyz`, `/api/v1/health`, `/api/v1/version` 200 via HTTPS; `/api/v1/pages` 401; `/pages` & `/microsites` tanpa auth 302; `GET /api/v1/auth/bootstrap` 200 `{"bootstrap_needed":false}`; `POST /api/v1/auth/bootstrap` 409 `ALREADY_INITIALIZED` (tanpa mutasi); `GET /api/v1/public/resolve-map` 400; data produksi utuh (60 submission, 10 aset Published, 1 user, 1 workspace; `email_outbox=0`, `submission_notes=0`)
+- QA terakhir: Slice 83 `tests/auth_bootstrap.rs` 3 test (status/bootstrap needed, validasi field 400 `VALIDATION_ERROR` + JSON rusak/wrong type 400 `INVALID_REQUEST`, rate limit 5/menit per IP sebelum decode, setup membuat workspace + fitur `html=false`/`randomSvg=true` + super_admin + kredensial bcrypt + proyek `General Workspace` + peran bawaan, setup kedua 409 `ALREADY_INITIALIZED`, login web langsung berhasil) + smoke lokal `migrate:fresh` kosong: `bootstrap_needed=true` → POST 201 → POST kedua 409 → `bootstrap_needed=false` (1 workspace/user/project); detail: `README.md` (Vertical Slice 83).
 
 ## Legenda
 
@@ -38,7 +38,7 @@ Status per **20 Desember 2026**.
 - [x] Service `worker` (`./nuralink queue:work --sleep=3`, healthcheck HTTP dinonaktifkan) di `docker-compose.yml` + dokumentasi
 - [x] CI self-hosted 4 runner di `152.118.116.155` (label `nuralink`), concurrency DB, skip PR fork
 - [x] 100 fixture acceptance tersedia di `fixtures/`; sebagian besar belum dijadikan test parity penuh
-- [ ] Endpoint bootstrap publik `/api/v1/auth/bootstrap` (saat ini bootstrap lewat seeder produksi)
+- [x] Endpoint bootstrap publik `/api/v1/auth/bootstrap` (GET status + POST setup pertama; Slice 83; auto-login cookie/CSRF belum)
 - [ ] Pemilih workspace di sesi web (saat ini memakai membership aktif pertama)
 - [ ] E2E/browser test otomatis (Playwright/Cypress) di CI
 
@@ -223,12 +223,14 @@ Status per **20 Desember 2026**.
 
 - [x] **Slice 82 - Public Google Maps Resolver**: endpoint publik `GET /api/v1/public/resolve-map?url=` (rate limit 15/menit per IP key `resolve-map:<ip>` sebelum validasi; denial/error limiter → 429 `RATE_LIMIT_EXCEEDED`; `url` kosong 400 `INVALID_URL` "URL query parameter is required"; non-HTTPS/port nonstandar/userinfo 400 `INVALID_URL`; host selain `google.com`/`goo.gl`/subdomain 400 `UNSUPPORTED_DOMAIN`; fetch gagal/redirect ditolak 502 `UPSTREAM_ERROR`). Redirect diikuti manual maksimal 6 request dengan revalidasi host HTTPS/userinfo/port; respons final `200 {success:true, originalUrl, resolvedUrl, placeName, lat, lng, embedUrl}` private no-store (status upstream non-2xx tetap dianggap sukses sesuai legacy quirk). Parser destinasi: `/place/` lalu `/search/` lalu `q`/`query` (plus → spasi, percent-decode toleran terhadap escape rusak), koordinat regex manual `@lat,lng`, `embedUrl` `https://maps.google.com/maps?q=<query-escaped>&output=embed` (nama menang atas koordinat). 5 test baru `tests/map_resolver.rs` (total **680 test**, 91 target) + smoke lokal. Deviasi: parser/embed map sisi klien (editor/publik, debounce 700ms, resolver short-link `maps.app.goo.gl` di frontend, blok peta di microsite) belum ada.
 
+- [x] **Slice 83 - Public Bootstrap Status & First-Admin Setup API**: `GET /api/v1/auth/bootstrap` → 200 `{bootstrap_needed:bool}` (true hanya jika `COUNT(users)=0`, private no-store). `POST /api/v1/auth/bootstrap` (rate limit 5/menit per IP sebelum decode; limiter error 503 `SERVICE_UNAVAILABLE`, penolakan 429 `RATE_LIMITED`; JSON rusak/wrong type 400 `INVALID_REQUEST`; field kosong/email invalid/password <8 atau >72 byte 400 `VALIDATION_ERROR` dengan `field_errors`; sudah ada user 409 `ALREADY_INITIALIZED`; kegagalan internal 500 `BOOTSTRAP_FAILED`) → 201 `{message:"Bootstrap completed successfully", user:Profile, csrf_token:""}` private no-store. Setup memastikan peran bawaan, hash bcrypt password, lalu dalam transaksi dengan advisory lock 1910202601 memeriksa ulang `users` kosong dan membuat workspace (timezone `Asia/Jakarta`), fitur `html=false` + `randomSvg=true`, user super_admin aktif (`#10b981`), `password_credentials`, membership `super_admin`, dan proyek `General Workspace`. 3 test baru `tests/auth_bootstrap.rs` (total **683 test**, 92 target) + smoke lokal `migrate:fresh` kosong dan login web. Deviasi: respons setup belum membuat sesi/cookie/CSRF otomatis (pemanggil login lewat `POST /login`); UI setup awal belum ada.
+
 ## 3. Ceklis per Domain Blueprint
 
 
 
 ### Phase 0 — Identity, Workspace, People
-- [~] `identity-sessions` — login/logout web + sesi database UUID; bootstrap publik belum
+- [~] `identity-sessions` - login/logout web + sesi database UUID; endpoint publik `GET/POST /api/v1/auth/bootstrap` (status + setup workspace/admin pertama, 201 Profile, 409 `ALREADY_INITIALIZED`, rate limit 5/menit/IP) selesai (Slice 83); belum: sesi/cookie/CSRF otomatis pada respons setup, UI setup awal, pemilih workspace
 - [>] `identity-session-controls` — change password, revoke sessions, forgot/reset password (working tree)
 - [~] `workspace-permissions` — permission catalog & policy; beberapa gate fitur/master data belum konsisten
 - [x] `workspace-roles` — CRUD role + preset UI
