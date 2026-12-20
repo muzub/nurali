@@ -195,6 +195,9 @@ pub enum AppError {
     #[error("Unlock this microsite first.")]
     #[status(403)]
     MicrositeLocked,
+    #[error("Download token does not match this attachment.")]
+    #[status(403)]
+    TokenMismatch,
     #[error("Use valid presentation settings")]
     #[status(400)]
     InvalidPresentation,
@@ -796,6 +799,7 @@ impl AppError {
             Self::InvalidBlockId => "INVALID_BLOCK_ID",
             Self::ClickRateLimited | Self::MapRateLimited => "RATE_LIMIT_EXCEEDED",
             Self::MicrositeLocked => "MICROSITE_LOCKED",
+            Self::TokenMismatch => "TOKEN_MISMATCH",
             Self::InvalidPresentation => "INVALID_PRESENTATION",
             Self::PresentationChanged => "PRESENTATION_CHANGED",
             Self::PresentationUnavailable => "PRESENTATION_UNAVAILABLE",

@@ -240,6 +240,7 @@ pub fn routes(route: &mut Router) {
         route.post("/assets/{asset}/tickets/checkin", checkin::check_in_ticket);
 
         route.get("/files/{file}", submission_files::download);
+        route.post("/files/{file}/signed-token", submission_files::signed_token);
 
         route.post("/assets/{asset}/exports", reports::create_export_job);
         route.get("/assets/{asset}/exports", reports::index);
@@ -308,6 +309,7 @@ pub fn routes(route: &mut Router) {
     route.get("/public/qr/{slug}", public_links::qr);
 
     route.get("/public/resolve-map", public_map::resolve);
+    route.get("/public/files/signed/{token}", submission_files::signed_download);
 
     route.get("/public/pages/{slug}", public_pages::show);
     route.post("/public/pages/{slug}/unlock", public_pages::unlock);
