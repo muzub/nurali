@@ -739,6 +739,19 @@ export function buildVCardContent(microsite: PublicMicrositeDto): string {
     return `${lines.join('\r\n')}\r\n`;
 }
 
+function trackMicrositeClick(slug: string, blockId: string) {
+    if (typeof fetch !== 'function') {
+        return;
+    }
+    void fetch(`/api/v1/public/microsites/${encodeURIComponent(slug)}/clicks`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        credentials: 'omit',
+        keepalive: true,
+        body: JSON.stringify({ blockId }),
+    }).catch(() => {});
+}
+
 function downloadVCard(microsite: PublicMicrositeDto) {
     const blob = new Blob([buildVCardContent(microsite)], { type: 'text/vcard;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -754,6 +767,57 @@ function downloadVCard(microsite: PublicMicrositeDto) {
 
 export default function MicrositePublicView({ microsite }: { microsite: PublicMicrositeDto }) {
     useThemeRevision();
+    const [views, setViews] = useState<number | null>(null);
+    const [viewsUnavailable, setViewsUnavailable] = useState(false);
+    const slug = microsite.slug;
+
+    useEffect(() => {
+        let cancelled = false;
+        async function loadViews() {
+            if (typeof document !== 'undefined' && document.hidden) {
+                return;
+            }
+            try {
+                const response = await fetch(`/api/v1/public/microsites/${encodeURIComponent(slug)}/visitor-count`, {
+                    method: 'GET',
+                    headers: { Accept: 'application/json' },
+                    credentials: 'omit',
+                    cache: 'no-store',
+                });
+                const body = (await response.json().catch(() => null)) as { views?: unknown } | null;
+                if (!response.ok || !body || typeof body.views !== 'number') {
+                    if (!cancelled) {
+                        setViewsUnavailable(true);
+                    }
+                    return;
+                }
+                if (!cancelled) {
+                    setViews(body.views);
+                    setViewsUnavailable(false);
+                }
+            } catch {
+                if (!cancelled) {
+                    setViewsUnavailable(true);
+                }
+            }
+        }
+        void loadViews();
+        const timer = window.setInterval(() => {
+            void loadViews();
+        }, 5000);
+        const onVisibility = () => {
+            if (!document.hidden) {
+                void loadViews();
+            }
+        };
+        document.addEventListener('visibilitychange', onVisibility);
+        return () => {
+            cancelled = true;
+            window.clearInterval(timer);
+            document.removeEventListener('visibilitychange', onVisibility);
+        };
+    }, [slug]);
+
     const content = microsite.content;
     const resolvedTheme =
         typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
@@ -823,7 +887,26 @@ export default function MicrositePublicView({ microsite }: { microsite: PublicMi
     }
 
     return (
-        <div className={`relative min-h-screen overflow-hidden font-sans antialiased ${tokens.page}`}>
+        <div
+            className={`relative min-h-screen overflow-hidden font-sans antialiased ${tokens.page}`}
+            onClickCapture={(event) => {
+                const target = event.target as Element | null;
+                const anchor = target?.closest?.('a[href]');
+                if (!anchor) {
+                    return;
+                }
+                const socialId = anchor.getAttribute('data-social-id');
+                if (socialId) {
+                    trackMicrositeClick(slug, `social:${socialId}`);
+                    return;
+                }
+                const blockHost = anchor.closest('[data-block-id]');
+                const blockId = blockHost?.getAttribute('data-block-id');
+                if (blockId) {
+                    trackMicrositeClick(slug, blockId);
+                }
+            }}
+        >
             <div className="relative h-1 w-full" style={{ backgroundColor: accent }} aria-hidden="true" />
             <div
                 aria-hidden="true"
@@ -918,6 +1001,7 @@ export default function MicrositePublicView({ microsite }: { microsite: PublicMi
                                     <a
                                         key={item.id}
                                         href={target.href}
+                                        data-social-id={item.id}
                                         target={target.external ? '_blank' : undefined}
                                         rel={target.external ? 'noopener noreferrer' : undefined}
                                         className={`inline-flex max-w-full items-center gap-1.5 rounded-[var(--r-sm)] px-3 py-1.5 text-xs leading-snug font-medium transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 ${tokens.chip}`}
@@ -936,14 +1020,19 @@ export default function MicrositePublicView({ microsite }: { microsite: PublicMi
                 </header>
 
                 {content.blocks.map((block, index) => (
-                    <BlockRenderer key={`${block.id}-${index}`} block={block} theme={theme} />
+                    <div key={`${block.id}-${index}`} data-block-id={block.id}>
+                        <BlockRenderer block={block} theme={theme} />
+                    </div>
                 ))}
 
-                {showBranding ? (
-                    <footer className={`pt-2 pb-3 text-center text-[11px] ${tokens.footer}`}>
-                        Dibuat dengan Nuralink
-                    </footer>
-                ) : null}
+                <div className="flex flex-col items-center gap-0.5 pt-2 pb-3 text-center text-[11px]">
+                    {views !== null ? (
+                        <p className={tokens.footer}>Dikunjungi {views.toLocaleString('id-ID')} kali</p>
+                    ) : viewsUnavailable ? (
+                        <p className={tokens.footer}>Kunjungan tidak tersedia</p>
+                    ) : null}
+                    {showBranding ? <footer className={tokens.footer}>Dibuat dengan Nuralink</footer> : null}
+                </div>
             </main>
         </div>
     );

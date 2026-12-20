@@ -12,6 +12,16 @@ pub async fn show(Params(slug): Params<String>, request: Request) -> laravel::Re
     Ok(Json(dto).with_header("cache-control", "no-store"))
 }
 
+pub async fn visitor_count(ClientIp(ip): ClientIp, Params(slug): Params<String>) -> laravel::Result<Response> {
+    let slug = slug.trim().to_owned();
+    if slug.is_empty() {
+        return Err(crate::support::AppError::InvalidSlug.into());
+    }
+    enforce_rate_limit(&format!("microsite-views:{slug}:{ip}"), 120).await?;
+    let views = microsite_service::public_microsite_views(&slug).await?;
+    Ok(Json(serde_json::json!({ "views": views })).with_header("cache-control", "no-store"))
+}
+
 #[derive(Debug, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct MicrositeClickRequest {

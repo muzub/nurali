@@ -1466,7 +1466,7 @@ pub async fn record_microsite_click(slug: &str, block_id_raw: &str) -> Result<()
     if block_id.is_empty() {
         return Err(AppError::MissingBlockId);
     }
-    let dto = public_microsite(slug).await?;
+    let dto = load_public_microsite(slug).await?;
     let content = &dto.content;
     let valid = if let Some(social_id) = block_id.strip_prefix("social:") {
         let social_id = social_id.trim();
@@ -1509,7 +1509,7 @@ pub async fn record_microsite_click(slug: &str, block_id_raw: &str) -> Result<()
     Ok(())
 }
 
-pub async fn public_microsite(slug: &str) -> Result<PublicMicrositeDto, AppError> {
+async fn load_public_microsite(slug: &str) -> Result<PublicMicrositeDto, AppError> {
     let slug = slug.trim();
     let row: Option<PublicMicrositeRow> = db::query!(
         "SELECT v.microsite_id, m.workspace_id, v.title, v.description, v.slug, v.version, m.color,
@@ -1537,4 +1537,33 @@ pub async fn public_microsite(slug: &str) -> Result<PublicMicrositeDto, AppError
         content,
         published_at: row.published_at,
     })
+}
+
+pub async fn public_microsite(slug: &str) -> Result<PublicMicrositeDto, AppError> {
+    let dto = load_public_microsite(slug).await?;
+    let microsite_id = dto.microsite_id;
+    let version = dto.version;
+    if let Err(error) = db::query!(
+        "INSERT INTO microsite_visits (microsite_id, version, views, updated_at)
+         VALUES ({microsite_id}, {version}, 1, now())
+         ON CONFLICT (microsite_id, version)
+         DO UPDATE SET views = microsite_visits.views + 1, updated_at = now()"
+    )
+    .insert()
+    .await
+    {
+        tracing::warn!(%error, "microsite view could not be counted");
+    }
+    Ok(dto)
+}
+
+pub async fn public_microsite_views(slug: &str) -> Result<i64, AppError> {
+    let dto = load_public_microsite(slug).await?;
+    let microsite_id = dto.microsite_id;
+    let version = dto.version;
+    let views: Option<i64> =
+        db::query!("SELECT views FROM microsite_visits WHERE microsite_id = {microsite_id} AND version = {version}")
+            .select_one_as::<i64>()
+            .await?;
+    Ok(views.unwrap_or(0))
 }

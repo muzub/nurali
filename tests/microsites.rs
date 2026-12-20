@@ -2298,3 +2298,62 @@ async fn public_microsite_clicks_validate_targets_increment_counters_and_rate_li
 
     Ok(())
 }
+
+#[laravel::test]
+async fn public_microsite_visitor_count_increments_on_views_and_hides_inactive_sites(
+    app: Application,
+) -> laravel::Result<()> {
+    seed_demo(&app).await;
+    app.travel_to(
+        "2026-06-01T00:00:00Z"
+            .parse::<laravel::time::Timestamp>()
+            .expect("timestamp"),
+    );
+    let published = create_published(
+        &app,
+        DEMO_API_TOKEN,
+        json!({ "title": "Kunjungan Publik", "slug": "kunjungan-publik" }),
+    )
+    .await;
+    let id = microsite_id(&published);
+    let show_url = "/api/v1/public/microsites/kunjungan-publik";
+    let count_url = "/api/v1/public/microsites/kunjungan-publik/visitor-count";
+
+    app.get(show_url).await.assert_ok();
+    app.get(count_url)
+        .await
+        .assert_ok()
+        .assert_header("cache-control", "no-store")
+        .assert_json_path("views", 1);
+    app.get(show_url).await.assert_ok();
+    app.get(show_url).await.assert_ok();
+    app.get(count_url).await.assert_ok().assert_json_path("views", 3);
+
+    // Clicks must not be counted as page views.
+    app.post("/api/v1/public/microsites/kunjungan-publik/clicks")
+        .json(json!({ "blockId": "social:a" }))
+        .await
+        .assert_bad_request()
+        .assert_json_path("code", "INVALID_BLOCK_ID");
+    app.get(count_url).await.assert_ok().assert_json_path("views", 3);
+
+    app.get("/api/v1/public/microsites/tidak-ada/visitor-count")
+        .await
+        .assert_not_found()
+        .assert_json_path("code", "MICROSITE_NOT_FOUND");
+
+    app.post(format!("/api/v1/microsites/{id}/deactivate"))
+        .token(DEMO_API_TOKEN)
+        .await
+        .assert_ok();
+    app.get(count_url)
+        .await
+        .assert_not_found()
+        .assert_json_path("code", "MICROSITE_NOT_FOUND");
+    app.get(show_url)
+        .await
+        .assert_not_found()
+        .assert_json_path("code", "MICROSITE_NOT_FOUND");
+
+    Ok(())
+}
