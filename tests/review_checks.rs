@@ -443,3 +443,242 @@ async fn web_responses_page_exposes_review_state_and_accepts_checks_actions(app:
     assert!(invalid.status().is_client_error() || invalid.status().is_redirection());
     Ok(())
 }
+
+fn evidence_page_body(slug: &str) -> Value {
+    json!({
+        "project_id": DEMO_PROJECT_PRODI_ID,
+        "title": "Halaman Evidence",
+        "slug": slug,
+        "initial_draft": {
+            "fields": [
+                { "id": "f_name", "type": "short", "label": "Nama", "required": true },
+                { "id": "f_email", "type": "email", "label": "Email", "required": true },
+                { "id": "f_pin", "type": "pin", "label": "PIN" }
+            ],
+            "settings": {
+                "approval": true,
+                "review_criteria": [
+                    { "id": "berkas", "label": "Kelengkapan", "field_ids": ["f_name"], "allow_not_applicable": true },
+                    { "id": "nilai", "label": "Nilai", "field_ids": ["f_email"] },
+                    { "id": "umum", "label": "Umum", "allow_not_applicable": true }
+                ]
+            }
+        }
+    })
+}
+
+#[laravel::test]
+async fn review_checks_validate_evidence_references_latest_reply_and_return_envelope(
+    app: Application,
+) -> laravel::Result<()> {
+    seed_demo(&app).await;
+    app.travel_to(ts("2026-06-07T10:00:00Z"));
+    app.put("/api/v1/workspace/notification-settings")
+        .token(DEMO_API_TOKEN)
+        .json(json!({
+            "officer_notifications_enabled": false,
+            "respondent_receipt_enabled": false,
+            "review_notifications_enabled": true,
+            "officer_recipients": ""
+        }))
+        .await
+        .assert_ok();
+    let (asset_id, slug) = create_published_page(&app, evidence_page_body("checks-evidence")).await;
+    let submission_id = submit_one(&app, &slug, "evidence@example.test").await;
+    let status_url = format!("/api/v1/assets/{asset_id}/submissions/{submission_id}/status");
+
+    // Evidence must reference an available field relevant to the criterion; PINs and unknown refs are rejected.
+    let unknown_file = Uuid::parse_str("00000000-0000-4000-8000-000000000123").expect("uuid");
+    let invalid_evidence_cases = vec![
+        json!([{ "criterion_id": "berkas", "result": "verified", "evidence": ["answer:f_email"] }]),
+        json!([{ "criterion_id": "berkas", "result": "verified", "evidence": ["answer:f_missing"] }]),
+        json!([{ "criterion_id": "nilai", "result": "verified", "evidence": ["answer:f_name"] }]),
+        json!([{ "criterion_id": "umum", "result": "verified", "evidence": ["answer:f_pin"] }]),
+        json!([{ "criterion_id": "berkas", "result": "verified", "evidence": ["bogus:f_name"] }]),
+        json!([{ "criterion_id": "berkas", "result": "verified", "evidence": [format!("file:{unknown_file}")] }]),
+        json!([{ "criterion_id": "berkas", "result": "verified", "evidence": [format!("reply:{unknown_file}")] }]),
+        json!([{ "criterion_id": "berkas", "result": "verified", "evidence": ["reply:not-a-uuid"] }]),
+    ];
+    for checks in invalid_evidence_cases {
+        app.patch(&status_url)
+            .token(DEMO_API_TOKEN)
+            .json(json!({ "action": "start", "expected_revision": 1, "checks": checks }))
+            .await
+            .assert_unprocessable()
+            .assert_json_path("code", "INVALID_REVIEW_EVIDENCE");
+    }
+
+    // Valid start returns the review envelope with review_state and notifications.
+    let started = app
+        .patch(&status_url)
+        .token(DEMO_API_TOKEN)
+        .json(json!({
+            "action": "start",
+            "expected_revision": 1,
+            "checks": [{
+                "criterion_id": "berkas",
+                "result": "verified",
+                "evidence": ["answer:f_name"],
+                "note": "Sesuai"
+            }]
+        }))
+        .await;
+    started
+        .assert_ok()
+        .assert_json_path("success", true)
+        .assert_json_path("status", "pending")
+        .assert_json_path("review_stage", "in_review")
+        .assert_json_path("review_revision", 2)
+        .assert_json_path("review_state.revision", 2)
+        .assert_json_path("review_state.stage", "in_review")
+        .assert_json_path("review_state.checks.0.criterion_id", "berkas")
+        .assert_json_path("review_state.checks.0.evidence.0", "answer:f_name")
+        .assert_json_path("notifications", json!([]));
+    let started_json = started.json();
+    let evidence_ids: Vec<&str> = started_json["review_state"]["evidence"]
+        .as_array()
+        .expect("evidence catalog")
+        .iter()
+        .filter_map(|entry| entry["id"].as_str())
+        .collect();
+    assert!(evidence_ids.contains(&"answer:f_name"));
+    assert!(evidence_ids.contains(&"answer:f_email"));
+    assert!(!evidence_ids.contains(&"answer:f_pin"));
+
+    // Clarification request, upload and public reply produce reply: and file: evidence for berkas only.
+    let created = app
+        .post(format!(
+            "/api/v1/assets/{asset_id}/submissions/{submission_id}/clarifications"
+        ))
+        .token(DEMO_API_TOKEN)
+        .json(json!({
+            "expected_revision": 2,
+            "officer_message": "Kirim bukti terbaru",
+            "criterion_ids": ["berkas"],
+            "ttl_days": 1
+        }))
+        .await;
+    created.assert_created();
+    let token = created.json()["token"].as_str().expect("token").to_owned();
+    let clarification_id = created.json()["clarification"]["id"]
+        .as_str()
+        .expect("clarification id")
+        .to_owned();
+    let png: &[u8] = &[
+        0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, b'I', b'H', b'D', b'R', 0x00, 0x00,
+        0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89,
+    ];
+    let uploaded = app
+        .post(format!("/api/v1/public/clarifications/{token}/upload"))
+        .attach(
+            "file",
+            laravel::http::client::Attachment::from_data(png.to_vec(), "proof.png").mime("image/png"),
+        )
+        .await;
+    uploaded.assert_created();
+    let file_id = uploaded.json()["file_id"].as_str().expect("file id").to_owned();
+    app.post(format!("/api/v1/public/clarifications/{token}/reply"))
+        .json(json!({ "reply_text": "Bukti terbaru", "file_ids": [file_id] }))
+        .await
+        .assert_ok();
+
+    // Reply/file evidence is rejected for a criterion not covered by the clarification.
+    let reply_evidence = format!("reply:{clarification_id}");
+    let file_evidence = format!("file:{file_id}");
+    for bad_checks in [
+        json!([
+            { "criterion_id": "berkas", "result": "verified", "evidence": [reply_evidence] },
+            { "criterion_id": "nilai", "result": "verified", "evidence": [reply_evidence] },
+            { "criterion_id": "umum", "result": "not_applicable", "note": "Tidak relevan" }
+        ]),
+        json!([
+            { "criterion_id": "berkas", "result": "verified", "evidence": [reply_evidence] },
+            { "criterion_id": "nilai", "result": "verified", "evidence": [file_evidence] },
+            { "criterion_id": "umum", "result": "not_applicable", "note": "Tidak relevan" }
+        ]),
+    ] {
+        app.patch(&status_url)
+            .token(DEMO_API_TOKEN)
+            .json(json!({ "action": "approve", "expected_revision": 4, "checks": bad_checks }))
+            .await
+            .assert_unprocessable()
+            .assert_json_path("code", "INVALID_REVIEW_EVIDENCE");
+    }
+
+    // Verified checks must include the latest clarification reply once one exists.
+    app.patch(&status_url)
+        .token(DEMO_API_TOKEN)
+        .json(json!({ "action": "approve", "expected_revision": 4, "checks": [{
+            "criterion_id": "berkas",
+            "result": "verified",
+            "evidence": ["answer:f_name"]
+        }] }))
+        .await
+        .assert_unprocessable()
+        .assert_json_path("code", "REVIEW_LATEST_REPLY_REQUIRED");
+
+    // Approve gate refuses a stored check that lacks the newly required latest reply.
+    app.patch(&status_url)
+        .token(DEMO_API_TOKEN)
+        .json(json!({
+            "action": "approve",
+            "expected_revision": 4,
+            "checks": [
+                { "criterion_id": "nilai", "result": "verified", "evidence": ["answer:f_email"] },
+                { "criterion_id": "umum", "result": "not_applicable", "note": "Tidak relevan" }
+            ]
+        }))
+        .await
+        .assert_unprocessable()
+        .assert_json_path("code", "REVIEW_INCOMPLETE");
+
+    // Valid evidence (latest reply + file + field) passes and returns the envelope with queued notification.
+    let approved = app
+        .patch(&status_url)
+        .token(DEMO_API_TOKEN)
+        .json(json!({
+            "action": "approve",
+            "expected_revision": 4,
+            "checks": [
+                {
+                    "criterion_id": "berkas",
+                    "result": "verified",
+                    "evidence": [reply_evidence, file_evidence, "answer:f_name"],
+                    "note": "Lengkap"
+                },
+                { "criterion_id": "nilai", "result": "verified", "evidence": ["answer:f_email"] },
+                { "criterion_id": "umum", "result": "not_applicable", "note": "Tidak relevan" }
+            ]
+        }))
+        .await;
+    approved
+        .assert_ok()
+        .assert_json_path("success", true)
+        .assert_json_path("status", "approved")
+        .assert_json_path("review_stage", "approved")
+        .assert_json_path("review_revision", 5)
+        .assert_json_path("review_state.revision", 5)
+        .assert_json_path("review_state.stage", "approved")
+        .assert_json_path("review_state.checks.0.evidence.0", reply_evidence.as_str())
+        .assert_json_path("notifications.0.recipient", "evidence@example.test")
+        .assert_json_path("notifications.0.status", "queued");
+    let approved_json = approved.json();
+    let checks = approved_json["review_state"]["checks"].as_array().expect("checks");
+    assert_eq!(checks.len(), 3);
+    let berkas = checks
+        .iter()
+        .find(|check| check["criterion_id"] == "berkas")
+        .expect("berkas");
+    assert_eq!(
+        berkas["evidence"],
+        json!([reply_evidence, file_evidence, "answer:f_name"])
+    );
+    let outbox: i64 = db::query!(
+        "SELECT count(*) FROM email_outbox WHERE purpose = 'review_decision' AND recipient = 'evidence@example.test'"
+    )
+    .scalar::<i64>()
+    .await?
+    .unwrap_or(0);
+    assert_eq!(outbox, 1);
+    Ok(())
+}

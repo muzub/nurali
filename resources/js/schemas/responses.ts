@@ -22,6 +22,8 @@ const REVIEW_CODE_MESSAGES: Record<string, string> = {
         'Tuliskan catatan untuk kriteria yang tidak valid, perlu informasi, atau tidak berlaku.',
     REVIEW_NOT_APPLICABLE_FORBIDDEN: 'Kriteria ini tidak mengizinkan status Tidak berlaku.',
     REVIEW_INCOMPLETE: 'Lengkapi semua kriteria review sebelum menyetujui.',
+    INVALID_REVIEW_EVIDENCE: 'Pilih bukti yang tersedia dan relevan untuk kriteria ini.',
+    REVIEW_LATEST_REPLY_REQUIRED: 'Sertakan bukti balasan klarifikasi terbaru untuk kriteria yang dinyatakan sesuai.',
 };
 
 export function resolveReviewErrors(

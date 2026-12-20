@@ -893,7 +893,8 @@ async fn build_review_state(
     let mut evidence_values = Vec::new();
     for field in &fields {
         let field_id = field.id.trim();
-        if field_id.is_empty() || !crate::services::pages::is_input_field(&field.field_type) {
+        let field_type = field.field_type.trim().to_ascii_lowercase();
+        if field_id.is_empty() || !crate::services::pages::is_input_field(&field_type) || field_type == "pin" {
             continue;
         }
         let label = if field.label.trim().is_empty() {

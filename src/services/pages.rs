@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use laravel::db;
 use laravel::hash;
@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
 use crate::auth::{AuthUser, PERM_APPROVE, PERM_CREATE, PERM_EDIT, PERM_PUBLISH, PERM_RESPONSES, PERM_SENSITIVE};
+use crate::dto::officers::ReviewNotificationDto;
 use crate::dto::pages::{
     AnonymizeResponseDto, CreatePageInput, FieldDto, PageAbilitiesDto, PageDetailDto, PageDraftDto, PageListDto,
     PageOfficerDto, PageSettingsDto, PageSettingsInput, PublicPageDto, PublicPageSettingsDto, ReceiptDto,
@@ -2700,6 +2701,9 @@ fn submission_row_to_dto(
         ticket_revoked_at: row.ticket_revoked_at,
         anonymized_at: row.anonymized_at,
         notes: None,
+        success: None,
+        review_state: None,
+        notifications: None,
     })
 }
 
@@ -3258,12 +3262,19 @@ pub async fn review_submission(
         .await
         .map(|settings| settings.review_criteria)
         .unwrap_or_default();
+    let needs_check_context = checks.is_some() || matches!(action.as_str(), "approve" | "reject");
+    let check_context = if needs_check_context {
+        Some(load_review_check_context(auth.workspace_id, asset_id, submission_id, &criteria).await?)
+    } else {
+        None
+    };
     let validated_checks = match checks {
         Some(raw_checks) => {
             if action == "reopen" {
                 return Err(AppError::InvalidReviewChecks);
             }
-            Some(validate_review_checks(&raw_checks, &criteria)?)
+            let context = check_context.as_ref().ok_or(AppError::InternalError)?;
+            Some(validate_review_checks(&raw_checks, &criteria, context)?)
         }
         None => None,
     };
@@ -3286,12 +3297,21 @@ pub async fn review_submission(
         let effective_checks = effective_review_checks(submission_id, validated_checks.as_deref()).await?;
         let check_for = |criterion_id: &str| effective_checks.iter().find(|check| check.criterion_id == criterion_id);
         if action == "approve" {
+            let context = check_context.as_ref().ok_or(AppError::InternalError)?;
             for criterion in &criteria {
                 let Some(check) = check_for(&criterion.id) else {
                     return Err(AppError::ReviewIncomplete);
                 };
-                if check.result == "verified" && check.evidence.is_empty() {
-                    return Err(AppError::ReviewIncomplete);
+                if check.result == "verified" {
+                    if check.evidence.is_empty() {
+                        return Err(AppError::ReviewIncomplete);
+                    }
+                    if context
+                        .validate_evidence(criterion, &check.result, &check.evidence)
+                        .is_err()
+                    {
+                        return Err(AppError::ReviewIncomplete);
+                    }
                 }
                 if check.result == "not_applicable"
                     && (!criterion.allow_not_applicable.unwrap_or(false) || check.note.trim().is_empty())
@@ -3421,12 +3441,18 @@ pub async fn review_submission(
         tracing::warn!(%error, "submission status event could not be recorded");
     }
 
+    let mut notifications = Vec::new();
     if matches!(action.as_str(), "approve" | "reject") {
         let reason = if action == "reject" { new_reason.as_str() } else { "" };
-        notify_review_decision(workspace_id, asset_id, &asset, &row, &new_status, reason).await;
+        notifications = notify_review_decision(workspace_id, asset_id, &asset, &row, &new_status, reason).await;
     }
 
-    get_submission(auth, asset_id, submission_id).await
+    let mut updated = get_submission(auth, asset_id, submission_id).await?;
+    let review_state = crate::services::clarifications::get_review_state(auth, asset_id, submission_id).await?;
+    updated.success = Some(true);
+    updated.review_state = Some(review_state);
+    updated.notifications = Some(notifications);
+    Ok(updated)
 }
 
 struct ValidatedReviewCheck {
@@ -3488,9 +3514,181 @@ async fn effective_review_checks(
     Ok(checks)
 }
 
+struct ReviewCheckContext {
+    fields: HashMap<String, FieldDto>,
+    clarification_criteria: HashMap<Uuid, Vec<String>>,
+    submitted_clarifications: HashSet<Uuid>,
+    clarification_files: HashMap<Uuid, Uuid>,
+    required_replies: BTreeMap<String, String>,
+}
+
+impl ReviewCheckContext {
+    fn field_is_evidence(&self, criterion: &ReviewCriterionDto, field_id: &str, require_master: bool) -> bool {
+        let Some(field) = self.fields.get(field_id) else {
+            return false;
+        };
+        let field_type = field.field_type.trim().to_ascii_lowercase();
+        if !is_input_field(&field_type) || field_type == "pin" {
+            return false;
+        }
+        if require_master && field.master_id.is_none() {
+            return false;
+        }
+        if !criterion.field_ids.is_empty() && !criterion.field_ids.iter().any(|id| id.trim() == field_id) {
+            return false;
+        }
+        true
+    }
+
+    fn clarification_applies(&self, clarification_id: Uuid, criterion_id: &str) -> bool {
+        self.clarification_criteria
+            .get(&clarification_id)
+            .is_some_and(|ids| ids.iter().any(|id| id == criterion_id))
+    }
+
+    fn evidence_is_allowed(&self, criterion: &ReviewCriterionDto, evidence: &str) -> bool {
+        if let Some(field_id) = evidence.strip_prefix("answer:") {
+            return self.field_is_evidence(criterion, field_id.trim(), false);
+        }
+        if let Some(field_id) = evidence.strip_prefix("master:") {
+            return self.field_is_evidence(criterion, field_id.trim(), true);
+        }
+        if let Some(raw_id) = evidence.strip_prefix("file:") {
+            let Ok(file_id) = Uuid::parse_str(raw_id.trim()) else {
+                return false;
+            };
+            let Some(clarification_id) = self.clarification_files.get(&file_id) else {
+                return false;
+            };
+            return self.clarification_applies(*clarification_id, &criterion.id);
+        }
+        if let Some(raw_id) = evidence.strip_prefix("reply:") {
+            let Ok(reply_id) = Uuid::parse_str(raw_id.trim()) else {
+                return false;
+            };
+            return self.submitted_clarifications.contains(&reply_id)
+                && self.clarification_applies(reply_id, &criterion.id);
+        }
+        false
+    }
+
+    fn validate_evidence(
+        &self,
+        criterion: &ReviewCriterionDto,
+        result: &str,
+        evidence: &[String],
+    ) -> Result<(), AppError> {
+        for item in evidence {
+            if !self.evidence_is_allowed(criterion, item) {
+                return Err(AppError::InvalidReviewEvidence);
+            }
+        }
+        if result == "verified"
+            && let Some(required) = self.required_replies.get(&criterion.id)
+            && !evidence.iter().any(|item| item == required)
+        {
+            return Err(AppError::ReviewLatestReplyRequired);
+        }
+        Ok(())
+    }
+}
+
+async fn load_review_check_context(
+    workspace_id: Uuid,
+    asset_id: Uuid,
+    submission_id: Uuid,
+    criteria: &[ReviewCriterionDto],
+) -> Result<ReviewCheckContext, AppError> {
+    #[derive(db::FromRow)]
+    struct DraftFieldsRow {
+        fields: String,
+    }
+    #[derive(db::FromRow)]
+    struct ClarificationEvidenceRow {
+        id: Uuid,
+        status: String,
+        submitted_at: Option<Timestamp>,
+        criterion_ids: String,
+    }
+    #[derive(db::FromRow)]
+    struct ClarificationFileEvidenceRow {
+        id: Uuid,
+        clarification_id: Uuid,
+    }
+
+    let draft: Option<DraftFieldsRow> =
+        db::query!("SELECT fields::text AS fields FROM asset_drafts WHERE asset_id = {asset_id}")
+            .select_one_as::<DraftFieldsRow>()
+            .await?;
+    let fields: HashMap<String, FieldDto> = draft
+        .and_then(|row| serde_json::from_str::<Vec<FieldDto>>(&row.fields).ok())
+        .unwrap_or_default()
+        .into_iter()
+        .map(|field| (field.id.clone(), field))
+        .collect();
+
+    let all_criteria: Vec<String> = criteria.iter().map(|criterion| criterion.id.clone()).collect();
+    let rows: Vec<ClarificationEvidenceRow> = db::query!(
+        "SELECT id, status, submitted_at, criterion_ids::text AS criterion_ids
+         FROM submission_clarifications
+         WHERE submission_id = {submission_id} AND asset_id = {asset_id} AND workspace_id = {workspace_id}
+         ORDER BY created_at ASC, id ASC"
+    )
+    .select_as::<ClarificationEvidenceRow>()
+    .await?;
+    let mut clarification_criteria = HashMap::new();
+    let mut submitted_clarifications = HashSet::new();
+    let mut required_replies = BTreeMap::new();
+    for row in rows {
+        let raw_ids: Vec<String> = serde_json::from_str(&row.criterion_ids).unwrap_or_default();
+        let applicable: Vec<String> = if raw_ids.is_empty() {
+            all_criteria.clone()
+        } else {
+            let mut result = Vec::new();
+            for raw in raw_ids {
+                let id = raw.trim().to_owned();
+                if all_criteria.iter().any(|known| known == &id) && !result.contains(&id) {
+                    result.push(id);
+                }
+            }
+            result
+        };
+        let clarification_id = row.id;
+        clarification_criteria.insert(clarification_id, applicable.clone());
+        if row.status == "submitted" || row.submitted_at.is_some() {
+            submitted_clarifications.insert(clarification_id);
+            for criterion_id in applicable {
+                required_replies.insert(criterion_id, format!("reply:{clarification_id}"));
+            }
+        }
+    }
+
+    let file_rows: Vec<ClarificationFileEvidenceRow> = db::query!(
+        "SELECT id, clarification_id
+         FROM clarification_files
+         WHERE submission_id = {submission_id} AND asset_id = {asset_id} AND workspace_id = {workspace_id}
+           AND deleted_at IS NULL"
+    )
+    .select_as::<ClarificationFileEvidenceRow>()
+    .await?;
+    let clarification_files = file_rows
+        .into_iter()
+        .map(|row| (row.id, row.clarification_id))
+        .collect();
+
+    Ok(ReviewCheckContext {
+        fields,
+        clarification_criteria,
+        submitted_clarifications,
+        clarification_files,
+        required_replies,
+    })
+}
+
 fn validate_review_checks(
     checks: &[ReviewCheckInput],
     criteria: &[ReviewCriterionDto],
+    context: &ReviewCheckContext,
 ) -> Result<Vec<ValidatedReviewCheck>, AppError> {
     if criteria.is_empty() || checks.is_empty() || checks.len() > criteria.len() {
         return Err(AppError::InvalidReviewChecks);
@@ -3533,6 +3731,9 @@ fn validate_review_checks(
         if result == "verified" && evidence.is_empty() {
             return Err(AppError::ReviewEvidenceRequired);
         }
+        if !evidence.is_empty() {
+            context.validate_evidence(criterion, &result, &evidence)?;
+        }
         if result == "not_applicable" {
             if !criterion.allow_not_applicable.unwrap_or(false) {
                 return Err(AppError::ReviewNotApplicableForbidden);
@@ -3561,13 +3762,13 @@ async fn notify_review_decision(
     row: &SubmissionRow,
     new_status: &str,
     reason: &str,
-) {
+) -> Vec<ReviewNotificationDto> {
     match notifications::load_settings_for_workspace(workspace_id).await {
         Ok(settings) if settings.review_notifications_enabled => {}
-        Ok(_) => return,
+        Ok(_) => return Vec::new(),
         Err(error) => {
             tracing::warn!(%error, "review notification settings could not be loaded");
-            return;
+            return Vec::new();
         }
     }
 
@@ -3575,10 +3776,13 @@ async fn notify_review_decision(
         Ok(answers) => answers,
         Err(error) => {
             tracing::warn!(%error, "review notification skipped: submission answers could not be parsed");
-            return;
+            return Vec::new();
         }
     };
     let fields = load_review_notification_fields(asset_id, row.version).await;
+    let Some(recipient) = notifications::respondent_email_from_answers(&fields, &answers) else {
+        return Vec::new();
+    };
     let context = notifications::ReviewNotificationContext {
         workspace_id,
         page_title: asset.title.clone(),
@@ -3589,8 +3793,20 @@ async fn notify_review_decision(
         fields,
         answers,
     };
-    if let Err(error) = notifications::notify_review_updated(context).await {
-        tracing::warn!(%error, "review notification failed");
+    match notifications::notify_review_updated(context).await {
+        Ok(()) => vec![ReviewNotificationDto {
+            recipient,
+            status: "queued".to_owned(),
+            reason: None,
+        }],
+        Err(error) => {
+            tracing::warn!(%error, "review notification failed");
+            vec![ReviewNotificationDto {
+                recipient,
+                status: "failed".to_owned(),
+                reason: Some("enqueue_failed".to_owned()),
+            }]
+        }
     }
 }
 

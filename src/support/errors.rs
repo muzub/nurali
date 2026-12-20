@@ -306,6 +306,12 @@ pub enum AppError {
     #[error("Review is incomplete.")]
     #[status(422)]
     ReviewIncomplete,
+    #[error("Choose available evidence for this review criterion.")]
+    #[status(422)]
+    InvalidReviewEvidence,
+    #[error("Include the latest clarification reply as evidence.")]
+    #[status(422)]
+    ReviewLatestReplyRequired,
     #[error("{message}")]
     #[status(400)]
     BootstrapValidation { field: &'static str, message: String },
@@ -861,6 +867,8 @@ impl AppError {
             Self::ReviewCheckNoteRequired => "REVIEW_CHECK_NOTE_REQUIRED",
             Self::ReviewNotApplicableForbidden => "REVIEW_NOT_APPLICABLE_FORBIDDEN",
             Self::ReviewIncomplete => "REVIEW_INCOMPLETE",
+            Self::InvalidReviewEvidence => "INVALID_REVIEW_EVIDENCE",
+            Self::ReviewLatestReplyRequired => "REVIEW_LATEST_REPLY_REQUIRED",
             Self::BootstrapValidation { .. } => "VALIDATION_ERROR",
             Self::AlreadyInitialized => "ALREADY_INITIALIZED",
             Self::BootstrapFailed => "BOOTSTRAP_FAILED",

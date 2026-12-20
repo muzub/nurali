@@ -484,6 +484,12 @@ pub struct SubmissionDto {
     pub anonymized_at: Option<Timestamp>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notes: Option<Vec<SubmissionNoteDto>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub success: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub review_state: Option<crate::dto::clarifications::ReviewStateDto>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notifications: Option<Vec<crate::dto::officers::ReviewNotificationDto>>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
