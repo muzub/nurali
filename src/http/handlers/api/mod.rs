@@ -16,6 +16,8 @@ pub mod html_sandbox;
 pub mod invitations;
 pub mod job_center;
 pub mod library;
+pub mod library_public;
+pub mod library_shares;
 pub mod master_data;
 pub mod member_grants;
 pub mod message_templates;

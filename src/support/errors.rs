@@ -692,6 +692,27 @@ pub enum AppError {
     #[error("unsupported file type")]
     #[status(400)]
     UnsupportedFileType,
+    #[error("A share slug is required")]
+    #[status(400)]
+    LibraryInvalidSlug,
+    #[error("This public link slug is already in use")]
+    #[status(409)]
+    LibrarySlugTaken,
+    #[error("This public link has expired")]
+    #[status(410)]
+    LibraryLinkExpired,
+    #[error("A password is required")]
+    #[status(401)]
+    LibraryPasswordRequired,
+    #[error("Incorrect password")]
+    #[status(401)]
+    LibraryInvalidPassword,
+    #[error("Download limit reached")]
+    #[status(410)]
+    LibraryDownloadLimit,
+    #[error("Download is disabled for this link")]
+    #[status(403)]
+    LibraryDownloadDisabled,
     #[error("Confirmation required to delete sample data.")]
     #[status(400)]
     ConfirmationRequired,
@@ -996,6 +1017,13 @@ impl AppError {
             Self::IssuanceInputsChanged => "ISSUANCE_INPUTS_CHANGED",
             Self::LibraryAssetNotFound => "NOT_FOUND",
             Self::UnsupportedFileType => "UNSUPPORTED_FILE_TYPE",
+            Self::LibraryInvalidSlug => "INVALID_SLUG",
+            Self::LibrarySlugTaken => "SLUG_TAKEN",
+            Self::LibraryLinkExpired => "LINK_EXPIRED",
+            Self::LibraryPasswordRequired => "PASSWORD_REQUIRED",
+            Self::LibraryInvalidPassword => "INVALID_PASSWORD",
+            Self::LibraryDownloadLimit => "DOWNLOAD_LIMIT",
+            Self::LibraryDownloadDisabled => "DOWNLOAD_DISABLED",
             Self::ConfirmationRequired => "CONFIRMATION_REQUIRED",
             Self::MaintenanceConflict => "MAINTENANCE_CONFLICT",
             Self::MaintenanceActive => "MAINTENANCE_ACTIVE",
@@ -1206,6 +1234,23 @@ pub fn web_validation(error: AppError) -> laravel::Error {
         AppError::ExportTooLarge => InvalidInput::new().with("general", "export too large").into(),
         AppError::FileTooLarge => InvalidInput::new().with("general", "file is too large").into(),
         AppError::UnsupportedFileType => InvalidInput::new().with("general", "unsupported file type").into(),
+        AppError::LibraryInvalidSlug => InvalidInput::new()
+            .with("slug", "Slug tautan publik tidak valid.")
+            .into(),
+        AppError::LibrarySlugTaken => InvalidInput::new()
+            .with("slug", "Slug tautan publik sudah dipakai.")
+            .into(),
+        AppError::LibraryDownloadLimit => InvalidInput::new().with("general", "Batas unduhan telah habis.").into(),
+        AppError::LibraryLinkExpired => InvalidInput::new()
+            .with("general", "Tautan publik sudah kedaluwarsa.")
+            .into(),
+        AppError::LibraryPasswordRequired => InvalidInput::new()
+            .with("password", "Password tautan publik wajib diisi.")
+            .into(),
+        AppError::LibraryInvalidPassword => InvalidInput::new().with("password", "Password salah.").into(),
+        AppError::LibraryDownloadDisabled => InvalidInput::new()
+            .with("general", "Unduhan dinonaktifkan untuk tautan ini.")
+            .into(),
         AppError::ConfirmationRequired => InvalidInput::new()
             .with("acknowledge", "Confirmation required to delete sample data.")
             .into(),

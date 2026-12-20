@@ -970,6 +970,7 @@ async fn library_service_abilities_and_oversize_validation(app: Application) -> 
         LibraryAbilitiesDto {
             upload: true,
             delete: true,
+            share: true,
         }
     );
     assert_eq!(
@@ -977,6 +978,7 @@ async fn library_service_abilities_and_oversize_validation(app: Application) -> 
         LibraryAbilitiesDto {
             upload: true,
             delete: true,
+            share: true,
         }
     );
 
@@ -1000,6 +1002,7 @@ async fn library_service_abilities_and_oversize_validation(app: Application) -> 
         LibraryAbilitiesDto {
             upload: false,
             delete: false,
+            share: false,
         }
     );
 

@@ -1,23 +1,48 @@
 import { router } from '@inertiajs/react';
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import { formatDate } from '../../lib/format';
 import { formatBytes } from '../../lib/reportExport';
-import type { LibraryAsset } from '../../types';
+import type { LibraryAsset, LibraryShareTargets } from '../../types';
 import Badge from '../ui/Badge';
 import Button, { buttonClasses } from '../ui/Button';
+import LibrarySharePanel from './LibrarySharePanel';
 import { firstErrorMessage, getLibraryFileKind } from './shared';
 
 interface LibraryAssetCardProps {
     asset: LibraryAsset;
     canDelete: boolean;
+    canShare: boolean;
+    shareTargets?: LibraryShareTargets;
+    onAssetUpdated?: (asset: LibraryAsset) => void;
+    onRefreshAssets?: () => void;
 }
 
-export default function LibraryAssetCard({ asset, canDelete }: LibraryAssetCardProps) {
+const VISIBILITY_LABELS: Record<
+    string,
+    { label: string; tone: 'neutral' | 'info' | 'warning' | 'success' | 'primary' }
+> = {
+    private: { label: 'Pribadi', tone: 'neutral' },
+    shared_users: { label: 'Berbagi', tone: 'warning' },
+    project: { label: 'Proyek', tone: 'info' },
+    workspace: { label: 'Workspace', tone: 'success' },
+    public_link: { label: 'Publik', tone: 'primary' },
+};
+
+export default function LibraryAssetCard({
+    asset,
+    canDelete,
+    canShare,
+    shareTargets,
+    onAssetUpdated,
+    onRefreshAssets,
+}: LibraryAssetCardProps) {
     const [imageFailed, setImageFailed] = useState(false);
     const [confirmingDelete, setConfirmingDelete] = useState(false);
     const [deleting, setDeleting] = useState(false);
     const [deleteError, setDeleteError] = useState<string | null>(null);
+    const [shareOpen, setShareOpen] = useState(false);
 
     const kind = getLibraryFileKind(asset);
     const showImage = asset.is_image && !imageFailed;
@@ -33,6 +58,10 @@ export default function LibraryAssetCard({ asset, canDelete }: LibraryAssetCardP
     const apiDownloadUrl = typeof asset.download_url === 'string' ? asset.download_url.trim() : '';
     const downloadHref = webDownloadUrl || apiDownloadUrl;
     const downloadName = originalName || displayName;
+    const visibility = VISIBILITY_LABELS[asset.visibility] ?? VISIBILITY_LABELS.private;
+    const folder = (asset.folder ?? '').trim();
+    const description = (asset.description ?? '').trim();
+    const publicUrl = typeof asset.public_url === 'string' ? asset.public_url.trim() : '';
 
     function handleDelete() {
         if (deleting) {
@@ -73,6 +102,9 @@ export default function LibraryAssetCard({ asset, canDelete }: LibraryAssetCardP
                 <span className="absolute top-2 left-2 z-10">
                     <Badge tone={kind.tone}>{kind.extension}</Badge>
                 </span>
+                <span className="absolute top-2 right-2 z-10">
+                    <Badge tone={visibility.tone}>{visibility.label}</Badge>
+                </span>
 
                 {showImage ? (
                     <img
@@ -110,6 +142,9 @@ export default function LibraryAssetCard({ asset, canDelete }: LibraryAssetCardP
                         {displayName}
                     </h3>
                     <p className="mt-1 font-mono text-[11px] break-all text-muted">{mimeLabel}</p>
+                    {description !== '' ? (
+                        <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-muted">{description}</p>
+                    ) : null}
                 </div>
 
                 <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-[11px]">
@@ -135,7 +170,27 @@ export default function LibraryAssetCard({ asset, canDelete }: LibraryAssetCardP
                             {uploader}
                         </dd>
                     </div>
+                    {folder !== '' ? (
+                        <div className="col-span-2 min-w-0">
+                            <dt className="text-muted">Folder</dt>
+                            <dd className="mt-0.5 truncate font-mono text-ink/85" title={folder}>
+                                {folder}
+                            </dd>
+                        </div>
+                    ) : null}
                 </dl>
+
+                {publicUrl !== '' ? (
+                    <a
+                        href={publicUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="block truncate font-mono text-[11px] text-primary underline decoration-primary/40 underline-offset-4 hover:text-primary-hover"
+                        title={publicUrl}
+                    >
+                        {publicUrl}
+                    </a>
+                ) : null}
 
                 {deleteError ? (
                     <p role="alert" className="alert alert-danger">
@@ -176,6 +231,21 @@ export default function LibraryAssetCard({ asset, canDelete }: LibraryAssetCardP
                     ) : (
                         <div className="flex flex-wrap items-center gap-2">
                             {downloadAction}
+                            {canShare ? (
+                                <Button
+                                    type="button"
+                                    variant="secondary"
+                                    size="sm"
+                                    onClick={() => {
+                                        setConfirmingDelete(false);
+                                        setDeleteError(null);
+                                        setShareOpen(true);
+                                    }}
+                                    disabled={deleting}
+                                >
+                                    Bagikan
+                                </Button>
+                            ) : null}
                             {canDelete ? (
                                 <Button
                                     type="button"
@@ -196,6 +266,23 @@ export default function LibraryAssetCard({ asset, canDelete }: LibraryAssetCardP
                     )}
                 </div>
             </div>
+
+            {shareOpen && typeof document !== 'undefined'
+                ? createPortal(
+                      <LibrarySharePanel
+                          asset={asset}
+                          targets={shareTargets}
+                          onClose={() => setShareOpen(false)}
+                          onAssetUpdated={(updated) => {
+                              onAssetUpdated?.(updated);
+                          }}
+                          onRefreshAssets={() => {
+                              onRefreshAssets?.();
+                          }}
+                      />,
+                      document.body,
+                  )
+                : null}
         </article>
     );
 }

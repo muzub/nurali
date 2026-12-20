@@ -1,5 +1,5 @@
 import { Head, router } from '@inertiajs/react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import LibraryAssetCard from '../../components/library/LibraryAssetCard';
 import LibraryUploadPanel from '../../components/library/LibraryUploadPanel';
@@ -8,35 +8,50 @@ import EmptyState from '../../components/ui/EmptyState';
 import { TextField } from '../../components/ui/Field';
 import WorkspaceLayout from '../../layouts/WorkspaceLayout';
 import { formatBytes } from '../../lib/reportExport';
-import type { LibraryIndexProps } from '../../types';
+import type { LibraryAsset, LibraryIndexProps, LibraryShareTargets } from '../../types';
 
-export default function Index({ assets, abilities, max_size_bytes }: LibraryIndexProps) {
+const EMPTY_TARGETS: LibraryShareTargets = { users: [], roles: [], projects: [] };
+
+export default function Index({ assets, abilities, max_size_bytes, share_targets = EMPTY_TARGETS }: LibraryIndexProps) {
     const [search, setSearch] = useState('');
+    const [libraryAssets, setLibraryAssets] = useState<LibraryAsset[]>(assets);
+
+    useEffect(() => {
+        setLibraryAssets(assets);
+    }, [assets]);
 
     const query = search.trim().toLowerCase();
 
     const totalSize = useMemo(
         () =>
-            assets.reduce(
+            libraryAssets.reduce(
                 (sum, asset) =>
                     sum + (Number.isFinite(asset.size_bytes) && asset.size_bytes > 0 ? asset.size_bytes : 0),
                 0,
             ),
-        [assets],
+        [libraryAssets],
     );
 
     const filteredAssets = useMemo(() => {
         if (query === '') {
-            return assets;
+            return libraryAssets;
         }
 
-        return assets.filter((asset) => {
-            const name = (asset.name || '').toLowerCase();
-            const mime = (asset.mime_type || '').toLowerCase();
+        return libraryAssets.filter((asset) => {
+            const haystack = [
+                asset.name,
+                asset.original_name,
+                asset.description,
+                asset.folder,
+                asset.mime_type,
+                ...(asset.tags ?? []),
+            ]
+                .join(' ')
+                .toLowerCase();
 
-            return name.includes(query) || mime.includes(query);
+            return haystack.includes(query);
         });
-    }, [assets, query]);
+    }, [libraryAssets, query]);
 
     return (
         <>
@@ -67,7 +82,7 @@ export default function Index({ assets, abilities, max_size_bytes }: LibraryInde
                             id="library-search"
                             label="Cari file"
                             type="search"
-                            placeholder="Cari berdasarkan nama atau tipe MIME…"
+                            placeholder="Cari nama, deskripsi, folder, tag, atau tipe MIME…"
                             value={search}
                             onChange={(event) => setSearch(event.target.value)}
                             autoComplete="off"
@@ -75,13 +90,13 @@ export default function Index({ assets, abilities, max_size_bytes }: LibraryInde
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
-                        <Stat label="File" value={assets.length} />
+                        <Stat label="File" value={libraryAssets.length} />
                         <Stat label="Total ukuran" value={formatBytes(totalSize)} />
                         {query !== '' ? <Stat label="Cocok" value={filteredAssets.length} /> : null}
                     </div>
                 </section>
 
-                {assets.length === 0 ? (
+                {libraryAssets.length === 0 ? (
                     <EmptyState
                         title="Belum ada file di library."
                         description={
@@ -103,7 +118,21 @@ export default function Index({ assets, abilities, max_size_bytes }: LibraryInde
                 ) : (
                     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                         {filteredAssets.map((asset) => (
-                            <LibraryAssetCard key={asset.id} asset={asset} canDelete={abilities.delete} />
+                            <LibraryAssetCard
+                                key={asset.id}
+                                asset={asset}
+                                canDelete={abilities.delete}
+                                canShare={abilities.share}
+                                shareTargets={share_targets}
+                                onAssetUpdated={(updated) => {
+                                    setLibraryAssets((current) =>
+                                        current.map((item) => (item.id === updated.id ? updated : item)),
+                                    );
+                                }}
+                                onRefreshAssets={() => {
+                                    router.reload({ only: ['assets', 'share_targets'] });
+                                }}
+                            />
                         ))}
                     </div>
                 )}

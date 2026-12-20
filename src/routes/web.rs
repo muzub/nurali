@@ -206,8 +206,17 @@ pub fn routes(route: &mut Router) {
         route
             .post("/library-assets", library::store)
             .middleware(LimitBody::megabytes(12));
+        route.get("/library-assets/{id}", library::show_asset);
         route.get("/library-assets/{id}/download", library::download);
         route.delete("/library-assets/{id}", library::destroy);
+        route
+            .patch("/library-assets/{id}", library::update_asset)
+            .middleware(LimitBody::megabytes(1));
+        route.get("/library-assets/{id}/shares", library::shares_index);
+        route
+            .put("/library-assets/{id}/shares", library::shares_replace)
+            .middleware(LimitBody::megabytes(1));
+        route.get("/library-assets/{id}/share-access", library::share_access);
 
         route.get("/master-data", master_data::index);
         route
@@ -254,6 +263,7 @@ pub fn routes(route: &mut Router) {
     route.get("/auth/google/visitor/redirect", visitor_auth::redirect);
     route.get("/auth/google/visitor/callback", visitor_auth::callback);
 
+    route.get("/f/{slug}", library::public_show);
     route.get("/p/{slug}", public_pages::show);
     route.get("/track/{slug}", public_pages::tracking);
     route.get("/track/{slug}/{token}", public_pages::tracking_with_token);

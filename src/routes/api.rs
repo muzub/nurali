@@ -6,12 +6,12 @@ use serde_json::json;
 use crate::auth::ApiTokens;
 use crate::http::handlers::api::{
     analytics, api_tokens, assets, audit, auth_bootstrap, auth_security, backups, checkin, clarifications, discussion,
-    document_issuance, documents, google_auth, governance, html_sandbox, invitations, job_center, library, master_data,
-    member_grants, message_templates, microsite_media, microsites, notifications, officers, operations, page_html,
-    page_templates, pages, projects, public_links, public_lookup, public_map, public_microsites, public_pages,
-    public_reports, readiness, recycle_bin, report_grants, reports, response_dashboard, response_presentation,
-    response_query, roles, sample_data, submission_actions, submission_files, submissions, tickets, workspace_settings,
-    workspace_users,
+    document_issuance, documents, google_auth, governance, html_sandbox, invitations, job_center, library,
+    library_public, library_shares, master_data, member_grants, message_templates, microsite_media, microsites,
+    notifications, officers, operations, page_html, page_templates, pages, projects, public_links, public_lookup,
+    public_map, public_microsites, public_pages, public_reports, readiness, recycle_bin, report_grants, reports,
+    response_dashboard, response_presentation, response_query, roles, sample_data, submission_actions,
+    submission_files, submissions, tickets, workspace_settings, workspace_users,
 };
 use crate::services::clarifications as clarification_service;
 use crate::services::discussion as discussion_service;
@@ -307,6 +307,15 @@ pub fn routes(route: &mut Router) {
         route.get("/library-assets/{id}", library::show);
         route.get("/library-assets/{id}/download", library::download);
         route.delete("/library-assets/{id}", library::destroy);
+        route
+            .patch("/library-assets/{id}", library_shares::update_asset)
+            .middleware(LimitBody::megabytes(1));
+        route.get("/library-assets/{id}/shares", library_shares::shares_index);
+        route
+            .put("/library-assets/{id}/shares", library_shares::shares_replace)
+            .middleware(LimitBody::megabytes(1));
+        route.post("/library-assets/{id}/transfer", library_shares::transfer);
+        route.get("/library-assets/{id}/share-access", library_shares::share_access);
 
         route.get("/trash", recycle_bin::trash_index);
         route.put("/trash/policy", recycle_bin::trash_policy);
@@ -331,6 +340,10 @@ pub fn routes(route: &mut Router) {
     route.get("/public/resolve-map", public_map::resolve);
     route.get("/public/files/signed/{token}", submission_files::signed_download);
 
+    route.get("/public/library/{slug}", library_public::meta);
+    route.post("/public/library/{slug}/unlock", library_public::unlock);
+    route.get("/public/library/{slug}/content", library_public::content);
+    route.get("/public/library/{slug}/thumb", library_public::thumb);
     route.get("/public/pages/{slug}", public_pages::show);
     route.get("/public/pages/{slug}/html", public_pages::html);
     route.post("/public/pages/{slug}/unlock", public_pages::unlock);
