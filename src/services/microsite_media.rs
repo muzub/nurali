@@ -272,6 +272,84 @@ pub async fn get_media(auth: &AuthUser, asset_id: Uuid, media_id_raw: &str) -> R
     })
 }
 
+fn contains_media_reference(content: &serde_json::Value, target: &str) -> bool {
+    fn walk(value: &serde_json::Value, target: &str) -> bool {
+        match value {
+            serde_json::Value::Object(map) => {
+                for key in [
+                    "avatarMediaId",
+                    "avatar_media_id",
+                    "backgroundMediaId",
+                    "background_media_id",
+                    "mediaId",
+                    "media_id",
+                    "posterMediaId",
+                    "poster_media_id",
+                ] {
+                    if map.get(key).and_then(|value| value.as_str()).map(str::trim) == Some(target) {
+                        return true;
+                    }
+                }
+                for (key, nested) in map {
+                    if key == "blocks"
+                        && let Some(items) = nested.as_array()
+                    {
+                        for item in items {
+                            if item.get("active").and_then(|value| value.as_bool()) == Some(false) {
+                                continue;
+                            }
+                            if walk(item, target) {
+                                return true;
+                            }
+                        }
+                        continue;
+                    }
+                    if walk(nested, target) {
+                        return true;
+                    }
+                }
+                false
+            }
+            serde_json::Value::Array(items) => items.iter().any(|item| walk(item, target)),
+            _ => false,
+        }
+    }
+    walk(content, target)
+}
+
+pub async fn get_public_media(
+    slug: &str,
+    media_id_raw: &str,
+    cookie_header: Option<&str>,
+) -> Result<MicrositeMediaFile, AppError> {
+    let media_id = Uuid::parse_str(media_id_raw.trim()).map_err(|_| AppError::MicrositeMediaNotFound)?;
+    let context = microsites::public_microsite_media_context(slug, cookie_header).await?;
+    let target = media_id.to_string();
+    if !contains_media_reference(&context.content, &target) {
+        return Err(AppError::MicrositeMediaNotFound);
+    }
+    let microsite_id = context.microsite_id;
+    let workspace_id = context.workspace_id;
+    let row: Option<MediaRow> = db::query!(
+        "SELECT id, workspace_id, asset_id, kind, original_name, mime_type, size_bytes, storage_path, created_at,
+                deleted_at
+         FROM microsite_media
+         WHERE id = {media_id} AND asset_id = {microsite_id} AND workspace_id = {workspace_id}
+           AND deleted_at IS NULL"
+    )
+    .select_one_as::<MediaRow>()
+    .await?;
+    let Some(row) = row else {
+        return Err(AppError::MicrositeMediaNotFound);
+    };
+    let path = storage_file_path(&row.storage_path).ok_or(AppError::MicrositeMediaNotFound)?;
+    let bytes = std::fs::read(&path).map_err(|_| AppError::MicrositeMediaNotFound)?;
+    Ok(MicrositeMediaFile {
+        media: row.into_dto(),
+        bytes,
+    })
+}
+
 pub async fn delete_media(auth: &AuthUser, asset_id: Uuid, media_id_raw: &str) -> Result<(), AppError> {
     authorize_asset(auth, asset_id).await?;
     let media_id = Uuid::parse_str(media_id_raw.trim()).map_err(|_| AppError::MicrositeMediaNotFound)?;

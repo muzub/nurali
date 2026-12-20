@@ -723,6 +723,7 @@ fn normalize_profile(raw: Option<&Value>, title: &str) -> Result<Value, AppError
             "show_socials",
             "show_branding",
             "social_items",
+            "avatarMediaId",
         ],
         "content.profile",
         "profile",
@@ -779,8 +780,23 @@ fn normalize_profile(raw: Option<&Value>, title: &str) -> Result<Value, AppError
     let show_socials = normalize_profile_flag(map, "show_socials", "content.profile.show_socials", "show_socials")?;
     let show_branding = normalize_profile_flag(map, "show_branding", "content.profile.show_branding", "show_branding")?;
     let social_items = normalize_social_items(map.get("social_items"))?;
+    let avatar_media_id = normalize_string(
+        map,
+        "avatarMediaId",
+        "content.profile.avatarMediaId",
+        "avatarMediaId",
+        64,
+        false,
+        false,
+    )?;
+    if !avatar_media_id.is_empty() && Uuid::parse_str(&avatar_media_id).is_err() {
+        return Err(validation(
+            "content.profile.avatarMediaId",
+            "avatarMediaId must be a valid UUID",
+        ));
+    }
 
-    Ok(json!({
+    let mut profile = json!({
         "display_name": display_name,
         "headline": headline,
         "bio": bio,
@@ -794,7 +810,11 @@ fn normalize_profile(raw: Option<&Value>, title: &str) -> Result<Value, AppError
         "show_socials": show_socials,
         "show_branding": show_branding,
         "social_items": social_items,
-    }))
+    });
+    if !avatar_media_id.is_empty() {
+        profile["avatarMediaId"] = Value::String(avatar_media_id);
+    }
+    Ok(profile)
 }
 
 fn normalize_theme(raw: Option<&Value>) -> Result<Value, AppError> {
@@ -804,7 +824,7 @@ fn normalize_theme(raw: Option<&Value>) -> Result<Value, AppError> {
         Some(Value::Object(map)) => map,
         Some(_) => return Err(validation("content.theme", "theme must be an object")),
     };
-    reject_unknown(map, &["accent", "style"], "content.theme", "theme")?;
+    reject_unknown(map, &["accent", "style", "backgroundMediaId"], "content.theme", "theme")?;
 
     let accent = match map.get("accent") {
         None | Some(Value::Null) => DEFAULT_THEME_ACCENT.to_owned(),
@@ -832,7 +852,26 @@ fn normalize_theme(raw: Option<&Value>) -> Result<Value, AppError> {
         Some(_) => return Err(validation("content.theme.style", "style must be a string")),
     };
 
-    Ok(json!({ "accent": accent, "style": style }))
+    let background_media_id = normalize_string(
+        map,
+        "backgroundMediaId",
+        "content.theme.backgroundMediaId",
+        "backgroundMediaId",
+        64,
+        false,
+        false,
+    )?;
+    if !background_media_id.is_empty() && Uuid::parse_str(&background_media_id).is_err() {
+        return Err(validation(
+            "content.theme.backgroundMediaId",
+            "backgroundMediaId must be a valid UUID",
+        ));
+    }
+    let mut theme = json!({ "accent": accent, "style": style });
+    if !background_media_id.is_empty() {
+        theme["backgroundMediaId"] = Value::String(background_media_id);
+    }
+    Ok(theme)
 }
 
 fn block_text(
@@ -2091,6 +2130,41 @@ async fn record_microsite_view(microsite_id: Uuid, version: i32) -> Result<(), A
     .insert()
     .await?;
     Ok(())
+}
+
+pub struct PublicMicrositeMediaContext {
+    pub microsite_id: Uuid,
+    pub workspace_id: Uuid,
+    pub version: i32,
+    pub content: Value,
+}
+
+pub async fn public_microsite_media_context(
+    slug: &str,
+    cookie_header: Option<&str>,
+) -> Result<PublicMicrositeMediaContext, AppError> {
+    let record = load_public_microsite_record(slug).await?;
+    if !site_grant_valid(&record, cookie_header) {
+        return Err(AppError::MicrositeLocked);
+    }
+    #[derive(db::FromRow)]
+    struct WorkspaceRow {
+        workspace_id: Uuid,
+    }
+    let microsite_id = record.dto.microsite_id;
+    let workspace: Option<WorkspaceRow> =
+        db::query!("SELECT workspace_id FROM microsites WHERE id = {microsite_id} AND deleted_at IS NULL")
+            .select_one_as::<WorkspaceRow>()
+            .await?;
+    let Some(workspace) = workspace else {
+        return Err(AppError::MicrositeNotFound);
+    };
+    Ok(PublicMicrositeMediaContext {
+        microsite_id,
+        workspace_id: workspace.workspace_id,
+        version: record.dto.version,
+        content: record.dto.content,
+    })
 }
 
 pub async fn public_microsite_for_visitor(

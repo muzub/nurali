@@ -1,5 +1,5 @@
 use laravel::auth::Authenticated;
-use laravel::http::{HeaderValue, IntoResponse, NoContent, Response, StatusCode, UploadedFile, header};
+use laravel::http::{HeaderMap, HeaderValue, IntoResponse, NoContent, Response, StatusCode, UploadedFile, header};
 use laravel::prelude::*;
 use laravel::validation::Valid;
 
@@ -51,6 +51,42 @@ pub async fn show(
         .with_header("etag", etag)
         .with_header("x-content-type-options", "nosniff")
         .with_header("cache-control", "private, max-age=300")
+        .with_header("content-length", content_length))
+}
+
+fn cookie_header(headers: &HeaderMap) -> Option<String> {
+    let values: Vec<&str> = headers
+        .get_all("cookie")
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .collect();
+    if values.is_empty() {
+        None
+    } else {
+        Some(values.join("; "))
+    }
+}
+
+pub async fn public_show(
+    Params((slug, media)): Params<(String, String)>,
+    headers: HeaderMap,
+) -> laravel::Result<Response> {
+    let cookies = cookie_header(&headers);
+    let file = media_service::get_public_media(&slug, &media, cookies.as_deref()).await?;
+    let content_length = file.bytes.len().to_string();
+    let content_type = HeaderValue::from_str(&file.media.mime_type)
+        .unwrap_or_else(|_| HeaderValue::from_static("application/octet-stream"));
+    let disposition = format!(
+        "inline; filename=\"{}\"",
+        safe_header_filename(&file.media.original_name)
+    );
+    let mut response = file.bytes.into_response();
+    response.headers_mut().insert(header::CONTENT_TYPE, content_type);
+    Ok(response
+        .with_status(StatusCode::OK)
+        .with_header("content-disposition", disposition)
+        .with_header("x-content-type-options", "nosniff")
+        .with_header("cache-control", "private, no-store")
         .with_header("content-length", content_length))
 }
 

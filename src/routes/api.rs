@@ -371,6 +371,7 @@ pub fn routes(route: &mut Router) {
     route.get("/public/pages/{slug}/tickets/{token}", checkin::public_ticket);
 
     route.get("/public/microsites/{slug}", public_microsites::show);
+    route.get("/public/microsites/{slug}/media/{media}", microsite_media::public_show);
     route.post("/public/microsites/{slug}/unlock", public_microsites::unlock);
     route.post(
         "/public/microsites/{slug}/blocks/{block_id}/unlock",
