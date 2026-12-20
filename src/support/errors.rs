@@ -195,6 +195,27 @@ pub enum AppError {
     #[error("Unlock this microsite first.")]
     #[status(403)]
     MicrositeLocked,
+    #[error("kind must be image or video")]
+    #[status(400)]
+    InvalidMicrositeMediaKind,
+    #[error("A file field is required")]
+    #[status(400)]
+    MissingMicrositeMediaFile,
+    #[error("unsupported media type")]
+    #[status(415)]
+    UnsupportedMicrositeMedia,
+    #[error("This microsite reached its media quota")]
+    #[status(413)]
+    MicrositeMediaQuotaExceeded,
+    #[error("Media not found")]
+    #[status(404)]
+    MicrositeMediaNotFound,
+    #[error("Asset is not a microsite")]
+    #[status(400)]
+    InvalidMicrositeAssetType,
+    #[error("Media storage is not configured")]
+    #[status(503)]
+    MicrositeMediaUnavailable,
     #[error("Download token does not match this attachment.")]
     #[status(403)]
     TokenMismatch,
@@ -799,6 +820,13 @@ impl AppError {
             Self::InvalidBlockId => "INVALID_BLOCK_ID",
             Self::ClickRateLimited | Self::MapRateLimited => "RATE_LIMIT_EXCEEDED",
             Self::MicrositeLocked => "MICROSITE_LOCKED",
+            Self::InvalidMicrositeMediaKind => "INVALID_KIND",
+            Self::MissingMicrositeMediaFile => "MISSING_FILE",
+            Self::UnsupportedMicrositeMedia => "UNSUPPORTED_MEDIA_TYPE",
+            Self::MicrositeMediaQuotaExceeded => "QUOTA_EXCEEDED",
+            Self::MicrositeMediaNotFound => "NOT_FOUND",
+            Self::InvalidMicrositeAssetType => "INVALID_ASSET_TYPE",
+            Self::MicrositeMediaUnavailable => "MEDIA_UNAVAILABLE",
             Self::TokenMismatch => "TOKEN_MISMATCH",
             Self::InvalidPresentation => "INVALID_PRESENTATION",
             Self::PresentationChanged => "PRESENTATION_CHANGED",

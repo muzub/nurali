@@ -23,6 +23,7 @@ pub mod map_resolver;
 pub mod master_data;
 pub mod member_grants;
 pub mod message_templates;
+pub mod microsite_media;
 pub mod microsites;
 pub mod notification_channels;
 pub mod notifications;

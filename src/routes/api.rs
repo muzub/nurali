@@ -7,10 +7,10 @@ use crate::auth::ApiTokens;
 use crate::http::handlers::api::{
     analytics, api_tokens, assets, audit, auth_bootstrap, auth_security, backups, checkin, clarifications, discussion,
     document_issuance, documents, google_auth, governance, html_sandbox, invitations, job_center, library, master_data,
-    member_grants, message_templates, microsites, notifications, officers, operations, pages, projects, public_links,
-    public_lookup, public_map, public_microsites, public_pages, public_reports, readiness, recycle_bin, report_grants,
-    reports, response_presentation, roles, sample_data, submission_actions, submission_files, submissions, tickets,
-    workspace_settings, workspace_users,
+    member_grants, message_templates, microsite_media, microsites, notifications, officers, operations, pages,
+    projects, public_links, public_lookup, public_map, public_microsites, public_pages, public_reports, readiness,
+    recycle_bin, report_grants, reports, response_presentation, roles, sample_data, submission_actions,
+    submission_files, submissions, tickets, workspace_settings, workspace_users,
 };
 use crate::services::clarifications as clarification_service;
 use crate::services::discussion as discussion_service;
@@ -117,6 +117,13 @@ pub fn routes(route: &mut Router) {
         route.post("/assets/{asset}/publish", assets::publish);
         route.post("/assets/{asset}/deactivate", assets::deactivate);
         route.get("/assets/{asset}/analytics", assets::analytics);
+        route
+            .post("/assets/{asset}/media", microsite_media::upload)
+            .middleware(LimitUploads::bytes(
+                crate::services::microsite_media::UPLOAD_REQUEST_LIMIT_BYTES,
+            ));
+        route.get("/assets/{asset}/media/{media}", microsite_media::show);
+        route.delete("/assets/{asset}/media/{media}", microsite_media::destroy);
         route.get(
             "/assets/{asset}/response-analytics/presentation",
             response_presentation::show,
