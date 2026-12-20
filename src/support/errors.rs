@@ -228,6 +228,12 @@ pub enum AppError {
     #[error("Presentation settings could not be loaded or saved. Retry safely.")]
     #[status(503)]
     PresentationUnavailable,
+    #[error("Use a valid dashboard definition")]
+    #[status(400)]
+    InvalidDashboard,
+    #[error("Dashboard could not be loaded. Retry safely.")]
+    #[status(503)]
+    DashboardUnavailable,
     #[error("Choose a member in this workspace.")]
     #[status(400)]
     InvalidMember,
@@ -831,6 +837,8 @@ impl AppError {
             Self::InvalidPresentation => "INVALID_PRESENTATION",
             Self::PresentationChanged => "PRESENTATION_CHANGED",
             Self::PresentationUnavailable => "PRESENTATION_UNAVAILABLE",
+            Self::InvalidDashboard => "INVALID_DASHBOARD",
+            Self::DashboardUnavailable => "DASHBOARD_UNAVAILABLE",
             Self::InvalidMember => "INVALID_MEMBER",
             Self::MemberGrantInvalid => "MEMBER_GRANT_INVALID",
             Self::MemberGrantNotFound => "NOT_FOUND",

@@ -46,7 +46,7 @@ fn has_control(value: &str) -> bool {
     value.chars().any(char::is_control)
 }
 
-async fn authorize(auth: &AuthUser, asset_id: Uuid) -> Result<(), AppError> {
+pub(crate) async fn authorize(auth: &AuthUser, asset_id: Uuid) -> Result<(), AppError> {
     if !auth.has_permission(PERM_RESPONSES) {
         return Err(AppError::Forbidden);
     }
@@ -168,6 +168,15 @@ fn validate_widget(widget: &mut PresentationWidget, seen_ids: &mut HashSet<Strin
         return Err(invalid());
     }
     widget.fields = normalize_string_list(std::mem::take(&mut widget.fields), 100, 100, "fields")?;
+    Ok(())
+}
+
+pub(crate) fn validate_dashboard_for_query(dashboard: &mut PresentationDashboard) -> Result<(), AppError> {
+    let mut seen_ids = HashSet::new();
+    validate_dashboard(dashboard, &mut seen_ids)?;
+    if dashboard.widgets.is_empty() || dashboard.config_version != 1 {
+        return Err(AppError::InvalidDashboard);
+    }
     Ok(())
 }
 
