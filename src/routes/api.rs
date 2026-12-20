@@ -155,6 +155,7 @@ pub fn routes(route: &mut Router) {
             "/assets/{asset}/submissions/{submission}/anonymize",
             submissions::anonymize,
         );
+        route.post("/assets/{asset}/submissions/{submission}/notes", submissions::add_note);
         route.get(
             "/assets/{asset}/submissions/{submission}/clarifications",
             clarifications::list,

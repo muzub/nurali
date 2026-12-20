@@ -429,6 +429,16 @@ export interface SubmissionPagination {
     total_pages: number;
 }
 
+export interface SubmissionNote {
+    id: string;
+    submission_id: string;
+    author_id?: string | null;
+    author_name: string;
+    note: string;
+    audience?: string;
+    created_at: string;
+}
+
 export interface ResponseAbilities {
     review: boolean;
     decide: boolean;
@@ -446,6 +456,7 @@ export interface ResponsesIndexProps {
     clarification_can_create?: boolean;
     discussion?: DiscussionThread | null;
     discussion_mentions?: DiscussionMention[];
+    notes?: SubmissionNote[] | null;
     [key: string]: unknown;
 }
 

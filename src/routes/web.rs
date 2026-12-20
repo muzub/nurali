@@ -115,6 +115,7 @@ pub fn routes(route: &mut Router) {
 
         route.get("/responses", responses::index);
         route.patch("/responses/{submission}/status", responses::update_status);
+        route.post("/responses/{asset}/{submission}/notes", responses::store_note);
         route.post(
             "/responses/{asset}/{submission}/clarifications",
             responses::store_clarification,

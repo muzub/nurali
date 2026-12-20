@@ -23,6 +23,7 @@ export default function Index({
     clarification_can_create = false,
     discussion = null,
     discussion_mentions = [],
+    notes = null,
 }: ResponsesIndexProps) {
     const inertiaPage = usePage<SharedPageProps>();
     const canCheckin = hasPermission(inertiaPage.props.auth?.user ?? null, 'checkin');
@@ -128,6 +129,7 @@ export default function Index({
                                 clarificationCanCreate={clarification_can_create}
                                 discussion={discussion}
                                 discussionMentions={discussion_mentions}
+                                notes={notes ?? null}
                             />
                         </aside>
                     </div>

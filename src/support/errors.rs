@@ -228,6 +228,9 @@ pub enum AppError {
     #[error("Failed to anonymize submission.")]
     #[status(500)]
     AnonymizeFailed,
+    #[error("Note is required.")]
+    #[status(400)]
+    AddNoteFailed,
     #[error("Receipt not found")]
     #[status(404)]
     ReceiptNotFound,
@@ -711,6 +714,7 @@ impl AppError {
             Self::SubmissionNotFound | Self::CheckinSubmissionNotFound => "NOT_FOUND",
             Self::AnonymizeSubmissionNotFound => "SUBMISSION_NOT_FOUND",
             Self::AnonymizeFailed => "ANONYMIZE_FAILED",
+            Self::AddNoteFailed => "ADD_NOTE_FAILED",
             Self::ReceiptNotFound => "RECEIPT_NOT_FOUND",
             Self::TicketNotFound => "TICKET_NOT_FOUND",
             Self::TicketRevoked | Self::TicketAlreadyRevoked => "TICKET_REVOKED",
@@ -993,6 +997,7 @@ pub fn web_validation(error: AppError) -> laravel::Error {
         AppError::SubmissionAnonymized => InvalidInput::new()
             .with("general", "submission has been anonymized")
             .into(),
+        AppError::AddNoteFailed => InvalidInput::new().with("note", "Catatan tidak boleh kosong.").into(),
         AppError::SubmissionRejected => InvalidInput::new()
             .with("general", "submission has been rejected")
             .into(),

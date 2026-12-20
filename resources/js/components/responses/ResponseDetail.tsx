@@ -11,6 +11,7 @@ import type {
     StaffClarification,
     StageTag,
     Submission,
+    SubmissionNote,
 } from '../../types';
 import DocumentIssueModal from '../documents/DocumentIssueModal';
 import Badge from '../ui/Badge';
@@ -56,6 +57,7 @@ interface ResponseDetailProps {
     clarificationCanCreate: boolean;
     discussion: DiscussionThread | null;
     discussionMentions: DiscussionMention[];
+    notes: SubmissionNote[] | null;
 }
 
 export default function ResponseDetail({
@@ -68,6 +70,7 @@ export default function ResponseDetail({
     clarificationCanCreate,
     discussion,
     discussionMentions,
+    notes,
 }: ResponseDetailProps) {
     const [reason, setReason] = useState('');
     const [acknowledged, setAcknowledged] = useState(false);
@@ -79,6 +82,9 @@ export default function ResponseDetail({
     const [revoking, setRevoking] = useState(false);
     const [revokeError, setRevokeError] = useState<string | null>(null);
     const [claiming, setClaiming] = useState(false);
+    const [note, setNote] = useState('');
+    const [noteError, setNoteError] = useState<string | null>(null);
+    const [savingNote, setSavingNote] = useState(false);
 
     const busy = pendingAction !== null || revoking || claiming;
     const stage = (submission.review_stage || '').trim().toLowerCase();
@@ -95,6 +101,34 @@ export default function ResponseDetail({
     const hasTicketActivity = hasTicket || checkedInAt !== '' || ticketRevokedAt !== '';
     const hasActiveTicket = hasTicket && ticketRevokedAt === '';
     const canRevokeTicket = canReview && canDecide && hasActiveTicket;
+
+    function handleSaveNote() {
+        if (savingNote) {
+            return;
+        }
+        const trimmed = note.trim();
+        if (trimmed === '') {
+            setNoteError('Catatan tidak boleh kosong.');
+            return;
+        }
+        setSavingNote(true);
+        setNoteError(null);
+        router.post(
+            `/responses/${assetId}/${submission.id}/notes`,
+            { note: trimmed },
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    setNote('');
+                    setNoteError(null);
+                },
+                onError: (errors) => {
+                    setNoteError(firstErrorText(errors, 'Catatan gagal disimpan.'));
+                },
+                onFinish: () => setSavingNote(false),
+            },
+        );
+    }
 
     function handleReasonChange(value: string) {
         setReason(value);
@@ -537,6 +571,79 @@ export default function ResponseDetail({
                     ) : null}
                 </div>
             </section>
+
+            {canDecide && notes !== null ? (
+                <section aria-label="Catatan staf" className={cardClasses}>
+                    <div className="mb-3">
+                        <h2 className="font-display text-[17px] leading-snug font-semibold tracking-[-0.01em] text-ink">
+                            Catatan staf
+                        </h2>
+                        <p className="mt-1 text-xs leading-relaxed text-muted">
+                            Catatan internal hanya terlihat oleh petugas dan diurutkan dari yang terlama.
+                        </p>
+                    </div>
+                    {notes.length === 0 ? (
+                        <p className="surface-inset border-dashed px-3 py-2.5 text-xs text-muted">Belum ada catatan.</p>
+                    ) : (
+                        <ol className="mb-3 flex flex-col gap-2">
+                            {notes.map((item) => (
+                                <li key={item.id} className="surface-inset px-3 py-2.5">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <span className="text-xs font-semibold text-ink">{item.author_name}</span>
+                                        <time
+                                            dateTime={item.created_at}
+                                            title={item.created_at}
+                                            className="text-xs text-muted"
+                                        >
+                                            {formatDateTime(item.created_at) || item.created_at}
+                                        </time>
+                                    </div>
+                                    <p className="mt-1 text-sm leading-relaxed break-words whitespace-pre-wrap text-ink">
+                                        {item.note}
+                                    </p>
+                                </li>
+                            ))}
+                        </ol>
+                    )}
+                    <div className="flex flex-col gap-2">
+                        <label htmlFor={`staff-note-${submission.id}`} className="field-label">
+                            Tambah catatan
+                        </label>
+                        <textarea
+                            id={`staff-note-${submission.id}`}
+                            value={note}
+                            onChange={(event) => {
+                                setNote(event.target.value);
+                                if (noteError) {
+                                    setNoteError(null);
+                                }
+                            }}
+                            rows={3}
+                            maxLength={5000}
+                            disabled={savingNote || busy}
+                            placeholder="Tulis catatan internal untuk tim…"
+                            className={textareaClasses}
+                            aria-invalid={noteError ? true : undefined}
+                        />
+                        {noteError ? (
+                            <p role="alert" className="text-xs text-[var(--danger-ink)]">
+                                {noteError}
+                            </p>
+                        ) : null}
+                        <div>
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                onClick={handleSaveNote}
+                                disabled={savingNote || busy}
+                            >
+                                {savingNote ? 'Menyimpan…' : 'Simpan catatan'}
+                            </Button>
+                        </div>
+                    </div>
+                </section>
+            ) : null}
 
             <ClarificationPanel
                 assetId={assetId}

@@ -115,6 +115,7 @@ export type {
     StageTagCatalog,
     Submission,
     SubmissionAnswer,
+    SubmissionNote,
     SubmissionPagination,
     TicketSla,
 } from './pages';

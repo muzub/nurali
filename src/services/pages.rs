@@ -2677,6 +2677,7 @@ fn submission_row_to_dto(
         checked_in_at: row.checked_in_at,
         ticket_revoked_at: row.ticket_revoked_at,
         anonymized_at: row.anonymized_at,
+        notes: None,
     })
 }
 
@@ -3136,6 +3137,14 @@ pub async fn anonymize_submission(
                    AND action = 'clarification_replied'"
         )
         .update()
+        .await?;
+        db::query!(
+            "DELETE FROM submission_notes
+                 WHERE submission_id = {submission_id} AND asset_id = {asset_id} AND workspace_id = {workspace_id}
+                   AND (author_id IS NULL OR audience = 'applicant'
+                        OR note LIKE '[Balasan Klarifikasi Responden]%')"
+        )
+        .delete()
         .await?;
 
         let event_id = laravel::str::uuid7();

@@ -12,8 +12,8 @@ use crate::dto::discussion::{
     DiscussionThreadDto, IssueDiscussionLinkRequest, WhatsAppIntentRequest,
 };
 use crate::dto::pages::{
-    ResponseAbilitiesDto, ResponsesPageQuery, ReviewActionRequest, SubmissionDto, SubmissionListDto,
-    SubmissionListQuery,
+    AddNoteRequest, ResponseAbilitiesDto, ResponsesPageQuery, ReviewActionRequest, SubmissionDto, SubmissionListDto,
+    SubmissionListQuery, SubmissionNoteDto,
 };
 use crate::http::handlers::api::discussion::DiscussionUploadForm;
 use crate::http::handlers::clarification_support::clarification_file_response;
@@ -24,6 +24,7 @@ use crate::services::discussion as discussion_service;
 use crate::services::discussion_access as discussion_access_service;
 use crate::services::discussion_links as discussion_links_service;
 use crate::services::pages as page_service;
+use crate::services::submission_notes;
 use crate::services::tickets as ticket_service;
 use crate::support::errors::web_validation;
 use crate::support::parse_uuid;
@@ -94,7 +95,14 @@ pub async fn index(
     let mut clarification_stage_tags = Vec::new();
     let mut discussion: Option<DiscussionThreadDto> = None;
     let mut discussion_mentions: Vec<DiscussionMentionDto> = Vec::new();
+    let mut notes: Option<Vec<SubmissionNoteDto>> = None;
     if let (Some(page_id), Some(selected_submission)) = (selected_page_id, selected.as_ref()) {
+        if abilities.decide {
+            match submission_notes::list_notes(auth.workspace_id, page_id, selected_submission.id).await {
+                Ok(list) => notes = Some(list),
+                Err(error) => tracing::warn!(%error, "submission notes could not be loaded for responses page"),
+            }
+        }
         match clarification_service::list_clarifications(&auth, page_id, selected_submission.id).await {
             Ok(list) => clarifications = list.clarifications,
             Err(error) => tracing::warn!(%error, "clarifications could not be loaded for responses page"),
@@ -126,8 +134,31 @@ pub async fn index(
             clarification_can_create,
             discussion,
             discussion_mentions,
+            notes,
         },
     ))
+}
+
+pub async fn store_note(
+    Authenticated(principal): Authenticated<Principal>,
+    Params((asset, submission)): Params<(String, String)>,
+    body: Bytes,
+) -> laravel::Result<Redirect> {
+    let asset_id = parse_uuid(&asset)?;
+    let submission_id = parse_uuid(&submission)?;
+    let auth = principal.auth_user();
+    let request: AddNoteRequest = if body.is_empty() {
+        AddNoteRequest::default()
+    } else {
+        serde_json::from_slice(body.as_ref()).map_err(|_| web_validation(crate::support::AppError::InvalidBody))?
+    };
+    submission_notes::add_note(&auth, asset_id, submission_id, request)
+        .await
+        .map_err(web_validation)?;
+    inertia::flash("toast", "Catatan ditambahkan.")?;
+    Ok(Redirect::to(format!(
+        "/responses?page={asset_id}&submission={submission_id}"
+    )))
 }
 
 pub async fn store_clarification(
