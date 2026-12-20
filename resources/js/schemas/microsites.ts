@@ -57,6 +57,10 @@ export const MICROSITE_LIMITS = {
     statValue: 40,
     faqQuestion: 200,
     faqAnswer: 1000,
+    mapAddress: 300,
+    mapUrl: 1000,
+    mapQuery: 160,
+    mapLabel: 60,
 } as const;
 
 export const MICROSITE_BLOCK_TYPES: readonly {
@@ -70,6 +74,7 @@ export const MICROSITE_BLOCK_TYPES: readonly {
     { value: 'contact', label: 'Kontak', description: 'Email, telepon, alamat, situs web, dan media sosial.' },
     { value: 'stats', label: 'Statistik', description: 'Angka atau pencapaian utama dalam kartu ringkas.' },
     { value: 'faq', label: 'FAQ', description: 'Pertanyaan yang sering diajukan beserta jawabannya.' },
+    { value: 'map', label: 'Peta', description: 'Peta Google Maps dari tautan lokasi atau alamat.' },
 ];
 
 const BLOCK_TYPE_LABELS: Record<string, string> = {
@@ -79,6 +84,7 @@ const BLOCK_TYPE_LABELS: Record<string, string> = {
     contact: 'Kontak',
     stats: 'Statistik',
     faq: 'FAQ',
+    map: 'Peta',
 };
 
 export function micrositeBlockTypeLabel(type: string): string {
@@ -316,6 +322,18 @@ export function createMicrositeBlock(type: MicrositeBlockType, existing: Microsi
         return { id, type: 'stats', title: '', items: [createMicrositeStatItem()] };
     }
 
+    if (type === 'map') {
+        return {
+            id,
+            type: 'map',
+            title: '',
+            address: '',
+            url: '',
+            map_query: '',
+            map_label: '',
+        };
+    }
+
     return { id, type: 'faq', title: '', items: [createMicrositeFaqItem()] };
 }
 
@@ -455,7 +473,8 @@ export function normalizeMicrositeBlock(
         type !== 'links' &&
         type !== 'contact' &&
         type !== 'stats' &&
-        type !== 'faq'
+        type !== 'faq' &&
+        type !== 'map'
     ) {
         return null;
     }
@@ -516,6 +535,18 @@ export function normalizeMicrositeBlock(
             type: 'stats',
             title: asText(map.title),
             items: asArray(map.items).map(normalizeStatItem),
+        };
+    }
+
+    if (type === 'map') {
+        return {
+            id,
+            type: 'map',
+            title: asText(map.title),
+            address: asText(map.address),
+            url: asText(map.url),
+            map_query: asText(map.map_query) || asText(map.mapQuery),
+            map_label: asText(map.map_label) || asText(map.mapLabel),
         };
     }
 
@@ -761,6 +792,14 @@ function validateBlock(
         return;
     }
 
+    if (block.type === 'map') {
+        validateText(errors, `${prefix}-address`, block.address, MICROSITE_LIMITS.mapAddress, 'Alamat lokasi');
+        validateUrlField(errors, `${prefix}-url`, block.url, MICROSITE_LIMITS.mapUrl, 'URL Google Maps');
+        validateText(errors, `${prefix}-map_query`, block.map_query, MICROSITE_LIMITS.mapQuery, 'Query peta');
+        validateText(errors, `${prefix}-map_label`, block.map_label, MICROSITE_LIMITS.mapLabel, 'Label tautan peta');
+        return;
+    }
+
     const items = Array.isArray(block.items) ? block.items : [];
 
     if (items.length > MAX_MICROSITE_FAQ) {
@@ -930,6 +969,18 @@ function trimBlock(block: MicrositeBlock): MicrositeBlock {
             type: 'stats',
             title: block.title.trim(),
             items: (block.items ?? []).map((item) => ({ label: item.label.trim(), value: item.value.trim() })),
+        };
+    }
+
+    if (block.type === 'map') {
+        return {
+            id,
+            type: 'map',
+            title: block.title.trim(),
+            address: block.address.trim(),
+            url: block.url.trim(),
+            map_query: block.map_query.trim(),
+            map_label: block.map_label.trim(),
         };
     }
 

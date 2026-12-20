@@ -939,6 +939,7 @@ fn normalize_block(map: &Map<String, Value>, index: usize) -> Result<Value, AppE
         "contact" => normalize_contact_block(map, index, &id),
         "stats" => normalize_stats_block(map, index, &id),
         "faq" => normalize_faq_block(map, index, &id),
+        "map" => normalize_map_block(map, index, &id),
         _ => Err(validation(
             "content.blocks",
             format!("blocks[{index}] has unknown type \"{block_type}\""),
@@ -1216,6 +1217,80 @@ fn normalize_faq_block(map: &Map<String, Value>, index: usize, id: &str) -> Resu
         "type": "faq",
         "title": title,
         "items": normalized,
+    }))
+}
+
+fn normalize_map_block(map: &Map<String, Value>, index: usize, id: &str) -> Result<Value, AppError> {
+    reject_unknown(
+        map,
+        &[
+            "id",
+            "type",
+            "title",
+            "address",
+            "url",
+            "map_query",
+            "map_label",
+            "mapQuery",
+            "mapLabel",
+        ],
+        "content.blocks",
+        &format!("blocks[{index}]"),
+    )?;
+    let title = block_text(map, index, "title", 160, false, false)?;
+    let address = block_text(map, index, "address", 300, false, false)?;
+    let url = block_text(map, index, "url", 1000, false, false)?;
+    validate_url_value(&url, "content.blocks", &format!("blocks[{index}].url"))?;
+    let map_query = if map.contains_key("map_query") {
+        normalize_string(
+            map,
+            "map_query",
+            "content.blocks",
+            &format!("blocks[{index}].map_query"),
+            160,
+            false,
+            false,
+        )?
+    } else {
+        normalize_string(
+            map,
+            "mapQuery",
+            "content.blocks",
+            &format!("blocks[{index}].mapQuery"),
+            160,
+            false,
+            false,
+        )?
+    };
+    let map_label = if map.contains_key("map_label") {
+        normalize_string(
+            map,
+            "map_label",
+            "content.blocks",
+            &format!("blocks[{index}].map_label"),
+            60,
+            false,
+            false,
+        )?
+    } else {
+        normalize_string(
+            map,
+            "mapLabel",
+            "content.blocks",
+            &format!("blocks[{index}].mapLabel"),
+            60,
+            false,
+            false,
+        )?
+    };
+    Ok(json!({
+        "id": id,
+        "type": "map",
+        "title": title,
+        "address": address,
+        "url": url,
+        "map_query": map_query,
+        "map_label": map_label,
     }))
 }
 

@@ -1,3 +1,12 @@
+import { useEffect, useRef, useState } from 'react';
+
+import {
+    isGenericMapTitle,
+    isShortGoogleMapsLink,
+    MAP_LABEL_MAX,
+    mapEmbedUrl,
+    MAP_QUERY_MAX,
+} from '../../lib/micrositeMap';
 import {
     createMicrositeFaqItem,
     createMicrositeLinkItem,
@@ -15,6 +24,7 @@ import type {
     MicrositeFaqBlock,
     MicrositeHeroBlock,
     MicrositeLinksBlock,
+    MicrositeMapBlock,
     MicrositeStatsBlock,
     MicrositeTextBlock,
 } from '../../types';
@@ -671,6 +681,208 @@ function FaqFields({ block, index, errors, disabled, onChange }: BlockFieldsProp
     );
 }
 
+function MapFields({ block, index, errors, disabled, onChange }: BlockFieldsProps<MicrositeMapBlock>) {
+    const prefix = `block-${index}`;
+    const idPrefix = `microsite-block-${index}`;
+    const [resolving, setResolving] = useState(false);
+    const [resolveNote, setResolveNote] = useState('');
+    const [resolveError, setResolveError] = useState('');
+    const [previewUrl, setPreviewUrl] = useState('');
+    const latestBlockRef = useRef(block);
+    const onChangeRef = useRef(onChange);
+    latestBlockRef.current = block;
+    onChangeRef.current = onChange;
+
+    useEffect(() => {
+        const rawUrl = block.url.trim();
+        if (disabled || !isShortGoogleMapsLink(rawUrl)) {
+            setResolving(false);
+            return;
+        }
+        let cancelled = false;
+        const timer = window.setTimeout(() => {
+            setResolving(true);
+            setResolveNote('');
+            setResolveError('');
+            void (async () => {
+                try {
+                    const response = await fetch(`/api/v1/public/resolve-map?url=${encodeURIComponent(rawUrl)}`, {
+                        method: 'GET',
+                        headers: { Accept: 'application/json' },
+                        cache: 'no-store',
+                    });
+                    const body: unknown = await response.json().catch(() => null);
+                    if (cancelled) {
+                        return;
+                    }
+                    if (!response.ok || typeof body !== 'object' || body === null) {
+                        setResolveError(
+                            'Tautan pendek belum dapat diselesaikan otomatis. Isi alamat atau query peta secara manual.',
+                        );
+                        return;
+                    }
+                    const record = body as Record<string, unknown>;
+                    const resolvedUrl = typeof record.resolvedUrl === 'string' ? record.resolvedUrl.trim() : '';
+                    const embedUrl = typeof record.embedUrl === 'string' ? record.embedUrl.trim() : '';
+                    const placeName = typeof record.placeName === 'string' ? record.placeName.trim().slice(0, 160) : '';
+                    const nextUrl = /^https?:\/\//i.test(resolvedUrl)
+                        ? resolvedUrl
+                        : /^https?:\/\//i.test(embedUrl)
+                          ? embedUrl
+                          : '';
+                    if (nextUrl === '') {
+                        setResolveError('Tautan Google Maps tidak memuat lokasi yang dapat dibaca.');
+                        return;
+                    }
+                    const latest = latestBlockRef.current;
+                    if (latest.url.trim() !== rawUrl) {
+                        return;
+                    }
+                    const patch: Partial<MicrositeMapBlock> = { url: nextUrl };
+                    if (placeName !== '') {
+                        if (latest.map_query.trim() === '') {
+                            patch.map_query = placeName;
+                        }
+                        if (latest.title.trim() === '' || isGenericMapTitle(latest.title)) {
+                            patch.title = placeName;
+                        }
+                    }
+                    onChangeRef.current({ ...latest, ...patch });
+                    setResolveNote(
+                        placeName !== ''
+                            ? `Tautan dipetakan ke ${placeName}.`
+                            : 'Tautan Google Maps berhasil diselesaikan.',
+                    );
+                } catch {
+                    if (!cancelled) {
+                        setResolveError('Tidak dapat terhubung ke server untuk menyelesaikan tautan pendek.');
+                    }
+                } finally {
+                    if (!cancelled) {
+                        setResolving(false);
+                    }
+                }
+            })();
+        }, 700);
+        return () => {
+            cancelled = true;
+            window.clearTimeout(timer);
+        };
+    }, [block.url, disabled]);
+
+    useEffect(() => {
+        const timer = window.setTimeout(() => {
+            setPreviewUrl(disabled ? '' : mapEmbedUrl(block));
+        }, 700);
+        return () => window.clearTimeout(timer);
+    }, [block, disabled]);
+
+    return (
+        <div className="flex flex-col gap-4">
+            <div className="grid gap-4 md:grid-cols-2">
+                <TextField
+                    id={`${idPrefix}-title`}
+                    label="Judul blok"
+                    placeholder="Contoh: Lokasi kami"
+                    hint="Opsional. Judul generik seperti Location/Map diisi otomatis dari tautan Google Maps."
+                    value={block.title}
+                    onChange={(event) => onChange({ ...block, title: event.target.value })}
+                    error={errors[`${prefix}-title`]}
+                    maxLength={MICROSITE_LIMITS.blockTitle}
+                    disabled={disabled}
+                    autoComplete="off"
+                />
+
+                <TextField
+                    id={`${idPrefix}-map_label`}
+                    label="Label tautan peta"
+                    placeholder="Buka di Google Maps"
+                    value={block.map_label}
+                    onChange={(event) => onChange({ ...block, map_label: event.target.value })}
+                    error={errors[`${prefix}-map_label`]}
+                    maxLength={MAP_LABEL_MAX}
+                    disabled={disabled}
+                    autoComplete="off"
+                />
+
+                <div className="md:col-span-2">
+                    <TextField
+                        id={`${idPrefix}-url`}
+                        label="URL Google Maps"
+                        placeholder="https://maps.app.goo.gl/… atau https://www.google.com/maps/…"
+                        hint="Tempel tautan Google Maps. Tautan pendek maps.app.goo.gl diselesaikan otomatis."
+                        value={block.url}
+                        onChange={(event) => onChange({ ...block, url: event.target.value })}
+                        error={errors[`${prefix}-url`]}
+                        maxLength={MICROSITE_LIMITS.mapUrl}
+                        inputMode="url"
+                        spellCheck={false}
+                        disabled={disabled}
+                        autoComplete="off"
+                    />
+                    {resolving ? (
+                        <p role="status" className="mt-1.5 text-xs text-muted">
+                            Menyelesaikan tautan Google Maps…
+                        </p>
+                    ) : null}
+                    {resolveNote !== '' && !resolving ? (
+                        <p role="status" className="mt-1.5 text-xs font-medium text-ink">
+                            {resolveNote}
+                        </p>
+                    ) : null}
+                    {resolveError !== '' && !resolving ? (
+                        <p role="alert" className="mt-1.5 text-xs leading-relaxed text-[var(--danger-ink)]">
+                            {resolveError}
+                        </p>
+                    ) : null}
+                </div>
+
+                <div className="md:col-span-2">
+                    <TextField
+                        id={`${idPrefix}-address`}
+                        label="Alamat / lokasi"
+                        placeholder="Contoh: Jl. Salemba Raya No. 4, Jakarta"
+                        value={block.address}
+                        onChange={(event) => onChange({ ...block, address: event.target.value })}
+                        error={errors[`${prefix}-address`]}
+                        maxLength={MICROSITE_LIMITS.mapAddress}
+                        disabled={disabled}
+                        autoComplete="off"
+                    />
+                </div>
+
+                <div className="md:col-span-2">
+                    <TextField
+                        id={`${idPrefix}-map_query`}
+                        label="Query peta"
+                        placeholder="Contoh: FEB UI Salemba Jakarta"
+                        hint="Dipakai bila URL tidak dapat disematkan atau tautan kosong."
+                        value={block.map_query}
+                        onChange={(event) => onChange({ ...block, map_query: event.target.value })}
+                        error={errors[`${prefix}-map_query`]}
+                        maxLength={MAP_QUERY_MAX}
+                        disabled={disabled}
+                        autoComplete="off"
+                    />
+                </div>
+            </div>
+
+            {previewUrl !== '' ? (
+                <div className="overflow-hidden rounded-[var(--r-md)] border border-[var(--border)]">
+                    <iframe
+                        src={previewUrl}
+                        title="Pratinjau peta"
+                        loading="lazy"
+                        referrerPolicy="strict-origin-when-cross-origin"
+                        sandbox="allow-scripts allow-same-origin allow-popups"
+                        className="h-56 w-full border-0"
+                    />
+                </div>
+            ) : null}
+        </div>
+    );
+}
+
 interface MicrositeBlockCardProps {
     block: MicrositeBlock;
     index: number;
@@ -768,6 +980,9 @@ export default function MicrositeBlockCard({
             ) : null}
             {block.type === 'faq' ? (
                 <FaqFields block={block} index={index} errors={errors} disabled={disabled} onChange={onChange} />
+            ) : null}
+            {block.type === 'map' ? (
+                <MapFields block={block} index={index} errors={errors} disabled={disabled} onChange={onChange} />
             ) : null}
         </article>
     );

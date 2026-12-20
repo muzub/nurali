@@ -130,13 +130,24 @@ export interface MicrositeFaqBlock {
     items: MicrositeFaqItem[];
 }
 
+export interface MicrositeMapBlock {
+    id: string;
+    type: 'map';
+    title: string;
+    address: string;
+    url: string;
+    map_query: string;
+    map_label: string;
+}
+
 export type MicrositeBlock =
     | MicrositeHeroBlock
     | MicrositeTextBlock
     | MicrositeLinksBlock
     | MicrositeContactBlock
     | MicrositeStatsBlock
-    | MicrositeFaqBlock;
+    | MicrositeFaqBlock
+    | MicrositeMapBlock;
 
 export type MicrositeBlockType = MicrositeBlock['type'];
 

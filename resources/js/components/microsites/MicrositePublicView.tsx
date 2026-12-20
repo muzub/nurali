@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 
+import { mapEmbedUrl, mapLinkLabel, mapLocationLine, mapOpenUrl } from '../../lib/micrositeMap';
 import {
     accentForSurface,
     DEFAULT_MICROSITE_ACCENT,
@@ -22,6 +23,7 @@ import type {
     MicrositeFaqBlock,
     MicrositeHeroBlock,
     MicrositeLinksBlock,
+    MicrositeMapBlock,
     MicrositeSocialItem,
     MicrositeStatsBlock,
     MicrositeTextBlock,
@@ -794,6 +796,101 @@ function FaqBlockView({ block, theme }: { block: MicrositeFaqBlock; theme: ViewT
     );
 }
 
+function MapBlockView({ block, theme }: { block: MicrositeMapBlock; theme: ViewTheme }) {
+    const { tokens, accent, accentInk, accentText } = theme;
+    const [loaded, setLoaded] = useState(false);
+    const title = block.title.trim();
+    const location = mapLocationLine(block);
+    const embedUrl = mapEmbedUrl(block);
+    const openUrl = mapOpenUrl(block);
+    const linkLabel = mapLinkLabel(block);
+
+    useEffect(() => {
+        setLoaded(false);
+    }, [embedUrl]);
+
+    if (title === '' && location === '' && embedUrl === '' && openUrl === '') {
+        return null;
+    }
+
+    return (
+        <section aria-label={title || 'Peta lokasi'} className={`${tokens.card} p-6 sm:p-8`}>
+            <BlockHeading title={title} tokens={tokens} />
+            {location !== '' ? (
+                <p className={`text-sm leading-relaxed break-words ${title !== '' ? 'mt-1.5' : ''} ${tokens.muted}`}>
+                    {location}
+                </p>
+            ) : null}
+
+            {embedUrl !== '' ? (
+                loaded ? (
+                    <div className="mt-5 overflow-hidden rounded-[var(--r-md)] border border-[var(--border)]">
+                        <iframe
+                            src={embedUrl}
+                            title={title || 'Peta lokasi'}
+                            loading="lazy"
+                            referrerPolicy="strict-origin-when-cross-origin"
+                            sandbox="allow-scripts allow-same-origin allow-popups"
+                            className="h-72 w-full border-0"
+                        />
+                    </div>
+                ) : (
+                    <div
+                        className={`mt-5 flex flex-col items-start gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center sm:justify-between ${tokens.panel}`}
+                    >
+                        <div className="flex min-w-0 items-start gap-3">
+                            <span
+                                aria-hidden="true"
+                                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--r-md)]"
+                                style={{ backgroundColor: `${accent}1a`, color: accentInk }}
+                            >
+                                {icons.pin}
+                            </span>
+                            <div className="min-w-0">
+                                <p className={`text-sm font-semibold ${tokens.heading}`}>Peta lokasi</p>
+                                <p className={`text-xs leading-relaxed break-words ${tokens.muted}`}>
+                                    {location !== '' ? location : 'Muat peta untuk melihat lokasi.'}
+                                </p>
+                            </div>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => setLoaded(true)}
+                            className="inline-flex shrink-0 items-center gap-1.5 rounded-[var(--r-sm)] px-3.5 py-2 text-xs leading-snug font-semibold transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
+                            style={{ backgroundColor: accent, color: accentText }}
+                        >
+                            Muat peta
+                        </button>
+                    </div>
+                )
+            ) : (
+                <div className={`mt-5 rounded-2xl border p-4 ${tokens.panel}`}>
+                    <p className={`text-sm leading-relaxed ${tokens.body}`}>
+                        {location !== ''
+                            ? 'Lokasi belum dapat disematkan di halaman ini. Buka tautan peta untuk melihat lokasinya.'
+                            : 'Lokasi segera hadir.'}
+                    </p>
+                </div>
+            )}
+
+            {openUrl !== '' ? (
+                <div className="mt-4">
+                    <a
+                        href={openUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 rounded-[var(--r-sm)] text-sm font-semibold transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
+                        style={{ color: accentInk }}
+                    >
+                        {linkLabel}
+                        {icons.arrowUpRight}
+                    </a>
+                </div>
+            ) : null}
+        </section>
+    );
+}
+
 function BlockRenderer({ block, theme, slug }: { block: MicrositeBlock; theme: ViewTheme; slug: string }) {
     switch (block.type) {
         case 'hero':
@@ -808,6 +905,8 @@ function BlockRenderer({ block, theme, slug }: { block: MicrositeBlock; theme: V
             return <StatsBlockView block={block} theme={theme} />;
         case 'faq':
             return <FaqBlockView block={block} theme={theme} />;
+        case 'map':
+            return <MapBlockView block={block} theme={theme} />;
         default:
             return null;
     }

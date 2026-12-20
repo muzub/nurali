@@ -221,6 +221,10 @@ async fn production_responses_set_csp_nonce_hsts_and_public_qr_rate_limit(app: A
     assert!(csp.contains("script-src 'nonce-"), "csp: {csp}");
     assert!(csp.contains("'strict-dynamic'"), "csp: {csp}");
     assert!(csp.contains("frame-ancestors 'self'"), "csp: {csp}");
+    assert!(
+        csp.contains("frame-src https://www.google.com https://maps.google.com"),
+        "csp: {csp}"
+    );
     assert!(csp.contains("object-src 'none'"), "csp: {csp}");
     first.assert_header("x-frame-options", "SAMEORIGIN");
     first.assert_header_missing("strict-transport-security");
