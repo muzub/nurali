@@ -99,6 +99,7 @@ pub fn routes(route: &mut Router) {
         route.get("/pages/{page}", pages::show);
         route.delete("/pages/{page}", recycle_bin::delete_page);
         route.put("/pages/{page}/draft", pages::update_draft);
+        route.post("/pages/{page}/template", pages::apply_template);
         route.post("/pages/{page}/publish", pages::publish);
         route.post("/pages/{page}/deactivate", pages::deactivate);
         route.post("/pages/{page}/readiness", pages::readiness);

@@ -6,12 +6,14 @@ use laravel::prelude::*;
 use crate::auth::{AuthUser, PERM_APPROVE, PERM_RESPONSES, PERM_SETTINGS, Principal};
 use crate::dto::master_data::{CreateDatasetInput, CreateDatasetRequest, DatasetDto};
 use crate::dto::page_readiness::PageReadinessRequest;
+use crate::dto::page_templates::{ApplyPageTemplateRequest, PageTemplateDto};
 use crate::dto::pages::{CreatePageRequest, PageDetailDto, UpdatePageDraftRequest};
 use crate::dto::projects::ListProjectsInput;
 use crate::dto::tickets::{StageTagCatalogDto, StageTagUpdateRequest};
 use crate::http::handlers::master_data_support::decode_json;
 use crate::services::master_data;
 use crate::services::page_readiness as readiness_service;
+use crate::services::page_templates as template_service;
 use crate::services::pages as page_service;
 use crate::services::projects as project_service;
 use crate::services::tickets as ticket_service;
@@ -27,6 +29,7 @@ async fn lookup_datasets(auth: &AuthUser) -> Result<Vec<DatasetDto>, AppError> {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn render_index(
     pages: Vec<crate::dto::shortlinks::AssetDto>,
     selected: Option<PageDetailDto>,
@@ -35,6 +38,7 @@ fn render_index(
     datasets: Vec<DatasetDto>,
     stage_tags: Option<StageTagCatalogDto>,
     can_manage_stage_tags: bool,
+    page_templates: Vec<PageTemplateDto>,
 ) -> Page {
     inertia::render(
         "Pages/Index",
@@ -46,6 +50,7 @@ fn render_index(
             datasets,
             stage_tags,
             can_manage_stage_tags,
+            page_templates,
         },
     )
 }
@@ -65,6 +70,7 @@ pub async fn index(Authenticated(principal): Authenticated<Principal>) -> larave
         datasets,
         None,
         false,
+        template_service::catalog(),
     ))
 }
 
@@ -93,6 +99,7 @@ pub async fn show(
         datasets,
         stage_tags,
         can_manage_stage_tags,
+        template_service::catalog(),
     ))
 }
 
@@ -204,6 +211,28 @@ pub async fn update_draft(
         .map_err(web_validation)?;
 
     inertia::flash("toast", "Draft saved.")?;
+
+    Ok(Redirect::to(format!("/pages/{page_id}")))
+}
+
+pub async fn apply_template(
+    Authenticated(principal): Authenticated<Principal>,
+    Params(page): Params<String>,
+    body: Bytes,
+) -> laravel::Result<Redirect> {
+    let page_id = parse_uuid(&page)?;
+    let auth = principal.auth_user();
+    let request: ApplyPageTemplateRequest = decode_json(body.as_ref()).map_err(web_validation)?;
+    page_service::apply_page_template(
+        &auth,
+        page_id,
+        request.template_id.as_deref(),
+        request.expected_revision,
+    )
+    .await
+    .map_err(web_validation)?;
+
+    inertia::flash("toast", "Template halaman diterapkan.")?;
 
     Ok(Redirect::to(format!("/pages/{page_id}")))
 }

@@ -14,9 +14,9 @@ use crate::dto::officers::ReviewNotificationDto;
 use crate::dto::pages::{
     AnonymizeResponseDto, CreatePageInput, FieldDto, PageAbilitiesDto, PageDetailDto, PageDraftDto, PageListDto,
     PageOfficerDto, PageSettingsDto, PageSettingsInput, PublicPageDto, PublicPageSettingsDto, ReceiptDto,
-    ReviewActionInput, ReviewCheckInput, ReviewCriterionDto, SharedReportSettingsDto, SubmissionAnswerDto,
-    SubmissionDto, SubmissionListDto, SubmissionListQuery, SubmitRequest, SubmitResponseDto, UnlockPageResponse,
-    UpdatePageDraftInput,
+    ReviewActionInput, ReviewCheckInput, ReviewCriterionDto, SharedReportSettingsDto, SharedReportSettingsInput,
+    SubmissionAnswerDto, SubmissionDto, SubmissionListDto, SubmissionListQuery, SubmitRequest, SubmitResponseDto,
+    UnlockPageResponse, UpdatePageDraftInput,
 };
 use crate::dto::shortlinks::AssetDto;
 use crate::services::master_data;
@@ -1511,6 +1511,90 @@ pub async fn update_draft(
             "UPDATE assets
              SET title = {title}, description = {description}, slug = {slug}, revision = {new_revision},
                  updated_at = now()
+             WHERE id = {asset_id} AND workspace_id = {workspace_id} AND deleted_at IS NULL"
+        )
+        .update()
+        .await?;
+        Ok(Ok(()))
+    })
+    .await?;
+    outcome?;
+
+    load_page_detail_internal(workspace_id, asset_id).await
+}
+
+pub async fn apply_page_template(
+    auth: &AuthUser,
+    asset_id: Uuid,
+    template_id: Option<&str>,
+    expected_revision: Option<i64>,
+) -> Result<PageDetailDto, AppError> {
+    require_pages_feature(auth.workspace_id).await?;
+    if !auth.has_permission(PERM_EDIT) {
+        return Err(AppError::Forbidden);
+    }
+    let template_id = template_id.unwrap_or_default().trim();
+    if template_id.is_empty() {
+        return Err(field_validation("template_id", "template_id is required"));
+    }
+    let template = crate::services::page_templates::find(template_id).ok_or(AppError::PageTemplateNotFound)?;
+    let asset = find_page_asset(auth.workspace_id, asset_id).await?;
+    ensure_page_write_access(auth, &asset)?;
+    ensure_content_editor_owner(auth, &asset)?;
+
+    let draft_row = find_page_draft(asset_id)
+        .await?
+        .ok_or_else(|| AppError::Internal("page draft missing".to_owned()))?;
+    let expected_revision = expected_revision.ok_or(AppError::RevisionConflict)?;
+    if expected_revision != i64::from(draft_row.revision) {
+        return Err(AppError::RevisionConflict);
+    }
+
+    let existing_settings = parse_json_column::<StoredPageSettings>(&draft_row.settings, "page settings")?;
+    let fields = validate_fields(template.fields)?;
+    let settings_input = PageSettingsInput {
+        collect_responses: Some(template.settings.collect_responses),
+        receipt: Some(template.settings.receipt),
+        approval: Some(template.settings.approval),
+        unique_key: Some(false),
+        unique_field_id: Some(String::new()),
+        ticket: Some(template.settings.ticket),
+        show_tracking_stages: Some(template.settings.show_tracking_stages),
+        shared_report: Some(SharedReportSettingsInput {
+            visible_fields: Some(Vec::new()),
+            ..SharedReportSettingsInput::default()
+        }),
+        review_criteria: Some(template.settings.review_criteria),
+        enable_sla_tracking: Some(template.settings.enable_sla_tracking),
+        sla_hours: Some(template.settings.sla_hours),
+        ..PageSettingsInput::default()
+    };
+    let settings = prepare_settings(existing_settings, Some(settings_input), false).await?;
+    validate_unique_field(&settings, &fields)?;
+    validate_shared_report_fields(&settings, &fields)?;
+    validate_review_criteria_fields(&settings, &fields)?;
+
+    let new_revision = draft_row.revision + 1;
+    let fields_json = to_json_value(&fields)?;
+    let settings_json = to_json_value(&settings)?;
+    let updated_by = auth.id;
+    let workspace_id = auth.workspace_id;
+    let outcome: Result<(), AppError> = db::transaction(async |_| {
+        let updated: Option<i32> = db::query!(
+            "UPDATE asset_drafts
+             SET fields = {fields_json}, settings = {settings_json}, revision = {new_revision}, updated_by = {updated_by},
+                 updated_at = now()
+             WHERE asset_id = {asset_id} AND revision = {expected_revision}
+             RETURNING revision"
+        )
+        .update_returning_as::<i32>()
+        .await?;
+        if updated.is_none() {
+            return Ok(Err(AppError::RevisionConflict));
+        }
+        db::query!(
+            "UPDATE assets
+             SET revision = {new_revision}, updated_at = now()
              WHERE id = {asset_id} AND workspace_id = {workspace_id} AND deleted_at IS NULL"
         )
         .update()

@@ -92,6 +92,8 @@ export type {
     PageOfficer,
     PageSettings,
     PagesIndexProps,
+    PageTemplate,
+    PageTemplateSettings,
     PublicActionPreview,
     PublicClarification,
     PublicDiscussionActionResponse,

@@ -306,6 +306,9 @@ pub enum AppError {
     #[error("Review is incomplete.")]
     #[status(422)]
     ReviewIncomplete,
+    #[error("Page template not found.")]
+    #[status(404)]
+    PageTemplateNotFound,
     #[error("Choose available evidence for this review criterion.")]
     #[status(422)]
     InvalidReviewEvidence,
@@ -867,6 +870,7 @@ impl AppError {
             Self::ReviewCheckNoteRequired => "REVIEW_CHECK_NOTE_REQUIRED",
             Self::ReviewNotApplicableForbidden => "REVIEW_NOT_APPLICABLE_FORBIDDEN",
             Self::ReviewIncomplete => "REVIEW_INCOMPLETE",
+            Self::PageTemplateNotFound => "PAGE_TEMPLATE_NOT_FOUND",
             Self::InvalidReviewEvidence => "INVALID_REVIEW_EVIDENCE",
             Self::ReviewLatestReplyRequired => "REVIEW_LATEST_REPLY_REQUIRED",
             Self::BootstrapValidation { .. } => "VALIDATION_ERROR",

@@ -1,5 +1,5 @@
 import { router, useForm } from '@inertiajs/react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 
 import { formatDate } from '../../lib/format';
 import { checkPageReadiness } from '../../lib/pageReadiness';
@@ -16,7 +16,15 @@ import {
     type PageEditorErrors,
     type PageEditorFormValues,
 } from '../../schemas/pages';
-import type { Dataset, PageAbilities, PageDetail, ReadinessIssue, ReadinessReport, StageTagCatalog } from '../../types';
+import type {
+    Dataset,
+    PageAbilities,
+    PageDetail,
+    PageTemplate,
+    ReadinessIssue,
+    ReadinessReport,
+    StageTagCatalog,
+} from '../../types';
 import Badge from '../ui/Badge';
 import Button, { buttonClasses } from '../ui/Button';
 import { TextareaField, TextField } from '../ui/Field';
@@ -25,6 +33,7 @@ import PageFieldsBuilder from './PageFieldsBuilder';
 import PageReadinessPanel from './PageReadinessPanel';
 import PageSettingsPanel from './PageSettingsPanel';
 import PageStatusBadge from './PageStatusBadge';
+import PageTemplatePicker from './PageTemplatePicker';
 import StageTagManager from './StageTagManager';
 import { PageErrorBanner, PageSection } from './shared';
 
@@ -35,6 +44,7 @@ interface PageEditorProps {
     datasets: Dataset[];
     stageTags: StageTagCatalog | null;
     canManageStageTags: boolean;
+    pageTemplates: PageTemplate[];
 }
 
 export default function PageEditor({
@@ -44,14 +54,31 @@ export default function PageEditor({
     datasets,
     stageTags,
     canManageStageTags,
+    pageTemplates,
 }: PageEditorProps) {
     const { asset, draft } = detail;
     const form = useForm<PageEditorFormValues>(pageEditorValuesFromDetail(detail));
     const [builderDatasets, setBuilderDatasets] = useState<Dataset[]>(datasets);
+    const syncedDraftRevision = useRef(draft.revision);
 
     useEffect(() => {
         setBuilderDatasets(datasets);
     }, [datasets]);
+
+    useEffect(() => {
+        if (syncedDraftRevision.current === draft.revision) {
+            return;
+        }
+        syncedDraftRevision.current = draft.revision;
+        form.setData(pageEditorValuesFromDetail(detail));
+        form.clearErrors();
+        setClientErrors({});
+        setPublishErrors({});
+        setPublishConflict(false);
+        setActionError(null);
+        setReadiness(null);
+        setReadinessError(null);
+    }, [draft.revision]);
 
     const [clientErrors, setClientErrors] = useState<PageEditorErrors>({});
     const [publishErrors, setPublishErrors] = useState<PageEditorErrors>({});
@@ -461,6 +488,14 @@ export default function PageEditor({
                         />
                     </div>
                 </PageSection>
+
+                <PageTemplatePicker
+                    assetId={asset.id}
+                    draftRevision={draft.revision}
+                    disabled={!editable || busy}
+                    dirty={form.isDirty}
+                    templates={pageTemplates}
+                />
 
                 <PageFieldsBuilder
                     fields={form.data.fields}

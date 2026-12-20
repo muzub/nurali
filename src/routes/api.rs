@@ -7,9 +7,9 @@ use crate::auth::ApiTokens;
 use crate::http::handlers::api::{
     analytics, api_tokens, assets, audit, auth_bootstrap, auth_security, backups, checkin, clarifications, discussion,
     document_issuance, documents, google_auth, governance, html_sandbox, invitations, job_center, library, master_data,
-    member_grants, message_templates, microsite_media, microsites, notifications, officers, operations, pages,
-    projects, public_links, public_lookup, public_map, public_microsites, public_pages, public_reports, readiness,
-    recycle_bin, report_grants, reports, response_dashboard, response_presentation, roles, sample_data,
+    member_grants, message_templates, microsite_media, microsites, notifications, officers, operations, page_templates,
+    pages, projects, public_links, public_lookup, public_map, public_microsites, public_pages, public_reports,
+    readiness, recycle_bin, report_grants, reports, response_dashboard, response_presentation, roles, sample_data,
     submission_actions, submission_files, submissions, tickets, workspace_settings, workspace_users,
 };
 use crate::services::clarifications as clarification_service;
@@ -139,6 +139,8 @@ pub fn routes(route: &mut Router) {
         route.post("/assets/{asset}/readiness", readiness::check);
         route.get("/assets/{asset}/qr", assets::qr);
 
+        route.get("/page-templates", page_templates::index);
+        route.post("/pages/{page}/template", page_templates::apply);
         route.get("/pages", pages::index);
         route.post("/pages", pages::store);
         route.get("/pages/{page}", pages::show);

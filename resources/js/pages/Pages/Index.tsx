@@ -17,6 +17,7 @@ export default function Index({
     datasets = [],
     stage_tags = null,
     can_manage_stage_tags = false,
+    page_templates = [],
 }: PagesIndexProps) {
     const inertiaPage = usePage<SharedPageProps>();
     const user = inertiaPage.props.auth?.user ?? null;
@@ -60,6 +61,7 @@ export default function Index({
                                 datasets={datasets}
                                 stageTags={stage_tags}
                                 canManageStageTags={can_manage_stage_tags}
+                                pageTemplates={page_templates}
                             />
                         ) : abilities.create ? (
                             <PageCreateForm projects={projects} />

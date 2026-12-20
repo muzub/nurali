@@ -174,6 +174,31 @@ export interface PageDetail {
     draft: PageDraft;
 }
 
+export interface PageTemplateSettings {
+    collect_responses: boolean;
+    receipt: boolean;
+    approval: boolean;
+    ticket: boolean;
+    show_tracking_stages: boolean;
+    enable_sla_tracking: boolean;
+    sla_hours: number;
+    review_criteria?: ReviewCriterion[];
+}
+
+export interface PageTemplate {
+    id: string;
+    title: string;
+    short_title: string;
+    description: string;
+    category: string;
+    color: string;
+    icon: string;
+    badge?: string | null;
+    highlights: string[];
+    fields: PageField[];
+    settings: PageTemplateSettings;
+}
+
 export interface PageAbilities {
     create: boolean;
     edit: boolean;
@@ -412,6 +437,7 @@ export interface PagesIndexProps {
     datasets?: Dataset[];
     stage_tags?: StageTagCatalog | null;
     can_manage_stage_tags?: boolean;
+    page_templates?: PageTemplate[];
     [key: string]: unknown;
 }
 
