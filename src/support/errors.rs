@@ -195,6 +195,15 @@ pub enum AppError {
     #[error("Unlock this microsite first.")]
     #[status(403)]
     MicrositeLocked,
+    #[error("Use valid presentation settings")]
+    #[status(400)]
+    InvalidPresentation,
+    #[error("Your presentation changed elsewhere. Reload it before saving.")]
+    #[status(409)]
+    PresentationChanged,
+    #[error("Presentation settings could not be loaded or saved. Retry safely.")]
+    #[status(503)]
+    PresentationUnavailable,
     #[error("Choose a member in this workspace.")]
     #[status(400)]
     InvalidMember,
@@ -787,6 +796,9 @@ impl AppError {
             Self::InvalidBlockId => "INVALID_BLOCK_ID",
             Self::ClickRateLimited | Self::MapRateLimited => "RATE_LIMIT_EXCEEDED",
             Self::MicrositeLocked => "MICROSITE_LOCKED",
+            Self::InvalidPresentation => "INVALID_PRESENTATION",
+            Self::PresentationChanged => "PRESENTATION_CHANGED",
+            Self::PresentationUnavailable => "PRESENTATION_UNAVAILABLE",
             Self::InvalidMember => "INVALID_MEMBER",
             Self::MemberGrantInvalid => "MEMBER_GRANT_INVALID",
             Self::MemberGrantNotFound => "NOT_FOUND",

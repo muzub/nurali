@@ -35,6 +35,7 @@ pub mod readiness;
 pub mod recycle_bin;
 pub mod report_grants;
 pub mod reports;
+pub mod response_presentation;
 pub mod roles;
 pub mod sample_data;
 pub mod submission_actions;

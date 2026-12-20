@@ -27,6 +27,7 @@ pub mod projects;
 pub mod recycle_bin;
 pub mod reports;
 pub mod response_insights;
+pub mod response_presentation;
 pub mod roles;
 pub mod sample_data;
 pub mod shared_reports;
