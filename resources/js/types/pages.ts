@@ -85,6 +85,49 @@ export interface ReviewCriterion {
     allow_not_applicable?: boolean;
 }
 
+export type ReviewCheckResult = 'verified' | 'unverified' | 'not_applicable' | 'invalid' | 'needs_information';
+
+export interface ReviewCheck {
+    criterion_id: string;
+    result: string;
+    evidence: string[];
+    note: string;
+    checked_by?: string;
+    checked_at?: string;
+    evidence_revision?: number;
+    invalidated?: boolean;
+}
+
+export interface ReviewEvidenceOption {
+    id: string;
+    label: string;
+    field_id?: string;
+    criterion_ids?: string[];
+}
+
+export interface ReviewState {
+    required_evidence: Record<string, string>;
+    revision: number;
+    data_revision: number;
+    stage: string;
+    status: string;
+    owner_id: string;
+    owner_name: string;
+    owner_email?: string | null;
+    checks: ReviewCheck[];
+    criteria: ReviewCriterion[];
+    evidence: ReviewEvidenceOption[];
+    blocking_requests: number;
+    reason: string;
+    can_take_over: boolean;
+    can_delegate: boolean;
+    checked_in: boolean;
+    can_act: boolean;
+    current_actor_id: string;
+    can_notify_applicant: boolean;
+    identity_source: string;
+}
+
 export interface PageSettings {
     locale: string;
     collect_responses: boolean;
@@ -457,6 +500,7 @@ export interface ResponsesIndexProps {
     discussion?: DiscussionThread | null;
     discussion_mentions?: DiscussionMention[];
     notes?: SubmissionNote[] | null;
+    review_state?: ReviewState | null;
     [key: string]: unknown;
 }
 

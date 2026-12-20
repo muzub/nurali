@@ -26,6 +26,7 @@ export default function Index({
     discussion = null,
     discussion_mentions = [],
     notes = null,
+    review_state = null,
 }: ResponsesIndexProps) {
     const inertiaPage = usePage<SharedPageProps>();
     const canCheckin = hasPermission(inertiaPage.props.auth?.user ?? null, 'checkin');
@@ -168,6 +169,7 @@ export default function Index({
                                 discussion={discussion}
                                 discussionMentions={discussion_mentions}
                                 notes={notes ?? null}
+                                reviewState={review_state ?? null}
                             />
                         </aside>
                     </div>

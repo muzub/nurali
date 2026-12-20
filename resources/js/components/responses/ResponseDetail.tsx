@@ -1,13 +1,20 @@
 import { router } from '@inertiajs/react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { formatDate, formatDateTime } from '../../lib/format';
 import { httpExceptionMessage } from '../../schemas/checkin';
 import { formatSubmissionAnswer, resolveReviewErrors } from '../../schemas/responses';
+import {
+    buildReviewCheckPayload,
+    initialReviewCheckDrafts,
+    validateReviewChecks,
+    type ReviewCheckDraft,
+} from '../../schemas/reviewChecks';
 import type {
     DiscussionMention,
     DiscussionThread,
     ResponseAbilities,
+    ReviewState,
     StaffClarification,
     StageTag,
     Submission,
@@ -18,6 +25,7 @@ import Badge from '../ui/Badge';
 import Button from '../ui/Button';
 import ClarificationPanel from './ClarificationPanel';
 import DiscussionPanel from './DiscussionPanel';
+import ReviewChecksPanel from './ReviewChecksPanel';
 import {
     AssignedOfficerBadge,
     ReviewStageBadge,
@@ -58,6 +66,7 @@ interface ResponseDetailProps {
     discussion: DiscussionThread | null;
     discussionMentions: DiscussionMention[];
     notes: SubmissionNote[] | null;
+    reviewState: ReviewState | null;
 }
 
 export default function ResponseDetail({
@@ -71,6 +80,7 @@ export default function ResponseDetail({
     discussion,
     discussionMentions,
     notes,
+    reviewState,
 }: ResponseDetailProps) {
     const [reason, setReason] = useState('');
     const [acknowledged, setAcknowledged] = useState(false);
@@ -85,6 +95,11 @@ export default function ResponseDetail({
     const [note, setNote] = useState('');
     const [noteError, setNoteError] = useState<string | null>(null);
     const [savingNote, setSavingNote] = useState(false);
+    const [checkDrafts, setCheckDrafts] = useState<ReviewCheckDraft[]>(() => initialReviewCheckDrafts(reviewState));
+
+    useEffect(() => {
+        setCheckDrafts(initialReviewCheckDrafts(reviewState));
+    }, [reviewState]);
 
     const busy = pendingAction !== null || revoking || claiming;
     const stage = (submission.review_stage || '').trim().toLowerCase();
@@ -101,6 +116,7 @@ export default function ResponseDetail({
     const hasTicketActivity = hasTicket || checkedInAt !== '' || ticketRevokedAt !== '';
     const hasActiveTicket = hasTicket && ticketRevokedAt === '';
     const canRevokeTicket = canReview && canDecide && hasActiveTicket;
+    const checksEditable = canReview && (stage === 'received' || stage === 'in_review');
 
     function handleSaveNote() {
         if (savingNote) {
@@ -165,7 +181,23 @@ export default function ResponseDetail({
             return;
         }
 
-        const payload: Record<string, string | number | boolean> = {
+        let checkPayload: ReturnType<typeof buildReviewCheckPayload> = [];
+        if (action !== 'reopen') {
+            const checkIssue = validateReviewChecks(checkDrafts, reviewState, action);
+            if (checkIssue) {
+                setActionError(checkIssue);
+                return;
+            }
+            checkPayload = buildReviewCheckPayload(checkDrafts);
+        }
+
+        const payload: {
+            action: ReviewAction;
+            expected_revision: number;
+            reason?: string;
+            acknowledge_impact?: boolean;
+            checks?: ReturnType<typeof buildReviewCheckPayload>;
+        } = {
             action,
             expected_revision: submission.review_revision,
         };
@@ -176,6 +208,10 @@ export default function ResponseDetail({
 
         if (action === 'reopen') {
             payload.acknowledge_impact = true;
+        }
+
+        if (action !== 'reopen' && checkPayload.length > 0) {
+            payload.checks = checkPayload;
         }
 
         setPendingAction(action);
@@ -413,6 +449,14 @@ export default function ResponseDetail({
                     </p>
                 </section>
             ) : null}
+
+            <ReviewChecksPanel
+                reviewState={reviewState}
+                drafts={checkDrafts}
+                editable={checksEditable}
+                disabled={busy}
+                onChange={setCheckDrafts}
+            />
 
             <section aria-label="Aksi review" className={cardClasses}>
                 <div className="mb-3">

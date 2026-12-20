@@ -6,7 +6,7 @@ use laravel::prelude::*;
 use laravel::validation::Valid;
 
 use crate::auth::{PERM_APPROVE, PERM_RESPONSES, Principal};
-use crate::dto::clarifications::StaffClarificationDto;
+use crate::dto::clarifications::{ReviewStateDto, StaffClarificationDto};
 use crate::dto::discussion::{
     AccessListDto, AccessListQuery, DiscussionActionRequest, DiscussionAttachmentDto, DiscussionMentionDto,
     DiscussionThreadDto, IssueDiscussionLinkRequest, WhatsAppIntentRequest,
@@ -96,6 +96,7 @@ pub async fn index(
     let mut discussion: Option<DiscussionThreadDto> = None;
     let mut discussion_mentions: Vec<DiscussionMentionDto> = Vec::new();
     let mut notes: Option<Vec<SubmissionNoteDto>> = None;
+    let mut review_state: Option<ReviewStateDto> = None;
     if let (Some(page_id), Some(selected_submission)) = (selected_page_id, selected.as_ref()) {
         if abilities.decide {
             match submission_notes::list_notes(auth.workspace_id, page_id, selected_submission.id).await {
@@ -106,6 +107,12 @@ pub async fn index(
         match clarification_service::list_clarifications(&auth, page_id, selected_submission.id).await {
             Ok(list) => clarifications = list.clarifications,
             Err(error) => tracing::warn!(%error, "clarifications could not be loaded for responses page"),
+        }
+        if abilities.review {
+            match clarification_service::get_review_state(&auth, page_id, selected_submission.id).await {
+                Ok(state) => review_state = Some(state),
+                Err(error) => tracing::warn!(%error, "review state could not be loaded for responses page"),
+            }
         }
         if let Ok(catalog) = ticket_service::list_stage_tags(&auth, page_id).await {
             clarification_stage_tags = catalog.tags.into_iter().filter(|tag| tag.active).collect();
@@ -135,6 +142,7 @@ pub async fn index(
             discussion,
             discussion_mentions,
             notes,
+            review_state,
         },
     ))
 }

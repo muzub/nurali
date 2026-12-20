@@ -16,6 +16,12 @@ const REVIEW_CODE_MESSAGES: Record<string, string> = {
     REVIEW_NOT_STARTED: 'Mulai review terlebih dahulu sebelum mengambil keputusan.',
     REVIEW_REASON_REQUIRED: 'Alasan review wajib diisi.',
     INVALID_WORKFLOW: 'Alur review tidak valid untuk respons ini.',
+    INVALID_REVIEW_CHECKS: 'Data pemeriksaan review tidak valid.',
+    REVIEW_EVIDENCE_REQUIRED: 'Pilih minimal satu bukti untuk kriteria yang dinyatakan sesuai.',
+    REVIEW_CHECK_NOTE_REQUIRED:
+        'Tuliskan catatan untuk kriteria yang tidak valid, perlu informasi, atau tidak berlaku.',
+    REVIEW_NOT_APPLICABLE_FORBIDDEN: 'Kriteria ini tidak mengizinkan status Tidak berlaku.',
+    REVIEW_INCOMPLETE: 'Lengkapi semua kriteria review sebelum menyetujui.',
 };
 
 export function resolveReviewErrors(

@@ -600,6 +600,26 @@ pub async fn list_clarifications(
     Ok(ClarificationListDto { clarifications })
 }
 
+pub async fn get_review_state(
+    auth: &AuthUser,
+    asset_id: Uuid,
+    submission_id: Uuid,
+) -> Result<ReviewStateDto, AppError> {
+    require_pages_feature(auth.workspace_id).await?;
+    if !auth.has_permission(PERM_RESPONSES) {
+        return Err(AppError::Forbidden);
+    }
+    let asset = load_asset_scope(auth.workspace_id, asset_id)
+        .await?
+        .ok_or(AppError::AssetNotFound)?;
+    ensure_project_access(auth, &asset)?;
+    let submission = load_submission_state(auth.workspace_id, asset_id, submission_id)
+        .await?
+        .ok_or(AppError::SubmissionNotFound)?;
+    let owner_id = submission.review_owner_id.unwrap_or(auth.id);
+    build_review_state(auth, asset_id, submission_id, owner_id, submission.stage_tag_id).await
+}
+
 fn normalize_recipient_name(raw: Option<&str>) -> Result<String, AppError> {
     let trimmed = raw.unwrap_or_default().trim();
     if trimmed.is_empty() {

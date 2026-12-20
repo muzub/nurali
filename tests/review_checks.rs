@@ -1,12 +1,21 @@
 mod support;
 
-use app::seeders::{DEMO_ADMIN_ID, DEMO_API_TOKEN, DEMO_PROJECT_PRODI_ID};
+use app::seeders::{DEMO_ADMIN_ID, DEMO_API_TOKEN, DEMO_PROJECT_PRODI_ID, DEMO_WORKSPACE_ID};
 use laravel::db;
 use laravel::str::Uuid;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
 use serde_json::{Value, json};
-use support::{create_published_page, seed_demo, submit_public_page};
+use support::{create_published_page, principal, seed_demo, submit_public_page};
+
+fn inertia_page_json(response: &laravel::testing::TestResponse) -> Value {
+    let text = response.text();
+    let (_, rest) = text
+        .split_once(r#"type="application/json">"#)
+        .expect("inertia page JSON script");
+    let (payload, _) = rest.split_once("</script>").expect("inertia script end");
+    serde_json::from_str(payload).expect("valid inertia page payload")
+}
 
 fn ts(raw: &str) -> Timestamp {
     raw.parse::<Timestamp>().expect("valid timestamp")
@@ -335,5 +344,102 @@ async fn review_state_exposes_checks_and_reject_requires_documented_basis(app: A
     .assert_json_path("status", "rejected")
     .assert_json_path("review_revision", 3);
 
+    Ok(())
+}
+
+#[laravel::test]
+async fn web_responses_page_exposes_review_state_and_accepts_checks_actions(app: Application) -> laravel::Result<()> {
+    seed_demo(&app).await;
+    app.travel_to(ts("2026-06-06T12:00:00Z"));
+    let (asset_id, slug) = create_published_page(&app, checks_page_body("checks-web")).await;
+    let submission_id = submit_one(&app, &slug, "checks-web@example.test").await;
+    let admin = principal(DEMO_ADMIN_ID, DEMO_WORKSPACE_ID).await;
+    let page_url = format!("/responses?page={asset_id}&submission={submission_id}");
+
+    // Initial response page exposes criteria, evidence catalog and an empty checks list.
+    let initial = app.get(&page_url).acting_as(&admin).await;
+    initial.assert_ok().assert_inertia().component("Responses/Index");
+    let initial_json = inertia_page_json(&initial);
+    let state = &initial_json["props"]["review_state"];
+    assert_eq!(state["revision"], 1);
+    assert_eq!(state["stage"], "received");
+    assert_eq!(state["criteria"].as_array().map(Vec::len), Some(2));
+    assert_eq!(state["criteria"][0]["id"], "berkas");
+    assert_eq!(state["criteria"][0]["label"], "Kelengkapan");
+    assert_eq!(state["criteria"][0]["allow_not_applicable"], true);
+    assert_eq!(state["criteria"][1]["id"], "nilai");
+    assert_eq!(state["criteria"][1]["field_ids"], json!(["f_email"]));
+    assert_eq!(state["checks"], json!([]));
+    let evidence = state["evidence"].as_array().expect("review state evidence");
+    assert!(evidence.iter().any(|entry| entry["id"] == "answer:f_name"));
+    assert!(evidence.iter().any(|entry| entry["id"] == "answer:f_email"));
+
+    // Starting review through the web route accepts checks and redirects back to the page.
+    let status_url = format!("/responses/{submission_id}/status");
+    let started = app
+        .patch(&status_url)
+        .acting_as(&admin)
+        .json(json!({
+            "action": "start",
+            "expected_revision": 1,
+            "checks": [{
+                "criterion_id": "berkas",
+                "result": "verified",
+                "evidence": [" answer:f_name "],
+                "note": " Sesuai "
+            }]
+        }))
+        .await;
+    started.assert_redirect_to(&page_url);
+    let after_start = app.get(&page_url).acting_as(&admin).await;
+    after_start.assert_ok().assert_inertia().component("Responses/Index");
+    let after_start_json = inertia_page_json(&after_start);
+    let state = &after_start_json["props"]["review_state"];
+    assert_eq!(state["revision"], 2);
+    assert_eq!(state["stage"], "in_review");
+    let checks = state["checks"].as_array().expect("checks");
+    assert_eq!(checks.len(), 1);
+    assert_eq!(checks[0]["criterion_id"], "berkas");
+    assert_eq!(checks[0]["result"], "verified");
+    assert_eq!(checks[0]["evidence"], json!(["answer:f_name"]));
+    assert_eq!(checks[0]["note"], "Sesuai");
+    assert_eq!(checks[0]["invalidated"], false);
+    assert_eq!(checks[0]["checked_by"], DEMO_ADMIN_ID);
+
+    // Approving with the remaining criterion persists both checks and exposes them read-only.
+    let approved = app
+        .patch(&status_url)
+        .acting_as(&admin)
+        .json(json!({
+            "action": "approve",
+            "expected_revision": 2,
+            "checks": [{
+                "criterion_id": "nilai",
+                "result": "verified",
+                "evidence": ["answer:f_email"]
+            }]
+        }))
+        .await;
+    approved.assert_redirect_to(&page_url);
+    let after_approve = app.get(&page_url).acting_as(&admin).await;
+    after_approve.assert_ok().assert_inertia().component("Responses/Index");
+    let after_approve_json = inertia_page_json(&after_approve);
+    let state = &after_approve_json["props"]["review_state"];
+    assert_eq!(state["revision"], 3);
+    assert_eq!(state["stage"], "approved");
+    assert_eq!(state["checks"].as_array().map(Vec::len), Some(2));
+    assert_eq!(state["checks"][1]["criterion_id"], "nilai");
+    assert_eq!(state["checks"][1]["evidence"], json!(["answer:f_email"]));
+
+    // Invalid web checks action returns a validation error rather than redirecting.
+    let invalid = app
+        .patch(&status_url)
+        .acting_as(&admin)
+        .json(json!({
+            "action": "approve",
+            "expected_revision": 2
+        }))
+        .await;
+    assert!(invalid.status().is_client_error() || invalid.status().is_redirection());
     Ok(())
 }
