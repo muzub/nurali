@@ -1,7 +1,11 @@
 import type { PublicAnswerValue } from '../../schemas/publicPage';
+import { useState } from 'react';
+
+import { parseApiError } from '../../schemas/publicPage';
 import type { PageField } from '../../types';
 
 const inputClasses = 'input-field h-11';
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
 const textareaClasses = 'input-field min-h-[92px] py-2.5 leading-relaxed';
 
@@ -10,16 +14,115 @@ interface PublicFormFieldProps {
     value: PublicAnswerValue | undefined;
     error?: string;
     disabled: boolean;
+    slug?: string;
     onChange: (value: PublicAnswerValue) => void;
 }
 
-export default function PublicFormField({ field, value, error, disabled, onChange }: PublicFormFieldProps) {
+export default function PublicFormField({ field, value, error, disabled, slug = '', onChange }: PublicFormFieldProps) {
+    const [fileUploading, setFileUploading] = useState(false);
+    const [fileError, setFileError] = useState('');
+    const [fileLabel, setFileLabel] = useState('');
     const controlId = `public-field-${field.id}`;
     const errorId = `${controlId}-error`;
     const descriptionId = field.description ? `${controlId}-description` : undefined;
     const describedBy = error ? errorId : descriptionId;
     const requiredMark = field.required ? <span className="text-rose-600"> *</span> : null;
     const options = field.options ?? [];
+
+    async function handleFileChange(file: File | null) {
+        if (!file || fileUploading) {
+            return;
+        }
+        if (file.size > MAX_UPLOAD_BYTES) {
+            setFileError('Ukuran berkas melebihi 10 MB.');
+            return;
+        }
+        if (slug.trim() === '') {
+            setFileError('Slug halaman tidak tersedia.');
+            return;
+        }
+        setFileUploading(true);
+        setFileError('');
+        try {
+            const formData = new FormData();
+            formData.append('field_id', field.id);
+            formData.append('file', file);
+            const response = await fetch(`/api/v1/public/pages/${encodeURIComponent(slug)}/upload`, {
+                method: 'POST',
+                headers: { Accept: 'application/json' },
+                credentials: 'same-origin',
+                body: formData,
+            });
+            const payload = (await response.json().catch(() => null)) as {
+                file?: { id?: unknown; original_name?: unknown };
+            } | null;
+            if (!response.ok) {
+                const err = parseApiError(payload);
+                setFileError(err.message.trim() || 'Gagal mengunggah berkas. Coba lagi.');
+                return;
+            }
+            const fileId = payload?.file?.id;
+            if (typeof fileId !== 'string' || fileId.trim() === '') {
+                setFileError('Respons unggahan tidak valid.');
+                return;
+            }
+            const originalName = payload?.file?.original_name;
+            setFileLabel(
+                typeof originalName === 'string' && originalName.trim() !== '' ? originalName.trim() : file.name,
+            );
+            onChange(fileId);
+        } catch {
+            setFileError('Tidak dapat terhubung ke server. Periksa koneksi lalu coba lagi.');
+        } finally {
+            setFileUploading(false);
+        }
+    }
+
+    if (field.type === 'file') {
+        const uploaded = typeof value === 'string' && value.trim() !== '';
+        const shownError = fileError || error;
+
+        return (
+            <div className="flex flex-col gap-1.5">
+                <label htmlFor={controlId} className="text-[12.5px] font-medium text-ink">
+                    {field.label}
+                    {requiredMark}
+                </label>
+                {field.description ? (
+                    <p id={descriptionId} className="text-xs leading-relaxed text-muted">
+                        {field.description}
+                    </p>
+                ) : null}
+                <input
+                    id={controlId}
+                    type="file"
+                    disabled={disabled || fileUploading}
+                    onChange={(event) => {
+                        void handleFileChange(event.target.files?.[0] ?? null);
+                    }}
+                    aria-invalid={shownError ? true : undefined}
+                    aria-describedby={shownError ? errorId : descriptionId}
+                    className="block w-full text-sm text-ink file:mr-3 file:rounded-[var(--r-sm)] file:border-0 file:bg-primary file:px-3 file:py-2 file:text-sm file:font-medium file:text-[var(--primary-contrast)] disabled:cursor-not-allowed disabled:opacity-60"
+                />
+                <p className="text-xs leading-relaxed text-muted">
+                    Maksimal 10 MB. Format: PNG, JPEG, PDF, DOCX, XLSX, CSV, TXT.
+                </p>
+                {fileUploading ? (
+                    <p role="status" className="text-xs text-muted">
+                        Mengunggah berkas…
+                    </p>
+                ) : null}
+                {uploaded && !fileUploading ? (
+                    <p className="text-xs font-medium text-ink">Terunggah: {fileLabel || field.label}</p>
+                ) : null}
+                {shownError ? (
+                    <p id={errorId} role="alert" className="text-xs text-rose-700">
+                        {shownError}
+                    </p>
+                ) : null}
+            </div>
+        );
+    }
 
     if (field.type === 'break') {
         return <hr className="border-black/8" />;

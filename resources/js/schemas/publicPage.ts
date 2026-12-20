@@ -317,6 +317,7 @@ export function parseApiError(value: unknown): ParsedApiError {
 
 const CONTENT_TYPES: ReadonlySet<string> = new Set(['heading', 'markdown', 'break']);
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function buildInitialAnswers(fields: PageField[]): PublicAnswers {
     const answers: PublicAnswers = {};
@@ -326,7 +327,7 @@ export function buildInitialAnswers(fields: PageField[]): PublicAnswers {
             continue;
         }
 
-        const defaultValue = field.default_value ?? '';
+        const defaultValue = field.type === 'file' ? '' : (field.default_value ?? '');
 
         if (field.type === 'checkboxes') {
             const optionLabels = new Set((field.options ?? []).map((option) => option.label));
@@ -382,11 +383,23 @@ export function validatePublicAnswers(fields: PageField[], answers: PublicAnswer
         const text = typeof value === 'string' ? value.trim() : '';
 
         if (field.required && text === '') {
-            errors[field.id] = field.type === 'rating' ? 'Pilih rating 1–5.' : 'Wajib diisi.';
+            errors[field.id] =
+                field.type === 'rating'
+                    ? 'Pilih rating 1–5.'
+                    : field.type === 'file'
+                      ? 'Wajib diunggah.'
+                      : 'Wajib diisi.';
             continue;
         }
 
         if (text === '') {
+            continue;
+        }
+
+        if (field.type === 'file') {
+            if (!UUID_PATTERN.test(text)) {
+                errors[field.id] = 'Unggah ulang berkas.';
+            }
             continue;
         }
 

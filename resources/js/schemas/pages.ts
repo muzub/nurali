@@ -39,6 +39,7 @@ export const PAGE_FIELD_TYPES: readonly FieldTypeOption[] = [
     { value: 'markdown', label: 'Markdown' },
     { value: 'break', label: 'Pemisah' },
     { value: 'terms', label: 'Persetujuan' },
+    { value: 'file', label: 'Unggah berkas' },
 ];
 
 const FIELD_TYPE_LABELS: Record<string, string> = {
@@ -58,6 +59,7 @@ const FIELD_TYPE_LABELS: Record<string, string> = {
     markdown: 'Markdown',
     break: 'Pemisah',
     terms: 'Persetujuan',
+    file: 'Unggah berkas',
 };
 
 const OPTION_FIELD_TYPES: ReadonlySet<string> = new Set(['dropdown', 'choice', 'checkboxes']);
@@ -76,7 +78,7 @@ export function isContentFieldType(type: string): boolean {
 }
 
 export function isUniqueFieldCandidate(type: string): boolean {
-    return !isContentFieldType(type) && type !== 'terms';
+    return !isContentFieldType(type) && type !== 'terms' && type !== 'file';
 }
 
 export function supportsPlaceholder(type: string): boolean {
@@ -84,7 +86,7 @@ export function supportsPlaceholder(type: string): boolean {
 }
 
 export function supportsDefaultValue(type: string): boolean {
-    return !isContentFieldType(type) && type !== 'terms';
+    return !isContentFieldType(type) && type !== 'terms' && type !== 'file';
 }
 
 function normalizeIdentifier(value: string): string {

@@ -777,6 +777,7 @@ export default function Public({ slug }: PublicPageProps) {
                                                         value={answer}
                                                         error={fieldErrorFor(field, fieldErrors)}
                                                         disabled={submitting}
+                                                        slug={slug}
                                                         onChange={(value) => handleAnswerChange(field.id, value)}
                                                     />
                                                     {isPublicLookupField(field) ? (
