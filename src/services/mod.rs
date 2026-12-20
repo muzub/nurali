@@ -40,6 +40,7 @@ pub mod sample_data;
 pub mod shared_reports;
 pub mod shortlinks;
 pub mod submission_actions;
+pub mod submission_files;
 pub mod submission_notes;
 pub mod ticket_sla;
 pub mod tickets;

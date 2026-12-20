@@ -9,7 +9,7 @@ use crate::http::handlers::api::{
     document_issuance, documents, google_auth, governance, html_sandbox, invitations, job_center, library, master_data,
     message_templates, microsites, notifications, officers, operations, pages, projects, public_links, public_lookup,
     public_map, public_microsites, public_pages, public_reports, readiness, recycle_bin, report_grants, reports, roles,
-    sample_data, submission_actions, submissions, tickets, workspace_settings, workspace_users,
+    sample_data, submission_actions, submission_files, submissions, tickets, workspace_settings, workspace_users,
 };
 use crate::services::clarifications as clarification_service;
 use crate::services::discussion as discussion_service;
@@ -226,6 +226,8 @@ pub fn routes(route: &mut Router) {
         );
         route.post("/assets/{asset}/tickets/checkin", checkin::check_in_ticket);
 
+        route.get("/files/{file}", submission_files::download);
+
         route.post("/assets/{asset}/exports", reports::create_export_job);
         route.get("/assets/{asset}/exports", reports::index);
         route.get("/assets/{asset}/exports/{job}", reports::show);
@@ -297,6 +299,11 @@ pub fn routes(route: &mut Router) {
     route.get("/public/pages/{slug}", public_pages::show);
     route.post("/public/pages/{slug}/unlock", public_pages::unlock);
     route.post("/public/pages/{slug}/submit", public_pages::submit);
+    route
+        .post("/public/pages/{slug}/upload", submission_files::upload_public)
+        .middleware(LimitUploads::bytes(
+            crate::services::submission_files::UPLOAD_REQUEST_LIMIT_BYTES,
+        ));
     route
         .get("/public/pages/{slug}/lookup", public_lookup::show)
         .middleware(Authenticate::via::<ApiTokens>().optional());

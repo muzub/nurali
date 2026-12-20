@@ -43,6 +43,7 @@ const ALLOWED_FIELD_TYPES: &[&str] = &[
     "markdown",
     "break",
     "terms",
+    "file",
 ];
 const CONTENT_BLOCK_TYPES: &[&str] = &["heading", "markdown", "break"];
 const MAX_FIELDS: usize = 200;
@@ -2175,6 +2176,16 @@ fn validate_submission_answers(
                 pin_protected = true;
                 Value::String(digest)
             }
+            "file" => {
+                let Some(text) = raw.as_str() else {
+                    return Err(validate_dynamic_field(field, "invalid file"));
+                };
+                let trimmed = text.trim();
+                if Uuid::parse_str(trimmed).is_err() {
+                    return Err(validate_dynamic_field(field, "invalid file"));
+                }
+                Value::String(trimmed.to_owned())
+            }
             _ => continue,
         };
 
@@ -2482,6 +2493,15 @@ pub async fn submit_page_with_visitor(
         }
     }
 
+    let file_id_set: HashSet<Uuid> = answers_stored
+        .values()
+        .filter(|answer| answer.field_type == "file")
+        .filter_map(|answer| answer.value.as_str())
+        .filter_map(|value| Uuid::parse_str(value.trim()).ok())
+        .collect();
+    let file_ids: Vec<Uuid> = file_id_set.into_iter().collect();
+    crate::services::submission_files::validate_files(workspace_id, asset_id, &file_ids).await?;
+
     let assignment = resolve_round_robin_officer(&settings, asset_id).await?;
     let ticket_token = settings.ticket.then(generate_ticket_token);
     let ticket_hash = ticket_token.as_deref().map(crate::services::checkin::hash_ticket_token);
@@ -2553,6 +2573,7 @@ pub async fn submit_page_with_visitor(
             None => AppError::Internal("submission insert failed".to_owned()),
         });
     };
+    crate::services::submission_files::claim_files(workspace_id, asset_id, submission_id, &file_ids).await?;
 
     let broadcast_recipients = crate::services::officers::broadcast_recipients(&settings, laravel::now().timestamp());
     if let Err(error) = notifications::notify_submission_created(notifications::SubmissionNotificationContext {

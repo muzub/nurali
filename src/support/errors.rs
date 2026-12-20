@@ -195,6 +195,27 @@ pub enum AppError {
     #[error("Unlock this microsite first.")]
     #[status(403)]
     MicrositeLocked,
+    #[error("field_id is required for public uploads")]
+    #[status(400)]
+    MissingSubmissionFieldId,
+    #[error("Specified field_id is not a valid file field for this form")]
+    #[status(400)]
+    InvalidSubmissionFileField,
+    #[error("A file part named 'file' is required")]
+    #[status(400)]
+    MissingSubmissionFile,
+    #[error("Only JPEG and PNG images are accepted")]
+    #[status(400)]
+    ProhibitedSubmissionFileType,
+    #[error("Invalid uploaded file")]
+    #[status(400)]
+    InvalidSubmissionFile,
+    #[error("Failed to store uploaded file")]
+    #[status(500)]
+    SubmissionUploadFailed,
+    #[error("Attachment not found")]
+    #[status(404)]
+    SubmissionFileNotFound,
     #[error("Incorrect passcode.")]
     #[status(401)]
     InvalidPasscode,
@@ -757,6 +778,13 @@ impl AppError {
             Self::InvalidBlockId => "INVALID_BLOCK_ID",
             Self::ClickRateLimited | Self::MapRateLimited => "RATE_LIMIT_EXCEEDED",
             Self::MicrositeLocked => "MICROSITE_LOCKED",
+            Self::MissingSubmissionFieldId => "MISSING_FIELD_ID",
+            Self::InvalidSubmissionFileField => "INVALID_FIELD",
+            Self::MissingSubmissionFile => "MISSING_FILE",
+            Self::ProhibitedSubmissionFileType => "PROHIBITED_FILE_TYPE",
+            Self::InvalidSubmissionFile => "INVALID_FILE",
+            Self::SubmissionUploadFailed => "UPLOAD_FAILED",
+            Self::SubmissionFileNotFound => "NOT_FOUND",
             Self::InvalidPasscode => "INVALID_PASSCODE",
             Self::BlockNotFound => "NOT_FOUND",
             Self::UnlockUnavailable => "UNAVAILABLE",

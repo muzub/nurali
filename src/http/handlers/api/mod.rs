@@ -37,6 +37,7 @@ pub mod reports;
 pub mod roles;
 pub mod sample_data;
 pub mod submission_actions;
+pub mod submission_files;
 pub mod submissions;
 pub mod tickets;
 pub mod workspace_settings;
