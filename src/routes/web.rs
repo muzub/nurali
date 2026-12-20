@@ -3,10 +3,10 @@ use laravel::http::middleware::{LimitBody, LimitUploads};
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    analytics, auth, backups, checkin, document_issuance, documents, google_auth, governance, invitations, library,
-    links, master_data, microsite_media, microsites, officers, operations, pages, people_users, project_archives,
-    projects, public_microsites, public_pages, recycle_bin, reports, responses, roles, settings, shared_reports_public,
-    visitor_auth,
+    analytics, auth, backups, checkin, dashboard, document_issuance, documents, google_auth, governance, invitations,
+    library, links, master_data, microsite_media, microsites, officers, operations, pages, people_users,
+    project_archives, projects, public_microsites, public_pages, recycle_bin, reports, responses, roles, settings,
+    shared_reports_public, visitor_auth,
 };
 use crate::services::discussion as discussion_service;
 
@@ -121,6 +121,16 @@ pub fn routes(route: &mut Router) {
         route.post("/microsites/{microsite}/deactivate", microsites::deactivate);
 
         route.get("/responses", responses::index);
+        route.get("/responses/{page}/dashboard/presentation", dashboard::presentation_show);
+        route
+            .put(
+                "/responses/{page}/dashboard/presentation",
+                dashboard::presentation_update,
+            )
+            .middleware(LimitBody::megabytes(1));
+        route
+            .post("/responses/{page}/dashboard/query", dashboard::query)
+            .middleware(LimitBody::megabytes(1));
         route.patch("/responses/{submission}/status", responses::update_status);
         route.post("/responses/{asset}/{submission}/notes", responses::store_note);
         route.post(

@@ -1,13 +1,14 @@
 mod support;
 
-use app::seeders::{DEMO_API_TOKEN, DEMO_PROJECT_PRODI_ID, DEMO_WORKSPACE_ID};
+use app::seeders::{DEMO_ADMIN_ID, DEMO_API_TOKEN, DEMO_PROJECT_PRODI_ID, DEMO_WORKSPACE_ID};
 use laravel::db;
 use laravel::str::Uuid;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
 use serde_json::{Value, json};
 use support::{
-    create_api_token, create_member, create_published_page, create_role, demo_id, seed_demo, submit_public_page,
+    create_api_token, create_member, create_published_page, create_role, demo_id, principal, seed_demo,
+    submit_public_page,
 };
 
 fn ts(raw: &str) -> Timestamp {
@@ -516,5 +517,119 @@ async fn dashboard_query_aggregates_widgets_enforces_scope_and_tracks_saved_revi
     assert_eq!(find_widget(&too_large.json(), w_trend)["state"], "query_too_large");
     assert!(find_widget(&too_large.json(), w_trend).get("time_series").is_none());
 
+    Ok(())
+}
+
+#[laravel::test]
+async fn web_dashboard_routes_bridge_session_presentation_and_query(app: Application) -> laravel::Result<()> {
+    seed_demo(&app).await;
+    app.travel_to(ts("2026-06-04T08:00:00Z"));
+    let workspace_id = demo_id(DEMO_WORKSPACE_ID);
+    let project_id = demo_id(DEMO_PROJECT_PRODI_ID);
+    let (asset_id, slug) = create_published_page(&app, page_body("dashboard-web")).await;
+    submit_public_page(
+        &app,
+        &slug,
+        json!({ "f_name": "Dewi", "f_choice": "Beta", "f_num": "7", "f_rating": 3 }),
+    )
+    .await;
+    let admin = principal(DEMO_ADMIN_ID, DEMO_WORKSPACE_ID).await;
+    let presentation_url = format!("/responses/{asset_id}/dashboard/presentation");
+    let query_url = format!("/responses/{asset_id}/dashboard/query");
+    let dash_id = "11111111-1111-4111-8111-111111111111";
+    let w_total = "22222222-2222-4222-8222-222222222222";
+
+    // Guests are redirected or receive JSON 401 depending on the expected response format.
+    app.get(&presentation_url).await.assert_redirect_to("/login");
+    app.put(&presentation_url)
+        .json(json!({ "revision": 0 }))
+        .await
+        .assert_unauthorized();
+    app.post(&query_url)
+        .json(json!({ "query": {} }))
+        .await
+        .assert_unauthorized();
+
+    // Members without responses permission are forbidden and malformed IDs are rejected.
+    create_role(workspace_id, "dashboard_web_editor", "Dashboard Web Editor", &["edit"]).await?;
+    let editor = create_member(
+        workspace_id,
+        "dashboard.web.editor@example.test",
+        "Dashboard Web Editor",
+        "dashboard_web_editor",
+        &[project_id],
+    )
+    .await?;
+    app.get(&presentation_url)
+        .acting_as(&editor)
+        .header("accept", "application/json")
+        .await
+        .assert_forbidden()
+        .assert_json_path("code", "FORBIDDEN");
+    app.get("/responses/not-a-uuid/dashboard/presentation")
+        .acting_as(&admin)
+        .header("accept", "application/json")
+        .await
+        .assert_bad_request()
+        .assert_json_path("code", "INVALID_ID");
+    let missing = Uuid::parse_str("00000000-0000-7000-8000-000000000998").expect("uuid");
+    app.get(format!("/responses/{missing}/dashboard/presentation"))
+        .acting_as(&admin)
+        .header("accept", "application/json")
+        .await
+        .assert_not_found()
+        .assert_json_path("code", "NOT_FOUND");
+
+    // Default presentation, strict validation and save through the session route.
+    app.get(&presentation_url)
+        .acting_as(&admin)
+        .await
+        .assert_ok()
+        .assert_json_path("revision", 0)
+        .assert_json_path("dashboards", json!([]));
+    app.put(&presentation_url)
+        .acting_as(&admin)
+        .header("content-type", "application/json")
+        .header("accept", "application/json")
+        .body("{")
+        .await
+        .assert_bad_request()
+        .assert_json_path("code", "INVALID_PRESENTATION");
+    let definition = dashboard(dash_id, vec![widget(w_total, "metric", "Total", &[], "total", "")]);
+    app.put(&presentation_url)
+        .acting_as(&admin)
+        .json(json!({
+            "revision": 0,
+            "widget_config_version": 1,
+            "preset": "custom",
+            "dashboards": [definition],
+            "preferred_dashboard_id": dash_id
+        }))
+        .await
+        .assert_ok()
+        .assert_json_path("revision", 1)
+        .assert_json_path("preferred_dashboard_id", dash_id);
+
+    // Session-authenticated query returns aggregate result; stale revision is rejected.
+    app.post(&query_url)
+        .acting_as(&admin)
+        .json(json!({ "dashboard_id": dash_id, "revision": 1, "query": {} }))
+        .await
+        .assert_ok()
+        .assert_json_path("total", 1)
+        .assert_json_path("widgets.0.value", "1")
+        .assert_json_path("widgets.0.state", "ready");
+    app.post(&query_url)
+        .acting_as(&admin)
+        .json(json!({ "dashboard_id": dash_id, "revision": 0, "query": {} }))
+        .await
+        .assert_status(409)
+        .assert_json_path("code", "PRESENTATION_CHANGED");
+    app.post(&query_url)
+        .acting_as(&admin)
+        .json(json!({ "query": {} }))
+        .await
+        .assert_bad_request()
+        .assert_json_path("code", "INVALID_DASHBOARD");
     Ok(())
 }

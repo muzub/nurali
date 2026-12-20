@@ -1,5 +1,7 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
+import { useEffect, useState } from 'react';
 
+import ResponseDashboardPanel from '../../components/responses/ResponseDashboardPanel';
 import ResponseDetail from '../../components/responses/ResponseDetail';
 import ResponsesList from '../../components/responses/ResponsesList';
 import { buttonClasses } from '../../components/ui/Button';
@@ -29,6 +31,11 @@ export default function Index({
     const canCheckin = hasPermission(inertiaPage.props.auth?.user ?? null, 'checkin');
     const selectedPage = pages.find((page) => page.id === selected_page_id) ?? null;
     const missingSelectedPage = selected_page_id !== null && selectedPage === null;
+    const [activeTab, setActiveTab] = useState<'list' | 'dashboard'>('list');
+
+    useEffect(() => {
+        setActiveTab('list');
+    }, [selected_page_id]);
 
     function handlePageChange(value: string) {
         if (value === '') {
@@ -45,7 +52,7 @@ export default function Index({
 
             <WorkspaceLayout
                 title="Responses"
-                description="Tinjau jawaban formulir yang masuk, periksa detail respons, dan kelola tahap review."
+                description="Tinjau jawaban formulir yang masuk, periksa detail respons, kelola tahap review, dan buka dashboard kustom per halaman."
                 actions={
                     canCheckin ? (
                         <Link href="/check-in" className={buttonClasses('secondary', 'sm')}>
@@ -97,11 +104,42 @@ export default function Index({
                     </div>
                 </section>
 
+                {selected_page_id ? (
+                    <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Tampilan respons">
+                        <button
+                            type="button"
+                            role="tab"
+                            aria-selected={activeTab === 'list'}
+                            onClick={() => setActiveTab('list')}
+                            className={buttonClasses(activeTab === 'list' ? 'primary' : 'secondary', 'sm')}
+                        >
+                            Daftar respons
+                        </button>
+                        <button
+                            type="button"
+                            role="tab"
+                            aria-selected={activeTab === 'dashboard'}
+                            onClick={() => setActiveTab('dashboard')}
+                            className={buttonClasses(activeTab === 'dashboard' ? 'primary' : 'secondary', 'sm')}
+                        >
+                            Dashboard
+                        </button>
+                    </div>
+                ) : null}
+
                 {!selected_page_id ? (
                     <EmptyState
                         title="Pilih halaman"
                         description="Pilih halaman formulir terlebih dahulu untuk melihat daftar respons yang masuk."
                     />
+                ) : activeTab === 'dashboard' ? (
+                    <div role="tabpanel" aria-label="Dashboard kustom halaman">
+                        <ResponseDashboardPanel
+                            key={selected_page_id}
+                            pageId={selected_page_id}
+                            pageTitle={selectedPage?.title.trim() || selectedPage?.slug || 'Halaman'}
+                        />
+                    </div>
                 ) : submissions.length === 0 ? (
                     <EmptyState
                         title="Belum ada respons"

@@ -149,6 +149,21 @@ export type { Project, ProjectAbilities, ProjectsIndexProps } from './project';
 export type { RecycleBinIndexProps, RecycleItem, RecycleProject, TrashPolicy } from './recycleBin';
 export type { ExportJob, ReportAbilities, ReportsIndexProps } from './reports';
 export type {
+    DashboardAggregate,
+    DashboardBucket,
+    DashboardColumn,
+    DashboardFieldSummary,
+    DashboardHistogramBucket,
+    DashboardNarrative,
+    DashboardOptionCount,
+    DashboardWidgetResult,
+    PresentationDashboard,
+    PresentationWidget,
+    ResponsePresentation,
+    ResponsePresentationPreset,
+    ResponsePresentationSort,
+} from './responseDashboard';
+export type {
     SharedReport,
     SharedReportExportFormat,
     SharedReportExportRequest,
