@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 
 import ResponseDashboardPanel from '../../components/responses/ResponseDashboardPanel';
 import ResponseDetail from '../../components/responses/ResponseDetail';
-import ResponsesList from '../../components/responses/ResponsesList';
+import ResponseListPane from '../../components/responses/ResponseListPane';
 import { buttonClasses } from '../../components/ui/Button';
 import EmptyState from '../../components/ui/EmptyState';
 import { FieldShell } from '../../components/ui/Field';
@@ -16,7 +16,6 @@ const selectClasses = 'select-field h-11';
 export default function Index({
     pages,
     selected_page_id,
-    submissions,
     pagination,
     selected,
     abilities,
@@ -141,18 +140,12 @@ export default function Index({
                             pageTitle={selectedPage?.title.trim() || selectedPage?.slug || 'Halaman'}
                         />
                     </div>
-                ) : submissions.length === 0 ? (
-                    <EmptyState
-                        title="Belum ada respons"
-                        description="Halaman ini belum memiliki respons yang masuk, atau semua respons tidak dapat ditampilkan untuk peran Anda."
-                    />
                 ) : selected ? (
                     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)]">
                         <div className="min-w-0">
-                            <ResponsesList
+                            <ResponseListPane
+                                key={selected_page_id}
                                 selectedPageId={selected_page_id}
-                                submissions={submissions}
-                                pagination={pagination}
                                 selectedSubmissionId={selected.id}
                             />
                         </div>
@@ -174,10 +167,9 @@ export default function Index({
                         </aside>
                     </div>
                 ) : (
-                    <ResponsesList
+                    <ResponseListPane
+                        key={selected_page_id}
                         selectedPageId={selected_page_id}
-                        submissions={submissions}
-                        pagination={pagination}
                         selectedSubmissionId={null}
                     />
                 )}

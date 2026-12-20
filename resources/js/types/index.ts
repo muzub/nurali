@@ -173,6 +173,22 @@ export type {
     ResponsePresentationSort,
 } from './responseDashboard';
 export type {
+    ResponseQueryBucket,
+    ResponseQueryCell,
+    ResponseQueryColumn,
+    ResponseQueryDate,
+    ResponseQueryFacet,
+    ResponseQueryFieldSummary,
+    ResponseQueryFilter,
+    ResponseQueryNarrative,
+    ResponseQueryOption,
+    ResponseQueryRequest,
+    ResponseQueryResult,
+    ResponseQueryRow,
+    ResponseQuerySearch,
+    ResponseQuerySort,
+} from './responseQuery';
+export type {
     SharedReport,
     SharedReportExportFormat,
     SharedReportExportRequest,

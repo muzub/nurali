@@ -9,8 +9,9 @@ use crate::http::handlers::api::{
     document_issuance, documents, google_auth, governance, html_sandbox, invitations, job_center, library, master_data,
     member_grants, message_templates, microsite_media, microsites, notifications, officers, operations, page_html,
     page_templates, pages, projects, public_links, public_lookup, public_map, public_microsites, public_pages,
-    public_reports, readiness, recycle_bin, report_grants, reports, response_dashboard, response_presentation, roles,
-    sample_data, submission_actions, submission_files, submissions, tickets, workspace_settings, workspace_users,
+    public_reports, readiness, recycle_bin, report_grants, reports, response_dashboard, response_presentation,
+    response_query, roles, sample_data, submission_actions, submission_files, submissions, tickets, workspace_settings,
+    workspace_users,
 };
 use crate::services::clarifications as clarification_service;
 use crate::services::discussion as discussion_service;
@@ -136,6 +137,7 @@ pub fn routes(route: &mut Router) {
             "/assets/{asset}/response-analytics/dashboard-query",
             response_dashboard::query,
         );
+        route.post("/assets/{asset}/response-analytics/query", response_query::query);
         route.post("/assets/{asset}/readiness", readiness::check);
         route.get("/assets/{asset}/qr", assets::qr);
 

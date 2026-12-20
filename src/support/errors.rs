@@ -234,6 +234,15 @@ pub enum AppError {
     #[error("Dashboard could not be loaded. Retry safely.")]
     #[status(503)]
     DashboardUnavailable,
+    #[error("Use a valid response query.")]
+    #[status(400)]
+    InvalidQuery,
+    #[error("Query is too large.")]
+    #[status(422)]
+    QueryTooLarge,
+    #[error("Responses could not be loaded. Retry; no empty result has been substituted.")]
+    #[status(503)]
+    ResponseQueryUnavailable,
     #[error("Choose a member in this workspace.")]
     #[status(400)]
     InvalidMember,
@@ -848,6 +857,9 @@ impl AppError {
             Self::PresentationUnavailable => "PRESENTATION_UNAVAILABLE",
             Self::InvalidDashboard => "INVALID_DASHBOARD",
             Self::DashboardUnavailable => "DASHBOARD_UNAVAILABLE",
+            Self::InvalidQuery => "INVALID_QUERY",
+            Self::QueryTooLarge => "QUERY_TOO_LARGE",
+            Self::ResponseQueryUnavailable => "RESPONSE_QUERY_UNAVAILABLE",
             Self::InvalidMember => "INVALID_MEMBER",
             Self::MemberGrantInvalid => "MEMBER_GRANT_INVALID",
             Self::MemberGrantNotFound => "NOT_FOUND",

@@ -31,6 +31,7 @@ pub mod reports;
 pub mod response_dashboard;
 pub mod response_insights;
 pub mod response_presentation;
+pub mod response_query;
 pub mod roles;
 pub mod sample_data;
 pub mod shared_reports;

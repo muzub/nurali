@@ -141,6 +141,9 @@ pub fn routes(route: &mut Router) {
         route
             .post("/responses/{page}/dashboard/query", dashboard::query)
             .middleware(LimitBody::megabytes(1));
+        route
+            .post("/responses/{page}/query", dashboard::query_responses)
+            .middleware(LimitBody::megabytes(1));
         route.patch("/responses/{submission}/status", responses::update_status);
         route.post("/responses/{asset}/{submission}/notes", responses::store_note);
         route.post(
