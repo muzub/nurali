@@ -870,6 +870,374 @@ async fn response_query_filters_search_facets_privacy_dates_review_sort_and_pagi
     Ok(())
 }
 
+fn comparison_page_body(slug: &str) -> Value {
+    json!({
+        "project_id": DEMO_PROJECT_PRODI_ID,
+        "title": "Halaman Perbandingan",
+        "slug": slug,
+        "initial_draft": {
+            "fields": [
+                { "id": "f_name", "type": "short", "label": "Nama", "required": true },
+                { "id": "f_choice", "type": "choice", "label": "Pilihan", "options": [
+                    { "id": "a", "label": "Alpha" },
+                    { "id": "b", "label": "Beta" }
+                ]},
+                { "id": "f_priv", "type": "choice", "label": "Privasi", "options": [
+                    { "id": "x", "label": "X" },
+                    { "id": "y", "label": "Y" }
+                ]},
+                { "id": "f_num", "type": "number", "label": "Jumlah" },
+                { "id": "f_email", "type": "email", "label": "Email", "sensitive": true }
+            ],
+            "settings": { "approval": true }
+        }
+    })
+}
+
+fn effect<'a>(body: &'a Value, key: &str) -> &'a Value {
+    body["comparison"]["effects"]
+        .as_array()
+        .expect("effects")
+        .iter()
+        .find(|effect| effect["key"] == key)
+        .unwrap_or_else(|| panic!("effect {key} missing in {}", body["comparison"]))
+}
+
+#[laravel::test]
+async fn response_query_comparison_effects_overlap_suppression_and_incompatible(
+    app: Application,
+) -> laravel::Result<()> {
+    seed_demo(&app).await;
+    app.travel_to(ts("2026-08-01T08:00:00Z"));
+    let (asset_id, slug) = create_published_page(&app, comparison_page_body("response-comparison-qa")).await;
+
+    let mut primary_ids = Vec::new();
+    for index in 0..20 {
+        let receipt = submit_public_page(
+            &app,
+            &slug,
+            json!({
+                "f_name": format!("Primary {index}"),
+                "f_choice": if index < 12 { "a" } else { "b" },
+                "f_priv": if index < 16 { "x" } else { "y" },
+                "f_num": if index < 10 { "10" } else { "20" },
+                "f_email": format!("primary{index}@example.test")
+            }),
+        )
+        .await;
+        primary_ids.push(Uuid::parse_str(receipt["submission_id"].as_str().expect("id")).expect("uuid"));
+    }
+    app.travel_to(ts("2026-08-01T08:02:00Z"));
+    let mut comparison_ids = Vec::new();
+    for index in 0..20 {
+        let receipt = submit_public_page(
+            &app,
+            &slug,
+            json!({
+                "f_name": format!("Comparison {index}"),
+                "f_choice": if index < 8 { "a" } else { "b" },
+                "f_priv": if index < 10 { "x" } else { "y" },
+                "f_num": if index < 10 { "20" } else { "30" },
+                "f_email": format!("comparison{index}@example.test")
+            }),
+        )
+        .await;
+        comparison_ids.push(Uuid::parse_str(receipt["submission_id"].as_str().expect("id")).expect("uuid"));
+    }
+    app.travel_to(ts("2026-08-01T08:04:00Z"));
+    let mut small_ids = Vec::new();
+    for index in 0..5 {
+        let receipt = submit_public_page(
+            &app,
+            &slug,
+            json!({
+                "f_name": format!("Small {index}"),
+                "f_choice": "a",
+                "f_priv": "x",
+                "f_num": "10",
+                "f_email": format!("small{index}@example.test")
+            }),
+        )
+        .await;
+        small_ids.push(Uuid::parse_str(receipt["submission_id"].as_str().expect("id")).expect("uuid"));
+    }
+    let at_primary = ts("2026-05-10T10:00:00Z");
+    for id in &primary_ids {
+        db::query!("UPDATE submissions SET created_at = {at_primary} WHERE id = {id}")
+            .update()
+            .await?;
+    }
+    let at_comparison = ts("2026-06-10T10:00:00Z");
+    for id in &comparison_ids {
+        db::query!("UPDATE submissions SET created_at = {at_comparison} WHERE id = {id}")
+            .update()
+            .await?;
+    }
+    let at_small = ts("2026-07-10T10:00:00Z");
+    for id in &small_ids {
+        db::query!("UPDATE submissions SET created_at = {at_small} WHERE id = {id}")
+            .update()
+            .await?;
+    }
+
+    // Disjoint dates on the same version reveal numeric and categorical comparison effects.
+    let primary_only = query(
+        &app,
+        &asset_id,
+        DEMO_API_TOKEN,
+        json!({
+            "date": { "from": "2026-05-01", "to": "2026-05-31", "timezone": "UTC" }
+        }),
+    )
+    .await;
+    primary_only.assert_ok().assert_json_path("total", 20);
+    assert!(primary_only.json().get("comparison").is_none());
+    let primary_revision = primary_only.json()["report_revision"].as_str().unwrap_or("").to_owned();
+
+    let compared = query(
+        &app,
+        &asset_id,
+        DEMO_API_TOKEN,
+        json!({
+            "date": { "from": "2026-05-01", "to": "2026-05-31", "timezone": "UTC" },
+            "comparison": { "date": { "from": "2026-06-01", "to": "2026-06-30" } }
+        }),
+    )
+    .await;
+    compared
+        .assert_ok()
+        .assert_json_path("total", 20)
+        .assert_json_path("comparison.state", "available")
+        .assert_json_path("comparison.total", 20)
+        .assert_json_path("comparison.date.field", "submitted")
+        .assert_json_path("comparison.date.from", "2026-06-01")
+        .assert_json_path("comparison.date.to", "2026-06-30")
+        .assert_json_path("comparison.date.timezone", "UTC")
+        .assert_json_path("comparison.versions", json!([1]))
+        .assert_json_path("comparison.overlap", false);
+    let compared_body = compared.json();
+    let comparison_revision = compared_body["comparison"]["report_revision"]
+        .as_str()
+        .expect("comparison revision");
+    assert!(comparison_revision.starts_with("response-query-v1:"));
+    assert_ne!(
+        compared_body["report_revision"].as_str().unwrap_or(""),
+        primary_revision.as_str()
+    );
+    let num_effect = effect(&compared_body, "f_num");
+    assert_eq!(num_effect["state"], "available");
+    assert_eq!(num_effect["kind"], "number");
+    assert_eq!(num_effect["current_base_n"], 20);
+    assert_eq!(num_effect["comparison_base_n"], 20);
+    assert_eq!(num_effect["current_mean"], "15");
+    assert_eq!(num_effect["comparison_mean"], "25");
+    assert_eq!(num_effect["mean_difference"], "-10");
+    assert_eq!(num_effect["pooled_mean"], "20");
+    let choice_effect = effect(&compared_body, "f_choice");
+    assert_eq!(choice_effect["state"], "available");
+    assert_eq!(choice_effect["kind"], "category");
+    let alpha = choice_effect["options"]
+        .as_array()
+        .expect("options")
+        .iter()
+        .find(|option| option["value"] == "alpha")
+        .expect("alpha option");
+    assert_eq!(alpha["label"], "Alpha");
+    assert_eq!(alpha["current_count"], 12);
+    assert_eq!(alpha["comparison_count"], 8);
+    assert_eq!(alpha["state"], "available");
+    assert_eq!(alpha["current_rate"], "60.0");
+    assert_eq!(alpha["comparison_rate"], "40.0");
+    assert_eq!(alpha["difference_points"], "+20.0");
+    assert_eq!(alpha["relative_risk"], "1.50");
+    let beta = choice_effect["options"]
+        .as_array()
+        .expect("options")
+        .iter()
+        .find(|option| option["value"] == "beta")
+        .expect("beta option");
+    assert_eq!(beta["current_count"], 8);
+    assert_eq!(beta["comparison_count"], 12);
+    assert_eq!(beta["current_rate"], "40.0");
+    assert_eq!(beta["comparison_rate"], "60.0");
+    assert_eq!(beta["difference_points"], "-20.0");
+    assert_eq!(beta["relative_risk"], "0.67");
+    // Count 16 with base 20 leaves complement 4 < 5: counts remain, rates are suppressed (fixture 006).
+    let privacy_effect = effect(&compared_body, "f_priv");
+    assert_eq!(privacy_effect["state"], "available");
+    for value in ["x", "y"] {
+        let option = privacy_effect["options"]
+            .as_array()
+            .expect("options")
+            .iter()
+            .find(|option| option["value"] == value)
+            .expect("privacy option");
+        assert_eq!(option["state"], "suppressed");
+        assert_eq!(option["current_count"], if value == "x" { 16 } else { 4 });
+        assert_eq!(option["comparison_count"], 10);
+        assert!(option.get("current_rate").is_none());
+        assert!(option.get("relative_risk").is_none());
+    }
+    assert!(
+        !compared_body["comparison"]["effects"]
+            .as_array()
+            .expect("effects")
+            .iter()
+            .any(|effect| effect["key"] == "f_email")
+    );
+    let comparison_num_summary = compared_body["comparison"]["field_summaries"]
+        .as_array()
+        .expect("summaries")
+        .iter()
+        .find(|summary| summary["key"] == "f_num")
+        .expect("comparison numeric summary");
+    assert_eq!(comparison_num_summary["answered_n"], 20);
+    assert_eq!(comparison_num_summary["mean"], "25");
+
+    // Overlap: same dates + same version, and touching inclusive endpoints, both hide effects while keeping totals.
+    let overlap_same = query(
+        &app,
+        &asset_id,
+        DEMO_API_TOKEN,
+        json!({
+            "date": { "from": "2026-05-01", "to": "2026-05-31" },
+            "versions": [1],
+            "comparison": {
+                "date": { "from": "2026-05-01", "to": "2026-05-31" },
+                "versions": [1]
+            }
+        }),
+    )
+    .await;
+    overlap_same
+        .assert_ok()
+        .assert_json_path("comparison.state", "available")
+        .assert_json_path("comparison.total", 20)
+        .assert_json_path("comparison.overlap", true);
+    assert!(overlap_same.json()["comparison"]["overlap_reason"].as_str().is_some());
+    assert!(overlap_same.json()["comparison"].get("effects").is_none());
+    let touching = query(
+        &app,
+        &asset_id,
+        DEMO_API_TOKEN,
+        json!({
+            "date": { "from": "2026-05-01", "to": "2026-05-31" },
+            "comparison": { "date": { "from": "2026-05-31", "to": "2026-06-30" } }
+        }),
+    )
+    .await;
+    touching.assert_ok().assert_json_path("comparison.overlap", true);
+    assert!(touching.json()["comparison"].get("effects").is_none());
+
+    // Small cohort suppression for both numeric and category effects (comparison base 5 < 20).
+    let small = query(
+        &app,
+        &asset_id,
+        DEMO_API_TOKEN,
+        json!({
+            "date": { "from": "2026-05-01", "to": "2026-05-31" },
+            "comparison": { "date": { "from": "2026-07-01", "to": "2026-07-31" } }
+        }),
+    )
+    .await;
+    small
+        .assert_ok()
+        .assert_json_path("comparison.total", 5)
+        .assert_json_path("comparison.overlap", false);
+    let small_body = small.json();
+    let small_num = effect(&small_body, "f_num");
+    assert_eq!(small_num["state"], "suppressed");
+    assert_eq!(small_num["comparison_base_n"], 5);
+    assert!(small_num.get("pooled_mean").is_none());
+    assert!(small_num.get("mean_difference").is_none());
+    let small_choice = effect(&small_body, "f_choice");
+    assert_eq!(small_choice["state"], "suppressed");
+    assert!(small_choice.get("options").is_none());
+
+    // Publish v2 without f_choice/f_priv: distinct versions on shared dates do not overlap; missing filter field incompatible.
+    app.put(format!("/api/v1/pages/{asset_id}/draft"))
+        .token(DEMO_API_TOKEN)
+        .json(json!({
+            "expected_revision": 1,
+            "fields": [
+                { "id": "f_name", "type": "short", "label": "Nama", "required": true },
+                { "id": "f_num", "type": "number", "label": "Jumlah" },
+                { "id": "f_email", "type": "email", "label": "Email", "sensitive": true }
+            ]
+        }))
+        .await
+        .assert_ok();
+    app.post(format!("/api/v1/pages/{asset_id}/publish"))
+        .token(DEMO_API_TOKEN)
+        .await
+        .assert_ok();
+    let distinct_versions = query(
+        &app,
+        &asset_id,
+        DEMO_API_TOKEN,
+        json!({
+            "date": { "from": "2026-06-01", "to": "2026-06-30" },
+            "versions": [1],
+            "comparison": {
+                "date": { "from": "2026-06-01", "to": "2026-06-30" },
+                "versions": [2]
+            }
+        }),
+    )
+    .await;
+    distinct_versions
+        .assert_ok()
+        .assert_json_path("total", 20)
+        .assert_json_path("comparison.state", "available")
+        .assert_json_path("comparison.overlap", false)
+        .assert_json_path("comparison.versions", json!([2]))
+        .assert_json_path("comparison.total", 0);
+    assert!(distinct_versions.json()["comparison"].get("effects").is_none());
+
+    let incompatible = query(
+        &app,
+        &asset_id,
+        DEMO_API_TOKEN,
+        json!({
+            "date": { "from": "2026-06-01", "to": "2026-06-30" },
+            "versions": [1],
+            "filters": [{ "field": "f_choice", "operator": "in", "values": ["a"] }],
+            "comparison": {
+                "date": { "from": "2026-06-01", "to": "2026-06-30" },
+                "versions": [2]
+            }
+        }),
+    )
+    .await;
+    incompatible
+        .assert_ok()
+        .assert_json_path("total", 8)
+        .assert_json_path("comparison.state", "incompatible")
+        .assert_json_path("comparison.total", 0)
+        .assert_json_path("comparison.versions", json!([2]));
+    let incompatible_body = incompatible.json();
+    assert!(
+        incompatible_body["comparison"]["reason"]
+            .as_str()
+            .is_some_and(|reason| reason.contains("f_choice"))
+    );
+    assert!(incompatible_body["comparison"].get("report_revision").is_none());
+    assert!(incompatible_body["comparison"].get("effects").is_none());
+
+    for bad in [
+        json!({ "comparison": { "versions": [99] } }),
+        json!({ "comparison": { "date": { "from": "2026-06-30", "to": "2026-06-01" } } }),
+        json!({ "comparison": { "date": { "timezone": "Local" } } }),
+        json!({ "comparison": { "unknown": true } }),
+    ] {
+        query(&app, &asset_id, DEMO_API_TOKEN, bad)
+            .await
+            .assert_bad_request()
+            .assert_json_path("code", "INVALID_QUERY");
+    }
+    Ok(())
+}
+
 #[laravel::test]
 async fn web_response_query_proxy_requires_session_and_returns_query_result(app: Application) -> laravel::Result<()> {
     seed_demo(&app).await;

@@ -28,6 +28,11 @@ export interface ResponseQuerySort {
     direction: string;
 }
 
+export interface ResponseQueryComparisonInput {
+    date?: ResponseQueryDate;
+    versions?: number[];
+}
+
 export interface ResponseQueryRequest {
     search?: ResponseQuerySearch;
     date?: ResponseQueryDate;
@@ -43,6 +48,7 @@ export interface ResponseQueryRequest {
     option_field?: string;
     option_search?: string;
     option_offset?: number;
+    comparison?: ResponseQueryComparisonInput;
 }
 
 export interface ResponseQueryColumn {
@@ -131,12 +137,63 @@ export interface ResponseQueryNarrative {
     base_n: number;
 }
 
+export interface ResponseQueryResolvedDateRange {
+    field: string;
+    from: string;
+    to: string;
+    timezone: string;
+}
+
+export interface ResponseQueryComparisonOptionEffect {
+    value: string;
+    label: string;
+    current_count: number;
+    comparison_count: number;
+    current_rate?: string | null;
+    comparison_rate?: string | null;
+    difference_points?: string | null;
+    relative_risk?: string | null;
+    state: string;
+    reason?: string | null;
+}
+
+export interface ResponseQueryComparisonEffect {
+    key: string;
+    label: string;
+    kind: string;
+    state: string;
+    reason?: string | null;
+    unit?: string | null;
+    current_base_n: number;
+    comparison_base_n: number;
+    current_mean?: string | null;
+    comparison_mean?: string | null;
+    pooled_mean?: string | null;
+    mean_difference?: string | null;
+    options?: ResponseQueryComparisonOptionEffect[];
+    options_truncated?: boolean | null;
+}
+
+export interface ResponseQueryComparison {
+    state: string;
+    reason?: string | null;
+    total: number;
+    date: ResponseQueryResolvedDateRange;
+    versions: number[];
+    field_summaries: ResponseQueryFieldSummary[];
+    report_revision?: string | null;
+    overlap?: boolean | null;
+    overlap_reason?: string | null;
+    effects?: ResponseQueryComparisonEffect[];
+}
+
 export interface ResponseQueryResult {
     policy_version: string;
     generated_at: string;
     project_id?: string | null;
     search_active: boolean;
     available_versions: number[];
+    comparison?: ResponseQueryComparison | null;
     has_approval_versions: boolean;
     activity_granularity: string;
     activity_base_n: number;

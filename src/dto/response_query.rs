@@ -47,6 +47,13 @@ pub struct QuerySortInput {
 
 #[derive(Debug, Clone, Default, Deserialize, PartialEq, Eq)]
 #[serde(default, deny_unknown_fields)]
+pub struct QueryComparisonInput {
+    pub date: Option<QueryDateRangeInput>,
+    pub versions: Option<Vec<i32>>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize, PartialEq, Eq)]
+#[serde(default, deny_unknown_fields)]
 pub struct ResponseQueryRequest {
     pub search: Option<QuerySearchInput>,
     pub date: Option<QueryDateRangeInput>,
@@ -64,6 +71,7 @@ pub struct ResponseQueryRequest {
     pub review_queue: Option<String>,
     pub assigned_to: Option<String>,
     pub export_columns: Option<Vec<String>>,
+    pub comparison: Option<QueryComparisonInput>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -176,6 +184,78 @@ pub struct QueryNarrativeDto {
     pub base_n: i64,
 }
 
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct QueryResolvedDateRangeDto {
+    pub field: String,
+    pub from: String,
+    pub to: String,
+    pub timezone: String,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct QueryComparisonOptionEffectDto {
+    pub value: String,
+    pub label: String,
+    pub current_count: i64,
+    pub comparison_count: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub current_rate: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub comparison_rate: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub difference_points: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub relative_risk: Option<String>,
+    pub state: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct QueryComparisonEffectDto {
+    pub key: String,
+    pub label: String,
+    pub kind: String,
+    pub state: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit: Option<String>,
+    pub current_base_n: i64,
+    pub comparison_base_n: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub current_mean: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub comparison_mean: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pooled_mean: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mean_difference: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub options: Vec<QueryComparisonOptionEffectDto>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub options_truncated: Option<bool>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct QueryComparisonResultDto {
+    pub state: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    pub total: i64,
+    pub date: QueryResolvedDateRangeDto,
+    pub versions: Vec<i32>,
+    pub field_summaries: Vec<QueryFieldSummaryDto>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub report_revision: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub overlap: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub overlap_reason: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub effects: Vec<QueryComparisonEffectDto>,
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct ResponseQueryResultDto {
     pub policy_version: String,
@@ -184,6 +264,8 @@ pub struct ResponseQueryResultDto {
     pub project_id: Option<String>,
     pub search_active: bool,
     pub available_versions: Vec<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub comparison: Option<QueryComparisonResultDto>,
     pub has_approval_versions: bool,
     pub activity_granularity: String,
     pub activity_base_n: i64,

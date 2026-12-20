@@ -11,8 +11,9 @@ use sha2::{Digest, Sha256};
 use crate::auth::{AuthUser, PERM_APPROVE, PERM_RESPONSES, PERM_SENSITIVE};
 use crate::dto::pages::{FieldDto, SubmissionAnswerDto};
 use crate::dto::response_query::{
-    QueryBucketDto, QueryCellDto, QueryColumnDto, QueryFacetDto, QueryFieldSummaryDto, QueryNarrativeDto,
-    QueryOptionDto, QueryRowDto, ResponseQueryRequest, ResponseQueryResultDto,
+    QueryBucketDto, QueryCellDto, QueryColumnDto, QueryComparisonEffectDto, QueryComparisonInput,
+    QueryComparisonOptionEffectDto, QueryComparisonResultDto, QueryFacetDto, QueryFieldSummaryDto, QueryNarrativeDto,
+    QueryOptionDto, QueryResolvedDateRangeDto, QueryRowDto, ResponseQueryRequest, ResponseQueryResultDto,
 };
 use crate::services::pages::{self, StoredPageSettings};
 use crate::services::workspace_settings;
@@ -781,6 +782,17 @@ struct PreparedSort {
     desc: bool,
 }
 
+#[derive(Debug, Clone)]
+struct PreparedComparison {
+    from: Option<String>,
+    to: Option<String>,
+    start: Option<Timestamp>,
+    end: Option<Timestamp>,
+    versions: Option<HashSet<i32>>,
+    versions_output: Vec<i32>,
+}
+
+#[derive(Debug, Clone)]
 struct PreparedQuery {
     page: i64,
     limit: i64,
@@ -798,6 +810,7 @@ struct PreparedQuery {
     review_queue: Option<String>,
     assigned_to: Option<String>,
     actor_email: Option<String>,
+    comparison: Option<PreparedComparison>,
 }
 
 fn validate_timezone(raw: &str) -> Result<String, AppError> {
@@ -925,6 +938,69 @@ fn normalize_filter_option(column: &ColumnDef, raw: &str) -> String {
         return def.label_lower;
     }
     raw.trim().to_lowercase()
+}
+
+fn parse_comparison(
+    input: QueryComparisonInput,
+    main_timezone: &str,
+    columns: &[ColumnDef],
+    available_versions: &[i32],
+) -> Result<PreparedComparison, AppError> {
+    let mut versions_set: Option<HashSet<i32>> = None;
+    if let Some(versions) = input.versions.as_ref() {
+        if versions.len() > 1000 {
+            return Err(invalid());
+        }
+        let mut set = HashSet::new();
+        for version in versions {
+            if *version <= 0 || !available_versions.contains(version) {
+                return Err(invalid());
+            }
+            set.insert(*version);
+        }
+        if !set.is_empty() {
+            versions_set = Some(set);
+        }
+    }
+    let mut versions_output: Vec<i32> = match versions_set.as_ref() {
+        Some(set) => set.iter().copied().collect(),
+        None => available_versions.to_vec(),
+    };
+    versions_output.sort_unstable();
+    versions_output.dedup();
+
+    let date = input.date.unwrap_or_default();
+    if let Some(field) = date.field.as_deref().map(str::trim).filter(|field| !field.is_empty()) {
+        validate_time_field(field, columns)?;
+    }
+    if let Some(zone) = date.timezone.as_deref().map(str::trim).filter(|zone| !zone.is_empty()) {
+        validate_timezone(zone)?;
+    }
+    let from_date = match date.from.as_deref().map(str::trim).filter(|value| !value.is_empty()) {
+        Some(raw) => Some(parse_calendar_date(raw).ok_or_else(invalid)?),
+        None => None,
+    };
+    let to_date = match date.to.as_deref().map(str::trim).filter(|value| !value.is_empty()) {
+        Some(raw) => Some(parse_calendar_date(raw).ok_or_else(invalid)?),
+        None => None,
+    };
+    if let (Some(from), Some(to)) = (from_date, to_date)
+        && from > to
+    {
+        return Err(invalid());
+    }
+    let start = from_date.map(|date| local_midnight(date, main_timezone)).transpose()?;
+    let end = to_date
+        .map(|date| local_midnight(date.plus(1.days()), main_timezone))
+        .transpose()?;
+    Ok(PreparedComparison {
+        from: from_date.map(|date| date.format("%Y-%m-%d")),
+        to: to_date.map(|date| date.format("%Y-%m-%d")),
+        start,
+        end,
+        versions: versions_set,
+        versions_output,
+    })
 }
 
 fn parse_request_query(
@@ -1268,6 +1344,11 @@ fn parse_request_query(
         Some(assigned_to_trimmed.to_owned())
     };
 
+    let comparison = match request.comparison {
+        Some(input) => Some(parse_comparison(input, &timezone, columns, available_versions)?),
+        None => None,
+    };
+
     Ok(PreparedQuery {
         page,
         limit,
@@ -1285,6 +1366,7 @@ fn parse_request_query(
         review_queue,
         assigned_to,
         actor_email,
+        comparison,
     })
 }
 
@@ -1859,6 +1941,296 @@ fn format_hash(hasher: Sha256) -> String {
     hex::encode(hasher.finalize())
 }
 
+fn comparison_incompatibility(
+    query: &PreparedQuery,
+    comparison: &PreparedComparison,
+    versions: &BTreeMap<i32, VersionSchema>,
+    available_versions: &[i32],
+) -> Option<String> {
+    let effective: Vec<i32> = match comparison.versions.as_ref() {
+        Some(set) => set.iter().copied().collect(),
+        None => available_versions.to_vec(),
+    };
+    if effective.is_empty() {
+        return Some("No published versions available for comparison".to_owned());
+    }
+    for version in effective {
+        let Some(schema) = versions.get(&version) else {
+            return Some(format!("Comparison version {version} is unavailable"));
+        };
+        for filter in &query.filters {
+            if !schema.fields_by_id.contains_key(&filter.field) {
+                return Some(format!(
+                    "Filter field '{}' is not present in comparison versions",
+                    filter.field
+                ));
+            }
+        }
+        if let Some(field) = query.search.field.as_deref()
+            && field != "receipt"
+            && !schema.fields_by_id.contains_key(field)
+        {
+            return Some(format!("Search field '{field}' is not present in comparison versions"));
+        }
+        if let DateField::Column(field) = &query.date.field
+            && !schema.fields_by_id.contains_key(field)
+        {
+            return Some(format!("Date field '{field}' is not present in comparison versions"));
+        }
+    }
+    None
+}
+
+fn date_ranges_overlap(
+    primary_from: Option<&str>,
+    primary_to: Option<&str>,
+    comparison_from: Option<&str>,
+    comparison_to: Option<&str>,
+) -> bool {
+    if let (Some(primary_to), Some(comparison_from)) = (primary_to, comparison_from)
+        && comparison_from > primary_to
+    {
+        return false;
+    }
+    if let (Some(primary_from), Some(comparison_to)) = (primary_from, comparison_to)
+        && primary_from > comparison_to
+    {
+        return false;
+    }
+    true
+}
+
+fn versions_intersect(primary: Option<&HashSet<i32>>, comparison: Option<&HashSet<i32>>) -> bool {
+    match (primary, comparison) {
+        (Some(primary), Some(comparison)) => primary.iter().any(|version| comparison.contains(version)),
+        _ => true,
+    }
+}
+
+fn combine_revisions(primary: &str, comparison: &str) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(primary.as_bytes());
+    hasher.update(b"|");
+    hasher.update(comparison.as_bytes());
+    let digest = hex::encode(hasher.finalize());
+    format!("response-query-v1:{}", &digest[..32])
+}
+
+fn summary_number(value: Option<&String>) -> Option<f64> {
+    let number = value?.trim().parse::<f64>().ok()?;
+    number.is_finite().then_some(number)
+}
+
+fn summary_precision(primary: &QueryFieldSummaryDto, comparison: &QueryFieldSummaryDto) -> usize {
+    let max = primary.precision.max(comparison.precision);
+    if max <= 0 {
+        4
+    } else {
+        usize::try_from(max).unwrap_or(4).min(12)
+    }
+}
+
+fn format_signed_points(value: f64) -> String {
+    let rounded = (value * 10.0).round() / 10.0;
+    if rounded.abs() < 0.05 {
+        format!("{:0.1}", 0.0)
+    } else if rounded > 0.0 {
+        format!("+{rounded:.1}")
+    } else {
+        format!("{rounded:.1}")
+    }
+}
+
+fn numeric_comparison_effect(
+    column: &ColumnDef,
+    primary: &QueryFieldSummaryDto,
+    comparison: &QueryFieldSummaryDto,
+) -> QueryComparisonEffectDto {
+    let mut effect = QueryComparisonEffectDto {
+        key: column.dto.key.clone(),
+        label: column.dto.label.clone(),
+        kind: "number".to_owned(),
+        state: "suppressed".to_owned(),
+        reason: None,
+        unit: None,
+        current_base_n: primary.answered_n,
+        comparison_base_n: comparison.answered_n,
+        current_mean: primary.mean.clone(),
+        comparison_mean: comparison.mean.clone(),
+        pooled_mean: None,
+        mean_difference: None,
+        options: Vec::new(),
+        options_truncated: None,
+    };
+    if primary.answered_n < 20 || comparison.answered_n < 20 {
+        effect.reason = Some("Small cohort suppression".to_owned());
+        return effect;
+    }
+    let (Some(current_mean), Some(comparison_mean)) = (
+        summary_number(primary.mean.as_ref()),
+        summary_number(comparison.mean.as_ref()),
+    ) else {
+        effect.reason = Some("Summary mean unavailable".to_owned());
+        return effect;
+    };
+    let current_sum = summary_number(primary.sum.as_ref()).unwrap_or(current_mean * primary.answered_n as f64);
+    let comparison_sum =
+        summary_number(comparison.sum.as_ref()).unwrap_or(comparison_mean * comparison.answered_n as f64);
+    let precision = summary_precision(primary, comparison);
+    let total_base = primary.answered_n.saturating_add(comparison.answered_n);
+    effect.state = "available".to_owned();
+    effect.reason = None;
+    effect.mean_difference = Some(format_number(current_mean - comparison_mean, precision));
+    if total_base > 0 {
+        effect.pooled_mean = Some(format_number(
+            (current_sum + comparison_sum) / total_base as f64,
+            precision,
+        ));
+    } else {
+        effect.state = "suppressed".to_owned();
+        effect.reason = Some("Small cohort suppression".to_owned());
+        effect.mean_difference = None;
+    }
+    effect
+}
+
+fn category_comparison_effect(
+    column: &ColumnDef,
+    primary: &QueryFieldSummaryDto,
+    comparison: &QueryFieldSummaryDto,
+) -> Option<QueryComparisonEffectDto> {
+    if primary.distribution.is_empty() || comparison.distribution.is_empty() {
+        return None;
+    }
+    let mut effect = QueryComparisonEffectDto {
+        key: column.dto.key.clone(),
+        label: column.dto.label.clone(),
+        kind: "category".to_owned(),
+        state: "suppressed".to_owned(),
+        reason: None,
+        unit: None,
+        current_base_n: primary.answered_n,
+        comparison_base_n: comparison.answered_n,
+        current_mean: None,
+        comparison_mean: None,
+        pooled_mean: None,
+        mean_difference: None,
+        options: Vec::new(),
+        options_truncated: None,
+    };
+    if primary.answered_n < 20 || comparison.answered_n < 20 {
+        effect.reason = Some("Small cohort suppression".to_owned());
+        return Some(effect);
+    }
+    let mut union: BTreeMap<String, (String, i64, i64)> = BTreeMap::new();
+    for option in &primary.distribution {
+        let key = option.value.to_lowercase();
+        let entry = union.entry(key).or_insert_with(|| (option.label.clone(), 0, 0));
+        if entry.0.is_empty() {
+            entry.0 = option.label.clone();
+        }
+        entry.1 = entry.1.saturating_add(option.count.unwrap_or(0));
+    }
+    for option in &comparison.distribution {
+        let key = option.value.to_lowercase();
+        let entry = union.entry(key).or_insert_with(|| (option.label.clone(), 0, 0));
+        if entry.0.is_empty() {
+            entry.0 = option.label.clone();
+        }
+        entry.2 = entry.2.saturating_add(option.count.unwrap_or(0));
+    }
+    if union.is_empty() {
+        return None;
+    }
+    let mut entries: Vec<(String, String, i64, i64)> = union
+        .into_iter()
+        .map(|(value, (label, current, compared))| (value, label, current, compared))
+        .collect();
+    entries.sort_by(|a, b| b.2.max(b.3).cmp(&a.2.max(a.3)).then_with(|| a.0.cmp(&b.0)));
+    let truncated = entries.len() > 12;
+    entries.truncate(12);
+    let mut options = Vec::with_capacity(entries.len());
+    for (value, label, current_count, comparison_count) in entries {
+        let current_complement = primary.answered_n.saturating_sub(current_count);
+        let comparison_complement = comparison.answered_n.saturating_sub(comparison_count);
+        let suppressed =
+            current_count < 5 || comparison_count < 5 || current_complement < 5 || comparison_complement < 5;
+        if suppressed {
+            options.push(QueryComparisonOptionEffectDto {
+                value,
+                label,
+                current_count,
+                comparison_count,
+                current_rate: None,
+                comparison_rate: None,
+                difference_points: None,
+                relative_risk: None,
+                state: "suppressed".to_owned(),
+                reason: Some("Small count or complement".to_owned()),
+            });
+            continue;
+        }
+        let current_rate = 100.0 * current_count as f64 / primary.answered_n as f64;
+        let comparison_rate = 100.0 * comparison_count as f64 / comparison.answered_n as f64;
+        let relative_risk = if comparison_rate <= 0.0 {
+            "Not defined".to_owned()
+        } else {
+            format!("{:.2}", current_rate / comparison_rate)
+        };
+        options.push(QueryComparisonOptionEffectDto {
+            value,
+            label,
+            current_count,
+            comparison_count,
+            current_rate: Some(format!("{current_rate:.1}")),
+            comparison_rate: Some(format!("{comparison_rate:.1}")),
+            difference_points: Some(format_signed_points(current_rate - comparison_rate)),
+            relative_risk: Some(relative_risk),
+            state: "available".to_owned(),
+            reason: None,
+        });
+    }
+    effect.state = "available".to_owned();
+    effect.reason = None;
+    effect.options = options;
+    effect.options_truncated = Some(truncated);
+    Some(effect)
+}
+
+fn build_comparison_effects(
+    columns: &[ColumnDef],
+    primary: &[QueryFieldSummaryDto],
+    comparison: &[QueryFieldSummaryDto],
+) -> Vec<QueryComparisonEffectDto> {
+    let mut effects = Vec::new();
+    for column in columns {
+        if column.dto.sensitive {
+            continue;
+        }
+        let Some(primary_summary) = primary.iter().find(|summary| summary.key == column.dto.key) else {
+            continue;
+        };
+        let Some(comparison_summary) = comparison.iter().find(|summary| summary.key == column.dto.key) else {
+            continue;
+        };
+        if primary_summary.eligible_n <= 0 || comparison_summary.eligible_n <= 0 {
+            continue;
+        }
+        if primary_summary.field_type != comparison_summary.field_type {
+            continue;
+        }
+        let field_type = primary_summary.field_type.as_str();
+        if matches!(field_type, "number" | "rating") {
+            effects.push(numeric_comparison_effect(column, primary_summary, comparison_summary));
+        } else if (column.option_type || field_type == "terms")
+            && let Some(effect) = category_comparison_effect(column, primary_summary, comparison_summary)
+        {
+            effects.push(effect);
+        }
+    }
+    effects
+}
+
 fn compute_fingerprint(
     auth: &AuthUser,
     asset_id: Uuid,
@@ -1898,6 +2270,18 @@ fn compute_fingerprint(
         hasher.update(b":");
         for value in &filter.values {
             hasher.update(value.as_bytes());
+            hasher.update(b",");
+        }
+        hasher.update(b"|");
+    }
+    if let Some(comparison) = query.comparison.as_ref() {
+        hasher.update(b"compare|");
+        hasher.update(comparison.from.as_deref().unwrap_or("").as_bytes());
+        hasher.update(b"|");
+        hasher.update(comparison.to.as_deref().unwrap_or("").as_bytes());
+        hasher.update(b"|");
+        for version in &comparison.versions_output {
+            hasher.update(version.to_string().as_bytes());
             hasher.update(b",");
         }
         hasher.update(b"|");
@@ -2164,12 +2548,29 @@ pub async fn query_responses(
         load_page_context(auth, asset_id, can_sensitive).await?;
     let email = actor_email(auth).await;
     let query = parse_request_query(input, &columns, &available_versions, email)?;
+    let comparison_compatibility = query
+        .comparison
+        .as_ref()
+        .and_then(|comparison| comparison_incompatibility(&query, comparison, &versions, &available_versions));
+    let needed_versions: Option<HashSet<i32>> = if query.comparison.is_some() {
+        match (
+            query.selected_versions.as_ref(),
+            query
+                .comparison
+                .as_ref()
+                .and_then(|comparison| comparison.versions.as_ref()),
+        ) {
+            (Some(primary), Some(comparison)) => Some(primary.union(comparison).copied().collect()),
+            _ => None,
+        }
+    } else {
+        query.selected_versions.clone()
+    };
     let raw_rows = load_submissions(auth, asset_id).await?;
     let candidate_count = raw_rows
         .iter()
         .filter(|row| {
-            query
-                .selected_versions
+            needed_versions
                 .as_ref()
                 .is_none_or(|selected| selected.contains(&row.version))
         })
@@ -2187,7 +2588,7 @@ pub async fn query_responses(
 
     let mut evaluated_rows = Vec::with_capacity(candidate_count);
     for raw in raw_rows {
-        if let Some(selected) = query.selected_versions.as_ref()
+        if let Some(selected) = needed_versions.as_ref()
             && !selected.contains(&raw.version)
         {
             continue;
@@ -2354,7 +2755,98 @@ pub async fn query_responses(
     }
 
     let query_fingerprint = compute_fingerprint(auth, asset_id, can_sensitive, &query, &columns);
-    let report_revision = compute_report_revision(asset_id, &columns, &matched_rows, &query);
+    let primary_report_revision = compute_report_revision(asset_id, &columns, &matched_rows, &query);
+    let mut report_revision = primary_report_revision.clone();
+    let mut comparison_result: Option<QueryComparisonResultDto> = None;
+    if let Some(comparison) = query.comparison.as_ref() {
+        let date = QueryResolvedDateRangeDto {
+            field: match &query.date.field {
+                DateField::Submitted => "submitted".to_owned(),
+                DateField::Column(field_id) => field_id.clone(),
+            },
+            from: comparison.from.clone().unwrap_or_default(),
+            to: comparison.to.clone().unwrap_or_default(),
+            timezone: query.timezone.clone(),
+        };
+        if let Some(reason) = comparison_compatibility {
+            comparison_result = Some(QueryComparisonResultDto {
+                state: "incompatible".to_owned(),
+                reason: Some(reason),
+                total: 0,
+                date,
+                versions: comparison.versions_output.clone(),
+                field_summaries: Vec::new(),
+                report_revision: None,
+                overlap: None,
+                overlap_reason: None,
+                effects: Vec::new(),
+            });
+        } else {
+            let mut comparison_query = query.clone();
+            comparison_query.comparison = None;
+            comparison_query.date = PreparedDate {
+                field: query.date.field.clone(),
+                from: comparison.from.clone(),
+                to: comparison.to.clone(),
+                start: comparison.start,
+                end: comparison.end,
+            };
+            comparison_query.selected_versions = comparison.versions.clone();
+            comparison_query.option_field = None;
+            comparison_query.option_search = None;
+            comparison_query.option_offset = 0;
+            let mut comparison_indexes: Vec<usize> = evaluated_rows
+                .iter()
+                .enumerate()
+                .filter(|(_, row)| row_matches(row, &comparison_query, &columns, auth.id, None))
+                .map(|(index, _)| index)
+                .collect();
+            comparison_indexes.sort_by(|left, right| {
+                evaluated_rows[*left]
+                    .raw
+                    .id
+                    .to_string()
+                    .cmp(&evaluated_rows[*right].raw.id.to_string())
+            });
+            let comparison_rows: Vec<EvaluatedRow> = comparison_indexes
+                .iter()
+                .map(|index| evaluated_rows[*index].clone())
+                .collect();
+            let comparison_total = i64::try_from(comparison_rows.len()).unwrap_or(i64::MAX);
+            let comparison_summaries: Vec<QueryFieldSummaryDto> = columns
+                .iter()
+                .filter(|column| !column.dto.sensitive)
+                .map(|column| summarize_field(column, &comparison_rows))
+                .collect();
+            let comparison_revision = compute_report_revision(asset_id, &columns, &comparison_rows, &comparison_query);
+            let overlap = date_ranges_overlap(
+                query.date.from.as_deref(),
+                query.date.to.as_deref(),
+                comparison.from.as_deref(),
+                comparison.to.as_deref(),
+            ) && versions_intersect(query.selected_versions.as_ref(), comparison.versions.as_ref());
+            let overlap_reason =
+                overlap.then(|| "Date ranges and versions overlap; effect measures are hidden.".to_owned());
+            let effects = if overlap {
+                Vec::new()
+            } else {
+                build_comparison_effects(&columns, &field_summaries, &comparison_summaries)
+            };
+            report_revision = combine_revisions(&primary_report_revision, &comparison_revision);
+            comparison_result = Some(QueryComparisonResultDto {
+                state: "available".to_owned(),
+                reason: None,
+                total: comparison_total,
+                date,
+                versions: comparison.versions_output.clone(),
+                field_summaries: comparison_summaries,
+                report_revision: Some(comparison_revision),
+                overlap: Some(overlap),
+                overlap_reason,
+                effects,
+            });
+        }
+    }
 
     Ok(ResponseQueryResultDto {
         policy_version: POLICY_VERSION.to_owned(),
@@ -2362,6 +2854,7 @@ pub async fn query_responses(
         project_id: project_id.filter(|id| *id != Uuid::nil()).map(|id| id.to_string()),
         search_active: query.search.active,
         available_versions: available_versions.clone(),
+        comparison: comparison_result,
         has_approval_versions,
         activity_granularity: "day".to_owned(),
         activity_base_n,

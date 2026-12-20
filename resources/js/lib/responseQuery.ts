@@ -1,4 +1,4 @@
-import type { ResponseQueryCell, ResponseQueryRequest, ResponseQueryResult } from '../types';
+import type { ResponseQueryCell, ResponseQueryComparison, ResponseQueryRequest, ResponseQueryResult } from '../types';
 
 function readXsrfToken(): string | null {
     if (typeof document === 'undefined') {
@@ -99,6 +99,21 @@ export function cellText(cell: ResponseQueryCell | undefined): string {
         return String(cell.value);
     }
     return JSON.stringify(cell.value);
+}
+
+export function comparisonDelta(
+    current: number,
+    comparison: ResponseQueryComparison | null | undefined,
+): { difference: number; percentage: string | null } {
+    const baseline = comparison?.total ?? 0;
+    const difference = current - baseline;
+    if (baseline === 0) {
+        return { difference, percentage: null };
+    }
+    const percent = (100 * difference) / baseline;
+    const rounded = Math.round(percent * 10) / 10;
+    const sign = rounded > 0 ? '+' : '';
+    return { difference, percentage: `${sign}${rounded.toFixed(1)}%` };
 }
 
 export function responseQueryTimeZoneLabel(zone: string): string {

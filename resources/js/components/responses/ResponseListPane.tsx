@@ -2,8 +2,14 @@ import { Link } from '@inertiajs/react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 
 import { formatDate } from '../../lib/format';
-import { cellText, fetchResponseQuery, responseQueryTimeZoneLabel } from '../../lib/responseQuery';
-import type { ResponseQueryColumn, ResponseQueryRequest, ResponseQueryResult, ResponseQueryRow } from '../../types';
+import { cellText, comparisonDelta, fetchResponseQuery, responseQueryTimeZoneLabel } from '../../lib/responseQuery';
+import type {
+    ResponseQueryColumn,
+    ResponseQueryComparisonEffect,
+    ResponseQueryRequest,
+    ResponseQueryResult,
+    ResponseQueryRow,
+} from '../../types';
 import Badge from '../ui/Badge';
 import Button, { buttonClasses } from '../ui/Button';
 
@@ -17,6 +23,8 @@ interface FilterFormState {
     searchField: string;
     dateFrom: string;
     dateTo: string;
+    comparisonFrom: string;
+    comparisonTo: string;
     timezone: string;
     reviewStatus: string;
     selected: Record<string, string[]>;
@@ -31,6 +39,8 @@ const EMPTY_FORM: FilterFormState = {
     searchField: '',
     dateFrom: '',
     dateTo: '',
+    comparisonFrom: '',
+    comparisonTo: '',
     timezone: 'UTC',
     reviewStatus: '',
     selected: {},
@@ -62,12 +72,19 @@ function buildRequest(query: AppliedQuery): ResponseQueryRequest {
             ...(query.searchField !== '' ? { field: query.searchField } : {}),
         };
     }
-    if (query.dateFrom !== '' || query.dateTo !== '') {
-        request.date = {
-            field: 'submitted',
-            timezone: query.timezone,
-            ...(query.dateFrom !== '' ? { from: query.dateFrom } : {}),
-            ...(query.dateTo !== '' ? { to: query.dateTo } : {}),
+    request.date = {
+        field: 'submitted',
+        timezone: query.timezone,
+        ...(query.dateFrom !== '' ? { from: query.dateFrom } : {}),
+        ...(query.dateTo !== '' ? { to: query.dateTo } : {}),
+    };
+    if (query.comparisonFrom !== '' || query.comparisonTo !== '') {
+        request.comparison = {
+            date: {
+                timezone: query.timezone,
+                ...(query.comparisonFrom !== '' ? { from: query.comparisonFrom } : {}),
+                ...(query.comparisonTo !== '' ? { to: query.comparisonTo } : {}),
+            },
         };
     }
     if (query.reviewStatus !== '') {
@@ -103,6 +120,178 @@ function ReviewBadge({ row }: { row: ResponseQueryRow }) {
 
 function sortLabel(column: ResponseQueryColumn): string {
     return column.label.trim() || column.field_id;
+}
+
+function signedCount(value: number): string {
+    if (value > 0) {
+        return `+${value}`;
+    }
+    return String(value);
+}
+
+function numericEffectText(value: string | null | undefined): string {
+    return typeof value === 'string' && value !== '' ? value : '—';
+}
+
+function ComparisonEffectRow({ effect }: { effect: ResponseQueryComparisonEffect }) {
+    return (
+        <article className="flex flex-col gap-2.5 rounded-[var(--r-md)] border border-[var(--border)] bg-[var(--surface-2)] p-3 text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+                <h4 className="font-semibold text-ink">{effect.label || effect.key}</h4>
+                <Badge tone="neutral">{effect.kind === 'number' ? 'Numerik' : 'Kategori'}</Badge>
+                {effect.state === 'suppressed' ? <Badge tone="warning">Efek disembunyikan</Badge> : null}
+            </div>
+            {effect.reason ? (
+                <p className="text-muted">
+                    {effect.reason} · basis {effect.current_base_n} vs {effect.comparison_base_n}
+                </p>
+            ) : null}
+            {effect.kind === 'number' ? (
+                <>
+                    <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                        <div>
+                            <dt className="text-muted">Rata-rata saat ini</dt>
+                            <dd className="font-mono text-ink">{numericEffectText(effect.current_mean)}</dd>
+                        </div>
+                        <div>
+                            <dt className="text-muted">Pembanding</dt>
+                            <dd className="font-mono text-ink">{numericEffectText(effect.comparison_mean)}</dd>
+                        </div>
+                        <div>
+                            <dt className="text-muted">Selisih mean</dt>
+                            <dd className="font-mono text-ink">{numericEffectText(effect.mean_difference)}</dd>
+                        </div>
+                        <div>
+                            <dt className="text-muted">Pooled mean</dt>
+                            <dd className="font-mono text-ink">{numericEffectText(effect.pooled_mean)}</dd>
+                        </div>
+                    </dl>
+                    {effect.state === 'available' ? (
+                        <p className="text-muted">
+                            Basis jawaban: {effect.current_base_n} saat ini vs {effect.comparison_base_n} pembanding
+                            {effect.unit ? ` · satuan ${effect.unit}` : ''}.
+                        </p>
+                    ) : null}
+                </>
+            ) : (
+                <>
+                    {effect.options && effect.options.length > 0 ? (
+                        <ul className="flex flex-col gap-1.5">
+                            {effect.options.map((option) => (
+                                <li
+                                    key={option.value}
+                                    className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--r-sm)] border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5"
+                                >
+                                    <span className="min-w-0 font-medium break-words text-ink">{option.label}</span>
+                                    <span className="font-mono text-muted">
+                                        {option.current_count} vs {option.comparison_count}
+                                    </span>
+                                    {option.state === 'available' ? (
+                                        <span className="w-full font-mono text-muted sm:w-auto">
+                                            {numericEffectText(option.current_rate)}% vs{' '}
+                                            {numericEffectText(option.comparison_rate)}% · Δ{' '}
+                                            {numericEffectText(option.difference_points)} poin · RR{' '}
+                                            {numericEffectText(option.relative_risk)}
+                                        </span>
+                                    ) : (
+                                        <span className="w-full text-muted sm:w-auto">
+                                            {option.reason || 'Rasio disembunyikan'}
+                                        </span>
+                                    )}
+                                </li>
+                            ))}
+                        </ul>
+                    ) : (
+                        <p className="text-muted">Distribusi opsi tidak tersedia atau disembunyikan.</p>
+                    )}
+                    {effect.options_truncated ? (
+                        <p className="text-muted">Menampilkan maksimal 12 opsi dengan hitungan terbesar.</p>
+                    ) : null}
+                </>
+            )}
+        </article>
+    );
+}
+
+function ComparisonPanel({ result }: { result: ResponseQueryResult }) {
+    const comparison = result.comparison;
+    if (!comparison) {
+        return null;
+    }
+    const delta = comparisonDelta(result.total, comparison);
+    const range = `${comparison.date.from || 'awal'} s.d. ${comparison.date.to || 'akhir'}`;
+    const effects = comparison.effects ?? [];
+    return (
+        <section aria-label="Ringkasan perbandingan" className="flex flex-col gap-3 card-surface p-5">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                    <h2 className="font-display text-base leading-snug font-semibold text-ink">Perbandingan periode</h2>
+                    <p className="mt-1 text-xs leading-relaxed text-muted">
+                        Pembanding: {range} · {responseQueryTimeZoneLabel(comparison.date.timezone)}
+                        {comparison.versions.length > 0 ? ` · versi ${comparison.versions.join(', ')}` : ''}
+                    </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                    <Badge tone={comparison.state === 'incompatible' ? 'warning' : 'info'}>
+                        {comparison.state === 'incompatible' ? 'Tidak kompatibel' : 'Tersedia'}
+                    </Badge>
+                    {comparison.state === 'available' && comparison.overlap ? (
+                        <Badge tone="warning">Efek disembunyikan</Badge>
+                    ) : null}
+                </div>
+            </div>
+
+            {comparison.state === 'incompatible' ? (
+                <p role="alert" className="alert alert-warning">
+                    {comparison.reason || 'Filter atau pencarian tidak tersedia pada versi pembanding.'}
+                </p>
+            ) : (
+                <>
+                    <dl className="grid gap-3 text-xs sm:grid-cols-4">
+                        <div className="surface-inset px-3 py-2.5">
+                            <dt className="text-muted">Respons saat ini</dt>
+                            <dd className="mt-1 font-mono text-base font-semibold text-ink">{result.total}</dd>
+                        </div>
+                        <div className="surface-inset px-3 py-2.5">
+                            <dt className="text-muted">Respons pembanding</dt>
+                            <dd className="mt-1 font-mono text-base font-semibold text-ink">{comparison.total}</dd>
+                        </div>
+                        <div className="surface-inset px-3 py-2.5">
+                            <dt className="text-muted">Selisih</dt>
+                            <dd className="mt-1 font-mono text-base font-semibold text-ink">
+                                {signedCount(delta.difference)}
+                            </dd>
+                        </div>
+                        <div className="surface-inset px-3 py-2.5">
+                            <dt className="text-muted">Persentase</dt>
+                            <dd className="mt-1 font-mono text-base font-semibold text-ink">
+                                {delta.percentage ?? 'Tidak tersedia'}
+                            </dd>
+                        </div>
+                    </dl>
+
+                    {comparison.overlap && comparison.overlap_reason ? (
+                        <p role="status" className="alert alert-warning">
+                            {comparison.overlap_reason}
+                        </p>
+                    ) : null}
+
+                    {!comparison.overlap && effects.length > 0 ? (
+                        <div className="grid gap-3 md:grid-cols-2">
+                            {effects.map((effect) => (
+                                <ComparisonEffectRow key={effect.key} effect={effect} />
+                            ))}
+                        </div>
+                    ) : !comparison.overlap ? (
+                        <p className="surface-inset px-3 py-2.5 text-xs leading-relaxed text-muted">
+                            Belum ada efek perbandingan yang dapat ditampilkan. Field sensitif/tidak berpasangan
+                            dilewati, dan efek disembunyikan bila basis jawaban kurang dari 20.
+                        </p>
+                    ) : null}
+                </>
+            )}
+        </section>
+    );
 }
 
 export default function ResponseListPane({ selectedPageId, selectedSubmissionId }: ResponseListPaneProps) {
@@ -324,6 +513,41 @@ export default function ResponseListPane({ selectedPageId, selectedSubmissionId 
 
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     <div className="flex flex-col">
+                        <label htmlFor="response-query-comparison-from" className="field-label">
+                            Tanggal pembanding dari
+                        </label>
+                        <input
+                            id="response-query-comparison-from"
+                            type="date"
+                            value={form.comparisonFrom}
+                            onChange={(event) =>
+                                setForm((previous) => ({ ...previous, comparisonFrom: event.target.value }))
+                            }
+                            className="input-field h-10"
+                        />
+                    </div>
+                    <div className="flex flex-col">
+                        <label htmlFor="response-query-comparison-to" className="field-label">
+                            Sampai
+                        </label>
+                        <input
+                            id="response-query-comparison-to"
+                            type="date"
+                            value={form.comparisonTo}
+                            onChange={(event) =>
+                                setForm((previous) => ({ ...previous, comparisonTo: event.target.value }))
+                            }
+                            className="input-field h-10"
+                        />
+                    </div>
+                    <p className="self-end text-xs leading-relaxed text-muted sm:col-span-2">
+                        Opsional. Isi rentang tanggal pembanding untuk menghitung selisih total dan efek
+                        numerik/kategori. Efek disembunyikan bila tanggal dan versi tumpang tindih.
+                    </p>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="flex flex-col">
                         <label htmlFor="response-query-sort-field" className="field-label">
                             Urutkan berdasarkan
                         </label>
@@ -451,6 +675,7 @@ export default function ResponseListPane({ selectedPageId, selectedSubmissionId 
 
             {result ? (
                 <>
+                    {result.comparison ? <ComparisonPanel result={result} /> : null}
                     {result.rows.length === 0 ? (
                         <div className="flex flex-col items-start gap-2 card-surface p-5">
                             <p className="text-sm font-medium text-ink">Tidak ada respons yang cocok.</p>
