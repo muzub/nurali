@@ -2,11 +2,11 @@
 
 Status per **20 Desember 2026**.
 
-- Commit terakhir terverifikasi: `ea0ea37` - *Add microsite profile social links visibility flags and vCard download* (Slice 77; di atas `b3c6419` docs Slice 76, `58c9f32` Slice 76, `2618eb6` docs Slice 75). Semua sudah di-push ke `origin/main`.
-- CI terakhir hijau (self-hosted 4 runner): **run `50557365113` sukses** (push HEAD `ea0ea37`; Changes + Frontend + Rust).
-- Verifikasi lokal: **670 passed, 0 failed** (89 target test), fmt/clippy bersih, `migrate:fresh --seed` **59 migrasi**, frontend `types:check`/`check` (215 file, 207 diperiksa)/`build` lulus
-- Deploy server `152.118.116.155` (`/home/feb/nurali`): HEAD `ea0ea37` (deploy 20 Des 2026, backup `/home/feb/nurali-backups/nurali-pre-deploy-20261220-070816.sql.gz`); `nurali-app-1` healthy, `nurali-db-1` healthy, `nurali-worker-1` running, `nurali-scheduler-1` running; **59 migrasi**; `/up`, `/livez`, `/readyz`, `/api/v1/health`, `/api/v1/version` 200 via HTTPS; `/api/v1/pages` 401; `/pages` & `/microsites` tanpa auth 302; `GET /api/v1/public/microsites/not-a-real-microsite` 404 `MICROSITE_NOT_FOUND`; data sample utuh (60 submission, 10 aset Published, 6 halaman; `email_outbox=0`, `submission_discussion_files=0`)
-- QA terakhir: Slice 77 `tests/microsites.rs` 13 test (normalisasi `show_*`, `social_items` + validasi URL/duplikat/tipe/unknown) + browser QA lokal `/m/{slug}` menampilkan tautan sosial & tombol **Simpan kontak** (unduh `qa-profil-sosial.vcf` `text/vcard` 144 B), branding tersembunyi saat `show_branding=false`, editor menampilkan **Visibilitas profil** + **Tautan sosial** terisi, tanpa console error; detail: `README.md` (Vertical Slice 77).
+- Commit terakhir terverifikasi: `c034ab9` - *Add public microsite block and social click tracking counters* (Slice 78; di atas `e487262` docs Slice 77, `ea0ea37` Slice 77, `b3c6419` docs Slice 76). Semua sudah di-push ke `origin/main`.
+- CI terakhir hijau (self-hosted 4 runner): **run `50559120103` sukses** (push HEAD `c034ab9`; Changes + Frontend + Rust).
+- Verifikasi lokal: **671 passed, 0 failed** (89 target test), fmt/clippy bersih, `migrate:fresh --seed` **60 migrasi** (migrasi 122 `microsite_block_clicks`), frontend `types:check`/`check` (215 file, 207 diperiksa)/`build` lulus
+- Deploy server `152.118.116.155` (`/home/feb/nurali`): HEAD `c034ab9` (deploy 20 Des 2026, backup `/home/feb/nurali-backups/nurali-pre-deploy-20261220-072714.sql.gz`); `nurali-app-1` healthy, `nurali-db-1` healthy, `nurali-worker-1` running, `nurali-scheduler-1` running; **60 migrasi** (migrasi 122 diterapkan); `/up`, `/livez`, `/readyz`, `/api/v1/health`, `/api/v1/version` 200 via HTTPS; `/api/v1/pages` 401; `/pages` & `/microsites` tanpa auth 302; smoke `POST /api/v1/public/microsites/not-a-real/clicks`: body kosong 400 `MISSING_BLOCK_ID`, JSON rusak 400 `INVALID_JSON`, slug tak ada + `{"blockId":"b1"}` 404 `MICROSITE_NOT_FOUND`; data sample utuh (60 submission, 10 aset Published, 6 halaman; `email_outbox=0`, `submission_discussion_files=0`, `microsite_block_clicks=0`)
+- QA terakhir: Slice 78 `tests/microsites.rs` 14 test (counter block/sosial naik atomik, tolak target nonaktif/URL kosong/asing/`social:`, body hilang/rusak, slug tak ada, rate limit 60/menit → 429 `RATE_LIMIT_EXCEEDED`, IP lain tetap boleh); detail: `README.md` (Vertical Slice 78).
 
 ## Legenda
 
@@ -213,6 +213,8 @@ Status per **20 Desember 2026**.
 
 - [x] **Slice 77 - Microsite Profile Social Links, Visibility Flags & vCard**: `normalize_profile` menerima `show_avatar`, `show_title`, `show_bio`, `show_socials`, `show_branding` (default `true`) dan `social_items[]` (`{id, platform, label, icon, url, active}`, maks 20, id unik, platform wajib, URL kosong atau http(s)/email/mailto:/tel: valid, unknown field ditolak) dengan default pada konten kosong. Frontend: tipe & skema (`MicrositeSocialItem`, normalisasi, payload `buildContentSnapshot`), editor **Visibilitas profil** + daftar **Tautan sosial** (tambah/hapus/centang aktif), halaman publik menghormati flag tampilan, merender tautan sosial aktif, tombol **Simpan kontak** mengunduh vCard `.vcf` (FN, NOTE bio bila `show_bio`, TEL, EMAIL, URL http(s) pertama, escaping teks, CRLF final), dan menyembunyikan footer branding saat `show_branding=false`. 1 test baru `tests/microsites.rs` (13 test) + browser QA lokal. Deviasi: endpoint click tracking `social:{id}` & analitik klik, registry/picker ikon, parser YouTube & batas durasi slider belum ada.
 
+- [x] **Slice 78 - Microsite Block & Social Click Tracking**: migrasi 122 `microsite_block_clicks` (`microsite_id` FK cascade, `version`, `block_id` 128, `clicks` default 0, `updated_at`, PK gabungan). Endpoint publik `POST /api/v1/public/microsites/{slug}/clicks` (body `{blockId}`/`{block_id}`; kosong/tak ada → 400 `MISSING_BLOCK_ID`; JSON rusak/unknown field → 400 `INVALID_JSON`; slug kosong → 400 `INVALID_SLUG`; target tidak ada/nonaktif → 400 `INVALID_BLOCK_ID`; microsite tidak ditemukan → 404 `MICROSITE_NOT_FOUND`). Target valid: blok aktif dengan `id` cocok ATAU `social:{id}` dengan item sosial aktif dan URL non-blank. Rate limit 60/menit per slug+block+IP → 429 `RATE_LIMIT_EXCEEDED`; counter di-upsert atomik per `microsite_id + version + block_id` dan respons `{success:true, accepted:true}` private no-store. 1 test baru `tests/microsites.rs` (14 test). Deviasi: frontend `/m/{slug}` belum memanggil endpoint clicks saat tautan/blok diklik; belum ada endpoint visitor-count/unlock blok.
+
 ## 3. Ceklis per Domain Blueprint
 
 
@@ -271,7 +273,7 @@ Status per **20 Desember 2026**.
 - [ ] `microsite-block-maps`
 - [ ] `microsite-block-order`
 - [ ] `microsite-media`
-- [~] `microsite-profile` - social items + item aktif + validasi URL, flag visibilitas profil (`show_avatar/show_title/show_bio/show_socials/show_branding`), tray tautan sosial publik, tombol unduh vCard `.vcf`, footer branding opsional selesai (Slice 77); belum: click tracking `social:{id}`/analitik, registry/picker ikon, parser YouTube & batas durasi slider
+- [~] `microsite-profile` - social items + item aktif + validasi URL, flag visibilitas profil (`show_avatar/show_title/show_bio/show_socials/show_branding`), tray tautan sosial publik, tombol unduh vCard `.vcf`, footer branding opsional selesai (Slice 77); endpoint click tracking `POST /api/v1/public/microsites/{slug}/clicks` + counter `microsite_block_clicks` (block & `social:{id}`, rate limit 60/menit) selesai (Slice 78); belum: wiring klik di frontend publik/analitik klik, registry/picker ikon, parser YouTube & batas durasi slider
 - [ ] `microsite-publication`
 
 ### Phase 5 — Submissions, Check-in, Demo, Tiket & Officer
