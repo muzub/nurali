@@ -17,6 +17,7 @@ pub mod invitations;
 pub mod job_center;
 pub mod library;
 pub mod master_data;
+pub mod member_grants;
 pub mod message_templates;
 pub mod microsites;
 pub mod notifications;

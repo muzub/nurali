@@ -195,6 +195,15 @@ pub enum AppError {
     #[error("Unlock this microsite first.")]
     #[status(403)]
     MicrositeLocked,
+    #[error("Choose a member in this workspace.")]
+    #[status(400)]
+    InvalidMember,
+    #[error("Invalid service grant.")]
+    #[status(422)]
+    MemberGrantInvalid,
+    #[error("Grant not found.")]
+    #[status(404)]
+    MemberGrantNotFound,
     #[error("field_id is required for public uploads")]
     #[status(400)]
     MissingSubmissionFieldId,
@@ -778,6 +787,9 @@ impl AppError {
             Self::InvalidBlockId => "INVALID_BLOCK_ID",
             Self::ClickRateLimited | Self::MapRateLimited => "RATE_LIMIT_EXCEEDED",
             Self::MicrositeLocked => "MICROSITE_LOCKED",
+            Self::InvalidMember => "INVALID_MEMBER",
+            Self::MemberGrantInvalid => "MEMBER_GRANT_INVALID",
+            Self::MemberGrantNotFound => "NOT_FOUND",
             Self::MissingSubmissionFieldId => "MISSING_FIELD_ID",
             Self::InvalidSubmissionFileField => "INVALID_FIELD",
             Self::MissingSubmissionFile => "MISSING_FILE",

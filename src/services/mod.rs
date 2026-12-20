@@ -21,6 +21,7 @@ pub mod job_center;
 pub mod library;
 pub mod map_resolver;
 pub mod master_data;
+pub mod member_grants;
 pub mod message_templates;
 pub mod microsites;
 pub mod notification_channels;

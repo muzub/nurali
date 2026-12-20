@@ -7,9 +7,10 @@ use crate::auth::ApiTokens;
 use crate::http::handlers::api::{
     analytics, api_tokens, assets, audit, auth_bootstrap, auth_security, backups, checkin, clarifications, discussion,
     document_issuance, documents, google_auth, governance, html_sandbox, invitations, job_center, library, master_data,
-    message_templates, microsites, notifications, officers, operations, pages, projects, public_links, public_lookup,
-    public_map, public_microsites, public_pages, public_reports, readiness, recycle_bin, report_grants, reports, roles,
-    sample_data, submission_actions, submission_files, submissions, tickets, workspace_settings, workspace_users,
+    member_grants, message_templates, microsites, notifications, officers, operations, pages, projects, public_links,
+    public_lookup, public_map, public_microsites, public_pages, public_reports, readiness, recycle_bin, report_grants,
+    reports, roles, sample_data, submission_actions, submission_files, submissions, tickets, workspace_settings,
+    workspace_users,
 };
 use crate::services::clarifications as clarification_service;
 use crate::services::discussion as discussion_service;
@@ -43,6 +44,10 @@ pub fn routes(route: &mut Router) {
         route.post("/workspace/users", workspace_users::store);
         route.patch("/workspace/users/{user}", workspace_users::update);
         route.post("/workspace/users/{user}/password", workspace_users::set_password);
+
+        route.get("/workspace/member-grants", member_grants::index);
+        route.post("/workspace/member-grants", member_grants::store);
+        route.delete("/workspace/member-grants/{id}", member_grants::destroy);
 
         route.get("/workspace/invitations", invitations::index);
         route.post("/workspace/invitations", invitations::store);
