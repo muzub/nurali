@@ -183,6 +183,15 @@ pub enum AppError {
     #[error("Published microsite not found.")]
     #[status(404)]
     MicrositeNotFound,
+    #[error("Block ID is required.")]
+    #[status(400)]
+    MissingBlockId,
+    #[error("Block not found or inactive.")]
+    #[status(400)]
+    InvalidBlockId,
+    #[error("Too many requests.")]
+    #[status(429)]
+    ClickRateLimited,
     #[error("form is outside its schedule")]
     #[status(403)]
     ScheduleClosed,
@@ -687,6 +696,9 @@ impl AppError {
             Self::TrackingUnavailable => "TRACKING_UNAVAILABLE",
             Self::PageNotFound => "PAGE_NOT_FOUND",
             Self::MicrositeNotFound => "MICROSITE_NOT_FOUND",
+            Self::MissingBlockId => "MISSING_BLOCK_ID",
+            Self::InvalidBlockId => "INVALID_BLOCK_ID",
+            Self::ClickRateLimited => "RATE_LIMIT_EXCEEDED",
             Self::ScheduleClosed => "SCHEDULE_CLOSED",
             Self::FormClosed => "FORM_CLOSED",
             Self::PageLocked => "PAGE_LOCKED",

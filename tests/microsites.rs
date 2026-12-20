@@ -2174,3 +2174,127 @@ async fn api_microsite_profile_normalizes_visibility_and_social_items(app: Appli
 
     Ok(())
 }
+
+#[laravel::test]
+async fn public_microsite_clicks_validate_targets_increment_counters_and_rate_limit(
+    app: Application,
+) -> laravel::Result<()> {
+    seed_demo(&app).await;
+    app.travel_to(
+        "2026-06-01T00:00:00Z"
+            .parse::<laravel::time::Timestamp>()
+            .expect("timestamp"),
+    );
+    let published = create_published(
+        &app,
+        DEMO_API_TOKEN,
+        json!({
+            "title": "Klik Publik",
+            "slug": "klik-publik",
+            "content": {
+                "profile": {
+                    "social_items": [
+                        { "id": "a", "platform": "Web", "url": "https://example.test", "active": true },
+                        { "id": "off", "platform": "Off", "url": "https://example.test", "active": false },
+                        { "id": "empty", "platform": "Kosong", "url": "", "active": true }
+                    ]
+                },
+                "blocks": [{ "id": "b1", "type": "text", "body": "Halo" }]
+            }
+        }),
+    )
+    .await;
+    let microsite_id = Uuid::parse_str(&microsite_id(&published)).expect("uuid");
+    let url = "/api/v1/public/microsites/klik-publik/clicks";
+
+    // Active block click increments once per request.
+    for expected in 1..=2 {
+        app.post(url)
+            .json(json!({ "blockId": "b1" }))
+            .await
+            .assert_ok()
+            .assert_json_path("success", true)
+            .assert_json_path("accepted", true);
+        let clicks: Option<i64> = db::query!(
+            "SELECT clicks FROM microsite_block_clicks
+             WHERE microsite_id = {microsite_id} AND block_id = 'b1'"
+        )
+        .select_one_as::<i64>()
+        .await?;
+        assert_eq!(clicks, Some(expected));
+    }
+
+    // Active social item with a nonblank URL is accepted (camelCase and snake_case body).
+    app.post(url)
+        .json(json!({ "blockId": "social:a" }))
+        .await
+        .assert_ok()
+        .assert_json_path("accepted", true);
+    app.post(url).json(json!({ "block_id": "social:a" })).await.assert_ok();
+    let social_clicks: Option<i64> = db::query!(
+        "SELECT clicks FROM microsite_block_clicks
+         WHERE microsite_id = {microsite_id} AND block_id = 'social:a'"
+    )
+    .select_one_as::<i64>()
+    .await?;
+    assert_eq!(social_clicks, Some(2));
+
+    // Inactive, empty-URL, unknown block and unknown social targets are rejected.
+    for block_id in [
+        "social:off",
+        "social:empty",
+        "social:missing",
+        "missing-block",
+        "social:",
+    ] {
+        app.post(url)
+            .json(json!({ "blockId": block_id }))
+            .await
+            .assert_bad_request()
+            .assert_json_path("code", "INVALID_BLOCK_ID");
+    }
+    app.post(url)
+        .json(json!({}))
+        .await
+        .assert_bad_request()
+        .assert_json_path("code", "MISSING_BLOCK_ID");
+    app.post(url)
+        .json(json!({ "blockId": "   " }))
+        .await
+        .assert_bad_request()
+        .assert_json_path("code", "MISSING_BLOCK_ID");
+    app.post(url)
+        .header("content-type", "application/json")
+        .body("{")
+        .await
+        .assert_bad_request()
+        .assert_json_path("code", "INVALID_JSON");
+    app.post("/api/v1/public/microsites/tidak-ada/clicks")
+        .json(json!({ "blockId": "b1" }))
+        .await
+        .assert_not_found()
+        .assert_json_path("code", "MICROSITE_NOT_FOUND");
+
+    // Click limiter allows 60 requests/minute per slug + block + IP, then rejects with 429.
+    let ip = [203, 0, 113, 77];
+    for _ in 0..60 {
+        app.post(url)
+            .with_ip(ip)
+            .json(json!({ "blockId": "b1" }))
+            .await
+            .assert_ok();
+    }
+    app.post(url)
+        .with_ip(ip)
+        .json(json!({ "blockId": "b1" }))
+        .await
+        .assert_too_many_requests()
+        .assert_json_path("code", "RATE_LIMIT_EXCEEDED");
+    app.post(url)
+        .with_ip([203, 0, 113, 78])
+        .json(json!({ "blockId": "b1" }))
+        .await
+        .assert_ok();
+
+    Ok(())
+}

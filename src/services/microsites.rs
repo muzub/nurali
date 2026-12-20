@@ -1457,6 +1457,58 @@ pub async fn deactivate_microsite(auth: &AuthUser, microsite_id: Uuid) -> Result
     load_detail_internal(workspace_id, microsite_id).await
 }
 
+pub async fn record_microsite_click(slug: &str, block_id_raw: &str) -> Result<(), AppError> {
+    let slug = slug.trim();
+    if slug.is_empty() {
+        return Err(AppError::InvalidSlug);
+    }
+    let block_id = block_id_raw.trim();
+    if block_id.is_empty() {
+        return Err(AppError::MissingBlockId);
+    }
+    let dto = public_microsite(slug).await?;
+    let content = &dto.content;
+    let valid = if let Some(social_id) = block_id.strip_prefix("social:") {
+        let social_id = social_id.trim();
+        !social_id.is_empty()
+            && content
+                .get("profile")
+                .and_then(|profile| profile.get("social_items"))
+                .and_then(Value::as_array)
+                .is_some_and(|items| {
+                    items.iter().any(|item| {
+                        item.get("id").and_then(Value::as_str).map(str::trim) == Some(social_id)
+                            && item.get("active").and_then(Value::as_bool).unwrap_or(true)
+                            && item
+                                .get("url")
+                                .and_then(Value::as_str)
+                                .is_some_and(|url| !url.trim().is_empty())
+                    })
+                })
+    } else {
+        content.get("blocks").and_then(Value::as_array).is_some_and(|blocks| {
+            blocks.iter().any(|block| {
+                block.get("id").and_then(Value::as_str).map(str::trim) == Some(block_id)
+                    && block.get("active").and_then(Value::as_bool).unwrap_or(true)
+            })
+        })
+    };
+    if !valid {
+        return Err(AppError::InvalidBlockId);
+    }
+    let microsite_id = dto.microsite_id;
+    let version = dto.version;
+    db::query!(
+        "INSERT INTO microsite_block_clicks (microsite_id, version, block_id, clicks, updated_at)
+         VALUES ({microsite_id}, {version}, {block_id}, 1, now())
+         ON CONFLICT (microsite_id, version, block_id)
+         DO UPDATE SET clicks = microsite_block_clicks.clicks + 1, updated_at = now()"
+    )
+    .insert()
+    .await?;
+    Ok(())
+}
+
 pub async fn public_microsite(slug: &str) -> Result<PublicMicrositeDto, AppError> {
     let slug = slug.trim();
     let row: Option<PublicMicrositeRow> = db::query!(
