@@ -133,6 +133,7 @@ export type {
     MicrositeLinkItem,
     MicrositeListDto,
     MicrositeProfile,
+    MicrositeSocialItem,
     MicrositeStatItem,
     MicrositeStatsBlock,
     MicrositeStatus,

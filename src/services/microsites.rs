@@ -525,6 +525,149 @@ fn validate_email_value(value: &str, field: &str, label: &str) -> Result<(), App
     }
 }
 
+fn normalize_profile_flag(map: &Map<String, Value>, key: &str, field: &str, label: &str) -> Result<bool, AppError> {
+    match map.get(key) {
+        None | Some(Value::Null) => Ok(true),
+        Some(Value::Bool(value)) => Ok(*value),
+        Some(_) => Err(validation(field, format!("{label} must be a boolean"))),
+    }
+}
+
+fn valid_social_url(value: &str) -> bool {
+    if value.is_empty()
+        || value
+            .chars()
+            .any(|character| character.is_control() || character.is_whitespace())
+    {
+        return false;
+    }
+    if valid_http_url(value) {
+        return true;
+    }
+    if let Some(rest) = value.strip_prefix("mailto:") {
+        return !rest.is_empty() && validate_email_value(rest, "content.profile.social_items", "url").is_ok();
+    }
+    if let Some(rest) = value.strip_prefix("tel:") {
+        return !rest.is_empty()
+            && rest
+                .chars()
+                .all(|character| character.is_ascii_digit() || matches!(character, '+' | '-' | '(' | ')'));
+    }
+    value.contains('@') && validate_email_value(value, "content.profile.social_items", "url").is_ok()
+}
+
+fn normalize_social_items(raw: Option<&Value>) -> Result<Vec<Value>, AppError> {
+    let items = match raw {
+        None | Some(Value::Null) => return Ok(Vec::new()),
+        Some(Value::Array(items)) => items,
+        Some(_) => {
+            return Err(validation(
+                "content.profile.social_items",
+                "social_items must be an array",
+            ));
+        }
+    };
+    if items.len() > 20 {
+        return Err(validation(
+            "content.profile.social_items",
+            "a profile may not have more than 20 social items",
+        ));
+    }
+    let mut seen_ids = HashSet::new();
+    let mut normalized = Vec::with_capacity(items.len());
+    for (index, item) in items.iter().enumerate() {
+        let prefix = format!("social_items[{index}]");
+        let Some(map) = item.as_object() else {
+            return Err(validation(
+                "content.profile.social_items",
+                format!("{prefix} must be an object"),
+            ));
+        };
+        reject_unknown(
+            map,
+            &["id", "platform", "label", "icon", "url", "active"],
+            "content.profile.social_items",
+            &prefix,
+        )?;
+        let id = normalize_string(
+            map,
+            "id",
+            "content.profile.social_items",
+            &format!("{prefix}.id"),
+            64,
+            false,
+            true,
+        )?;
+        if !seen_ids.insert(id.clone()) {
+            return Err(validation(
+                "content.profile.social_items",
+                format!("{prefix}.id must be unique"),
+            ));
+        }
+        let platform = normalize_string(
+            map,
+            "platform",
+            "content.profile.social_items",
+            &format!("{prefix}.platform"),
+            40,
+            false,
+            true,
+        )?;
+        let label = normalize_string(
+            map,
+            "label",
+            "content.profile.social_items",
+            &format!("{prefix}.label"),
+            80,
+            false,
+            false,
+        )?;
+        let icon = normalize_string(
+            map,
+            "icon",
+            "content.profile.social_items",
+            &format!("{prefix}.icon"),
+            80,
+            false,
+            false,
+        )?;
+        let url = normalize_string(
+            map,
+            "url",
+            "content.profile.social_items",
+            &format!("{prefix}.url"),
+            500,
+            false,
+            false,
+        )?;
+        if !url.is_empty() && !valid_social_url(&url) {
+            return Err(validation(
+                "content.profile.social_items",
+                format!("{prefix}.url must be a valid http(s) URL, email, mailto:, or tel: link"),
+            ));
+        }
+        let active = match map.get("active") {
+            None | Some(Value::Null) => true,
+            Some(Value::Bool(value)) => *value,
+            Some(_) => {
+                return Err(validation(
+                    "content.profile.social_items",
+                    format!("{prefix}.active must be a boolean"),
+                ));
+            }
+        };
+        normalized.push(json!({
+            "id": id,
+            "platform": platform,
+            "label": label,
+            "icon": icon,
+            "url": url,
+            "active": active,
+        }));
+    }
+    Ok(normalized)
+}
+
 fn normalize_profile(raw: Option<&Value>, title: &str) -> Result<Value, AppError> {
     let empty = Map::new();
     let map = match raw {
@@ -542,6 +685,12 @@ fn normalize_profile(raw: Option<&Value>, title: &str) -> Result<Value, AppError
             "email",
             "phone",
             "location",
+            "show_avatar",
+            "show_title",
+            "show_bio",
+            "show_socials",
+            "show_branding",
+            "social_items",
         ],
         "content.profile",
         "profile",
@@ -592,6 +741,13 @@ fn normalize_profile(raw: Option<&Value>, title: &str) -> Result<Value, AppError
         false,
     )?;
 
+    let show_avatar = normalize_profile_flag(map, "show_avatar", "content.profile.show_avatar", "show_avatar")?;
+    let show_title = normalize_profile_flag(map, "show_title", "content.profile.show_title", "show_title")?;
+    let show_bio = normalize_profile_flag(map, "show_bio", "content.profile.show_bio", "show_bio")?;
+    let show_socials = normalize_profile_flag(map, "show_socials", "content.profile.show_socials", "show_socials")?;
+    let show_branding = normalize_profile_flag(map, "show_branding", "content.profile.show_branding", "show_branding")?;
+    let social_items = normalize_social_items(map.get("social_items"))?;
+
     Ok(json!({
         "display_name": display_name,
         "headline": headline,
@@ -600,6 +756,12 @@ fn normalize_profile(raw: Option<&Value>, title: &str) -> Result<Value, AppError
         "email": email,
         "phone": phone,
         "location": location,
+        "show_avatar": show_avatar,
+        "show_title": show_title,
+        "show_bio": show_bio,
+        "show_socials": show_socials,
+        "show_branding": show_branding,
+        "social_items": social_items,
     }))
 }
 
@@ -985,6 +1147,12 @@ pub fn normalize_content(input: &Value, title: &str) -> Result<Value, AppError> 
                 "email": "",
                 "phone": "",
                 "location": "",
+                "show_avatar": true,
+                "show_title": true,
+                "show_bio": true,
+                "show_socials": true,
+                "show_branding": true,
+                "social_items": [],
             },
             "theme": {
                 "accent": DEFAULT_THEME_ACCENT,

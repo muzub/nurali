@@ -18,6 +18,7 @@ import type {
     MicrositeFaqBlock,
     MicrositeHeroBlock,
     MicrositeLinksBlock,
+    MicrositeSocialItem,
     MicrositeStatsBlock,
     MicrositeTextBlock,
     MicrositeThemeStyle,
@@ -686,6 +687,71 @@ function BlockRenderer({ block, theme }: { block: MicrositeBlock; theme: ViewThe
     }
 }
 
+function socialItemHref(item: MicrositeSocialItem): { href: string; external: boolean } | null {
+    if (item.active === false) {
+        return null;
+    }
+    const value = item.url.trim();
+    if (value === '') {
+        return null;
+    }
+    if (isHttpUrl(value)) {
+        return { href: value, external: true };
+    }
+    if (value.startsWith('mailto:') || value.startsWith('tel:')) {
+        return { href: value, external: false };
+    }
+    if (isBasicEmail(value)) {
+        return { href: `mailto:${value}`, external: false };
+    }
+    return null;
+}
+
+function vcardEscape(value: string): string {
+    return value.replaceAll('\\', '\\\\').replace(/\r?\n/g, '\\n').replaceAll(';', '\\;').replaceAll(',', '\\,');
+}
+
+export function buildVCardContent(microsite: PublicMicrositeDto): string {
+    const profile = microsite.content.profile;
+    const name = profile.display_name.trim() || microsite.title.trim() || 'Contact';
+    const lines = ['BEGIN:VCARD', 'VERSION:3.0', `FN:${vcardEscape(name)}`];
+    const bio = profile.bio.trim();
+    if (profile.show_bio !== false && bio !== '') {
+        lines.push(`NOTE:${vcardEscape(bio)}`);
+    }
+    const phone = profile.phone.trim();
+    if (phone !== '') {
+        lines.push(`TEL:${phone}`);
+    }
+    const email = profile.email.trim();
+    if (email !== '' && isBasicEmail(email)) {
+        lines.push(`EMAIL:${email}`);
+    }
+    if (profile.show_socials !== false) {
+        const firstUrl = (profile.social_items ?? []).find(
+            (item) => item.active !== false && isHttpUrl(item.url.trim()),
+        );
+        if (firstUrl) {
+            lines.push(`URL:${firstUrl.url.trim()}`);
+        }
+    }
+    lines.push('END:VCARD');
+    return `${lines.join('\r\n')}\r\n`;
+}
+
+function downloadVCard(microsite: PublicMicrositeDto) {
+    const blob = new Blob([buildVCardContent(microsite)], { type: 'text/vcard;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const base = (microsite.slug.trim() || microsite.title.trim() || 'contact').replace(/[^A-Za-z0-9_-]/g, '-');
+    link.href = url;
+    link.download = `${base || 'contact'}.vcf`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+}
+
 export default function MicrositePublicView({ microsite }: { microsite: PublicMicrositeDto }) {
     useThemeRevision();
     const content = microsite.content;
@@ -701,6 +767,17 @@ export default function MicrositePublicView({ microsite }: { microsite: PublicMi
     const location = profile.location.trim();
     const email = profile.email.trim();
     const phone = profile.phone.trim();
+    const showAvatar = profile.show_avatar !== false;
+    const showTitle = profile.show_title !== false;
+    const showBio = profile.show_bio !== false;
+    const showSocials = profile.show_socials !== false;
+    const showBranding = profile.show_branding !== false;
+    const socialLinks = (profile.social_items ?? [])
+        .map((item) => ({ item, target: socialItemHref(item) }))
+        .filter(
+            (entry): entry is { item: MicrositeSocialItem; target: { href: string; external: boolean } } =>
+                entry.target !== null,
+        );
 
     const chips: { key: string; icon: ReactNode; content: ReactNode }[] = [];
 
@@ -765,28 +842,32 @@ export default function MicrositePublicView({ microsite }: { microsite: PublicMi
                     />
                     <div className="relative flex flex-col gap-5">
                         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-6">
-                            <ProfileAvatar
-                                url={profile.avatar_url}
-                                name={displayName}
-                                fallback={microsite.title}
-                                accent={accent}
-                                accentText={accentText}
-                            />
-                            <div className="min-w-0">
-                                <h1
-                                    className={`font-display text-[28px] leading-[1.1] font-semibold tracking-[-0.03em] break-words sm:text-[36px] ${tokens.heading}`}
-                                >
-                                    {displayName}
-                                </h1>
-                                {headline !== '' ? (
-                                    <p
-                                        className="mt-1.5 text-[16px] leading-snug font-medium break-words sm:text-[18px]"
-                                        style={{ color: accentInk }}
+                            {showAvatar ? (
+                                <ProfileAvatar
+                                    url={profile.avatar_url}
+                                    name={displayName}
+                                    fallback={microsite.title}
+                                    accent={accent}
+                                    accentText={accentText}
+                                />
+                            ) : null}
+                            {showTitle ? (
+                                <div className="min-w-0">
+                                    <h1
+                                        className={`font-display text-[28px] leading-[1.1] font-semibold tracking-[-0.03em] break-words sm:text-[36px] ${tokens.heading}`}
                                     >
-                                        {headline}
-                                    </p>
-                                ) : null}
-                            </div>
+                                        {displayName}
+                                    </h1>
+                                    {headline !== '' ? (
+                                        <p
+                                            className="mt-1.5 text-[16px] leading-snug font-medium break-words sm:text-[18px]"
+                                            style={{ color: accentInk }}
+                                        >
+                                            {headline}
+                                        </p>
+                                    ) : null}
+                                </div>
+                            ) : null}
                         </div>
 
                         {description !== '' || bio !== '' ? (
@@ -798,7 +879,7 @@ export default function MicrositePublicView({ microsite }: { microsite: PublicMi
                                         {description}
                                     </p>
                                 ) : null}
-                                {bio !== '' && bio !== description ? (
+                                {bio !== '' && bio !== description && showBio ? (
                                     <p
                                         className={`max-w-3xl text-[15px] leading-relaxed break-words whitespace-pre-line ${tokens.body}`}
                                     >
@@ -821,6 +902,34 @@ export default function MicrositePublicView({ microsite }: { microsite: PublicMi
                                         <span className="min-w-0">{chip.content}</span>
                                     </span>
                                 ))}
+                                <button
+                                    type="button"
+                                    onClick={() => downloadVCard(microsite)}
+                                    className={`inline-flex items-center gap-1.5 rounded-[var(--r-sm)] px-3 py-1.5 text-xs leading-snug font-medium transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 ${tokens.chip}`}
+                                >
+                                    Simpan kontak
+                                </button>
+                            </div>
+                        ) : null}
+
+                        {showSocials && socialLinks.length > 0 ? (
+                            <div aria-label="Tautan sosial" className="flex flex-wrap items-center gap-2">
+                                {socialLinks.map(({ item, target }) => (
+                                    <a
+                                        key={item.id}
+                                        href={target.href}
+                                        target={target.external ? '_blank' : undefined}
+                                        rel={target.external ? 'noopener noreferrer' : undefined}
+                                        className={`inline-flex max-w-full items-center gap-1.5 rounded-[var(--r-sm)] px-3 py-1.5 text-xs leading-snug font-medium transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 ${tokens.chip}`}
+                                    >
+                                        <span aria-hidden="true" className="shrink-0" style={{ color: accentInk }}>
+                                            {icons.globe}
+                                        </span>
+                                        <span className="min-w-0 break-words">
+                                            {item.label.trim() || item.platform}
+                                        </span>
+                                    </a>
+                                ))}
                             </div>
                         ) : null}
                     </div>
@@ -830,7 +939,11 @@ export default function MicrositePublicView({ microsite }: { microsite: PublicMi
                     <BlockRenderer key={`${block.id}-${index}`} block={block} theme={theme} />
                 ))}
 
-                <footer className={`pt-2 pb-3 text-center text-[11px] ${tokens.footer}`}>Dibuat dengan Nuralink</footer>
+                {showBranding ? (
+                    <footer className={`pt-2 pb-3 text-center text-[11px] ${tokens.footer}`}>
+                        Dibuat dengan Nuralink
+                    </footer>
+                ) : null}
             </main>
         </div>
     );

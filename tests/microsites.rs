@@ -2067,3 +2067,110 @@ async fn microsite_lifecycle_records_audit_events(app: Application) -> laravel::
 
     Ok(())
 }
+
+#[laravel::test]
+async fn api_microsite_profile_normalizes_visibility_and_social_items(app: Application) -> laravel::Result<()> {
+    seed_demo(&app).await;
+
+    let created = create_microsite(
+        &app,
+        DEMO_API_TOKEN,
+        json!({
+            "project_id": DEMO_PROJECT_PRODI_ID,
+            "title": "Profil Sosial",
+            "slug": "profil-sosial",
+            "content": {
+                "profile": {
+                    "display_name": "Rani",
+                    "bio": "Konsultan UX",
+                    "show_avatar": false,
+                    "show_bio": true,
+                    "social_items": [
+                        { "id": "ig", "platform": "Instagram", "label": " Instagram ", "url": " https://instagram.com/rani ", "active": true },
+                        { "id": "mail", "platform": "Email", "url": " rani@example.test ", "active": false },
+                        { "id": "wa", "platform": "WhatsApp", "url": "https://wa.me/62812", "icon": "MessageCircle" },
+                        { "id": "tel", "platform": "Telepon", "url": "tel:+62812" }
+                    ]
+                }
+            }
+        }),
+    )
+    .await;
+    let content = &created["content"];
+    assert_eq!(content["profile"]["show_avatar"], false);
+    assert_eq!(content["profile"]["show_title"], true);
+    assert_eq!(content["profile"]["show_bio"], true);
+    assert_eq!(content["profile"]["show_socials"], true);
+    assert_eq!(content["profile"]["show_branding"], true);
+    let items = content["profile"]["social_items"].as_array().expect("social items");
+    assert_eq!(items.len(), 4);
+    assert_eq!(items[0]["id"], "ig");
+    assert_eq!(items[0]["label"], "Instagram");
+    assert_eq!(items[0]["url"], "https://instagram.com/rani");
+    assert_eq!(items[0]["active"], true);
+    assert_eq!(items[1]["url"], "rani@example.test");
+    assert_eq!(items[1]["active"], false);
+    assert_eq!(items[2]["icon"], "MessageCircle");
+    assert_eq!(items[3]["url"], "tel:+62812");
+
+    // Updating to an empty social list and hidden branding persists through publish.
+    let id = microsite_id(&created);
+    let updated = app
+        .put(format!("/api/v1/microsites/{id}/draft"))
+        .token(DEMO_API_TOKEN)
+        .json(json!({
+            "expected_revision": 1,
+            "content": {
+                "profile": {
+                    "display_name": "Rani",
+                    "show_socials": false,
+                    "show_branding": false,
+                    "social_items": []
+                }
+            }
+        }))
+        .await;
+    updated.assert_ok();
+    let updated_content = &updated.json()["content"];
+    assert_eq!(updated_content["profile"]["show_socials"], false);
+    assert_eq!(updated_content["profile"]["show_branding"], false);
+    assert_eq!(updated_content["profile"]["social_items"], json!([]));
+
+    // Validation: malformed URL, duplicate id, wrong flag/item types and unknown keys are rejected.
+    for profile in [
+        json!({ "social_items": [{ "id": "a", "platform": "Web", "url": "javascript:alert(1)" }] }),
+        json!({ "social_items": [{ "id": "a", "platform": "Web", "url": "https://example.test" }, { "id": "a", "platform": "X", "url": "" }] }),
+        json!({ "social_items": [{ "id": "a", "platform": "Web", "url": "", "active": "yes" }] }),
+        json!({ "social_items": [{ "id": "a", "platform": "Web", "url": "", "extra": 1 }] }),
+        json!({ "social_items": "not-an-array" }),
+    ] {
+        let response = app
+            .post("/api/v1/microsites")
+            .token(DEMO_API_TOKEN)
+            .json(json!({
+                "title": "Invalid Social",
+                "slug": "invalid-social",
+                "content": { "profile": profile }
+            }))
+            .await;
+        response
+            .assert_unprocessable()
+            .assert_json_path("code", "VALIDATION_FAILED");
+        assert_field_error(&response, "content.profile.social_items");
+    }
+    let bad_flag = app
+        .post("/api/v1/microsites")
+        .token(DEMO_API_TOKEN)
+        .json(json!({
+            "title": "Invalid Flag",
+            "slug": "invalid-flag",
+            "content": { "profile": { "show_avatar": "false" } }
+        }))
+        .await;
+    bad_flag
+        .assert_unprocessable()
+        .assert_json_path("code", "VALIDATION_FAILED");
+    assert_field_error(&bad_flag, "content.profile.show_avatar");
+
+    Ok(())
+}

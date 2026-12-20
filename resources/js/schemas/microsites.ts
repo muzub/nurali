@@ -12,6 +12,7 @@ import type {
     MicrositeFaqItem,
     MicrositeLinkItem,
     MicrositeProfile,
+    MicrositeSocialItem,
     MicrositeStatItem,
     MicrositeTheme,
     MicrositeThemeStyle,
@@ -21,6 +22,7 @@ export const MAX_MICROSITE_BLOCKS = 20;
 export const MAX_MICROSITE_LINKS = 20;
 export const MAX_MICROSITE_STATS = 12;
 export const MAX_MICROSITE_FAQ = 20;
+export const MAX_MICROSITE_SOCIAL_ITEMS = 20;
 
 export const MICROSITE_REVISION_CONFLICT_MESSAGE = 'Microsite berubah di tempat lain. Muat ulang sebelum menyimpan.';
 
@@ -223,6 +225,12 @@ export function emptyMicrositeProfile(): MicrositeProfile {
         email: '',
         phone: '',
         location: '',
+        show_avatar: true,
+        show_title: true,
+        show_bio: true,
+        show_socials: true,
+        show_branding: true,
+        social_items: [],
     };
 }
 
@@ -322,6 +330,37 @@ function asArray(value: unknown): unknown[] {
     return Array.isArray(value) ? value : [];
 }
 
+function asBoolean(value: unknown, fallback: boolean): boolean {
+    return typeof value === 'boolean' ? value : fallback;
+}
+
+export function normalizeMicrositeSocialItems(raw: unknown): MicrositeSocialItem[] {
+    const items: MicrositeSocialItem[] = [];
+    for (const entry of asArray(raw)) {
+        const map = asRecord(entry);
+        if (!map) {
+            continue;
+        }
+        const id = asText(map.id).trim();
+        const platform = asText(map.platform).trim();
+        if (id === '' || platform === '') {
+            continue;
+        }
+        items.push({
+            id,
+            platform,
+            label: asText(map.label),
+            icon: asText(map.icon),
+            url: asText(map.url),
+            active: asBoolean(map.active, true),
+        });
+        if (items.length >= MAX_MICROSITE_SOCIAL_ITEMS) {
+            break;
+        }
+    }
+    return items;
+}
+
 export function normalizeMicrositeProfile(raw: unknown): MicrositeProfile {
     const map = asRecord(raw) ?? {};
 
@@ -333,6 +372,12 @@ export function normalizeMicrositeProfile(raw: unknown): MicrositeProfile {
         email: asText(map.email),
         phone: asText(map.phone),
         location: asText(map.location),
+        show_avatar: asBoolean(map.show_avatar, true),
+        show_title: asBoolean(map.show_title, true),
+        show_bio: asBoolean(map.show_bio, true),
+        show_socials: asBoolean(map.show_socials, true),
+        show_branding: asBoolean(map.show_branding, true),
+        social_items: normalizeMicrositeSocialItems(map.social_items),
     };
 }
 
@@ -879,6 +924,19 @@ function buildContentSnapshot(values: MicrositeEditorFormValues) {
             email: profile.email.trim(),
             phone: profile.phone.trim(),
             location: profile.location.trim(),
+            show_avatar: profile.show_avatar !== false,
+            show_title: profile.show_title !== false,
+            show_bio: profile.show_bio !== false,
+            show_socials: profile.show_socials !== false,
+            show_branding: profile.show_branding !== false,
+            social_items: (Array.isArray(profile.social_items) ? profile.social_items : []).map((item) => ({
+                id: item.id.trim(),
+                platform: item.platform.trim(),
+                label: item.label.trim(),
+                icon: item.icon.trim(),
+                url: item.url.trim(),
+                active: item.active !== false,
+            })),
         },
         theme: {
             accent,

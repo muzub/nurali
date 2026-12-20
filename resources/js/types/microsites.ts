@@ -26,6 +26,15 @@ export interface Microsite {
     published_at?: string | null;
 }
 
+export interface MicrositeSocialItem {
+    id: string;
+    platform: string;
+    label: string;
+    icon: string;
+    url: string;
+    active: boolean;
+}
+
 export interface MicrositeProfile {
     display_name: string;
     headline: string;
@@ -34,6 +43,12 @@ export interface MicrositeProfile {
     email: string;
     phone: string;
     location: string;
+    show_avatar: boolean;
+    show_title: boolean;
+    show_bio: boolean;
+    show_socials: boolean;
+    show_branding: boolean;
+    social_items: MicrositeSocialItem[];
 }
 
 export type MicrositeThemeStyle = 'minimal' | 'warm' | 'bold';
