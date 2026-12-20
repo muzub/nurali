@@ -25,6 +25,7 @@ pub mod pages;
 pub mod projects;
 pub mod public_links;
 pub mod public_lookup;
+pub mod public_map;
 pub mod public_microsites;
 pub mod public_pages;
 pub mod public_reports;

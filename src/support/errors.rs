@@ -192,6 +192,24 @@ pub enum AppError {
     #[error("Too many requests.")]
     #[status(429)]
     ClickRateLimited,
+    #[error("URL query parameter is required")]
+    #[status(400)]
+    MissingMapUrl,
+    #[error("A valid HTTPS URL on the standard port is required")]
+    #[status(400)]
+    InvalidMapUrl,
+    #[error("Only Google Maps URLs are supported")]
+    #[status(400)]
+    UnsupportedMapDomain,
+    #[error("Failed to resolve Google Maps link")]
+    #[status(502)]
+    MapUpstreamError,
+    #[error("Failed to build Google Maps request")]
+    #[status(500)]
+    MapRequestFailed,
+    #[error("Too many map resolution requests. Please wait a moment.")]
+    #[status(429)]
+    MapRateLimited,
     #[error("form is outside its schedule")]
     #[status(403)]
     ScheduleClosed,
@@ -701,7 +719,11 @@ impl AppError {
             Self::MicrositeNotFound => "MICROSITE_NOT_FOUND",
             Self::MissingBlockId => "MISSING_BLOCK_ID",
             Self::InvalidBlockId => "INVALID_BLOCK_ID",
-            Self::ClickRateLimited => "RATE_LIMIT_EXCEEDED",
+            Self::ClickRateLimited | Self::MapRateLimited => "RATE_LIMIT_EXCEEDED",
+            Self::MissingMapUrl | Self::InvalidMapUrl => "INVALID_URL",
+            Self::UnsupportedMapDomain => "UNSUPPORTED_DOMAIN",
+            Self::MapUpstreamError => "UPSTREAM_ERROR",
+            Self::MapRequestFailed => "REQUEST_FAILED",
             Self::ScheduleClosed => "SCHEDULE_CLOSED",
             Self::FormClosed => "FORM_CLOSED",
             Self::PageLocked => "PAGE_LOCKED",

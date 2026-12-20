@@ -8,7 +8,7 @@ use crate::http::handlers::api::{
     analytics, api_tokens, assets, audit, auth_security, backups, checkin, clarifications, discussion,
     document_issuance, documents, google_auth, governance, html_sandbox, invitations, job_center, library, master_data,
     message_templates, microsites, notifications, officers, operations, pages, projects, public_links, public_lookup,
-    public_microsites, public_pages, public_reports, readiness, recycle_bin, report_grants, reports, roles,
+    public_map, public_microsites, public_pages, public_reports, readiness, recycle_bin, report_grants, reports, roles,
     sample_data, submission_actions, submissions, tickets, workspace_settings, workspace_users,
 };
 use crate::services::clarifications as clarification_service;
@@ -289,6 +289,8 @@ pub fn routes(route: &mut Router) {
     route.post("/public/links/{slug}/unlock", public_links::unlock);
     route.post("/public/links/{slug}/resolve", public_links::resolve);
     route.get("/public/qr/{slug}", public_links::qr);
+
+    route.get("/public/resolve-map", public_map::resolve);
 
     route.get("/public/pages/{slug}", public_pages::show);
     route.post("/public/pages/{slug}/unlock", public_pages::unlock);
