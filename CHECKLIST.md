@@ -2,11 +2,11 @@
 
 Status per **20 Desember 2026**.
 
-- Commit terakhir terverifikasi: `58c9f32` - *Warn about missing WhatsApp gateway in page readiness* (Slice 76; di atas `2618eb6` docs Slice 75, `dc61bec` Slice 75, `0f0ac84` docs Slice 73–74). Semua sudah di-push ke `origin/main`.
-- CI terakhir hijau (self-hosted 4 runner): **run `50555596814` sukses** (push HEAD `58c9f32`; Changes + Frontend + Rust).
-- Verifikasi lokal: **669 passed, 0 failed** (89 target test), fmt/clippy bersih, `migrate:fresh --seed` **59 migrasi**, frontend `types:check`/`check` (215 file, 207 diperiksa)/`build` lulus
-- Deploy server `152.118.116.155` (`/home/feb/nurali`): HEAD `58c9f32` (deploy 20 Des 2026, backup `/home/feb/nurali-backups/nurali-pre-deploy-20261220-064931.sql.gz`); `nurali-app-1` healthy, `nurali-db-1` healthy, `nurali-worker-1` running, `nurali-scheduler-1` running; **59 migrasi**; `/up`, `/livez`, `/readyz`, `/api/v1/health`, `/api/v1/version` 200 via HTTPS; `/api/v1/pages` 401; `/pages` tanpa auth 302; `POST .../readiness` tanpa token 401; data sample utuh (60 submission, 10 aset Published, 6 halaman; `email_outbox=0`, `submission_discussion_files=0`)
-- QA terakhir: Slice 76 backend-only (`tests/page_readiness.rs` 4 test: warning `WHATSAPP_GATEWAY_MISSING` severity `warning` fix_target `settings` saat channel WhatsApp aktif tanpa gateway, status tetap `ready`, fingerprint berubah lalu kembali setelah gateway diisi); detail: `README.md` (Vertical Slice 76).
+- Commit terakhir terverifikasi: `ea0ea37` - *Add microsite profile social links visibility flags and vCard download* (Slice 77; di atas `b3c6419` docs Slice 76, `58c9f32` Slice 76, `2618eb6` docs Slice 75). Semua sudah di-push ke `origin/main`.
+- CI terakhir hijau (self-hosted 4 runner): **run `50557365113` sukses** (push HEAD `ea0ea37`; Changes + Frontend + Rust).
+- Verifikasi lokal: **670 passed, 0 failed** (89 target test), fmt/clippy bersih, `migrate:fresh --seed` **59 migrasi**, frontend `types:check`/`check` (215 file, 207 diperiksa)/`build` lulus
+- Deploy server `152.118.116.155` (`/home/feb/nurali`): HEAD `ea0ea37` (deploy 20 Des 2026, backup `/home/feb/nurali-backups/nurali-pre-deploy-20261220-070816.sql.gz`); `nurali-app-1` healthy, `nurali-db-1` healthy, `nurali-worker-1` running, `nurali-scheduler-1` running; **59 migrasi**; `/up`, `/livez`, `/readyz`, `/api/v1/health`, `/api/v1/version` 200 via HTTPS; `/api/v1/pages` 401; `/pages` & `/microsites` tanpa auth 302; `GET /api/v1/public/microsites/not-a-real-microsite` 404 `MICROSITE_NOT_FOUND`; data sample utuh (60 submission, 10 aset Published, 6 halaman; `email_outbox=0`, `submission_discussion_files=0`)
+- QA terakhir: Slice 77 `tests/microsites.rs` 13 test (normalisasi `show_*`, `social_items` + validasi URL/duplikat/tipe/unknown) + browser QA lokal `/m/{slug}` menampilkan tautan sosial & tombol **Simpan kontak** (unduh `qa-profil-sosial.vcf` `text/vcard` 144 B), branding tersembunyi saat `show_branding=false`, editor menampilkan **Visibilitas profil** + **Tautan sosial** terisi, tanpa console error; detail: `README.md` (Vertical Slice 77).
 
 ## Legenda
 
@@ -211,6 +211,8 @@ Status per **20 Desember 2026**.
 
 - [x] **Slice 76 - WhatsApp Gateway Readiness Warning**: `page_readiness::check_readiness` untuk aset `page` membaca `workspace_notification_settings`; bila `whatsapp_enabled = true` dan `whatsapp_gateway_url` kosong setelah trim, menambahkan issue `WHATSAPP_GATEWAY_MISSING` severity `warning` (fix_target `settings`, pesan gateway belum dikonfigurasi) sehingga status tetap `ready` tetapi fingerprint berubah; warning hilang dan fingerprint kembali normal setelah URL gateway diisi. Panel kesiapan halaman yang ada sudah menampilkan warning tanpa perubahan UI. 1 test baru `tests/page_readiness.rs` (4 test). Deviasi: readiness microsite/block-specific, dependensi kondisional kompleks, dan publish gate otomatis belum ada.
 
+- [x] **Slice 77 - Microsite Profile Social Links, Visibility Flags & vCard**: `normalize_profile` menerima `show_avatar`, `show_title`, `show_bio`, `show_socials`, `show_branding` (default `true`) dan `social_items[]` (`{id, platform, label, icon, url, active}`, maks 20, id unik, platform wajib, URL kosong atau http(s)/email/mailto:/tel: valid, unknown field ditolak) dengan default pada konten kosong. Frontend: tipe & skema (`MicrositeSocialItem`, normalisasi, payload `buildContentSnapshot`), editor **Visibilitas profil** + daftar **Tautan sosial** (tambah/hapus/centang aktif), halaman publik menghormati flag tampilan, merender tautan sosial aktif, tombol **Simpan kontak** mengunduh vCard `.vcf` (FN, NOTE bio bila `show_bio`, TEL, EMAIL, URL http(s) pertama, escaping teks, CRLF final), dan menyembunyikan footer branding saat `show_branding=false`. 1 test baru `tests/microsites.rs` (13 test) + browser QA lokal. Deviasi: endpoint click tracking `social:{id}` & analitik klik, registry/picker ikon, parser YouTube & batas durasi slider belum ada.
+
 ## 3. Ceklis per Domain Blueprint
 
 
@@ -269,7 +271,7 @@ Status per **20 Desember 2026**.
 - [ ] `microsite-block-maps`
 - [ ] `microsite-block-order`
 - [ ] `microsite-media`
-- [ ] `microsite-profile`
+- [~] `microsite-profile` - social items + item aktif + validasi URL, flag visibilitas profil (`show_avatar/show_title/show_bio/show_socials/show_branding`), tray tautan sosial publik, tombol unduh vCard `.vcf`, footer branding opsional selesai (Slice 77); belum: click tracking `social:{id}`/analitik, registry/picker ikon, parser YouTube & batas durasi slider
 - [ ] `microsite-publication`
 
 ### Phase 5 — Submissions, Check-in, Demo, Tiket & Officer
