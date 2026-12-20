@@ -5,7 +5,7 @@ use serde_json::json;
 
 use crate::auth::ApiTokens;
 use crate::http::handlers::api::{
-    analytics, api_tokens, assets, audit, auth_security, backups, checkin, clarifications, discussion,
+    analytics, api_tokens, assets, audit, auth_bootstrap, auth_security, backups, checkin, clarifications, discussion,
     document_issuance, documents, google_auth, governance, html_sandbox, invitations, job_center, library, master_data,
     message_templates, microsites, notifications, officers, operations, pages, projects, public_links, public_lookup,
     public_map, public_microsites, public_pages, public_reports, readiness, recycle_bin, report_grants, reports, roles,
@@ -16,6 +16,8 @@ use crate::services::discussion as discussion_service;
 
 pub fn routes(route: &mut Router) {
     route.get("/version", async || Json(json!({ "laravel": laravel::VERSION })));
+    route.get("/auth/bootstrap", auth_bootstrap::status);
+    route.post("/auth/bootstrap", auth_bootstrap::store);
     route.get("/auth/google/status", google_auth::status);
     route.get("/health", operations::health);
     route.get("/public/maintenance", operations::public_maintenance);

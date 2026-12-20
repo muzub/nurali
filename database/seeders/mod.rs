@@ -73,6 +73,11 @@ pub async fn database() -> laravel::Result<()> {
     Ok(())
 }
 
+/// Ensures the built-in roles and their permissions exist. Safe to call repeatedly.
+pub async fn ensure_builtin_roles() -> laravel::Result<()> {
+    seed_roles().await
+}
+
 pub(super) async fn seed_roles() -> laravel::Result<()> {
     for (role_id, name, permissions) in BUILTIN_ROLES {
         let role_id = *role_id;

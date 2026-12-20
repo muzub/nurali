@@ -2,6 +2,7 @@ pub mod analytics;
 pub mod api_tokens;
 pub mod assets;
 pub mod audit;
+pub mod auth_bootstrap;
 pub mod auth_security;
 pub mod backups;
 pub mod checkin;

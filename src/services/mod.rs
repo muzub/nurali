@@ -1,5 +1,6 @@
 pub mod api_tokens;
 pub mod audit;
+pub mod auth_bootstrap;
 pub mod auth_security;
 pub mod backup;
 pub mod backup_manifest;

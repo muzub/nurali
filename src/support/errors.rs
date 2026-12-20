@@ -210,6 +210,15 @@ pub enum AppError {
     #[error("Too many map resolution requests. Please wait a moment.")]
     #[status(429)]
     MapRateLimited,
+    #[error("{message}")]
+    #[status(400)]
+    BootstrapValidation { field: &'static str, message: String },
+    #[error("Bootstrap has already been completed.")]
+    #[status(409)]
+    AlreadyInitialized,
+    #[error("Bootstrap failed.")]
+    #[status(500)]
+    BootstrapFailed,
     #[error("form is outside its schedule")]
     #[status(403)]
     ScheduleClosed,
@@ -724,6 +733,9 @@ impl AppError {
             Self::UnsupportedMapDomain => "UNSUPPORTED_DOMAIN",
             Self::MapUpstreamError => "UPSTREAM_ERROR",
             Self::MapRequestFailed => "REQUEST_FAILED",
+            Self::BootstrapValidation { .. } => "VALIDATION_ERROR",
+            Self::AlreadyInitialized => "ALREADY_INITIALIZED",
+            Self::BootstrapFailed => "BOOTSTRAP_FAILED",
             Self::ScheduleClosed => "SCHEDULE_CLOSED",
             Self::FormClosed => "FORM_CLOSED",
             Self::PageLocked => "PAGE_LOCKED",
@@ -1106,6 +1118,7 @@ pub fn render_app_error(error: &AppError, request: &Request, status: StatusCode)
     let field_error = match error {
         AppError::Validation { field, message } => Some((field.to_string(), message)),
         AppError::ValidationFailed { field, message } => Some((field.clone(), message)),
+        AppError::BootstrapValidation { field, message } => Some(((*field).to_owned(), message)),
         _ => None,
     };
     if let Some((field, message)) = field_error {
